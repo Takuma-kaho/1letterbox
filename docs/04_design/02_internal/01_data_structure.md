@@ -1,0 +1,447 @@
+# データ構造設計
+
+状態：たたき台
+最終更新：2026-11-27
+
+## 1. 目的・方針
+
+### 1-1. 目的
+
+データの置き場の表の形（型、キー、索引）と、プログラムの中で受け渡す主な型を決める。
+
+### 1-2. 方針
+
+- 最初の版（セルフホスト版）で使う表だけを書く
+- 表は、データの置き場（Durable ObjectsのSQLite）に置く
+- 型は4つだけ使う：`TEXT`（文字）、`INTEGER`（整数）、`BLOB`（暗号化したもの）、JSON（`TEXT` にJSONで入れる）
+- はい／いいえは `INTEGER` の1／0で持つ
+- 日時は、1970年からのミリ秒（UTC）を `INTEGER` で持つ
+- 主キーは、どの表も `id`（コード定義の頭の文字＋ランダムな文字列）。組で主キーにする表は、その表のところに書く
+- 表どうしのつながりは書いておく。ただし、消すときに中身がずれないようにするのは、データベースの仕組みに頼らず、操作の中で守る（CRUD図の決まりどおり）
+- 🔒の項目は、暗号化してから `BLOB` で置く
+- 「（空可）」と書いた項目以外は、空にしない
+
+## 2. 表の一覧
+
+| 表 | 中身 |
+|---|---|
+| `users` | ユーザーと設定（1行だけ） |
+| `sessions` | 画面のログイン |
+| `notification_targets` | 通知先 |
+| `agents` | エージェントと、そのエージェントの設定 |
+| `agent_credentials` | 接続の鍵と、ログイン連携の接続 |
+| `request_keys` | 同じ呼び出しを見分ける番号 |
+| `waits` | 待っている呼び出し |
+| `addresses` | アドレス |
+| `retired_addresses` | 消した専用アドレスのハッシュ |
+| `services` | サービス |
+| `service_domains` | サービスの送信元のドメイン |
+| `ledger_entries` | 台帳 |
+| `mail_connections` | 普段使いのメールとのつなぎ方 |
+| `view_rules` | 見せる範囲 |
+| `confirm_settings` | 確認の設定 |
+| `send_rules` | 送れる範囲 |
+| `personal_senders` | 普段使いのアドレスから送れるエージェント |
+| `sender_kinds` | 送信元ごとに直したメールの種類 |
+| `mails` | 受け取ったメール |
+| `held_mails` | 預かっている普段使いのメール |
+| `attachments` | 受け取った添付ファイル |
+| `codes` | 取り出した認証コードとリンク |
+| `approval_requests` | 承認の依頼 |
+| `outgoing_mails` | 送るメール |
+| `outgoing_attachments` | 送るメールの添付ファイル |
+| `audit_logs` | 記録 |
+
+- 最初の版では置かない表：`attachment_rules`（受け取った添付ファイルを渡す機能は後の版）、`devices`、`relay_queue`、`waitlist`（ホスティング版だけ）
+
+## 3. 表ごとの項目
+
+### 3-1. `users`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `usr_` |
+| `github_login` | TEXT | ログインできるGitHubのアカウント |
+| `locale` | TEXT | 使う言葉（`ja` など） |
+| `retention_days` | INTEGER（空可） | 本文を残す日数。空はずっと |
+| `created_at` | INTEGER | |
+
+### 3-2. `sessions`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `ses_` |
+| `token_hash` | TEXT | クッキーの値のハッシュ。重ならない |
+| `device_name` | TEXT | ブラウザと端末の名前 |
+| `last_used_at` | INTEGER | |
+| `expires_at` | INTEGER | 最後に使ってから30日 |
+
+### 3-3. `notification_targets`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `ntf_` |
+| `kind` | TEXT | `web_push` / `discord` / `telegram` |
+| `label` | TEXT | 画面に出す名前（「Mac Chrome」など） |
+| `secret` 🔒 | BLOB | ブラウザの通知の宛先と鍵、WebhookのURL、トークン |
+| `created_at` | INTEGER | |
+
+### 3-4. `agents`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `agt_` |
+| `name` | TEXT | |
+| `status` | TEXT | `active` / `suspended` / `revoked` |
+| `suspended_reason` | TEXT（空可） | `anomaly` / `inactive` / `self` |
+| `links` | TEXT | `verified_only` / `all` |
+| `auth_mails` | TEXT | `hidden` / `shown` |
+| `daily_send_limit` | INTEGER | 1日に送れる宛先の人数 |
+| `send_attachment` | TEXT | `always` / `within_range` |
+| `last_used_at` | INTEGER（空可） | |
+| `created_at` | INTEGER | |
+| `revoked_at` | INTEGER（空可） | |
+
+### 3-5. `agent_credentials`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `cred_` |
+| `agent_id` | TEXT | → `agents` |
+| `method` | TEXT | `oauth` / `key` |
+| `key_hash` | TEXT（空可） | 鍵のハッシュ（鍵のとき）。重ならない |
+| `oauth_client_id` | TEXT（空可） | ログイン連携の接続のID（ログイン連携のとき） |
+| `created_at` | INTEGER | |
+
+- ログイン連携のトークンそのものは、ログイン連携の部品が自分の置き場（Workers KV）に持つ。この表は、その接続がどのエージェントのものかだけを持つ
+
+### 3-6. `request_keys`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `agent_id` | TEXT | 主キー（`agent_id` と `request_key` の組） |
+| `request_key` | TEXT | |
+| `operation` | TEXT | 操作の名前 |
+| `result` | JSON | 1回目の結果（IDと状態だけ） |
+| `created_at` | INTEGER | 24時間で消す |
+
+### 3-7. `waits`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `wt_`。エージェントに返す `request_id` |
+| `agent_id` | TEXT | → `agents` |
+| `tool` | TEXT | 呼んだツール |
+| `input` | JSON | 呼んだときの入力 |
+| `status` | TEXT | `waiting_arrival` / `waiting_approval` / `done` / `not_arrived` / `expired` / `rejected` / `cancelled` |
+| `approval_id` | TEXT（空可） | → `approval_requests` |
+| `result` | JSON（空可） | 済んだときの結果（IDと状態だけ。コードの値は入れない） |
+| `started_at` | INTEGER | 最初の呼び出し。5分を数え始める |
+| `expires_at` | INTEGER | |
+
+- 認証コードが届くのを待つ間は、まだ承認の依頼がない。そのため、`request_id` を承認の依頼とは別に持つ
+
+### 3-8. `addresses`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `adr_` |
+| `address` | TEXT | 小文字にして持つ。重ならない |
+| `kind` | TEXT | `dedicated` / `personal` |
+| `status` | TEXT | `active` / `paused` / `deleted` |
+| `paused_at` | INTEGER（空可） | |
+| `paused_by` | TEXT（空可） | `agent` / `user` |
+| `deleted_at` | INTEGER（空可） | |
+| `mail_connection_id` | TEXT（空可） | → `mail_connections`（普段使いのとき） |
+| `created_at` | INTEGER | |
+
+### 3-9. `retired_addresses`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `address_hash` | TEXT | 主キー |
+| `retired_at` | INTEGER | |
+
+### 3-10. `services`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `svc_` |
+| `name` | TEXT | 重ならない（大文字と小文字は区別しない） |
+| `created_at` | INTEGER | |
+
+### 3-11. `service_domains`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `service_id` | TEXT | 主キー（`service_id` と `domain` の組） |
+| `domain` | TEXT | 小文字にして持つ。サブドメインも当てはまる |
+| `added_at` | INTEGER | |
+
+- 届いたメールの送信元のドメインから、サービスを素早く引くため
+
+### 3-12. `ledger_entries`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `led_` |
+| `agent_id` | TEXT | → `agents` |
+| `address_id` | TEXT | → `addresses` |
+| `service_id` | TEXT（空可） | → `services`。発行した行では空でもいい |
+| `source` | TEXT | `issued` / `reported` |
+| `registered_at` | INTEGER | |
+
+- 1つのアドレスに、`issued` の行は1つだけ
+- 1つのアドレスと1つのサービスの組は、1行だけ
+
+### 3-13. `mail_connections`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `con_` |
+| `address_id` | TEXT | → `addresses`（普段使い） |
+| `mail_service` | TEXT | `gmail` |
+| `forward_address` | TEXT | 転送用のアドレス。重ならない |
+| `confirm_code` 🔒 | BLOB（空可） | 確認待ちの間だけ |
+| `status` | TEXT | `waiting_confirm` / `connected` / `disconnected` |
+| `last_received_at` | INTEGER（空可） | |
+| `send_method` | TEXT（空可） | `gmail_api` |
+| `send_secret` 🔒 | BLOB（空可） | 送るための鍵（更新用のトークン） |
+| `send_account` | TEXT（空可） | 送るためにつないだアカウントのアドレス |
+| `send_status` | TEXT | `not_connected` / `connected` / `expired` |
+| `created_at` | INTEGER | |
+
+### 3-14. `view_rules`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `vr_` |
+| `agent_id` | TEXT | → `agents` |
+| `address_id` | TEXT（空可） | 条件：アドレス |
+| `sender` | TEXT（空可） | 条件：送信元 |
+| `service_id` | TEXT（空可） | 条件：サービス |
+| `mail_kind` | TEXT（空可） | 条件：種類 |
+| `origin` | TEXT | `manual` / `issued` / `registered` / `shared` |
+| `origin_id` | TEXT（空可） | 自動でできた元（台帳の行など） |
+| `created_at` | INTEGER | |
+
+- 空でない条件をすべて満たすメールを見せる
+- `origin` を持つのは、登録を外したり共有をやめたりしたときに、自動でできた決まりだけを消すため
+
+### 3-15. `confirm_settings`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `agent_id` | TEXT | 主キー（`agent_id` と `service_id` の組） |
+| `service_id` | TEXT | |
+| `mode` | TEXT | `none` / `always` |
+
+- 行がないときは `always`（毎回確認）
+
+### 3-16. `send_rules`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `sr_` |
+| `agent_id` | TEXT | → `agents` |
+| `scope` | TEXT | `dedicated` / `personal` |
+| `address_id` | TEXT（空可） | どの普段使いのアドレスか（`personal` のとき） |
+| `recipient` | TEXT | 宛先の条件（アドレスか、`@` で始まるドメイン） |
+| `created_at` | INTEGER | |
+
+### 3-17. `personal_senders`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `ps_` |
+| `agent_id` | TEXT | → `agents` |
+| `address_id` | TEXT | → `addresses`（普段使い） |
+| `allowed_at` | INTEGER | |
+
+- エージェントとアドレスの組は、1行だけ
+
+### 3-18. `sender_kinds`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `snd_` |
+| `sender` | TEXT | 送信元のアドレス。重ならない |
+| `kind` | TEXT | メールの種類 |
+
+### 3-19. `mails`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `m_` |
+| `address_id` | TEXT | → `addresses`（届いたアドレス） |
+| `from_address` | TEXT | 送信元 |
+| `sender_verified` | INTEGER | |
+| `subject` | TEXT | |
+| `agent_text` | TEXT | エージェントに渡す本文（伏せたもの） |
+| `raw_key` | TEXT | 元のメールの、ファイル置き場の中の場所 |
+| `message_id` | TEXT（空可） | |
+| `in_reply_to` | TEXT（空可） | |
+| `references` | JSON（空可） | Message-IDの並び |
+| `reply_to_outgoing_id` | TEXT（空可） | → `outgoing_mails`（返信と見分けたとき） |
+| `kind` | TEXT | メールの種類 |
+| `status` | TEXT | `normal` / `quarantined` / `discarded` |
+| `quarantine_reason` | TEXT（空可） | |
+| `hidden_from_agents` | INTEGER | |
+| `received_at` | INTEGER | |
+| `delete_at` | INTEGER（空可） | 空はずっと |
+
+### 3-20. `held_mails`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `hm_` |
+| `mail_connection_id` | TEXT | → `mail_connections` |
+| `from_address` | TEXT | |
+| `subject` | TEXT | |
+| `raw_key` | TEXT | |
+| `received_at` | INTEGER | |
+| `delete_at` | INTEGER | 15分後 |
+
+### 3-21. `attachments`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `a_` |
+| `mail_id` | TEXT | → `mails` |
+| `name` | TEXT | |
+| `type` | TEXT | ファイルの種類 |
+| `size` | INTEGER | バイト |
+| `content_key` | TEXT | ファイル置き場の中の場所 |
+
+### 3-22. `codes`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `cd_` |
+| `mail_id` | TEXT | → `mails` |
+| `address_id` | TEXT | 素早く引くため、メールから写しておく |
+| `service_id` | TEXT（空可） | 台帳にないサービスなら空 |
+| `kind` | TEXT | `code` / `link` |
+| `value` 🔒 | BLOB | |
+| `status` | TEXT | `pending` / `expired` |
+| `received_at` | INTEGER | |
+| `expires_at` | INTEGER | 期限（届いてから5分。承認の依頼を作ったら、今の期限と依頼の期限の遅いほう。承認の後は、承認してから10分） |
+
+### 3-23. `approval_requests`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `req_` |
+| `agent_id` | TEXT | → `agents` |
+| `kind` | TEXT | `code` / `send` / `operation` |
+| `target_id` | TEXT（空可） | コードか、送るメールのID |
+| `operation` | TEXT（空可） | 操作の名前（`operation` のとき） |
+| `operation_input` | JSON（空可） | 操作の入力（`operation` のとき） |
+| `status` | TEXT | `pending` / `approved` / `rejected` / `expired` / `cancelled` |
+| `created_at` | INTEGER | |
+| `expires_at` | INTEGER | 10分後 |
+| `decided_at` | INTEGER（空可） | |
+
+### 3-24. `outgoing_mails`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `out_` |
+| `agent_id` | TEXT | → `agents` |
+| `from_address_id` | TEXT | → `addresses` |
+| `to` | JSON | 宛先の並び |
+| `cc` | JSON | |
+| `recipient_count` | INTEGER | 1日に送れる数を数えるため |
+| `subject` | TEXT | |
+| `body` | TEXT | |
+| `message_id` | TEXT | 本プロダクトが付けたもの |
+| `reply_to_mail_id` | TEXT（空可） | → `mails` |
+| `status` | TEXT | `waiting` / `sent` / `rejected` / `expired` / `failed` / `cancelled` |
+| `created_at` | INTEGER | |
+| `sent_at` | INTEGER（空可） | |
+| `delete_at` | INTEGER（空可） | |
+
+### 3-25. `outgoing_attachments`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `oa_` |
+| `outgoing_mail_id` | TEXT | → `outgoing_mails` |
+| `name` | TEXT | |
+| `type` | TEXT | |
+| `size` | INTEGER | |
+| `content_key` | TEXT | |
+
+### 3-26. `audit_logs`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `log_` |
+| `at` | INTEGER | |
+| `actor` | TEXT | `agent` / `user` / `system` |
+| `agent_id` | TEXT（空可） | |
+| `action` | TEXT | 記録する操作 |
+| `result` | TEXT | |
+| `target_id` | TEXT（空可） | 中身は載せない |
+
+## 4. 索引
+
+| 表 | 索引 | 使うところ |
+|---|---|---|
+| `sessions` | `token_hash` | ログインの確認 |
+| `agent_credentials` | `key_hash`、`oauth_client_id` | 接続の確認 |
+| `addresses` | `address` | 受け付け |
+| `service_domains` | `domain` | 送信元からサービスを引く |
+| `ledger_entries` | `address_id`、`agent_id`、`service_id` | 持ち主、台帳、範囲の確認 |
+| `view_rules` | `agent_id` | 範囲の確認 |
+| `mails` | `(address_id, received_at)`、`message_id`、`from_address`、`delete_at` | 一覧、返信の見分け、期限の処理 |
+| `codes` | `(address_id, received_at)`、`expires_at` | コードを渡す、期限の処理 |
+| `approval_requests` | `(status, expires_at)`、`agent_id` | 待っている承認、期限の処理 |
+| `waits` | `(agent_id, status)`、`expires_at` | 呼び直し、期限の処理 |
+| `outgoing_mails` | `(agent_id, sent_at)`、`message_id`、`(from_address_id, sent_at)` | 送れる数、返信の見分け |
+| `audit_logs` | `at`、`(agent_id, at)` | 記録の画面、おかしな動きの検知 |
+
+## 5. プログラムの中の主な型
+
+### 5-1. 誰が呼んだか（`Actor`）
+
+```ts
+type Actor =
+  | { type: "agent"; agentId: string; credentialId: string }
+  | { type: "user"; sessionId: string }
+  | { type: "system" }
+```
+
+### 5-2. 操作の結果（`OpResult`）
+
+```ts
+type OpResult<T> = {
+  status: string        // ok、waiting_approval などの結果か、エラー
+  data?: T
+  requestId?: string    // 待っているとき
+  retryAfter?: number   // 何秒後に呼び直すか
+  messageId: string     // 画面に出す文か、next_step の文のID
+}
+```
+
+### 5-3. Queuesに入れる形（`MailJob`）
+
+```ts
+type MailJob = {
+  stage: "verify" | "check" | "store" | "notify"
+  rawKey: string              // 元のメールの場所
+  addressId: string           // 届いたアドレス
+  connectionId?: string       // 普段使いのメールの転送のとき
+  receivedAt: number
+  verified?: boolean          // 送信元の確認の結果（verify の後）
+  safety?: { phishing: boolean; injection: boolean }  // check の後
+  mailId?: string             // store の後
+}
+```
+
+- 段階の結果は、次の段階に渡す形に書き足していく。本文は入れず、場所だけを渡す
+
+## 6. 確かめること
+
+- [ ] Durable ObjectsのSQLiteで、表どうしのつながりの仕組み（外部キー）がどう動くか
+- [ ] Durable ObjectsのSQLiteで、1つの置き場に置ける量が、メールの量に足りるか
