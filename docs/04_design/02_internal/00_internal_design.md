@@ -69,7 +69,7 @@ src/
   pipeline/          受け取ったメールの段階ごとの処理
   store/             データの置き場と、表を読み書きする部品
   external/          外とのつながり（1つのつながりに1つ）
-    mail_services/   普段使いのメールのサービスごと（最初は gmail）
+    mail-services/   普段使いのメールのサービスごと（最初は gmail）
   shared/            コード、メッセージ、設定値、ID、暗号化
 web/                 画面
 locales/             訳した文のファイル（9つの言葉）
@@ -104,7 +104,7 @@ shared ← どこからでも使える
 | store | `DataStore` | データの置き場そのもの。まとめて書く `transaction`、待つ `waitFor`（コードが届く、承認が決まる、のどちらも。残り時間を受け取る）、待っている呼び出しを起こす `wake` |
 | store | 表ごとに1つ（`addresses`、`mails` など） | その表の読み書き |
 | external | つながりごとに1つ（`emailService`、`webPush`、`discord`、`telegram`、`workersAi`、`github`、`dns`） | 外を呼ぶ |
-| external/mail_services | `MailService`（決まった形）と、その中身の `gmail` | 送る、つなぐ、つなぎ直す。サービスを足すときは、この形に合わせて1つ足す |
+| external/mail-services | `MailService`（決まった形）と、その中身の `gmail` | 送る、つなぐ、つなぎ直す。サービスを足すときは、この形に合わせて1つ足す |
 | shared | `newId`、`t`、`nextStep`、`config`、`encryptSecret`／`decryptSecret` | IDを作る、文を出す、設定値、秘密情報の暗号化 |
 
 - 操作の関数は、どれも同じ形にする：「誰が呼んだか」と入力を受け取り、結果を返す

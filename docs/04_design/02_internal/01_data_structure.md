@@ -407,8 +407,8 @@
 
 ```ts
 type Actor =
-  | { type: "agent"; agentId: string; credentialId: string }
-  | { type: "user"; sessionId: string }
+  | { type: "agent"; agent_id: AgentId; credential_id: CredentialId }
+  | { type: "user"; session_id: SessionId }
   | { type: "system" }
 ```
 
@@ -416,11 +416,11 @@ type Actor =
 
 ```ts
 type OpResult<T> = {
-  status: string        // ok、waiting_approval などの結果か、エラー
+  status: string         // ok、waiting_approval などの結果か、エラー
   data?: T
-  requestId?: string    // 待っているとき
-  retryAfter?: number   // 何秒後に呼び直すか
-  messageId: string     // 画面に出す文か、next_step の文のID
+  request_id?: WaitId    // 待っているとき
+  retry_after?: number   // 何秒後に呼び直すか
+  message_id: string     // 画面に出す文か、next_step の文のID
 }
 ```
 
@@ -429,17 +429,22 @@ type OpResult<T> = {
 ```ts
 type MailJob = {
   stage: "verify" | "check" | "store" | "notify"
-  rawKey: string              // 元のメールの場所
-  addressId: string           // 届いたアドレス
-  connectionId?: string       // 普段使いのメールの転送のとき
-  receivedAt: number
-  verified?: boolean          // 送信元の確認の結果（verify の後）
+  raw_key: string                    // 元のメールの場所
+  address_id: AddressId              // 届いたアドレス
+  connection_id?: MailConnectionId   // 普段使いのメールの転送のとき
+  received_at: number
+  sender_verified?: boolean          // 送信元の確認の結果（verify の後）
   safety?: { phishing: boolean; injection: boolean }  // check の後
-  mailId?: string             // store の後
+  mail_id?: MailId                   // store の後
 }
 ```
 
 - 段階の結果は、次の段階に渡す形に書き足していく。本文は入れず、場所だけを渡す
+
+### 5-4. 型の書き方
+
+- 項目の名前は、どの型もsnake_caseにする。表の項目、ツールの入出力と同じ名前にして、名前を直す処理をなくすため（コーディング規約「3-2. 形」）
+- IDは、種類ごとに別の型（`AgentId`、`AddressId` など）にする。違う種類のIDを取り違えないようにするため（コーディング規約「4. 型」）
 
 ## 6. 確かめること
 
