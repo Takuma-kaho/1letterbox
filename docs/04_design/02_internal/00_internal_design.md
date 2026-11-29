@@ -24,7 +24,7 @@
 
 | 部品 | 使うもの | 役割 |
 |---|---|---|
-| Worker（1つ） | Cloudflare Workers | 入口をすべて持つ（MCPの窓口はステートレスの `createMcpHandler` で受ける） |
+| Worker（1つ） | Cloudflare Workers | 入口をすべて持つ |
 | データの置き場 | Durable Objects（1つ。SQLiteの形） | 表をすべて置く |
 | ファイル置き場 | R2 | 元のメール、添付ファイル、預かっているメール |
 | 処理の順番待ち | Queues | 受け取ったメールを段階ごとに処理する |
@@ -32,7 +32,7 @@
 | 検知と取り出し | Workers AI | 安全チェック、コードの取り出し |
 | 画面 | Workersの静的ファイル | 1ページのWebアプリ |
 
-- MCPの窓口は `@modelcontextprotocol/server` のステートレスの `createMcpHandler` を使う。接続ごとの Durable Objects は要らない（旧部品の `McpAgent` は非推奨）
+- MCPの窓口は、接続ごとの置き場を持たない作りにする。呼び出しごとに受けて返すだけで足りるため
 
 Workerの入口：
 
