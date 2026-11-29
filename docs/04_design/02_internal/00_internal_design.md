@@ -1,7 +1,7 @@
 # 内部設計書
 
 状態：たたき台
-最終更新：2026-11-27
+最終更新：2026-11-29
 
 ## 1. 目的・方針
 
@@ -24,14 +24,15 @@
 
 | 部品 | 使うもの | 役割 |
 |---|---|---|
-| Worker（1つ） | Cloudflare Workers | 入口をすべて持つ |
+| Worker（1つ） | Cloudflare Workers | 入口をすべて持つ（MCPの窓口はステートレスの `createMcpHandler` で受ける） |
 | データの置き場 | Durable Objects（1つ。SQLiteの形） | 表をすべて置く |
-| MCPの接続 | Durable Objects（接続ごと） | MCPの窓口の部品（McpAgent）が使う |
 | ファイル置き場 | R2 | 元のメール、添付ファイル、預かっているメール |
 | 処理の順番待ち | Queues | 受け取ったメールを段階ごとに処理する |
 | ログイン連携の置き場 | Workers KV | MCPのログイン連携の部品が、トークンを置く |
 | 検知と取り出し | Workers AI | 安全チェック、コードの取り出し |
 | 画面 | Workersの静的ファイル | 1ページのWebアプリ |
+
+- MCPの窓口は `@modelcontextprotocol/server` のステートレスの `createMcpHandler` を使う。接続ごとの Durable Objects は要らない（旧部品の `McpAgent` は非推奨）
 
 Workerの入口：
 
@@ -217,4 +218,4 @@ MCPと画面のAPIは、どちらも `runOperation` で次の順に処理する�
 ## 10. 確かめること
 
 - [ ] Queuesを、Cloudflareの無料プランで使えるか。使える量で足りるか
-- [ ] McpAgentとログイン連携の部品で、鍵でつなぐ方法も一緒に持てるか
+- [x] MCPの窓口とログイン連携の部品で、鍵でつなぐ方法も一緒に持てるか（確認済み：`@cloudflare/workers-oauth-provider` の `resolveExternalToken` で、同じ `/mcp` の入口のまま OAuth と静的 Bearer 鍵の両方を通せる）
