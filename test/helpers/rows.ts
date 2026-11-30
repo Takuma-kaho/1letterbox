@@ -3,11 +3,13 @@ import {
   AddressId,
   AgentId,
   CredentialId,
+  MailId,
   UserId,
   newId,
 } from "../../src/shared/ids";
 import type { AddressRow } from "../../src/store/addresses";
 import type { AgentRow } from "../../src/store/agents";
+import type { MailRow } from "../../src/store/mails";
 import type { CredentialRow } from "../../src/store/agent-credentials";
 import type { UserRow } from "../../src/store/users";
 
@@ -78,6 +80,31 @@ export function addressRow(overrides: Partial<AddressRow> = {}): AddressRow {
     deleted_at: null,
     mail_connection_id: null,
     created_at: 1_000,
+    ...overrides,
+  };
+}
+
+export function mailRow(
+  overrides: Partial<MailRow> & Pick<MailRow, "address_id">,
+): MailRow {
+  const id = newId(MailId);
+  return {
+    id,
+    from_address: "news@example.net",
+    sender_verified: true,
+    subject: "Made-up subject",
+    agent_text: "Made-up body.",
+    raw_key: `usr_test/${id}/raw`,
+    message_id: null,
+    in_reply_to: null,
+    references: null,
+    reply_to_outgoing_id: null,
+    kind: "notice",
+    status: "normal",
+    quarantine_reason: null,
+    hidden_from_agents: false,
+    received_at: 1_000,
+    delete_at: null,
     ...overrides,
   };
 }

@@ -1,0 +1,186 @@
+// The mails and attachments tables, and the one place that decides which
+// mails an agent may read.
+// See docs/04_design/02_internal/01_data_structure.md「3-19. `mails`」「3-20. `attachments`」 and
+// docs/04_design/02_internal/03_processing_logic.md「4. 見せる範囲の判定」
+import { z } from "zod";
+import { MAIL_KINDS, MAIL_STATUSES, QUARANTINE_REASONS } from "../shared/codes";
+import type { MailKind } from "../shared/codes";
+import {
+  AddressId,
+  AttachmentId,
+  MailId,
+  OutgoingMailId,
+  type AgentId,
+} from "../shared/ids";
+import type { Db } from "./db";
+
+const Flag = z.union([z.literal(0), z.literal(1)]).transform((n) => n === 1);
+
+export const MailRow = z.object({
+  id: MailId,
+  address_id: AddressId,
+  from_address: z.string(),
+  sender_verified: Flag,
+  subject: z.string(),
+  agent_text: z.string(),
+  raw_key: z.string(),
+  message_id: z.string().nullable(),
+  in_reply_to: z.string().nullable(),
+  references: z.string().nullable(),
+  reply_to_outgoing_id: OutgoingMailId.nullable(),
+  kind: z.enum(MAIL_KINDS),
+  status: z.enum(MAIL_STATUSES),
+  quarantine_reason: z.enum(QUARANTINE_REASONS).nullable(),
+  hidden_from_agents: Flag,
+  received_at: z.number().int(),
+  delete_at: z.number().int().nullable(),
+});
+export type MailRow = z.output<typeof MailRow>;
+
+export function insertMail(db: Db, row: MailRow): void {
+  db.run(
+    `INSERT INTO mails (id, address_id, from_address, sender_verified, subject, agent_text, raw_key,
+      message_id, in_reply_to, "references", reply_to_outgoing_id, kind, status, quarantine_reason,
+      hidden_from_agents, received_at, delete_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.id,
+    row.address_id,
+    row.from_address,
+    row.sender_verified ? 1 : 0,
+    row.subject,
+    row.agent_text,
+    row.raw_key,
+    row.message_id,
+    row.in_reply_to,
+    row.references,
+    row.reply_to_outgoing_id,
+    row.kind,
+    row.status,
+    row.quarantine_reason,
+    row.hidden_from_agents ? 1 : 0,
+    row.received_at,
+    row.delete_at,
+  );
+}
+
+export const AttachmentRow = z.object({
+  id: AttachmentId,
+  mail_id: MailId,
+  name: z.string(),
+  type: z.string(),
+  size: z.number().int(),
+  content_key: z.string(),
+});
+export type AttachmentRow = z.infer<typeof AttachmentRow>;
+
+export function insertAttachment(db: Db, row: AttachmentRow): void {
+  db.run(
+    "INSERT INTO attachments (id, mail_id, name, type, size, content_key) VALUES (?, ?, ?, ?, ?, ?)",
+    row.id,
+    row.mail_id,
+    row.name,
+    row.type,
+    row.size,
+    row.content_key,
+  );
+}
+
+/**
+ * Whether a mail (alias m) may be read by the agent (alias me, with id and
+ * auth_mails). In order (processing logic 4):
+ *   1-2 quarantined, discarded, or hidden from agents: no
+ *   3   an auth mail while the agent hides auth mails: no
+ *   4   a view rule matches: yes
+ *   5   a reply to a mail the agent sent, from an address it can still send from: yes
+ * A rule matches when every condition it has matches. The service condition
+ * matches the sender's domain or a subdomain of a domain of the service.
+ */
+const VISIBLE = `
+  m.status = 'normal' AND m.hidden_from_agents = 0
+  AND (m.kind != 'auth' OR me.auth_mails = 'shown')
+  AND (
+    EXISTS (
+      SELECT 1 FROM view_rules r
+      WHERE r.agent_id = me.id
+        AND (r.address_id IS NULL OR r.address_id = m.address_id)
+        AND (r.sender IS NULL OR r.sender = m.from_address)
+        AND (r.mail_kind IS NULL OR r.mail_kind = m.kind)
+        AND (r.service_id IS NULL OR EXISTS (
+          SELECT 1 FROM service_domains sd
+          WHERE sd.service_id = r.service_id
+            AND (substr(m.from_address, instr(m.from_address, '@') + 1) = sd.domain
+              OR substr(m.from_address, -length(sd.domain) - 1) = '.' || sd.domain)
+        ))
+    )
+    OR EXISTS (
+      SELECT 1 FROM outgoing_mails o JOIN addresses fa ON fa.id = o.from_address_id
+      WHERE o.id = m.reply_to_outgoing_id AND o.agent_id = me.id
+        AND (
+          (fa.kind = 'dedicated' AND fa.status = 'active' AND EXISTS (
+            SELECT 1 FROM ledger_entries l
+            WHERE l.address_id = fa.id AND l.agent_id = me.id AND l.source = 'issued'
+          ))
+          OR (fa.kind = 'personal' AND EXISTS (
+            SELECT 1 FROM personal_senders ps
+            WHERE ps.agent_id = me.id AND ps.address_id = fa.id
+          ))
+        )
+    )
+  )`;
+
+export const MailListItem = z.object({
+  id: MailId,
+  address: z.string(),
+  from_address: z.string(),
+  sender_verified: Flag,
+  subject: z.string(),
+  kind: z.enum(MAIL_KINDS),
+  received_at: z.number().int(),
+  has_attachments: Flag,
+});
+export type MailListItem = z.output<typeof MailListItem>;
+
+/** Mails the agent may read, newest first. `before` is the cursor of the previous page. */
+export function listVisibleMails(
+  db: Db,
+  agentId: AgentId,
+  filter: {
+    address_id: AddressId | null;
+    from: string | null;
+    kind: MailKind | null;
+    since: number | null;
+    before: { at: number; id: MailId } | null;
+    limit: number;
+  },
+): MailListItem[] {
+  const { address_id, from, kind, since, before, limit } = filter;
+  return db.all(
+    MailListItem,
+    `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
+    SELECT m.id, a.address, m.from_address, m.sender_verified, m.subject, m.kind, m.received_at,
+      EXISTS (SELECT 1 FROM attachments t WHERE t.mail_id = m.id) AS has_attachments
+    FROM mails m JOIN addresses a ON a.id = m.address_id, me
+    WHERE ${VISIBLE}
+      AND (? IS NULL OR m.address_id = ?)
+      AND (? IS NULL OR m.from_address = ?)
+      AND (? IS NULL OR m.kind = ?)
+      AND (? IS NULL OR m.received_at >= ?)
+      AND (? IS NULL OR m.received_at < ? OR (m.received_at = ? AND m.id < ?))
+    ORDER BY m.received_at DESC, m.id DESC
+    LIMIT ?`,
+    agentId,
+    address_id,
+    address_id,
+    from,
+    from,
+    kind,
+    kind,
+    since,
+    since,
+    before?.at ?? null,
+    before?.at ?? null,
+    before?.at ?? null,
+    before?.id ?? null,
+    limit,
+  );
+}
