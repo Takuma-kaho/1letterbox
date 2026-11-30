@@ -61,5 +61,12 @@ export const ANOMALY_OUT_OF_RANGE_SENDS = {
 } as const;
 export const ANOMALY_REJECTIONS = { count: 3, window_ms: HOUR } as const;
 
+/** How long a DNS answer (a DKIM key) is remembered. */
+export const DNS_CACHE_MS = HOUR;
+/** How long a DNS lookup may take. */
+export const DNS_TIMEOUT_MS = 5 * SECOND;
+/** DKIM signatures checked per mail, so a mail with many cannot cost many lookups. */
+export const DKIM_MAX_SIGNATURES = 5;
+
 /** Retries for a stage of the mail pipeline. */
 export const PIPELINE_RETRIES = 3;

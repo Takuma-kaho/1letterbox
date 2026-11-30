@@ -15,3 +15,12 @@ export async function putFile(
 ): Promise<void> {
   await bucket.put(key, body);
 }
+
+/** The bytes of a stored file, or null if it is not there. */
+export async function getFile(
+  bucket: R2Bucket,
+  key: string,
+): Promise<Uint8Array | null> {
+  const object = await bucket.get(key);
+  return object === null ? null : new Uint8Array(await object.arrayBuffer());
+}
