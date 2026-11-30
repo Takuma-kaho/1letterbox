@@ -3,6 +3,10 @@
   "name": "1letterbox",
   "main": "src/worker.ts",
   "compatibility_date": "2026-11-27",
+  "durable_objects": {
+    "bindings": [{ "name": "DATA_STORE", "class_name": "DataStore" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
   "observability": {
     "enabled": true,
   },

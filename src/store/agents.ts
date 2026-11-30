@@ -1,0 +1,69 @@
+// The agents table: agents and their settings.
+// See docs/04_design/02_internal/01_data_structure.md「3-4. `agents`」
+import { z } from "zod";
+import {
+  AGENT_STATUSES,
+  AUTH_MAIL_MODES,
+  LINK_MODES,
+  SEND_ATTACHMENT_MODES,
+  SUSPENDED_REASONS,
+} from "../shared/codes";
+import type { SuspendedReason } from "../shared/codes";
+import { AgentId } from "../shared/ids";
+import type { Db } from "./db";
+
+export const AgentRow = z.object({
+  id: AgentId,
+  name: z.string(),
+  status: z.enum(AGENT_STATUSES),
+  suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
+  links: z.enum(LINK_MODES),
+  auth_mails: z.enum(AUTH_MAIL_MODES),
+  daily_send_limit: z.number().int(),
+  send_attachment: z.enum(SEND_ATTACHMENT_MODES),
+  last_used_at: z.number().int().nullable(),
+  created_at: z.number().int(),
+  revoked_at: z.number().int().nullable(),
+});
+export type AgentRow = z.infer<typeof AgentRow>;
+
+export function insertAgent(db: Db, row: AgentRow): void {
+  db.run(
+    `INSERT INTO agents (id, name, status, suspended_reason, links, auth_mails, daily_send_limit,
+      send_attachment, last_used_at, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.id,
+    row.name,
+    row.status,
+    row.suspended_reason,
+    row.links,
+    row.auth_mails,
+    row.daily_send_limit,
+    row.send_attachment,
+    row.last_used_at,
+    row.created_at,
+    row.revoked_at,
+  );
+}
+
+export function findAgent(db: Db, id: AgentId): AgentRow | null {
+  return db.first(AgentRow, "SELECT * FROM agents WHERE id = ?", id);
+}
+
+/** Suspend an active agent. A revoked agent stays revoked. Returns whether it changed. */
+export function suspendAgent(
+  db: Db,
+  id: AgentId,
+  reason: SuspendedReason,
+): boolean {
+  return (
+    db.run(
+      "UPDATE agents SET status = 'suspended', suspended_reason = ? WHERE id = ? AND status = 'active'",
+      reason,
+      id,
+    ) > 0
+  );
+}
+
+export function touchAgent(db: Db, id: AgentId, at: number): void {
+  db.run("UPDATE agents SET last_used_at = ? WHERE id = ?", at, id);
+}
