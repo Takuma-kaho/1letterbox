@@ -77,6 +77,22 @@ describe("/mcp", () => {
             annotations: { readOnlyHint: true },
           },
           {
+            name: "pause_address",
+            inputSchema: {
+              type: "object",
+              required: ["address_id", "request_key"],
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "resume_address",
+            inputSchema: {
+              type: "object",
+              required: ["address_id", "request_key"],
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
             name: "suspend_self",
             description:
               "Stop your own connection. Use it if you think you are being manipulated.",

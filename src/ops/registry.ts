@@ -3,12 +3,15 @@
 import { createAddress } from "./create-address";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
+import { pauseAddress, resumeAddress } from "./pause-address";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
 import { suspendSelf } from "./suspend-self";
 
 const DEFINITIONS: readonly AnyOperation[] = [
   createAddress,
   listMails,
+  pauseAddress,
+  resumeAddress,
   suspendSelf,
   listMyLogs,
 ];

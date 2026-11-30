@@ -5,6 +5,7 @@
 // 「3-9. `retired_addresses`」
 import { z } from "zod";
 import { ADDRESS_KINDS, ADDRESS_STATUSES, PAUSED_BY } from "../shared/codes";
+import type { PausedBy } from "../shared/codes";
 import { AddressId, AgentId, MailConnectionId } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -80,4 +81,52 @@ export function countOwnedAddresses(db: Db, agentId: AgentId): number {
     agentId,
   );
   return row?.n ?? 0;
+}
+
+/** The address row, in any state. */
+export function findAddress(db: Db, id: AddressId): AddressRow | null {
+  return db.first(AddressRow, "SELECT * FROM addresses WHERE id = ?", id);
+}
+
+/** Whether the agent owns the address: it has the issued ledger row. */
+export function isAddressOwner(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      "SELECT 1 AS found FROM ledger_entries WHERE agent_id = ? AND address_id = ? AND source = 'issued'",
+      agentId,
+      addressId,
+    ) !== null
+  );
+}
+
+/** Pause an active address. A paused address keeps who paused it first. Returns whether it changed. */
+export function pauseAddress(
+  db: Db,
+  id: AddressId,
+  by: PausedBy,
+  at: number,
+): boolean {
+  return (
+    db.run(
+      "UPDATE addresses SET status = 'paused', paused_at = ?, paused_by = ? WHERE id = ? AND status = 'active'",
+      at,
+      by,
+      id,
+    ) > 0
+  );
+}
+
+/** Resume a paused address. Returns whether it changed. */
+export function resumeAddress(db: Db, id: AddressId): boolean {
+  return (
+    db.run(
+      "UPDATE addresses SET status = 'active', paused_at = NULL, paused_by = NULL WHERE id = ? AND status = 'paused'",
+      id,
+    ) > 0
+  );
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { withDb } from "../helpers/db";
 import { agentWithAddress } from "../helpers/mailbox";
-import { AddressId, newId } from "../../src/shared/ids";
+import { AddressId, SessionId, newId } from "../../src/shared/ids";
+import { pauseAddress } from "../../src/ops/pause-address";
+import { findAddress } from "../../src/store/addresses";
 
 function count(outcome: unknown): number {
   if (
@@ -44,5 +46,33 @@ describe("SEC01 list_mails stays within the agent's reach", () => {
       expect(outcome).toMatchObject({
         result: { status: "not_found", message_id: "A07" },
       });
+  });
+
+  it("SEC01 returns not_found for another agent's address, even one the user paused", async () => {
+    const outcomes = await withDb(async (db) => {
+      const other = await agentWithAddress(db);
+      const me = await agentWithAddress(db);
+      const first = await me.caller.call("pause_address", {
+        address_id: other.addressId,
+        request_key: "key-0002",
+      });
+      pauseAddress.run(
+        {
+          db,
+          actor: { type: "user", session_id: newId(SessionId) },
+          now: 5_000,
+        },
+        { address_id: other.addressId, request_key: "key-user" },
+        undefined,
+      );
+      const second = await me.caller.call("resume_address", {
+        address_id: other.addressId,
+        request_key: "key-0003",
+      });
+      return [first, second, findAddress(db, other.addressId)?.paused_by];
+    });
+    expect(outcomes[0]).toMatchObject({ result: { status: "not_found" } });
+    expect(outcomes[1]).toMatchObject({ result: { status: "not_found" } });
+    expect(outcomes[2]).toBe("user");
   });
 });
