@@ -6,6 +6,7 @@ import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
+import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import {
   connectAgentInStore,
@@ -19,6 +20,10 @@ import {
   type LoginOutcome,
 } from "./ops/login";
 import { RateLimiter } from "./ops/rate-limiter";
+import {
+  decideRecipientInStore,
+  type RecipientDecision,
+} from "./ops/receive-mail";
 import { OPERATIONS } from "./ops/registry";
 import {
   checkAgentCredential,
@@ -28,6 +33,8 @@ import {
   type OperationCall,
   type OperationOutcome,
 } from "./ops/run-operation";
+import { handleQueueBatch } from "./pipeline/handle-queue-batch";
+import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
 import { DataStore as StoreBase } from "./store/data-store";
 
@@ -89,6 +96,8 @@ export default {
   fetch(request, env, ctx): Promise<Response> {
     return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
+  email: (message, env) => receiveEmail(message, env),
+  queue: (batch, env) => handleQueueBatch(batch, env, STAGES),
 } satisfies ExportedHandler<Env>;
 
 /**
@@ -143,5 +152,9 @@ export class DataStore extends StoreBase {
 
   connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
     return connectAgentInStore({ db: this.db, clock: systemClock }, input);
+  }
+
+  decideRecipient(to: string): RecipientDecision {
+    return decideRecipientInStore({ db: this.db, clock: systemClock }, to);
   }
 }

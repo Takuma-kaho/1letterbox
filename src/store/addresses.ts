@@ -37,6 +37,18 @@ export function insertAddress(db: Db, row: AddressRow): void {
   );
 }
 
+/** The row of an address, in any state. Addresses are stored in lower case. */
+export function findAddressByAddress(
+  db: Db,
+  address: string,
+): AddressRow | null {
+  return db.first(
+    AddressRow,
+    "SELECT * FROM addresses WHERE address = ?",
+    address,
+  );
+}
+
 /** Whether an address is in the table, in any state. Addresses are stored in lower case. */
 export function addressExists(db: Db, address: string): boolean {
   return (

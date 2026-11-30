@@ -2,11 +2,17 @@
 // counts, and result values. There is no field for free text, so bodies,
 // subjects, codes, links, and secrets cannot be passed by mistake.
 // See docs/05_development/01_coding_rules.md「6. ログ」
-import type { OpStatus, ToolName } from "./codes";
+import type { MailStage, OpStatus, ToolName } from "./codes";
 import type { AgentId, CredentialId } from "./ids";
 
 export type LogEvent =
-  "operation_finished" | "operation_failed" | "login_failed" | "consent_failed";
+  | "operation_finished"
+  | "operation_failed"
+  | "login_failed"
+  | "consent_failed"
+  | "mail_rejected"
+  | "mail_stage_failed"
+  | "mail_job_invalid";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =
@@ -16,6 +22,7 @@ export type LogFields = {
   agent_id?: AgentId;
   credential_id?: CredentialId;
   operation?: ToolName;
+  stage?: MailStage;
   status?: OpStatus;
   count?: number;
   elapsed_ms?: number;

@@ -1,0 +1,103 @@
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FakeClock } from "../../test/helpers/clock";
+import { withAppDb } from "../../test/helpers/app";
+import { withDb } from "../../test/helpers/db";
+import { rawMailStream } from "../../test/helpers/mail";
+import { addressRow, userRow } from "../../test/helpers/rows";
+import { MailJob } from "../shared/mail-job";
+import type { AddressRow } from "../store/addresses";
+import { insertAddress } from "../store/addresses";
+import type { Db } from "../store/db";
+import { getUser, insertUser } from "../store/users";
+import { decideRecipientInStore, receiveMail } from "./receive-mail";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function decide(db: Db, to: string) {
+  return decideRecipientInStore({ db, clock: new FakeClock() }, to);
+}
+
+describe("decideRecipientInStore", () => {
+  it("accepts an active dedicated address, whatever the case and spaces of the recipient", async () => {
+    const [decision, address] = await withDb((db) => {
+      insertUser(db, userRow());
+      const address = addressRow();
+      insertAddress(db, address);
+      return [decide(db, " TEST0ADDR1@Agent.Example.com "), address] as const;
+    });
+    expect(decision).toMatchObject({
+      kind: "accept",
+      address_id: address.id,
+      received_at: new FakeClock().now(),
+    });
+    expect(decision.kind === "accept" && decision.mail_id).toMatch(/^m_/);
+  });
+
+  it("accepts a paused dedicated address, so its mail can be quarantined", async () => {
+    const decision = await withDb((db) => {
+      insertUser(db, userRow());
+      insertAddress(db, addressRow({ status: "paused" }));
+      return decide(db, "test0addr1@agent.example.com");
+    });
+    expect(decision.kind).toBe("accept");
+  });
+
+  it.each<[string, Partial<AddressRow> | null]>([
+    ["a deleted address", { status: "deleted" }],
+    ["a personal address", { kind: "personal" }],
+    ["an address that was never issued", null],
+  ])("refuses %s", async (_name, overrides) => {
+    const decision = await withDb((db) => {
+      insertUser(db, userRow());
+      if (overrides !== null) insertAddress(db, addressRow(overrides));
+      return decide(db, "test0addr1@agent.example.com");
+    });
+    expect(decision).toEqual({ kind: "refuse" });
+  });
+
+  it("refuses everything before the user exists", async () => {
+    const decision = await withDb((db) => {
+      insertAddress(db, addressRow());
+      return decide(db, "test0addr1@agent.example.com");
+    });
+    expect(decision).toEqual({ kind: "refuse" });
+  });
+});
+
+describe("receiveMail", () => {
+  it("keeps the raw mail under the user and mail IDs, and queues it for verify", async () => {
+    const address = addressRow({ address: "recv0addr1@agent.example.com" });
+    const userId = await withAppDb((db) => {
+      if (getUser(db) === null) insertUser(db, userRow());
+      insertAddress(db, address);
+      return getUser(db)?.id;
+    });
+    const send = vi.spyOn(env.MAIL_QUEUE, "send");
+    const outcome = await receiveMail(env, {
+      to: address.address,
+      raw: rawMailStream("Subject: Hello\r\n\r\nBody"),
+    });
+    expect(outcome).toEqual({ kind: "accepted" });
+    expect(send).toHaveBeenCalledTimes(1);
+    const job = MailJob.parse(send.mock.calls[0]?.[0]);
+    expect(job).toMatchObject({ stage: "verify", address_id: address.id });
+    expect(job.raw_key).toBe(`${String(userId)}/${job.mail_id}/raw`);
+    const stored = await env.FILES.get(job.raw_key);
+    expect(await stored?.text()).toBe("Subject: Hello\r\n\r\nBody");
+  });
+
+  it("stores and queues nothing for a refused mail", async () => {
+    const send = vi.spyOn(env.MAIL_QUEUE, "send");
+    const put = vi.spyOn(env.FILES, "put");
+    const outcome = await receiveMail(env, {
+      to: "nobody@agent.example.com",
+      raw: rawMailStream("Subject: Hello\r\n\r\nBody"),
+    });
+    expect(outcome).toEqual({ kind: "refused" });
+    expect(send).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+});

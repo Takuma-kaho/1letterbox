@@ -425,13 +425,14 @@ type MailJob = {
   address_id: AddressId              // 届いたアドレス
   connection_id?: MailConnectionId   // 普段使いのメールの転送のとき
   received_at: number
+  mail_id: MailId                    // 受け付けで決める
   sender_verified?: boolean          // 送信元の確認の結果（verify の後）
   safety?: { phishing: boolean; injection: boolean }  // check の後
-  mail_id?: MailId                   // store の後
 }
 ```
 
 - 段階の結果は、次の段階に渡す形に書き足していく。本文は入れず、場所だけを渡す
+- メールのIDを受け付けで決めるのは、元のメールを置く場所（`{ユーザー}/{メールのID}/raw`）に使うため
 
 ### 5-4. 型の書き方
 

@@ -9,6 +9,14 @@
   // Where the OAuth library keeps clients, grants, and tokens.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
+  // Raw mails and attachments.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "1letterbox-files" }],
+  // Received mails, from one stage to the next. A failed stage is retried up
+  // to 3 times, the same as PIPELINE_RETRIES in the code.
+  "queues": {
+    "producers": [{ "binding": "MAIL_QUEUE", "queue": "1letterbox-mail" }],
+    "consumers": [{ "queue": "1letterbox-mail", "max_retries": 3 }],
+  },
   // Settings for the screen login and the domain of dedicated addresses. The
   // client secret is a secret, set with `wrangler secret put
   // GITHUB_CLIENT_SECRET` (or in .dev.vars locally).
