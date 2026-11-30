@@ -1,0 +1,63 @@
+// Settings values. Times are in milliseconds.
+// See docs/04_design/02_internal/00_internal_design.md「9. 設定値の一覧（案）」
+// Values marked as proposals there may change after testing.
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Length of the random part of an ID. */
+export const ID_RANDOM_LENGTH = 16;
+
+/** How long one call waits before returning a waiting result. Muse cuts a call at 45 seconds. */
+export const CALL_WAIT_MS = 30 * SECOND;
+/** How long a code waits for the agent after it arrives. */
+export const CODE_TTL_MS = 5 * MINUTE;
+/** How long an approval request stays open. */
+export const APPROVAL_TTL_MS = 10 * MINUTE;
+/** How long a code stays usable after it is approved. */
+export const CODE_AFTER_APPROVAL_MS = 10 * MINUTE;
+/** How long a personal mail that is not for any agent is held. */
+export const HELD_MAIL_TTL_MS = 15 * MINUTE;
+/** How long a screen login lasts after its last use. */
+export const SESSION_TTL_MS = 30 * DAY;
+/** How long an agent connection may go unused before it is suspended. */
+export const AGENT_INACTIVE_MS = 90 * DAY;
+/** How long the audit log is kept. */
+export const AUDIT_LOG_RETENTION_MS = 90 * DAY;
+/** How long a request_key result is kept. */
+export const REQUEST_KEY_TTL_MS = 24 * HOUR;
+/** How long a mail counts as a reply target after it is sent. */
+export const REPLY_WINDOW_MS = 30 * DAY;
+/** Default number of days to keep mail bodies. */
+export const DEFAULT_RETENTION_DAYS = 90;
+
+/** Calls per agent connection per minute on MCP. */
+export const MCP_CALLS_PER_MINUTE = 60;
+/** Login attempts per minute. */
+export const LOGIN_CALLS_PER_MINUTE = 10;
+
+/** Addresses one agent can have. */
+export const ADDRESSES_PER_AGENT = 50;
+/** Default number of recipients an agent can send to per day. */
+export const DEFAULT_DAILY_SEND_LIMIT = 20;
+/** Range a user can choose for the daily send limit. */
+export const DAILY_SEND_LIMIT_MIN = 1;
+export const DAILY_SEND_LIMIT_MAX = 500;
+/** Total size of attachments on one outgoing mail. */
+export const OUTGOING_ATTACHMENTS_MAX_BYTES = 18 * 1024 * 1024;
+
+/** Anomaly thresholds: count within a window. */
+export const ANOMALY_CODE_CALLS = {
+  count: 10,
+  window_ms: 10 * MINUTE,
+} as const;
+export const ANOMALY_OUT_OF_RANGE_SENDS = {
+  count: 5,
+  window_ms: HOUR,
+} as const;
+export const ANOMALY_REJECTIONS = { count: 3, window_ms: HOUR } as const;
+
+/** Retries for a stage of the mail pipeline. */
+export const PIPELINE_RETRIES = 3;
