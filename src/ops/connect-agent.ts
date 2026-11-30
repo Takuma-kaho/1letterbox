@@ -3,7 +3,9 @@
 // exists (stage 5): the agent is created with the name its client gave, which
 // the user saw on the consent page. A client that is allowed again keeps its
 // agent, unless that agent was revoked.
-// New agents start with the narrowest settings.
+// New agents start with the narrowest settings, except that they may read
+// personal mail. No personal mail can be connected yet, so there is nothing to
+// add here. TODO(#20): add the connected view rules when Gmail comes.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
 // docs/04_design/02_internal/02_external_interface.md「3-1. つなぎ方」
 import type { Clock } from "../shared/clock";

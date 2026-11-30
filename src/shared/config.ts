@@ -18,8 +18,6 @@ export const CODE_TTL_MS = 5 * MINUTE;
 export const APPROVAL_TTL_MS = 10 * MINUTE;
 /** How long a code stays usable after it is approved. */
 export const CODE_AFTER_APPROVAL_MS = 10 * MINUTE;
-/** How long a personal mail that is not for any agent is held. */
-export const HELD_MAIL_TTL_MS = 15 * MINUTE;
 /** How long a screen login lasts after its last use. */
 export const SESSION_TTL_MS = 30 * DAY;
 /** How long an agent connection may go unused before it is suspended. */

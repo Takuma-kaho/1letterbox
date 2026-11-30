@@ -83,7 +83,6 @@
 | 承認の依頼 | `approval` | 表は `approval_requests`、IDは `req_` |
 | 待っている呼び出し | `wait` | 表は `waits`。ツールでは `request_id` |
 | 隔離 | `quarantine` | |
-| 預かっているメール | `held_mail` | |
 | 送るメール | `outgoing_mail` | |
 | 普段使いのメールの接続 | `mail_connection` | |
 | 普段使いのアドレスから送れる許可 | `personal_sender` | |

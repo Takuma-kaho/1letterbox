@@ -34,7 +34,6 @@ describe("Db.migrate", () => {
         "personal_senders",
         "sender_kinds",
         "mails",
-        "held_mails",
         "attachments",
         "codes",
         "approval_requests",

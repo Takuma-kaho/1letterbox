@@ -156,6 +156,7 @@ export const VIEW_RULE_ORIGINS = [
   "issued",
   "registered",
   "shared",
+  "connected",
 ] as const;
 export type ViewRuleOrigin = (typeof VIEW_RULE_ORIGINS)[number];
 
