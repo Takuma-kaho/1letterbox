@@ -24,3 +24,23 @@ export function insertService(db: Db, row: ServiceRow): void {
 export function findServiceByName(db: Db, name: string): ServiceRow | null {
   return db.first(ServiceRow, "SELECT * FROM services WHERE name = ?", name);
 }
+
+/**
+ * The service whose sender domains include this domain or a parent of it.
+ * The longest (most specific) domain wins.
+ */
+export function findServiceIdByDomain(
+  db: Db,
+  domain: string,
+): ServiceId | null {
+  return (
+    db.first(
+      z.object({ service_id: ServiceId }),
+      `SELECT service_id FROM service_domains
+        WHERE domain = ? OR substr(?, -length(domain) - 1) = '.' || domain
+        ORDER BY length(domain) DESC LIMIT 1`,
+      domain,
+      domain,
+    )?.service_id ?? null
+  );
+}
