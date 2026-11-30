@@ -30,5 +30,8 @@
     "esbuild@0.28.2": true,
     "workerd@1.20261127.1": true
   },
-  "packageManager": "npm@11.16.0"
+  "packageManager": "npm@11.16.0",
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }

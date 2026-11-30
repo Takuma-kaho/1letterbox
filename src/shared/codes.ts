@@ -1,0 +1,181 @@
+// Code definitions: the fixed values for states and kinds. Only the values used
+// in this version are listed. Each list is kept as a const array, so the same
+// values build both the TypeScript type and the input checks.
+// See docs/04_design/01_external/02_code_definition.md
+
+// 3. Addresses and the ledger
+export const ADDRESS_KINDS = ["dedicated", "personal"] as const;
+export type AddressKind = (typeof ADDRESS_KINDS)[number];
+export const ADDRESS_STATUSES = ["active", "paused", "deleted"] as const;
+export type AddressStatus = (typeof ADDRESS_STATUSES)[number];
+export const PAUSED_BY = ["agent", "user"] as const;
+export type PausedBy = (typeof PAUSED_BY)[number];
+export const LEDGER_SOURCES = ["issued", "reported"] as const;
+export type LedgerSource = (typeof LEDGER_SOURCES)[number];
+export const MAIL_CONNECTION_STATUSES = [
+  "waiting_confirm",
+  "connected",
+  "disconnected",
+] as const;
+export type MailConnectionStatus = (typeof MAIL_CONNECTION_STATUSES)[number];
+export const MAIL_SERVICES = ["gmail"] as const;
+export type MailServiceName = (typeof MAIL_SERVICES)[number];
+export const SEND_METHODS = ["gmail_api"] as const;
+export type SendMethod = (typeof SEND_METHODS)[number];
+export const SEND_STATUSES = ["not_connected", "connected", "expired"] as const;
+export type SendStatus = (typeof SEND_STATUSES)[number];
+
+// 4. Agents and permissions
+export const AGENT_STATUSES = ["active", "suspended", "revoked"] as const;
+export type AgentStatus = (typeof AGENT_STATUSES)[number];
+export const SUSPENDED_REASONS = ["anomaly", "inactive", "self"] as const;
+export type SuspendedReason = (typeof SUSPENDED_REASONS)[number];
+export const CREDENTIAL_METHODS = ["oauth", "key"] as const;
+export type CredentialMethod = (typeof CREDENTIAL_METHODS)[number];
+export const CONFIRM_MODES = ["none", "always"] as const;
+export type ConfirmMode = (typeof CONFIRM_MODES)[number];
+export const LINK_MODES = ["verified_only", "all"] as const;
+export type LinkMode = (typeof LINK_MODES)[number];
+export const AUTH_MAIL_MODES = ["hidden", "shown"] as const;
+export type AuthMailMode = (typeof AUTH_MAIL_MODES)[number];
+export const SEND_ATTACHMENT_MODES = ["always", "within_range"] as const;
+export type SendAttachmentMode = (typeof SEND_ATTACHMENT_MODES)[number];
+export const SEND_RULE_SCOPES = ["dedicated", "personal"] as const;
+export type SendRuleScope = (typeof SEND_RULE_SCOPES)[number];
+
+// 5. Mail
+export const MAIL_KINDS = [
+  "auth",
+  "notice",
+  "promo",
+  "personal",
+  "other",
+] as const;
+export type MailKind = (typeof MAIL_KINDS)[number];
+export const MAIL_STATUSES = ["normal", "quarantined", "discarded"] as const;
+export type MailStatus = (typeof MAIL_STATUSES)[number];
+export const QUARANTINE_REASONS = [
+  "phishing",
+  "prompt_injection",
+  "paused_address",
+] as const;
+export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
+export const CODE_KINDS = ["code", "link"] as const;
+export type CodeKind = (typeof CODE_KINDS)[number];
+export const CODE_STATUSES = ["pending", "expired"] as const;
+export type CodeStatus = (typeof CODE_STATUSES)[number];
+
+// 6. Approvals and sending
+export const APPROVAL_KINDS = ["code", "send", "operation"] as const;
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
+export const APPROVAL_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "expired",
+  "cancelled",
+] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+export const OUTGOING_STATUSES = [
+  "waiting",
+  "sent",
+  "rejected",
+  "expired",
+  "failed",
+  "cancelled",
+] as const;
+export type OutgoingStatus = (typeof OUTGOING_STATUSES)[number];
+
+// 7. Tool results and errors
+export const RESULT_STATUSES = [
+  "ok",
+  "waiting_arrival",
+  "waiting_approval",
+  "ambiguous",
+  "not_arrived",
+  "rejected",
+  "expired",
+  "send_failed",
+  "send_disconnected",
+] as const;
+export type ResultStatus = (typeof RESULT_STATUSES)[number];
+export const ERROR_STATUSES = [
+  "not_found",
+  "invalid_input",
+  "suspended",
+  "rate_limited",
+  "file_too_large",
+  "file_not_allowed",
+  "address_limit",
+  "not_available",
+] as const;
+export type ErrorStatus = (typeof ERROR_STATUSES)[number];
+export type OpStatus = ResultStatus | ErrorStatus;
+
+// 8. Notifications and the audit log
+export const NOTIFICATION_KINDS = [
+  "approval_request",
+  "quarantine",
+  "agent_suspended",
+  "send_disconnected",
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export const NOTIFICATION_TARGET_KINDS = [
+  "web_push",
+  "discord",
+  "telegram",
+] as const;
+export type NotificationTargetKind = (typeof NOTIFICATION_TARGET_KINDS)[number];
+export const ACTOR_TYPES = ["agent", "user", "system"] as const;
+export type ActorType = (typeof ACTOR_TYPES)[number];
+export const AUDIT_ACTIONS = [
+  "tool_called",
+  "approved",
+  "rejected",
+  "login_succeeded",
+  "login_failed",
+  "setting_changed",
+  "agent_suspended",
+  "mail_quarantined",
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+// 9. Values not shown on the screen
+export const WAIT_STATUSES = [
+  "waiting_arrival",
+  "waiting_approval",
+  "done",
+  "not_arrived",
+  "expired",
+  "rejected",
+  "cancelled",
+] as const;
+export type WaitStatus = (typeof WAIT_STATUSES)[number];
+export const VIEW_RULE_ORIGINS = [
+  "manual",
+  "issued",
+  "registered",
+  "shared",
+] as const;
+export type ViewRuleOrigin = (typeof VIEW_RULE_ORIGINS)[number];
+
+// The tools listed for agents in this version.
+// See docs/04_design/02_internal/02_external_interface.md「3-3. 最初の版で出すツール」
+export const TOOL_NAMES = [
+  "create_address",
+  "register_service",
+  "list_ledger",
+  "unregister_service",
+  "list_mails",
+  "read_mail",
+  "get_code",
+  "send_mail",
+  "pause_address",
+  "resume_address",
+  "unshare_address",
+  "get_my_permissions",
+  "change_permission",
+  "suspend_self",
+  "list_my_logs",
+] as const;
+export type ToolName = (typeof TOOL_NAMES)[number];
