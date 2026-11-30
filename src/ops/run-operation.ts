@@ -5,6 +5,7 @@
 // executeOperation runs inside the data store and does the steps:
 //   1 who is calling, 2 rate limit, 3 input shape, 4 repeated request_key,
 //   5 tier, 6 scope, 7 run, 8 record, 9 return.
+// Work an operation must wait for is prepared between steps 2 and 3.
 // Steps 3 to 8 run in one transaction, so a failed call leaves nothing behind.
 // Calls stopped at steps 1 and 2 are not recorded, so a flood of refused
 // calls does not fill the audit log.
@@ -33,7 +34,11 @@ import type { Db } from "../store/db";
 import { findRequestKey, insertRequestKey } from "../store/request-keys";
 import { touchSession } from "../store/sessions";
 import { authenticate, hashCallSecret } from "./authenticate";
-import type { OperationContext, OperationDefinition } from "./operation";
+import type {
+  OperationConfig,
+  OperationContext,
+  OperationDefinition,
+} from "./operation";
 import type { RateLimiter } from "./rate-limiter";
 
 /** How an agent connected: with a key, or with an OAuth connection. */
@@ -75,7 +80,7 @@ export type OperationOutcome =
 
 // Definitions differ in their input and output types, so the registry holds
 // them with those types widened to unknown.
-export type AnyOperation = OperationDefinition<unknown, unknown>;
+export type AnyOperation = OperationDefinition<unknown, unknown, unknown>;
 export type OperationRegistry = ReadonlyMap<string, AnyOperation>;
 
 export type ExecutorDeps = {
@@ -83,6 +88,7 @@ export type ExecutorDeps = {
   clock: Clock;
   rateLimiter: RateLimiter;
   operations: OperationRegistry;
+  config: OperationConfig;
 };
 
 /** Send a call to the data store, where the common flow runs. */
@@ -157,9 +163,10 @@ export async function executeOperation(
       });
     }
 
+    const prepared = await operation?.prepare?.(deps.config);
     const ctx: OperationContext = { db: deps.db, actor: auth.actor, now };
     const result = deps.db.transaction(() => {
-      const outcome = runChecked(ctx, operation, call.input);
+      const outcome = runChecked(ctx, operation, call.input, prepared);
       // 8. Record.
       if (ctx.actor.type === "agent") {
         insertAuditLog(deps.db, {
@@ -203,6 +210,7 @@ function runChecked(
   ctx: OperationContext,
   operation: AnyOperation | undefined,
   rawInput: unknown,
+  prepared: unknown,
 ): OpResult<unknown> {
   if (operation === undefined || !operation.actors.includes(ctx.actor.type)) {
     return { status: "not_available", message_id: "A18" };
@@ -248,7 +256,7 @@ function runChecked(
     return { status: "not_found", message_id: "A07" };
 
   // 7. Run.
-  const result = operation.run(ctx, input);
+  const result = operation.run(ctx, input, prepared);
   if (requestKey !== null && ctx.actor.type === "agent" && operation.writes) {
     insertRequestKey(ctx.db, {
       agent_id: ctx.actor.agent_id,

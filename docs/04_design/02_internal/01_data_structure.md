@@ -159,7 +159,7 @@
 
 | 項目 | 型 | 中身 |
 |---|---|---|
-| `address_hash` | TEXT | 主キー |
+| `address_hash` | TEXT | 主キー。小文字にしたアドレスのSHA-256 |
 | `retired_at` | INTEGER | |
 
 ### 3-10. `services`

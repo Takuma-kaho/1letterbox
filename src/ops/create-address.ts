@@ -1,0 +1,143 @@
+// create_address: an agent creates a dedicated address for itself. The local
+// part is random only, so the address does not show which service it is for.
+// The address goes into the ledger, with the service if the agent named one,
+// and the agent may read the mail that comes to it.
+// A deleted address is never issued again, so candidates are checked against
+// the hashes of deleted addresses.
+// See docs/04_design/01_external/04_crud.md「2-1. アドレスと台帳」 and
+// docs/04_design/02_internal/00_internal_design.md「9. 設定値の一覧（案）」
+import { z } from "zod";
+import {
+  ADDRESSES_PER_AGENT,
+  ADDRESS_LOCAL_PART_LENGTH,
+} from "../shared/config";
+import { sha256Hex } from "../shared/crypto";
+import {
+  AddressId,
+  LedgerEntryId,
+  ServiceId,
+  ViewRuleId,
+  newId,
+  randomPart,
+  type ServiceId as ServiceIdType,
+} from "../shared/ids";
+import {
+  addressExists,
+  countOwnedAddresses,
+  insertAddress,
+  isRetiredAddress,
+} from "../store/addresses";
+import type { Db } from "../store/db";
+import { insertLedgerEntry } from "../store/ledger-entries";
+import { findServiceByName, insertService } from "../store/services";
+import { insertViewRule } from "../store/view-rules";
+import { RequestKey } from "./inputs";
+import type { OperationConfig, OperationDefinition } from "./operation";
+
+/**
+ * Candidates made before the transaction. A random address is almost never
+ * taken, so a few are enough. If all are taken, the call fails.
+ */
+const CANDIDATES = 3;
+
+const Input = z.strictObject({
+  service: z.string().trim().min(1).max(100).optional(),
+  request_key: RequestKey,
+});
+
+type Output = { address_id: AddressId; address: string };
+type Candidate = { address: string; hash: string };
+
+export const createAddress: OperationDefinition<
+  z.infer<typeof Input>,
+  Output,
+  Candidate[]
+> = {
+  name: "create_address",
+  actors: ["agent"],
+  input: Input,
+  writes: true,
+  tier: () => 1,
+  // It only creates something new for the caller.
+  inScope: () => true,
+  prepare: makeCandidates,
+  run(ctx, input, candidates) {
+    if (ctx.actor.type !== "agent")
+      return { status: "not_available", message_id: "A18" };
+    const agentId = ctx.actor.agent_id;
+    if (countOwnedAddresses(ctx.db, agentId) >= ADDRESSES_PER_AGENT)
+      return { status: "address_limit", message_id: "A17" };
+
+    const address = candidates.find(
+      (c) =>
+        !addressExists(ctx.db, c.address) && !isRetiredAddress(ctx.db, c.hash),
+    )?.address;
+    if (address === undefined)
+      throw new Error("Every address candidate was taken.");
+
+    const addressId = newId(AddressId);
+    insertAddress(ctx.db, {
+      id: addressId,
+      address,
+      kind: "dedicated",
+      status: "active",
+      paused_at: null,
+      paused_by: null,
+      deleted_at: null,
+      mail_connection_id: null,
+      created_at: ctx.now,
+    });
+    const entryId = newId(LedgerEntryId);
+    insertLedgerEntry(ctx.db, {
+      id: entryId,
+      agent_id: agentId,
+      address_id: addressId,
+      service_id:
+        input.service === undefined
+          ? null
+          : serviceIdFor(ctx.db, input.service, ctx.now),
+      source: "issued",
+      registered_at: ctx.now,
+    });
+    // The owner may read the mail that comes to the address.
+    insertViewRule(ctx.db, {
+      id: newId(ViewRuleId),
+      agent_id: agentId,
+      address_id: addressId,
+      sender: null,
+      service_id: null,
+      mail_kind: null,
+      origin: "issued",
+      origin_id: entryId,
+      created_at: ctx.now,
+    });
+    return {
+      status: "ok",
+      data: { address_id: addressId, address },
+      message_id: "A23",
+    };
+  },
+  storedResult: (result) => result,
+};
+
+async function makeCandidates(config: OperationConfig): Promise<Candidate[]> {
+  // Without the setting, there is no address to give. This is a setup mistake.
+  if (config.address_domain === "")
+    throw new Error("The address domain is not set.");
+  const domain = config.address_domain.toLowerCase();
+  return Promise.all(
+    Array.from({ length: CANDIDATES }, async () => {
+      const address = `${randomPart(ADDRESS_LOCAL_PART_LENGTH)}@${domain}`;
+      return { address, hash: await sha256Hex(address) };
+    }),
+  );
+}
+
+/** The ID of the service with this name, added if it is new. */
+function serviceIdFor(db: Db, name: string, now: number): ServiceIdType {
+  const existing = findServiceByName(db, name);
+  if (existing !== null) return existing.id;
+  const id = newId(ServiceId);
+  insertService(db, { id, name, created_at: now });
+  return id;
+}

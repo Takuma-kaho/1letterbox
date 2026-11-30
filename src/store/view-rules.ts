@@ -1,0 +1,44 @@
+// The view_rules table: which mail each agent may read. A rule matches a mail
+// when every condition that is set matches.
+// See docs/04_design/02_internal/01_data_structure.md「3-14. `view_rules`」
+import { z } from "zod";
+import { MAIL_KINDS, VIEW_RULE_ORIGINS } from "../shared/codes";
+import { AddressId, AgentId, ServiceId, ViewRuleId } from "../shared/ids";
+import type { Db } from "./db";
+
+export const ViewRuleRow = z.object({
+  id: ViewRuleId,
+  agent_id: AgentId,
+  address_id: AddressId.nullable(),
+  sender: z.string().nullable(),
+  service_id: ServiceId.nullable(),
+  mail_kind: z.enum(MAIL_KINDS).nullable(),
+  origin: z.enum(VIEW_RULE_ORIGINS),
+  origin_id: z.string().nullable(),
+  created_at: z.number().int(),
+});
+export type ViewRuleRow = z.infer<typeof ViewRuleRow>;
+
+export function insertViewRule(db: Db, row: ViewRuleRow): void {
+  db.run(
+    `INSERT INTO view_rules (id, agent_id, address_id, sender, service_id, mail_kind, origin,
+      origin_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.id,
+    row.agent_id,
+    row.address_id,
+    row.sender,
+    row.service_id,
+    row.mail_kind,
+    row.origin,
+    row.origin_id,
+    row.created_at,
+  );
+}
+
+export function listViewRulesByAgent(db: Db, agentId: AgentId): ViewRuleRow[] {
+  return db.all(
+    ViewRuleRow,
+    "SELECT * FROM view_rules WHERE agent_id = ? ORDER BY created_at, id",
+    agentId,
+  );
+}

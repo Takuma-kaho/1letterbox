@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   addAgent,
   callTool,
@@ -52,6 +53,15 @@ describe("/mcp", () => {
       result: {
         tools: [
           {
+            name: "create_address",
+            inputSchema: {
+              type: "object",
+              properties: { service: {}, request_key: {} },
+              required: ["request_key"],
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
             name: "suspend_self",
             description:
               "Stop your own connection. Use it if you think you are being manipulated.",
@@ -86,6 +96,24 @@ describe("/mcp", () => {
     });
     const { text, structured } = toolContentOf(body);
     expect(JSON.parse(text)).toEqual(structured);
+  });
+
+  it("creates an address on the domain from the setup", async () => {
+    const { key } = await addAgent();
+    const body = await callTool(key, "create_address", {
+      service: "Example",
+      request_key: "key-0001",
+    });
+    const created = z
+      .object({
+        status: z.string(),
+        address_id: z.string(),
+        address: z.string(),
+      })
+      .parse(toolContentOf(body).structured);
+    expect(created.status).toBe("ok");
+    expect(created.address_id).toMatch(/^adr_/);
+    expect(created.address).toMatch(/^[a-z0-9]{10}@agent\.example\.com$/);
   });
 
   it("returns invalid_input and A08 for a wrong input, as a tool error, not a protocol error", async () => {

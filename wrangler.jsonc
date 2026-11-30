@@ -9,11 +9,13 @@
   // Where the OAuth library keeps clients, grants, and tokens.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
-  // Settings for the screen login. The client secret is a secret, set with
-  // `wrangler secret put GITHUB_CLIENT_SECRET` (or in .dev.vars locally).
+  // Settings for the screen login and the domain of dedicated addresses. The
+  // client secret is a secret, set with `wrangler secret put
+  // GITHUB_CLIENT_SECRET` (or in .dev.vars locally).
   "vars": {
     "GITHUB_CLIENT_ID": "",
     "ALLOWED_GITHUB_LOGIN": "",
+    "ADDRESS_DOMAIN": "",
   },
   "observability": {
     "enabled": true,
