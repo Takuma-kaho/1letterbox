@@ -35,6 +35,8 @@ export const DEFAULT_RETENTION_DAYS = 90;
 
 /** Calls per agent connection per minute on MCP. */
 export const MCP_CALLS_PER_MINUTE = 60;
+/** Calls per screen login per minute on the screen API. */
+export const API_CALLS_PER_MINUTE = 120;
 /** Login attempts per minute. */
 export const LOGIN_CALLS_PER_MINUTE = 10;
 

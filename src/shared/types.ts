@@ -20,4 +20,6 @@ export type OpResult<T> = {
   retry_after?: number;
   /** The text for the screen, or the next_step text for agents. */
   message_id: AgentMessageId;
+  /** Values for the braces in the message, as {field} in A08. */
+  message_params?: Record<string, string | number>;
 };

@@ -1,0 +1,29 @@
+// suspend_self: an agent stops its own connection, for example when it thinks
+// it is being manipulated. After this, every call gets `suspended` until the
+// user resumes it on the screen.
+// See docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
+import { z } from "zod";
+import { suspendAgent } from "../store/agents";
+import type { OperationDefinition } from "./operation";
+import { RequestKey } from "./inputs";
+
+const Input = z.strictObject({ request_key: RequestKey });
+
+export const suspendSelf: OperationDefinition<
+  z.infer<typeof Input>,
+  { status: "suspended" }
+> = {
+  name: "suspend_self",
+  actors: ["agent"],
+  input: Input,
+  writes: true,
+  tier: () => 1,
+  // It only touches the caller's own connection.
+  inScope: () => true,
+  run(ctx) {
+    if (ctx.actor.type === "agent")
+      suspendAgent(ctx.db, ctx.actor.agent_id, "self");
+    return { status: "ok", data: { status: "suspended" }, message_id: "A21" };
+  },
+  storedResult: (result) => result,
+};

@@ -19,6 +19,7 @@ function logRow(
     actor: "agent",
     agent_id: agentId,
     action: "tool_called",
+    operation: "list_my_logs",
     result: "ok",
     target_id: null,
   };

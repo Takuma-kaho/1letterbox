@@ -17,7 +17,11 @@ export class DataStore extends DurableObject<Env> {
   }
 }
 
-/** The stub of the data store, for code running outside it. */
-export function getDataStore(env: Env): DurableObjectStub<DataStore> {
+/**
+ * The stub of the data store, for code running outside it. Its type comes
+ * from the class bound in wrangler.jsonc, so it has the methods that
+ * worker.ts adds.
+ */
+export function getDataStore(env: Env) {
   return env.DATA_STORE.getByName(STORE_NAME);
 }
