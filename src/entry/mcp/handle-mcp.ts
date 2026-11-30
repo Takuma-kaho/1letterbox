@@ -4,6 +4,7 @@
 // instead of the MCP library's own messages.
 // See docs/04_design/02_internal/02_external_interface.md「3. MCP（Museとのやり取り）」
 import { Server, createMcpHandler } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { ERROR_STATUSES, type OpStatus } from "../../shared/codes";
 import { messageText } from "../../shared/messages";
 import type { OpResult } from "../../shared/types";
@@ -37,13 +38,20 @@ export async function handleMcp(
   return handler.fetch(request);
 }
 
-/** The Bearer key in the Authorization header, or null. */
-export function bearerKeyOf(request: Request): McpCredential | null {
-  const match = /^Bearer\s+(\S+)$/i.exec(
-    request.headers.get("Authorization") ?? "",
-  );
-  return match?.[1] === undefined ? null : { method: "key", key: match[1] };
+/**
+ * The credential the OAuth library passed for this request: an OAuth
+ * connection, or a key it could not read as its own token. Null if the
+ * value is not one of these.
+ */
+export function credentialOf(props: unknown): McpCredential | null {
+  const parsed = CredentialProps.safeParse(props);
+  return parsed.success ? parsed.data : null;
 }
+
+const CredentialProps = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("key"), key: z.string().min(1) }),
+  z.object({ method: z.literal("oauth"), client_id: z.string().min(1) }),
+]);
 
 function createServer(
   env: Env,

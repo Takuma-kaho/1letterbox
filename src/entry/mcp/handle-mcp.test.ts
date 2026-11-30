@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bearerKeyOf, toolResult } from "./handle-mcp";
+import { credentialOf, toolResult } from "./handle-mcp";
 
 describe("toolResult", () => {
   it("never lets the data replace the status or next_step", () => {
@@ -38,16 +38,17 @@ describe("toolResult", () => {
   });
 });
 
-describe("bearerKeyOf", () => {
-  it("reads the key from a Bearer header only", () => {
-    const withKey = new Request("https://app.example", {
-      headers: { Authorization: "Bearer abc123" },
+describe("credentialOf", () => {
+  it("reads a key or an OAuth connection from the OAuth library's props, and nothing else", () => {
+    expect(credentialOf({ method: "key", key: "abc" })).toEqual({
+      method: "key",
+      key: "abc",
     });
-    const basic = new Request("https://app.example", {
-      headers: { Authorization: "Basic abc123" },
+    expect(credentialOf({ method: "oauth", client_id: "c1" })).toEqual({
+      method: "oauth",
+      client_id: "c1",
     });
-    expect(bearerKeyOf(withKey)).toEqual({ method: "key", key: "abc123" });
-    expect(bearerKeyOf(basic)).toBeNull();
-    expect(bearerKeyOf(new Request("https://app.example"))).toBeNull();
+    expect(credentialOf({ method: "oauth" })).toBeNull();
+    expect(credentialOf(undefined)).toBeNull();
   });
 });

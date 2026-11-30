@@ -11,6 +11,7 @@ const SECURITY_LOGIC = [
   "src/shared/ids.ts",
   "src/shared/crypto.ts",
   "src/ops/login.ts",
+  "src/ops/connect-agent.ts",
   "src/entry/auth/cookies.ts",
 ];
 

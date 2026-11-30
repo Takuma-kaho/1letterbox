@@ -12,7 +12,10 @@ describe("/mcp", () => {
     for (const key of [null, "unknown-key-0123456789"]) {
       const response = await mcpRequest("tools/list", {}, key);
       expect(response.status).toBe(401);
-      expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
+      // The challenge points clients to the OAuth settings, so they can start OAuth.
+      expect(response.headers.get("WWW-Authenticate")).toContain(
+        'resource_metadata="https://app.example/.well-known/oauth-protected-resource/mcp"',
+      );
     }
   });
 

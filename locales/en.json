@@ -9,6 +9,9 @@
   },
   "codes": {},
   "screens": {
-    "login.github": "Log in with GitHub"
+    "login.github": "Log in with GitHub",
+    "consent.allow": "Allow",
+    "consent.deny": "Deny",
+    "consent.loopback": "Sent to an app on this device"
   }
 }
