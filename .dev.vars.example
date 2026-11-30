@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local runs. Never commit .dev.vars.
+GITHUB_CLIENT_SECRET=

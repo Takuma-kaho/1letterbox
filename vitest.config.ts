@@ -10,11 +10,25 @@ const SECURITY_LOGIC = [
   "src/ops/rate-limiter.ts",
   "src/shared/ids.ts",
   "src/shared/crypto.ts",
+  "src/ops/login.ts",
+  "src/entry/auth/cookies.ts",
 ];
 
 // Tests run inside the Workers runtime, with the bindings from wrangler.jsonc.
 export default defineConfig({
-  plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
+  plugins: [
+    cloudflareTest({
+      wrangler: { configPath: "./wrangler.jsonc" },
+      // Test values only. GitHub is faked in the tests.
+      miniflare: {
+        bindings: {
+          GITHUB_CLIENT_ID: "test-client-id",
+          GITHUB_CLIENT_SECRET: "test-client-secret",
+          ALLOWED_GITHUB_LOGIN: "Test-Owner",
+        },
+      },
+    }),
+  ],
   test: {
     coverage: {
       provider: "istanbul",

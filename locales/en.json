@@ -1,0 +1,14 @@
+{
+  "messages": {
+    "E01": {
+      "body": "This account cannot be used. Log in with the account you set up with."
+    },
+    "E02": {
+      "body": "Cannot connect. Wait a moment, then try again."
+    }
+  },
+  "codes": {},
+  "screens": {
+    "login.github": "Log in with GitHub"
+  }
+}

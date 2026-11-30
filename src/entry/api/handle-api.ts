@@ -4,11 +4,9 @@
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」 and
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
 import { runOperation } from "../../ops/run-operation";
+import { SESSION_COOKIE, cookieValue } from "../auth/cookies";
 
 const PATH_PREFIX = "/api/ops/";
-
-/** The name of the login cookie. `__Host-` keeps it to this site, over HTTPS, for every path. */
-export const SESSION_COOKIE = "__Host-session";
 
 /** Serve one screen API request. */
 export async function handleApi(request: Request, env: Env): Promise<Response> {
@@ -45,13 +43,4 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     case "failed":
       return new Response(null, { status: 500 });
   }
-}
-
-/** The value of one cookie, or null. */
-export function cookieValue(request: Request, name: string): string | null {
-  for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=");
-  }
-  return null;
 }

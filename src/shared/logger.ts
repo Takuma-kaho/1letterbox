@@ -5,7 +5,8 @@
 import type { OpStatus, ToolName } from "./codes";
 import type { AgentId, CredentialId } from "./ids";
 
-export type LogEvent = "operation_finished" | "operation_failed";
+export type LogEvent =
+  "operation_finished" | "operation_failed" | "login_failed";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =

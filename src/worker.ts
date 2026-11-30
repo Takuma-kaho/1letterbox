@@ -3,7 +3,14 @@
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
 // 「4-1. 入ってくる道」
 import { handleApi } from "./entry/api/handle-api";
+import { handleAuth } from "./entry/auth/handle-auth";
 import { bearerKeyOf, handleMcp } from "./entry/mcp/handle-mcp";
+import {
+  checkSessionInStore,
+  loginInStore,
+  type LoginInput,
+  type LoginOutcome,
+} from "./ops/login";
 import { RateLimiter } from "./ops/rate-limiter";
 import { OPERATIONS } from "./ops/registry";
 import {
@@ -22,7 +29,9 @@ export default {
     if (pathname === "/mcp")
       return handleMcp(request, env, bearerKeyOf(request), OPERATIONS);
     if (pathname.startsWith("/api/")) return handleApi(request, env);
-    return new Response(null, { status: 404 });
+    return (
+      (await handleAuth(request, env)) ?? new Response(null, { status: 404 })
+    );
   },
 } satisfies ExportedHandler<Env>;
 
@@ -49,6 +58,29 @@ export class DataStore extends StoreBase {
         operations: OPERATIONS,
       },
       call,
+    );
+  }
+
+  login(input: LoginInput): Promise<LoginOutcome> {
+    return loginInStore(
+      {
+        db: this.db,
+        clock: systemClock,
+        rateLimiter: this.#rateLimiter,
+        github: {
+          client_id: this.env.GITHUB_CLIENT_ID,
+          client_secret: this.env.GITHUB_CLIENT_SECRET,
+        },
+        allowed_login: this.env.ALLOWED_GITHUB_LOGIN,
+      },
+      input,
+    );
+  }
+
+  checkSession(sessionToken: string): Promise<boolean> {
+    return checkSessionInStore(
+      { db: this.db, clock: systemClock },
+      sessionToken,
     );
   }
 }
