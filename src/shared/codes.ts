@@ -159,6 +159,11 @@ export const VIEW_RULE_ORIGINS = [
 ] as const;
 export type ViewRuleOrigin = (typeof VIEW_RULE_ORIGINS)[number];
 
+// The stages a received mail goes through, in order.
+// See docs/04_design/02_internal/01_data_structure.md「5-3. Queuesに入れる形（`MailJob`）」
+export const MAIL_STAGES = ["verify", "check", "store", "notify"] as const;
+export type MailStage = (typeof MAIL_STAGES)[number];
+
 // The tools listed for agents in this version.
 // See docs/04_design/02_internal/02_external_interface.md「3-3. 最初の版で出すツール」
 export const TOOL_NAMES = [
