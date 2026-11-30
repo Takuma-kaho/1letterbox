@@ -77,6 +77,11 @@ describe("/mcp", () => {
             annotations: { readOnlyHint: true },
           },
           {
+            name: "read_mail",
+            inputSchema: { type: "object", required: ["mail_id"] },
+            annotations: { readOnlyHint: true },
+          },
+          {
             name: "pause_address",
             inputSchema: {
               type: "object",
