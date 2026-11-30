@@ -51,10 +51,20 @@ export function nextStep<Id extends AgentMessageId>(
   id: Id,
   ...[params]: ParamsOf<Id>
 ): string {
-  const text: string = AGENT_MESSAGES[id];
-  if (params === undefined) return text;
+  return messageText(id, params);
+}
+
+/**
+ * The text for a message ID, with values that come with a result at run time.
+ * A name without a value stays in braces, which is easier to notice than a
+ * wrong value.
+ */
+export function messageText(
+  id: AgentMessageId,
+  params: Record<string, string | number> = {},
+): string {
   const values = new Map<string, string | number>(Object.entries(params));
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+  return AGENT_MESSAGES[id].replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = values.get(name);
     return value === undefined ? whole : String(value);
   });

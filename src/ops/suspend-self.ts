@@ -9,10 +9,7 @@ import { RequestKey } from "./inputs";
 
 const Input = z.strictObject({ request_key: RequestKey });
 
-export const suspendSelf: OperationDefinition<
-  z.infer<typeof Input>,
-  { status: "suspended" }
-> = {
+export const suspendSelf: OperationDefinition<z.infer<typeof Input>, never> = {
   name: "suspend_self",
   actors: ["agent"],
   input: Input,
@@ -23,7 +20,8 @@ export const suspendSelf: OperationDefinition<
   run(ctx) {
     if (ctx.actor.type === "agent")
       suspendAgent(ctx.db, ctx.actor.agent_id, "self");
-    return { status: "ok", data: { status: "suspended" }, message_id: "A21" };
+    // The tool's output is only its status (data exchange 3-1), so no data.
+    return { status: "ok", message_id: "A21" };
   },
   storedResult: (result) => result,
 };
