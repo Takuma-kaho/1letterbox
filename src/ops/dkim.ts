@@ -42,9 +42,7 @@ export async function isSenderVerified(
  * ends become CRLF.
  */
 export function parseMail(raw: Uint8Array): ParsedMail {
-  let text = "";
-  for (const byte of raw) text += String.fromCharCode(byte);
-  text = text.replace(/\r?\n/g, "\r\n");
+  const text = textOf(raw).replace(/\r?\n/g, "\r\n");
   const end = text.indexOf("\r\n\r\n");
   const head = end === -1 ? text : text.slice(0, end);
   const body = end === -1 ? "" : text.slice(end + 4);
@@ -388,9 +386,19 @@ async function sha256Bytes(data: Uint8Array): Promise<Uint8Array> {
 }
 
 function toBase64(bytes: Uint8Array): string {
-  let text = "";
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text);
+  return btoa(textOf(bytes));
+}
+
+/**
+ * Bytes to characters one to one. Done in chunks, because a mail can be
+ * 25 MB and adding one character at a time costs too much CPU time.
+ */
+function textOf(bytes: Uint8Array): string {
+  const chunk = 8192;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunk)
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunk)));
+  return parts.join("");
 }
 
 function fromBase64(text: string): Uint8Array | null {

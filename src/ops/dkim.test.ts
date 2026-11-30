@@ -284,6 +284,14 @@ describe("parseMail", () => {
     expect(mail.headers[0]?.raw).toBe("A: ã\u0081\u0082");
   });
 
+  it("keeps every byte of a mail longer than one conversion chunk", () => {
+    const body = new Uint8Array(20_000).fill(0xff);
+    const raw = new Uint8Array([...bytes("A: 1\r\n\r\n"), ...body]);
+    const mail = parseMail(raw);
+    expect(mail.body.length).toBe(20_000);
+    expect(mail.body).toBe("\u00ff".repeat(20_000));
+  });
+
   it("treats a mail without a blank line as headers only", () => {
     expect(parseMail(bytes("A: 1")).body).toBe("");
   });
