@@ -59,6 +59,7 @@
 | ホームのまとめ（件数、警告） | `get_home_summary` |
 | すべてのメールを見る、読む | `list_all_mails`、`read_any_mail` |
 | 承認する、拒否する | `approve`、`reject` |
+| 届いたメールの送信元のドメインを、台帳のサービスに足す | `add_service_domain` |
 | 隔離したメールを渡す、捨てる、捨てたものを隔離に戻す | `release_quarantined`、`discard_quarantined`、`restore_quarantined` |
 | 普段使いのメールをつなぐ、転送用のアドレスを作り直す | `connect_mail`、`regenerate_forward_address` |
 | 送信をつなぐ、外す | `connect_sending`、`disconnect_sending` |
@@ -102,6 +103,7 @@
 | 外の画像 | 初期値では読み込まない。「表示する」を押したときだけ、そのメールで読み込む |
 | 添付ファイル | 名前を押すと、取り出す（`read_any_mail` で受け取った、そのファイルの道から） |
 | 出し分け | 送信元を確かめられなかったとき：W03。隔離したメール：隔離の理由と、S05への道 |
+| 送信元のドメインを足す | 送信元のドメインが台帳になく、そのアドレスに台帳のサービスがあるときだけ出す。サービスを選ぶ窓（そのアドレスの台帳のサービス）→ `add_service_domain` |
 
 ### 3-4. S04 承認
 

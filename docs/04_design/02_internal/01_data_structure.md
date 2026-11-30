@@ -192,7 +192,7 @@
 | `registered_at` | INTEGER | |
 
 - 1つのアドレスに、`issued` の行は1つだけ
-- 1つのアドレスと1つのサービスの組は、1行だけ
+- 1体のエージェント、1つのアドレス、1つのサービスの組は、1行だけ。普段使いのアドレスでは、複数のエージェントが同じサービスを登録できるため。専用アドレスで登録できるのは持ち主だけなので、1つのアドレスと1つのサービスの組は1行になる
 
 ### 3-13. `mail_connections`
 
@@ -221,12 +221,12 @@
 | `sender` | TEXT（空可） | 条件：送信元 |
 | `service_id` | TEXT（空可） | 条件：サービス |
 | `mail_kind` | TEXT（空可） | 条件：種類 |
-| `origin` | TEXT | `manual` / `issued` / `registered` / `shared` / `connected` |
+| `origin` | TEXT | `manual` / `issued` / `shared` / `connected` |
 | `origin_id` | TEXT（空可） | 自動でできた元（台帳の行、普段使いのメールの接続など） |
 | `created_at` | INTEGER | |
 
 - 空でない条件をすべて満たすメールを見せる
-- `origin` を持つのは、登録を外したり共有をやめたりしたときに、自動でできた決まりだけを消すため
+- `origin` を持つのは、共有をやめたり引き継いだりしたときに、自動でできた決まりだけを消したり移したりするため
 
 ### 3-15. `confirm_settings`
 

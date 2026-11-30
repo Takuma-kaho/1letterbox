@@ -279,8 +279,13 @@ const V1 = [
 const V2 = [`ALTER TABLE audit_logs ADD COLUMN operation TEXT`];
 
 // Personal mail is no longer held: every forwarded mail is taken in, and view
-// rules decide which agents may read it.
-const V3 = [`DROP TABLE held_mails`];
+// rules decide which agents may read it. Several agents may then register the
+// same service on one personal address, so the ledger keeps one row per agent.
+const V3 = [
+  `DROP TABLE held_mails`,
+  `DROP INDEX ledger_entries_one_per_service`,
+  `CREATE UNIQUE INDEX ledger_entries_one_per_agent_service ON ledger_entries (agent_id, address_id, service_id)`,
+];
 
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2, V3];

@@ -154,7 +154,6 @@ export type WaitStatus = (typeof WAIT_STATUSES)[number];
 export const VIEW_RULE_ORIGINS = [
   "manual",
   "issued",
-  "registered",
   "shared",
   "connected",
 ] as const;
