@@ -1,12 +1,14 @@
 // The operations that exist in this version, by name.
 // See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
 import { createAddress } from "./create-address";
+import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
 import { suspendSelf } from "./suspend-self";
 
 const DEFINITIONS: readonly AnyOperation[] = [
   createAddress,
+  listMails,
   suspendSelf,
   listMyLogs,
 ];

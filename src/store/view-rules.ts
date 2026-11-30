@@ -42,3 +42,25 @@ export function listViewRulesByAgent(db: Db, agentId: AgentId): ViewRuleRow[] {
     agentId,
   );
 }
+
+/**
+ * Whether an address is within the agent's reach: a view rule names it, or
+ * the agent has it in the ledger. Other addresses look as if they do not exist.
+ */
+export function isAddressInView(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found WHERE EXISTS (SELECT 1 FROM view_rules WHERE agent_id = ? AND address_id = ?)
+        OR EXISTS (SELECT 1 FROM ledger_entries WHERE agent_id = ? AND address_id = ?)`,
+      agentId,
+      addressId,
+      agentId,
+      addressId,
+    ) !== null
+  );
+}
