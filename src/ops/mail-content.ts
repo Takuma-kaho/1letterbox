@@ -11,6 +11,8 @@ export type MailAttachment = { name: string; type: string; bytes: Uint8Array };
 export type MailContent = {
   /** The From address in lower case, or "" when there is no single address. */
   from: string;
+  /** The display name of the sender, as written by the sender. */
+  from_name: string;
   subject: string;
   text: string;
   links: MailLink[];
@@ -43,6 +45,10 @@ export async function parseMailContent(raw: Uint8Array): Promise<MailContent> {
   const autoSubmitted = header("auto-submitted")?.toLowerCase() ?? "no";
   return {
     from,
+    from_name:
+      email.from !== undefined && email.from.group === undefined
+        ? email.from.name
+        : "",
     subject: email.subject ?? "",
     text,
     links,

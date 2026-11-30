@@ -9,6 +9,8 @@
   // Where the OAuth library keeps clients, grants, and tokens.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
+  // The models for the safety check.
+  "ai": { "binding": "AI" },
   // Raw mails and attachments.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "1letterbox-files" }],
   // Received mails, from one stage to the next. A failed stage is retried up

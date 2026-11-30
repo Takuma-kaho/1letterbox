@@ -44,3 +44,21 @@ export function findServiceIdByDomain(
     )?.service_id ?? null
   );
 }
+
+/** Every service with its sender domains. */
+export function listServicesWithDomains(
+  db: Db,
+): { name: string; domains: string[] }[] {
+  const rows = db.all(
+    z.object({ name: z.string(), domain: z.string().nullable() }),
+    `SELECT s.name, d.domain FROM services s
+      LEFT JOIN service_domains d ON d.service_id = s.id ORDER BY s.name, d.domain`,
+  );
+  const byName = new Map<string, string[]>();
+  for (const row of rows) {
+    const domains = byName.get(row.name) ?? [];
+    if (row.domain !== null) domains.push(row.domain);
+    byName.set(row.name, domains);
+  }
+  return [...byName].map(([name, domains]) => ({ name, domains }));
+}
