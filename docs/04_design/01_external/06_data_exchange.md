@@ -1,7 +1,7 @@
 # データ交換仕様書
 
 状態：たたき台
-最終更新：2026-11-29
+最終更新：2026-11-30
 
 ## 1. 目的・方針
 
@@ -57,7 +57,7 @@
 | 自分の権限を見る | `get_my_permissions` | なし | `permissions`（見せる範囲、認証メールを見せるか、確認の設定、添付ファイル、リンク、送れる普段使いのアドレス（`address_id` と `address`）、送れる範囲（送るアドレスごと）、送れる数、送るメールの添付ファイル） |
 | 自分の権限を変える | `change_permission` | `item`、`action`、`value`（3-9） | `status`（広げるときは承認が要る） |
 | 自分の接続を止める | `suspend_self` | なし | `status` |
-| 自分の記録を見る | `list_my_logs` | `since`、`limit`、`cursor` | `logs`、`next_cursor` |
+| 自分の記録を見る | `list_my_logs` | `since`、`limit`（初期値20、最大100）、`cursor` | `logs`（`log_id`、`at`、`operation`（使ったツール）、`result`（結果の値）、`target_id`）、`next_cursor`（続きがないときは空） |
 | 保持期間を変える | `change_retention` | `days`（1、7、30、90、365、または `forever`） | `status`（承認が要る） |
 | 普段使いのメールとの接続を外す | `disconnect_mail` | `address_id`（普段使いのアドレス） | `status`（承認が要る） |
 
@@ -221,6 +221,7 @@
 - `request_key` は、エージェントが呼び出しごとに付ける、重ならない文字列
 - `request_id` を付けた呼び直しには、`request_key` は要らない。状態を見るだけで、新しく実行しないため
 - 同じ `request_key` の呼び出しは、1回分しか実行しない。2回目からは、1回目の結果（IDと状態）を返す
+- 別のツールで使った `request_key` を入れたときは、`invalid_input` を返す。別のツールの結果は返さない
 - 時間切れで呼び直しても、同じメールが2回送られないようにするため
 - 残すのはIDと状態だけ。認証コードや本文などの大事な値は残さない。`get_code` を同じ `request_key` で呼び直しても、渡したコードはもう返さない
 

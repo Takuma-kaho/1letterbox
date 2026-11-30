@@ -3,7 +3,7 @@
 // See docs/04_design/02_internal/01_data_structure.md「3-26. `audit_logs`」 and
 // docs/04_design/01_external/07_security.md「6-1. 記録すること」
 import { z } from "zod";
-import { ACTOR_TYPES, AUDIT_ACTIONS } from "../shared/codes";
+import { ACTOR_TYPES, AUDIT_ACTIONS, TOOL_NAMES } from "../shared/codes";
 import { AgentId, AuditLogId } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -13,6 +13,7 @@ export const AuditLogRow = z.object({
   actor: z.enum(ACTOR_TYPES),
   agent_id: AgentId.nullable(),
   action: z.enum(AUDIT_ACTIONS),
+  operation: z.enum(TOOL_NAMES).nullable(),
   result: z.string(),
   target_id: z.string().nullable(),
 });
@@ -20,12 +21,14 @@ export type AuditLogRow = z.infer<typeof AuditLogRow>;
 
 export function insertAuditLog(db: Db, row: AuditLogRow): void {
   db.run(
-    `INSERT INTO audit_logs (id, at, actor, agent_id, "action", result, target_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO audit_logs (id, at, actor, agent_id, "action", operation, result, target_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     row.at,
     row.actor,
     row.agent_id,
     row.action,
+    row.operation,
     row.result,
     row.target_id,
   );

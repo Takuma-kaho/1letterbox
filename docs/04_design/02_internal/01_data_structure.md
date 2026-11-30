@@ -382,6 +382,7 @@
 | `actor` | TEXT | `agent` / `user` / `system` |
 | `agent_id` | TEXT（空可） | |
 | `action` | TEXT | 記録する操作 |
+| `operation` | TEXT（空可） | 使ったツールの名前（エージェントがツールを使ったとき） |
 | `result` | TEXT | |
 | `target_id` | TEXT（空可） | 中身は載せない |
 
@@ -424,6 +425,7 @@ type OpResult<T> = {
   request_id?: WaitId    // 待っているとき
   retry_after?: number   // 何秒後に呼び直すか
   message_id: string     // 画面に出す文か、next_step の文のID
+  message_params?: Record<string, string | number>  // 文の波かっこに入れる値（A08の {field} など）
 }
 ```
 

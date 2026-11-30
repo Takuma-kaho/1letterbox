@@ -25,4 +25,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test
+      # Runs the tests and checks branch coverage of the security-related logic.
+      - run: npm run test:coverage

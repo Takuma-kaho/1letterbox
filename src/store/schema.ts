@@ -275,5 +275,8 @@ const V1 = [
   `CREATE UNIQUE INDEX ledger_entries_one_per_service ON ledger_entries (address_id, service_id)`,
 ];
 
+// The tool an audit log row is about, so the log shows which tool was used.
+const V2 = [`ALTER TABLE audit_logs ADD COLUMN operation TEXT`];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
-export const MIGRATIONS: readonly (readonly string[])[] = [V1];
+export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2];

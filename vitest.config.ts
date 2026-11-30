@@ -1,7 +1,28 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
+// Logic where a mistake would open a hole or make data wrong. Branch coverage
+// must stay at 90% or more for these files.
+// See docs/05_development/00_test_plan.md「4-1. 対象」 and「4-3. 合格の基準」
+const SECURITY_LOGIC = [
+  "src/ops/run-operation.ts",
+  "src/ops/authenticate.ts",
+  "src/ops/rate-limiter.ts",
+  "src/shared/ids.ts",
+  "src/shared/crypto.ts",
+];
+
 // Tests run inside the Workers runtime, with the bindings from wrangler.jsonc.
 export default defineConfig({
   plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
+  test: {
+    coverage: {
+      provider: "istanbul",
+      include: SECURITY_LOGIC,
+      reporter: ["text"],
+      thresholds: Object.fromEntries(
+        SECURITY_LOGIC.map((file) => [file, { branches: 90 }]),
+      ),
+    },
+  },
 });
