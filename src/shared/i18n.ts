@@ -1,0 +1,56 @@
+// Text shown to people, by message ID or screen key, in the user's language.
+// English is used when a language or a text is missing.
+// See docs/04_design/02_internal/00_internal_design.md「7. メッセージの持ち方」 and
+// docs/04_design/01_external/05_file_spec.md「3. FL1 訳した文のファイル」
+import { z } from "zod";
+import en from "../../locales/en.json";
+import ja from "../../locales/ja.json";
+
+const LocaleFile = z.object({
+  messages: z.record(z.string(), z.record(z.string(), z.string())),
+  codes: z.record(z.string(), z.string()),
+  screens: z.record(z.string(), z.string()),
+});
+type LocaleFile = z.infer<typeof LocaleFile>;
+
+/** The languages with a file so far. The other seven come with the screens. */
+export const LOCALES = ["ja", "en"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+const FILES: Record<Locale, LocaleFile> = {
+  ja: LocaleFile.parse(ja),
+  en: LocaleFile.parse(en),
+};
+
+/** The first supported language in an Accept-Language header, or English. */
+export function pickLocale(acceptLanguage: string | null): Locale {
+  const wanted = (acceptLanguage ?? "")
+    .split(",")
+    .map((part) => {
+      const [tag = "", ...params] = part.trim().split(";");
+      const q = params
+        .map((p) => /^q=([\d.]+)$/.exec(p.trim())?.[1])
+        .find((v) => v !== undefined);
+      return { tag: tag.toLowerCase(), q: q === undefined ? 1 : Number(q) };
+    })
+    .filter((item) => item.tag !== "" && item.q > 0)
+    .sort((a, b) => b.q - a.q);
+  for (const { tag } of wanted) {
+    const base = tag.split("-")[0];
+    const match = LOCALES.find((locale) => locale === tag || locale === base);
+    if (match !== undefined) return match;
+  }
+  return "en";
+}
+
+/** A screen text by key. */
+export function screenText(locale: Locale, key: string): string {
+  return FILES[locale].screens[key] ?? FILES.en.screens[key] ?? key;
+}
+
+/** One part of a message (body, title, and so on) by message ID. */
+export function messageBody(locale: Locale, id: string, part = "body"): string {
+  return (
+    FILES[locale].messages[id]?.[part] ?? FILES.en.messages[id]?.[part] ?? id
+  );
+}

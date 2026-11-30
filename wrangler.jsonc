@@ -7,6 +7,12 @@
     "bindings": [{ "name": "DATA_STORE", "class_name": "DataStore" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
+  // Settings for the screen login. The client secret is a secret, set with
+  // `wrangler secret put GITHUB_CLIENT_SECRET` (or in .dev.vars locally).
+  "vars": {
+    "GITHUB_CLIENT_ID": "",
+    "ALLOWED_GITHUB_LOGIN": "",
+  },
   "observability": {
     "enabled": true,
   },
