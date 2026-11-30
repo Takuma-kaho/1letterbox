@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "1letterbox",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-27",
+  "observability": {
+    "enabled": true,
+  },
+}

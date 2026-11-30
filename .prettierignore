@@ -1,0 +1,8 @@
+# Documents are written by hand in Japanese. Prettier formats code only.
+*.md
+docs/
+memo/
+package-lock.json
+worker-configuration.d.ts
+.wrangler/
+coverage/
