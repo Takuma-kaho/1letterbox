@@ -9,6 +9,10 @@ import { handleAuth } from "./entry/auth/handle-auth";
 import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import {
+  servicesWithDomainsInStore,
+  type ServiceDomains,
+} from "./ops/check-mail";
+import {
   connectAgentInStore,
   type ConnectInput,
   type ConnectOutcome,
@@ -163,6 +167,10 @@ export class DataStore extends StoreBase {
 
   isMailStored(mailId: MailId): boolean {
     return mailExists(this.db, mailId);
+  }
+
+  servicesWithDomains(): ServiceDomains[] {
+    return servicesWithDomainsInStore({ db: this.db });
   }
 
   storeReceivedMail(record: MailRecord): void {

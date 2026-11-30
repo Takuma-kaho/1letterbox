@@ -68,5 +68,13 @@ export const DNS_TIMEOUT_MS = 5 * SECOND;
 /** DKIM signatures checked per mail, so a mail with many cannot cost many lookups. */
 export const DKIM_MAX_SIGNATURES = 5;
 
+/** The Workers AI model for the safety check. */
+export const SAFETY_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8";
+/** How long one model call may take. */
+export const AI_TIMEOUT_MS = 20 * SECOND;
+/** Characters of a mail given to the model at a time, and how many parts at most. */
+export const SAFETY_CHUNK_CHARS = 3000;
+export const SAFETY_MAX_CHUNKS = 4;
+
 /** Retries for a stage of the mail pipeline. */
 export const PIPELINE_RETRIES = 3;
