@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-エージェント（AI）のためのメールボックス。セルフホスト版をCloudflare Workersで作っている。今はv1（docs/05_development/00_test_plan.md「2-2. v1の段階」）。
+1LetterBox。エージェント（AI）のためのメールボックス。セルフホスト版をCloudflare Workersで作っている。今はv1（docs/05_development/00_test_plan.md「2-2. v1の段階」）。
 
 ## 文書の地図
 
