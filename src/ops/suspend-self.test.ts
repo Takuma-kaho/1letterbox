@@ -14,11 +14,7 @@ describe("suspend_self", () => {
     });
     expect(outcome).toEqual({
       kind: "result",
-      result: {
-        status: "ok",
-        data: { status: "suspended" },
-        message_id: "A21",
-      },
+      result: { status: "ok", message_id: "A21" },
     });
     expect(agent).toMatchObject({
       status: "suspended",

@@ -36,12 +36,15 @@ import { authenticate, hashCallSecret } from "./authenticate";
 import type { OperationContext, OperationDefinition } from "./operation";
 import type { RateLimiter } from "./rate-limiter";
 
+/** How an agent connected: with a key, or with an OAuth connection. */
+export type McpCredential =
+  { method: "key"; key: string } | { method: "oauth"; client_id: string };
+
 /** A call as an entry received it. The input has not been checked yet. */
 export type OperationCall =
   | {
       channel: "mcp";
-      credential:
-        { method: "key"; key: string } | { method: "oauth"; client_id: string };
+      credential: McpCredential;
       operation: string;
       input: unknown;
     }
@@ -88,6 +91,35 @@ export function runOperation(
   call: OperationCall,
 ): Promise<OperationOutcome> {
   return getDataStore(env).execute(call);
+}
+
+/**
+ * Whether an MCP credential belongs to an agent that is not revoked. Entries
+ * use it to answer 401 before anything else. A suspended agent passes, so
+ * its calls get `suspended` as a tool result.
+ */
+export function verifyAgentCredential(
+  env: Env,
+  credential: McpCredential,
+): Promise<boolean> {
+  return getDataStore(env).verify(credential);
+}
+
+/** verifyAgentCredential, inside the data store. */
+export async function checkAgentCredential(
+  deps: Pick<ExecutorDeps, "db" | "clock">,
+  credential: McpCredential,
+): Promise<boolean> {
+  const call: OperationCall = {
+    channel: "mcp",
+    credential,
+    operation: "",
+    input: null,
+  };
+  const secretHash = await hashCallSecret(call);
+  return (
+    authenticate(deps.db, call, secretHash, deps.clock.now()).kind === "agent"
+  );
 }
 
 /** Run a call through the common flow. Runs inside the data store. */
