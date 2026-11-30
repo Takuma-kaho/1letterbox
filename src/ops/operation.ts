@@ -30,7 +30,13 @@ export type StoredResult = Pick<
   "status" | "data" | "message_id"
 >;
 
-export type OperationDefinition<I, O> = {
+/** Settings from the setup that some operations need. */
+export type OperationConfig = {
+  /** The domain of dedicated addresses, as `agent.example.com`. */
+  address_domain: string;
+};
+
+export type OperationDefinition<I, O, P = undefined> = {
   name: ToolName;
   /** Who may call it. Others get not_available. */
   actors: readonly ("agent" | "user")[];
@@ -47,8 +53,14 @@ export type OperationDefinition<I, O> = {
    * exist.
    */
   inScope(ctx: OperationContext, input: I): boolean;
+  /**
+   * Work that must wait, such as hashing, done before the transaction. It
+   * reads nothing from the tables, because the tables may change before the
+   * transaction starts. Its result is passed to run.
+   */
+  prepare?(config: OperationConfig): Promise<P>;
   /** Do the work. Runs inside a transaction, so it cannot wait. */
-  run(ctx: OperationContext, input: I): OpResult<O>;
+  run(ctx: OperationContext, input: I, prepared: P): OpResult<O>;
 } & (
   | { writes: false }
   | {

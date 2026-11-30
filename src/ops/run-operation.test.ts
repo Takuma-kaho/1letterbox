@@ -77,7 +77,13 @@ async function setup(
     seed(db: Db) {
       insertAgent(db, agent);
       insertCredential(db, keyCredentialRow(agent.id, keyHash));
-      return { db, clock, rateLimiter: new RateLimiter(clock), operations };
+      return {
+        db,
+        clock,
+        rateLimiter: new RateLimiter(clock),
+        operations,
+        config: { address_domain: "agent.example.com" },
+      };
     },
   };
 }
@@ -333,9 +339,9 @@ describe("executeOperation, step 4: request_key", () => {
     const op = testOperation();
     const counted: AnyOperation = {
       ...op,
-      run: (ctx, input) => {
+      run: (ctx, input, prepared) => {
         runs++;
-        return op.run(ctx, input);
+        return op.run(ctx, input, prepared);
       },
     };
     const t = await setup({ operations: [counted] });
@@ -439,6 +445,37 @@ describe("executeOperation, steps 5 and 6: tier and scope", () => {
     );
     expect(outcome).toMatchObject({
       result: { status: "not_found", message_id: "A07" },
+    });
+  });
+});
+
+describe("executeOperation, prepared work", () => {
+  it("passes what the operation prepared, with the setup values, to run", async () => {
+    const op: OperationDefinition<
+      { request_key: string },
+      { domain: string },
+      string
+    > = {
+      ...testOperation(),
+      input: z.strictObject({ request_key: z.string().min(8) }),
+      prepare: (config) => Promise.resolve(config.address_domain),
+      run: (_ctx, _input, domain) => ({
+        status: "ok",
+        data: { domain },
+        message_id: "A23",
+      }),
+      writes: true,
+      storedResult: (result) => result,
+    };
+    const t = await setup({ operations: [op] });
+    const outcome = await withDb((db) =>
+      executeOperation(
+        t.seed(db),
+        mcpCall("change_permission", { request_key: "key-0001" }),
+      ),
+    );
+    expect(outcome).toMatchObject({
+      result: { status: "ok", data: { domain: "agent.example.com" } },
     });
   });
 });

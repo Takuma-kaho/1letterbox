@@ -32,7 +32,7 @@
 | # | すること | 自動か手か | 目安 |
 |---|---|---|---|
 | 1 | GitHubのページで、導入のボタンを押す。自分のCloudflareとGitHubに、コピーが作られる。管理画面のURLも、ここで決まる | 自動 | 3分 |
-| 2 | 専用アドレスに使うドメインと、ログインできるGitHubアカウント（`ALLOWED_GITHUB_LOGIN`）を入れる。ドメインの初期値は、サブドメイン（例：`agent.example.com`） | 手 | 2分 |
+| 2 | 専用アドレスに使うドメイン（`ADDRESS_DOMAIN`）と、ログインできるGitHubアカウント（`ALLOWED_GITHUB_LOGIN`）を入れる。ドメインの初期値は、サブドメイン（例：`agent.example.com`） | 手 | 2分 |
 | 3 | 秘密情報を暗号化する鍵と、ブラウザの通知の鍵を作る | 自動 | なし |
 | 4 | メールの受け取りを有効にして、そのドメインのすべてのアドレス宛てのメールを本プロダクトに回す | 自動（ドメインの設定もCloudflareがする） | 3分 |
 | 5 | GitHubのログイン連携（OAuth App）を作って、その値をCloudflareに入れる（`GITHUB_CLIENT_ID` と、秘密情報の `GITHUB_CLIENT_SECRET`）。連携に入れる戻り先のURLは、1で決まった管理画面のURLに `/auth/github/callback` を付けたもので、画面で示す | 手（画面で案内する） | 10分 |

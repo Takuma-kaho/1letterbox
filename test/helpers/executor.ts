@@ -13,6 +13,7 @@ import { FakeClock } from "./clock";
 import { agentRow, keyCredentialRow } from "./rows";
 
 export const TEST_KEY = "test-key-0123456789";
+export const TEST_ADDRESS_DOMAIN = "agent.example.com";
 
 /** Add an agent that connects with TEST_KEY, and return a function that calls tools as it. */
 export async function agentCaller(
@@ -28,6 +29,7 @@ export async function agentCaller(
     clock,
     rateLimiter: new RateLimiter(clock),
     operations: OPERATIONS,
+    config: { address_domain: TEST_ADDRESS_DOMAIN },
   };
   return {
     agent,
