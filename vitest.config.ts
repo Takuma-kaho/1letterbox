@@ -28,6 +28,8 @@ export default defineConfig({
           GITHUB_CLIENT_SECRET: "test-client-secret",
           ALLOWED_GITHUB_LOGIN: "Test-Owner",
           ADDRESS_DOMAIN: "agent.example.com",
+          // 32 zero bytes. A test value only.
+          ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         },
       },
     }),

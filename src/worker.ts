@@ -25,6 +25,7 @@ import {
   type RecipientDecision,
 } from "./ops/receive-mail";
 import { OPERATIONS } from "./ops/registry";
+import { storeReceivedMailInStore, type MailRecord } from "./ops/store-mail";
 import {
   checkAgentCredential,
   executeOperation,
@@ -36,7 +37,9 @@ import {
 import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
+import type { MailId } from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
+import { mailExists } from "./store/mails";
 
 const MCP_PATH = "/mcp";
 
@@ -156,5 +159,13 @@ export class DataStore extends StoreBase {
 
   decideRecipient(to: string): RecipientDecision {
     return decideRecipientInStore({ db: this.db, clock: systemClock }, to);
+  }
+
+  isMailStored(mailId: MailId): boolean {
+    return mailExists(this.db, mailId);
+  }
+
+  storeReceivedMail(record: MailRecord): void {
+    storeReceivedMailInStore({ db: this.db, clock: systemClock }, record);
   }
 }

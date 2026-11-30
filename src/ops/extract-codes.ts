@@ -1,0 +1,100 @@
+// Finding verification codes and login links in a mail, and hiding them in
+// the text agents read. A code is given only through get_code, so it never
+// reaches an agent without the checks of that tool.
+// The rules are proposals (internal design 9) to be tuned with real mail:
+// - A code is 4 to 8 letters and digits with at least one digit, near a word
+//   such as "code" or 認証. Hyphens and spaces between digit groups are
+//   dropped (123-456 is 123456). Years such as 2026 are not codes.
+// - A login link is a link whose target looks like signing in or confirming,
+//   in a mail that has such words. Only mails whose sender is verified give
+//   login links, so a spoofed mail cannot hand an agent a link to follow.
+// See docs/04_design/02_internal/03_processing_logic.md「3-4. 取り出しと保存（store）」
+import { AGENT_MESSAGES } from "../shared/messages";
+import type { MailLink } from "./mail-content";
+
+export const HIDDEN = AGENT_MESSAGES.A16;
+
+const AUTH_WORDS =
+  /verification|verify|passcode|one[- ]time|\botp\b|\bpin\b|security code|\bcode\b|sign[- ]?in|log[- ]?in|コード|認証|確認番号|ワンタイム|パスコード|暗証|ログイン/gi;
+const LOGIN_TARGET =
+  /log-?in|sign-?in|\bauth|verif|confirm|magic|token|otp|passwordless|activate|reset/i;
+const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'\])]+/gi;
+const GROUPED_DIGITS =
+  /(?<![A-Za-z0-9])\d{2,4}(?:[- ]\d{2,4}){1,3}(?![A-Za-z0-9])/g;
+const TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]{4,8}(?![A-Za-z0-9])/g;
+/** How far after an auth word a code may start, and how far before. */
+const AFTER = 100;
+const BEFORE = 40;
+
+export type FoundCode = { value: string; written: string };
+
+export function hasAuthWords(text: string): boolean {
+  return new RegExp(AUTH_WORDS.source, "i").test(text);
+}
+
+/** The first code near an auth word, or null. */
+export function findCode(text: string): FoundCode | null {
+  // Blank out URLs, keeping positions, so parts of a link are never a code.
+  const plain = text.replace(URL_IN_TEXT, (url) => " ".repeat(url.length));
+  const candidates = [
+    ...[...plain.matchAll(GROUPED_DIGITS)].map((m) => ({
+      at: m.index,
+      written: m[0],
+    })),
+    ...[...plain.matchAll(TOKEN)].map((m) => ({ at: m.index, written: m[0] })),
+  ]
+    .map((c) => ({ ...c, value: c.written.replace(/[- ]/g, "") }))
+    .filter(
+      (c) =>
+        c.value.length >= 4 &&
+        c.value.length <= 8 &&
+        /\d/.test(c.value) &&
+        !/^(19|20)\d{2}$/.test(c.value),
+    )
+    .sort((a, b) => a.at - b.at);
+  for (const word of plain.matchAll(AUTH_WORDS)) {
+    const start = word.index;
+    const end = start + word[0].length;
+    const after = candidates.find((c) => c.at >= end && c.at <= end + AFTER);
+    const before = candidates
+      .filter((c) => c.at + c.written.length <= start && c.at >= start - BEFORE)
+      .at(-1);
+    const found = after ?? before;
+    if (found !== undefined)
+      return { value: found.value, written: found.written };
+  }
+  return null;
+}
+
+/** Targets of the login links of a mail. Only for a verified sender. */
+export function findLoginLinks(
+  text: string,
+  links: readonly MailLink[],
+  senderVerified: boolean,
+): string[] {
+  if (!senderVerified || !hasAuthWords(text)) return [];
+  const targets = new Set<string>();
+  for (const link of links) {
+    let path: string;
+    try {
+      const url = new URL(link.href);
+      path = `${url.pathname}${url.search}`;
+    } catch {
+      continue;
+    }
+    if (LOGIN_TARGET.test(path)) targets.add(link.href);
+  }
+  return [...targets];
+}
+
+/** The text with every given value replaced by the hidden marker, longest first. */
+export function hideValues(text: string, values: readonly string[]): string {
+  let out = text;
+  for (const value of [...new Set(values)].sort(
+    (a, b) => b.length - a.length,
+  )) {
+    if (value === "") continue;
+    out = out.split(value).join(HIDDEN);
+  }
+  return out;
+}

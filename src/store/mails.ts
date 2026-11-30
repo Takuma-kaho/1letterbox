@@ -184,3 +184,17 @@ export function listVisibleMails(
     limit,
   );
 }
+
+export function mailExists(db: Db, id: MailId): boolean {
+  return (
+    db.first(
+      z.object({ id: MailId }),
+      "SELECT id FROM mails WHERE id = ?",
+      id,
+    ) !== null
+  );
+}
+
+export function findMail(db: Db, id: MailId): MailRow | null {
+  return db.first(MailRow, "SELECT * FROM mails WHERE id = ?", id);
+}

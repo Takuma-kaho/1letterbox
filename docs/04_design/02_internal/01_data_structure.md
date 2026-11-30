@@ -274,9 +274,9 @@
 |---|---|---|
 | `id` | TEXT | `m_` |
 | `address_id` | TEXT | → `addresses`（届いたアドレス） |
-| `from_address` | TEXT | 送信元 |
+| `from_address` | TEXT | 送信元（小文字） |
 | `sender_verified` | INTEGER | |
-| `subject` | TEXT | |
+| `subject` | TEXT | 件名（コードとリンクを伏せたもの） |
 | `agent_text` | TEXT | エージェントに渡す本文（伏せたもの） |
 | `raw_key` | TEXT | 元のメールの、ファイル置き場の中の場所 |
 | `message_id` | TEXT（空可） | |
