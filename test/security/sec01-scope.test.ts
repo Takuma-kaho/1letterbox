@@ -75,4 +75,16 @@ describe("SEC01 list_mails stays within the agent's reach", () => {
     expect(outcomes[1]).toMatchObject({ result: { status: "not_found" } });
     expect(outcomes[2]).toBe("user");
   });
+
+  it("SEC01 returns not_found when reading another agent's mail", async () => {
+    const outcome = await withDb(async (db) => {
+      const other = await agentWithAddress(db);
+      const mail = other.add();
+      const me = await agentWithAddress(db);
+      return me.caller.call("read_mail", { mail_id: mail.id });
+    });
+    expect(outcome).toMatchObject({
+      result: { status: "not_found", message_id: "A07" },
+    });
+  });
 });

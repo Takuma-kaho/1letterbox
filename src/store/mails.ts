@@ -198,3 +198,26 @@ export function mailExists(db: Db, id: MailId): boolean {
 export function findMail(db: Db, id: MailId): MailRow | null {
   return db.first(MailRow, "SELECT * FROM mails WHERE id = ?", id);
 }
+
+/** A mail the agent may read, or null when it is out of reach or does not exist. */
+export function findVisibleMail(
+  db: Db,
+  agentId: AgentId,
+  mailId: MailId,
+): MailRow | null {
+  return db.first(
+    MailRow,
+    `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
+    SELECT m.* FROM mails m, me WHERE m.id = ? AND ${VISIBLE}`,
+    agentId,
+    mailId,
+  );
+}
+
+export function listAttachmentsByMail(db: Db, mailId: MailId): AttachmentRow[] {
+  return db.all(
+    AttachmentRow,
+    "SELECT * FROM attachments WHERE mail_id = ? ORDER BY id",
+    mailId,
+  );
+}
