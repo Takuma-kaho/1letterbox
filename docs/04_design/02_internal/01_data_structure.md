@@ -45,7 +45,6 @@
 | `personal_senders` | 普段使いのアドレスから送れるエージェント |
 | `sender_kinds` | 送信元ごとに直したメールの種類 |
 | `mails` | 受け取ったメール |
-| `held_mails` | 預かっている普段使いのメール |
 | `attachments` | 受け取った添付ファイル |
 | `codes` | 取り出した認証コードとリンク |
 | `approval_requests` | 承認の依頼 |
@@ -193,7 +192,7 @@
 | `registered_at` | INTEGER | |
 
 - 1つのアドレスに、`issued` の行は1つだけ
-- 1つのアドレスと1つのサービスの組は、1行だけ
+- 1体のエージェント、1つのアドレス、1つのサービスの組は、1行だけ。普段使いのアドレスでは、複数のエージェントが同じサービスを登録できるため。専用アドレスで登録できるのは持ち主だけなので、1つのアドレスと1つのサービスの組は1行になる
 
 ### 3-13. `mail_connections`
 
@@ -222,12 +221,12 @@
 | `sender` | TEXT（空可） | 条件：送信元 |
 | `service_id` | TEXT（空可） | 条件：サービス |
 | `mail_kind` | TEXT（空可） | 条件：種類 |
-| `origin` | TEXT | `manual` / `issued` / `registered` / `shared` |
-| `origin_id` | TEXT（空可） | 自動でできた元（台帳の行など） |
+| `origin` | TEXT | `manual` / `issued` / `shared` / `connected` |
+| `origin_id` | TEXT（空可） | 自動でできた元（台帳の行、普段使いのメールの接続など） |
 | `created_at` | INTEGER | |
 
 - 空でない条件をすべて満たすメールを見せる
-- `origin` を持つのは、登録を外したり共有をやめたりしたときに、自動でできた決まりだけを消すため
+- `origin` を持つのは、共有をやめたり引き継いだりしたときに、自動でできた決まりだけを消したり移したりするため
 
 ### 3-15. `confirm_settings`
 
@@ -291,19 +290,7 @@
 | `received_at` | INTEGER | |
 | `delete_at` | INTEGER（空可） | 空はずっと |
 
-### 3-20. `held_mails`
-
-| 項目 | 型 | 中身 |
-|---|---|---|
-| `id` | TEXT | `hm_` |
-| `mail_connection_id` | TEXT | → `mail_connections` |
-| `from_address` | TEXT | |
-| `subject` | TEXT | |
-| `raw_key` | TEXT | |
-| `received_at` | INTEGER | |
-| `delete_at` | INTEGER | 15分後 |
-
-### 3-21. `attachments`
+### 3-20. `attachments`
 
 | 項目 | 型 | 中身 |
 |---|---|---|
@@ -314,7 +301,7 @@
 | `size` | INTEGER | バイト |
 | `content_key` | TEXT | ファイル置き場の中の場所 |
 
-### 3-22. `codes`
+### 3-21. `codes`
 
 | 項目 | 型 | 中身 |
 |---|---|---|
@@ -328,7 +315,7 @@
 | `received_at` | INTEGER | |
 | `expires_at` | INTEGER | 期限（届いてから5分。承認の依頼を作ったら、今の期限と依頼の期限の遅いほう。承認の後は、承認してから10分） |
 
-### 3-23. `approval_requests`
+### 3-22. `approval_requests`
 
 | 項目 | 型 | 中身 |
 |---|---|---|
@@ -343,7 +330,7 @@
 | `expires_at` | INTEGER | 10分後 |
 | `decided_at` | INTEGER（空可） | |
 
-### 3-24. `outgoing_mails`
+### 3-23. `outgoing_mails`
 
 | 項目 | 型 | 中身 |
 |---|---|---|
@@ -362,7 +349,7 @@
 | `sent_at` | INTEGER（空可） | |
 | `delete_at` | INTEGER（空可） | |
 
-### 3-25. `outgoing_attachments`
+### 3-24. `outgoing_attachments`
 
 | 項目 | 型 | 中身 |
 |---|---|---|
@@ -373,7 +360,7 @@
 | `size` | INTEGER | |
 | `content_key` | TEXT | |
 
-### 3-26. `audit_logs`
+### 3-25. `audit_logs`
 
 | 項目 | 型 | 中身 |
 |---|---|---|

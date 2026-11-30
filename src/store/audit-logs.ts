@@ -1,6 +1,6 @@
 // The audit_logs table. Rows are only added. They are deleted only after the
 // keep period. They never hold codes, bodies, or subjects.
-// See docs/04_design/02_internal/01_data_structure.md「3-26. `audit_logs`」 and
+// See docs/04_design/02_internal/01_data_structure.md「3-25. `audit_logs`」 and
 // docs/04_design/01_external/07_security.md「6-1. 記録すること」
 import { z } from "zod";
 import { ACTOR_TYPES, AUDIT_ACTIONS, TOOL_NAMES } from "../shared/codes";

@@ -1,7 +1,7 @@
 # CRUD図
 
 状態：たたき台
-最終更新：2026-11-27
+最終更新：2026-11-30
 
 ## 1. 目的・方針
 
@@ -28,8 +28,9 @@
 |---|---|---|---|---|---|
 | アドレスを発行する | 1 | `addresses`、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
 | 台帳に登録する（自分の専用アドレス） | 1（すでにあるサービスの送信元のドメインを増やすときは2） | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か）、`services` |  | |
-| 台帳に登録する（普段使いのアドレス） | 2 | `services`（なければ）、`ledger_entries`、`view_rules`（そのアドレスに、そのサービスから届いたメールを読める決まり）、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`services` |  | |
-| 台帳に登録したものを外す | 1 | | `ledger_entries`（登録した行か。発行した行は外せない）、`addresses`、`services` | | `ledger_entries`、`view_rules`（普段使いのアドレスで登録したときに自動でできた決まり）、`services`（使う行が他になければ）、`confirm_settings`（そのエージェントの、そのサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ） |
+| 台帳に登録する（普段使いのアドレス） | 2 | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`services` |  | |
+| 届いたメールの送信元のドメインを、台帳のサービスに足す | 3 | `service_domains` | `mails`、`ledger_entries`（そのアドレスの台帳のサービス）、`services` | `codes`（そのドメインからそのアドレスに届いた、渡す前のコードを、そのサービスのものにする） | |
+| 台帳に登録したものを外す | 1 | | `ledger_entries`（登録した行か。発行した行は外せない）、`addresses`、`services` | | `ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（そのエージェントの、そのサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ） |
 | 台帳を見る | 1 | | `ledger_entries`、`view_rules`（共有されたアドレス）、`addresses`、`services`、`agents` | | |
 | アドレスを止める／再開する（エージェントが止めたものを再開する：1。人間が止めたものを再開する：2） | 1／2 | | `addresses`、`ledger_entries`（持ち主か） | `addresses`（状態、止めた人） | |
 | アドレスを消す | 2 | `retired_addresses` | `addresses`、`ledger_entries` | `addresses`（状態を「消した」にする）、`mails`（エージェントに見せないようにする）、`approval_requests`（そのアドレスの待っているものを取り消す）、`outgoing_mails`（そのアドレスから送る、承認待ちのものを取り消す） | `ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（持ち主のエージェントの、そのアドレスで使ったサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ）、`view_rules`（そのアドレスの分）、`codes`（そのアドレスの分） |
@@ -43,11 +44,10 @@
 |---|---|---|---|---|---|
 | メールの一覧を見る、読む | 1 | `approval_requests`（添付ファイルが毎回確認のとき） | `mails`、`attachments`、`view_rules`、`outgoing_mails`（自分が送ったメールへの返信か）、`personal_senders`・`ledger_entries`（今もそのアドレスから送れるか）、`attachment_rules`、`agents` | | |
 | すべてのメールを読む | 3 | | `mails`、`attachments`、`outgoing_mails`、`outgoing_attachments`、`view_rules`・`agents`・`addresses`・`services`（読めるエージェントを出すため） | | |
-| 認証コードを受け取る | 1 | `approval_requests`（毎回確認のとき。送信元を確かめられなかったメールのコードと、台帳にないサービスのコードのとき） | `codes`、`mails`（送信元を確かめられたか）、`addresses`、`ledger_entries`、`services`、`confirm_settings`、`view_rules` | `approval_requests`、`codes`（承認の依頼を作ったとき、期限を延ばす）、`waits` | `codes`（渡したら） |
+| 認証コードを受け取る | 1 | `approval_requests`（毎回確認のとき。送信元を確かめられなかったメールのコードと、専用アドレスに届いた台帳にないサービスのコードのとき） | `codes`、`mails`（送信元を確かめられたか）、`addresses`、`ledger_entries`、`services`、`confirm_settings`、`view_rules` | `approval_requests`、`codes`（承認の依頼を作ったとき、期限を延ばす）、`waits` | `codes`（渡したら） |
 | メールを送る | 1 | `outgoing_mails`、`outgoing_attachments`、`approval_requests`（承認が要るとき） | `send_rules`（送るアドレスの分）、`personal_senders`（普段使いのアドレスから送れるか）、`agents`、`addresses`（送信元がそのエージェントの専用アドレスか、普段使いのアドレスか）、`mail_connections`（普段使いのアドレスから送るとき。送信がつながっているか）、`ledger_entries`、`outgoing_mails`（今日送った宛先の人数）、`attachments`・`attachment_rules`（転送のとき。読んでいいものか） | `outgoing_mails` | |
 | 送信元のメールの種類を直す | 2 | `sender_kinds` | `sender_kinds` | `sender_kinds` | `sender_kinds`（直しをやめるとき） |
 | 隔離したメールを渡す／捨てる／捨てたものを隔離に戻す | 3 | `codes`（渡すとき、認証コードとリンクを取り出す） | `mails`、`attachments` | `mails` | |
-| 預かっているメールの送信元を、台帳のサービスに足す | 3 | `mails`、`attachments`、`codes`（チェックを通してから）、`service_domains`（送信元を足す） | `held_mails`、`services`、`users`、`addresses`、`sender_kinds` |  | `held_mails` |
 
 ### 2-3. 権限と設定
 
@@ -61,15 +61,15 @@
 | 自分の記録を見る | 1 | | `audit_logs` | | |
 | 保持期間を変える | 2 | | `users` | `users` | |
 | 言語を変える | 3 | | `users` | `users` | |
-| 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `held_mails`（その接続の分）、`personal_senders`・`send_rules`（そのアドレスの分） |
-| 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い） | `mail_connections`（前に外したもの） | `mail_connections`（つなぎ直すとき） | |
+| 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `personal_senders`・`send_rules`（そのアドレスの分） |
+| 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い）、`view_rules`（初めてつなぐアドレスのとき。取り消していないすべてのエージェントが、そのアドレスのメールを読める決まり） | `mail_connections`（前に外したもの）、`agents` | `mail_connections`（つなぎ直すとき） | |
 | 送信をつなぐ／つなぎ直す／外す（普段使いのアドレス） | 3 | | `mail_connections` | `mail_connections`（送り方、送るための鍵、つないだアカウントのアドレス、送信のつながりの状態。外すときは、鍵を消す） | `personal_senders`・`send_rules`（外すとき、そのアドレスの分） |
 | 転送用のアドレスを作り直す | 3 | | `mail_connections` | `mail_connections` | |
 | 通知の設定 | 3 | `notification_targets` | `notification_targets` | `notification_targets` | `notification_targets` |
 | 通知先を試す | 3 | | `notification_targets` | | |
 | ホームのまとめを見る | 3 | | `approval_requests`、`mails`、`agents`、`notification_targets`、`mail_connections`（警告を出すか） | | |
 | 記録を見る（すべてのエージェントの分） | 3 | | `audit_logs`、`agents` | | |
-| エージェントを登録する | 3 | `agents`、`agent_credentials` | | | |
+| エージェントを登録する | 3 | `agents`、`agent_credentials`、`view_rules`（普段使いのアドレスごとに、そのアドレスのメールを読める決まり。つないでいるかに関わらない） | `addresses` | | |
 | エージェントの名前を変える | 3 | | `agents` | `agents` | |
 | 止められたエージェントを再開する | 3 | | `agents` | `agents` | |
 | エージェントを取り消す | 3 | | `agents` | `agents`、`approval_requests`（待っているものを取り消す）、`outgoing_mails`（承認待ちを取り消す） | `agent_credentials` |
@@ -78,7 +78,7 @@
 | ログインする | 3 | `sessions`、`users`（ホスティング版で初めてのとき）、`devices`（ホスティング版）、`waitlist`（ホスティング版で、招待なしの人数を超えたとき） | `users` | `sessions` | |
 | 順番待ちの人を招く（ホスティング版の運営者） | 3 | `users` | `waitlist` | `waitlist` | |
 | ログイン中の端末を取り消す | 3 | | `sessions`、`devices` | | `sessions`、`devices` |
-| データの書き出し | 3 | | すべて（`codes`、`held_mails` と秘密情報は除く） | | |
+| データの書き出し | 3 | | すべて（`codes` と秘密情報は除く） | | |
 | 新しい版に更新する（セルフホスト版、次の版から） | 3 | | `users` | | |
 | アカウントを消す（ホスティング版） | 3 | `retired_addresses`（消していない専用アドレスの分も） | | | すべて（`retired_addresses` は残す） |
 | すべてのデータを消す（セルフホスト版） | 3 | `retired_addresses`（消していない専用アドレスの分も） | | | すべて（`retired_addresses` は残す） |
@@ -90,12 +90,12 @@
 | 処理 | C | R | U | D |
 |---|---|---|---|---|
 | 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
-| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`held_mails`（台帳のサービスにも、送ったメールへの返信にも当てはまらないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ。取り込むか、預かるかに関わらず）） | |
+| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
 | メールを送る（承認の後も含む） | `audit_logs` | `outgoing_mails`、`outgoing_attachments`、`mail_connections`（普段使いのアドレスから送るとき） | `outgoing_mails`（送った／失敗、Message-ID）、`mail_connections`（送信のつながりが切れていると分かったとき） | |
 | 承認された操作を実行する | `audit_logs`。ほかは操作ごとに、2-1〜2-3と同じ | `approval_requests` | 操作ごとに、2-1〜2-3と同じ | 操作ごとに、2-1〜2-3と同じ |
 | 通知を送る | | `notification_targets`、`devices` | | |
 | おかしな動きを見つける | `audit_logs` | `audit_logs` | `agents`（止める） | |
-| 期限の処理（定期） | | すべての期限 | `approval_requests`（期限切れ）、`outgoing_mails`（期限切れ）、`codes`（期限切れ）、`waits`（期限切れ）、`agents`（90日使っていなければ止める） | `mails`、`attachments`、`codes`、`held_mails`、`approval_requests`、`outgoing_mails`、`outgoing_attachments`、`audit_logs`、`sessions`、`relay_queue`、`request_keys`、`waits` |
+| 期限の処理（定期） | | すべての期限 | `approval_requests`（期限切れ）、`outgoing_mails`（期限切れ）、`codes`（期限切れ）、`waits`（期限切れ）、`agents`（90日使っていなければ止める） | `mails`、`attachments`、`codes`、`approval_requests`、`outgoing_mails`、`outgoing_attachments`、`audit_logs`、`sessions`、`relay_queue`、`request_keys`、`waits` |
 | 端末に届ける（ホスティング版） | | `relay_queue` | | `relay_queue`（端末が受け取ったら） |
 
 - 隔離したメールからは、受け取ったときに認証コードを取り出さない。人間が渡すと決めたときに取り出す
@@ -116,18 +116,17 @@
 | `addresses` | アドレスを発行する、普段使いのメールをつなぐ | アカウントを消す（専用アドレスを消すのは、状態を変えるだけ。普段使いの接続は、外しても残す） |
 | `retired_addresses` | アドレスを消す、アカウントを消す | 消さない |
 | `services` | アドレスを発行する、台帳に登録する | アドレスを消す、台帳に登録したものを外す（使う行が他になければ） |
-| `service_domains` | 台帳に登録する、預かっているメールの送信元を足す | サービスを消すとき、一緒に消す |
+| `service_domains` | 台帳に登録する、届いたメールの送信元のドメインを、台帳のサービスに足す | サービスを消すとき、一緒に消す |
 | `ledger_entries` | アドレスを発行する、台帳に登録する | アドレスを消す、台帳に登録したものを外す |
 | `mail_connections` | 普段使いのメールをつなぐ | アカウントを消す（外すのは、状態を変えるだけ） |
-| `view_rules` | アドレスを発行する、台帳に登録する、自分の権限を変える、共有する | 自分の権限を変える、共有をやめる、引き継ぐ、アドレスを消す、台帳に登録したものを外す |
+| `view_rules` | アドレスを発行する、自分の権限を変える、共有する、普段使いのメールをつなぐ、エージェントを登録する | 自分の権限を変える、共有をやめる、引き継ぐ、アドレスを消す |
 | `send_rules` | 自分の権限を変える、普段使いのアドレスの送れる範囲を足す | 自分の権限を変える、普段使いのアドレスから送るのをやめる |
 | `personal_senders` | 普段使いのアドレスから送れるようにする | 普段使いのアドレスから送るのをやめる、接続を外す、送信を外す、アカウントを消す |
 | `send_rules`（普段使いのアドレスの分） | 普段使いのアドレスの送れる範囲を足す | 普段使いのアドレスから送るのをやめる、接続を外す、送信を外す（再びつないだときに、前の範囲が戻らないようにするため） |
 | `confirm_settings`、`attachment_rules` | 自分の権限を変える | アドレスを消す（`confirm_settings`、持ち主のエージェントの分だけ）、アカウントを消す |
 | `sender_kinds` | 種類を直す | 種類を直す（直しをやめる） |
-| `mails`、`attachments` | 受け取る、転送を受け取る、預かっているメールの送信元を足す | 期限の処理 |
-| `held_mails` | 転送を受け取る | 送信元を足す、接続を外す、期限の処理（15分） |
-| `codes` | 受け取る、転送を受け取る、隔離したメールを渡す、預かっているメールの送信元を足す | 認証コードを受け取る、拒否する、アドレスを消す、期限の処理 |
+| `mails`、`attachments` | 受け取る、転送を受け取る | 期限の処理 |
+| `codes` | 受け取る、転送を受け取る、隔離したメールを渡す | 認証コードを受け取る、拒否する、アドレスを消す、期限の処理 |
 | `approval_requests` | 段階2の操作、承認が要るツール | 期限の処理 |
 | `outgoing_mails`、`outgoing_attachments` | メールを送る | 期限の処理 |
 | `audit_logs` | すべての操作、裏の処理 | 期限の処理 |

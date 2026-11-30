@@ -34,7 +34,6 @@ describe("Db.migrate", () => {
         "personal_senders",
         "sender_kinds",
         "mails",
-        "held_mails",
         "attachments",
         "codes",
         "approval_requests",
@@ -49,6 +48,33 @@ describe("Db.migrate", () => {
     await withDb((db) => {
       expect(MIGRATIONS.length).toBeGreaterThan(0);
       expect(() => db.migrate()).not.toThrow();
+    });
+  });
+
+  it("lets two agents register the same service on one address, but each only once", async () => {
+    await withDb((db) => {
+      for (const id of ["agt_a", "agt_b"])
+        db.run(
+          "INSERT INTO agents (id, name, status, links, auth_mails, daily_send_limit, send_attachment, created_at) VALUES (?, ?, 'active', 'verified_only', 'hidden', 50, 'always', 1)",
+          id,
+          id,
+        );
+      db.run(
+        "INSERT INTO addresses (id, address, kind, status, created_at) VALUES ('adr_p', 'me@example.com', 'personal', 'active', 1)",
+      );
+      db.run(
+        "INSERT INTO services (id, name, created_at) VALUES ('svc_n', 'Netflix', 1)",
+      );
+      const register = (entryId: string, agentId: string) =>
+        db.run(
+          "INSERT INTO ledger_entries (id, agent_id, address_id, service_id, source, registered_at) VALUES (?, ?, 'adr_p', 'svc_n', 'reported', 1)",
+          entryId,
+          agentId,
+        );
+
+      register("led_1", "agt_a");
+      expect(() => register("led_2", "agt_b")).not.toThrow();
+      expect(() => register("led_3", "agt_a")).toThrow(/UNIQUE/);
     });
   });
 });
