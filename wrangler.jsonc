@@ -6,6 +6,8 @@
   "durable_objects": {
     "bindings": [{ "name": "DATA_STORE", "class_name": "DataStore" }],
   },
+  // Where the OAuth library keeps clients, grants, and tokens.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
   // Settings for the screen login. The client secret is a secret, set with
   // `wrangler secret put GITHUB_CLIENT_SECRET` (or in .dev.vars locally).

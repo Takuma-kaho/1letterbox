@@ -63,3 +63,41 @@ export function loginPage(
 export function homePlaceholder(locale: Locale): string {
   return page(locale, "");
 }
+
+/**
+ * The page where the user allows an agent to connect: the agent's name as it
+ * gave it, where the tokens will be sent, and two buttons. The name is not
+ * verified, so the user must judge it. A warning is shown when the tokens go
+ * to an app on this device, since any local app could be listening.
+ */
+export function consentPage(
+  locale: Locale,
+  consent: {
+    client_name: string;
+    redirect_host: string;
+    redirect_is_loopback: boolean;
+    handle: string;
+  },
+): string {
+  const loopback = consent.redirect_is_loopback
+    ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.loopback"))}</p>`
+    : "";
+  return page(
+    locale,
+    `<p><strong>${escapeHtml(consent.client_name)}</strong></p>
+<p class="note">${escapeHtml(consent.redirect_host)}</p>${loopback}
+<form method="post" action="/oauth/authorize" class="row">
+<input type="hidden" name="handle" value="${escapeHtml(consent.handle)}">
+<button class="button secondary" name="decision" value="deny">${escapeHtml(screenText(locale, "consent.deny"))}</button>
+<button class="button" name="decision" value="allow">${escapeHtml(screenText(locale, "consent.allow"))}</button>
+</form>`,
+  );
+}
+
+/** A page for a request that cannot go on (a broken or expired authorization request). */
+export function errorPage(locale: Locale): string {
+  return page(
+    locale,
+    `<p class="note" role="alert">${escapeHtml(messageBody(locale, "E02"))}</p>`,
+  );
+}

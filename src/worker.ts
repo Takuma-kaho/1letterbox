@@ -2,9 +2,16 @@
 // module, so it can wire the parts together and hand them to the entries.
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
 // 「4-1. 入ってくる道」
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
+import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
-import { bearerKeyOf, handleMcp } from "./entry/mcp/handle-mcp";
+import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
+import {
+  connectAgentInStore,
+  type ConnectInput,
+  type ConnectOutcome,
+} from "./ops/connect-agent";
 import {
   checkSessionInStore,
   loginInStore,
@@ -16,6 +23,7 @@ import { OPERATIONS } from "./ops/registry";
 import {
   checkAgentCredential,
   executeOperation,
+  verifyAgentCredential,
   type McpCredential,
   type OperationCall,
   type OperationOutcome,
@@ -23,15 +31,63 @@ import {
 import { systemClock } from "./shared/clock";
 import { DataStore as StoreBase } from "./store/data-store";
 
+const MCP_PATH = "/mcp";
+
+/**
+ * The OAuth library sits in front of everything. It serves the OAuth
+ * endpoints and checks tokens for /mcp. Tokens it did not issue are tried as
+ * agent keys. Everything else goes to the default handler.
+ * It needs the full URL of /mcp, so one is made per origin the Worker is
+ * reached at.
+ */
+const providers = new Map<string, OAuthProvider<Env>>();
+
+function providerFor(origin: string): OAuthProvider<Env> {
+  const existing = providers.get(origin);
+  if (existing !== undefined) return existing;
+  const resource = `${origin}${MCP_PATH}`;
+  const provider = new OAuthProvider<Env>({
+    apiRoute: MCP_PATH,
+    apiHandler: {
+      fetch: (request, env, ctx) =>
+        handleMcp(request, env, credentialOf(ctx.props), OPERATIONS),
+    },
+    defaultHandler: {
+      async fetch(request, env) {
+        const { pathname } = new URL(request.url);
+        if (pathname.startsWith("/api/")) return handleApi(request, env);
+        return (
+          (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
+          (await handleAuth(request, env)) ??
+          new Response(null, { status: 404 })
+        );
+      },
+    },
+    authorizeEndpoint: AUTHORIZE_PATH,
+    tokenEndpoint: "/oauth/token",
+    clientRegistrationEndpoint: "/oauth/register",
+    // Muse connected with these in stage 1.
+    allowPrivateUseRedirectUris: true,
+    clientIdMetadataDocumentEnabled: true,
+    resourceMetadata: {
+      resource,
+      authorization_servers: [origin],
+      resource_name: "1LetterBox",
+    },
+    resolveExternalToken: async ({ token, env }) => {
+      const credential: McpCredential = { method: "key", key: token };
+      return (await verifyAgentCredential(env, credential))
+        ? { props: credential, audience: resource }
+        : null;
+    },
+  });
+  providers.set(origin, provider);
+  return provider;
+}
+
 export default {
-  async fetch(request, env): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === "/mcp")
-      return handleMcp(request, env, bearerKeyOf(request), OPERATIONS);
-    if (pathname.startsWith("/api/")) return handleApi(request, env);
-    return (
-      (await handleAuth(request, env)) ?? new Response(null, { status: 404 })
-    );
+  fetch(request, env, ctx): Promise<Response> {
+    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
 
@@ -82,5 +138,9 @@ export class DataStore extends StoreBase {
       { db: this.db, clock: systemClock },
       sessionToken,
     );
+  }
+
+  connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
+    return connectAgentInStore({ db: this.db, clock: systemClock }, input);
   }
 }

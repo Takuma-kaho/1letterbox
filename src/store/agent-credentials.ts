@@ -40,13 +40,17 @@ export function findCredentialByKeyHash(
   );
 }
 
+/**
+ * The newest credential for an OAuth client. A client that was revoked and
+ * allowed again has a newer row for its new agent.
+ */
 export function findCredentialByOauthClientId(
   db: Db,
   clientId: string,
 ): CredentialRow | null {
   return db.first(
     CredentialRow,
-    "SELECT * FROM agent_credentials WHERE method = 'oauth' AND oauth_client_id = ?",
+    "SELECT * FROM agent_credentials WHERE method = 'oauth' AND oauth_client_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
     clientId,
   );
 }
