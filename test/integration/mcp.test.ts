@@ -62,6 +62,34 @@ describe("/mcp", () => {
             annotations: { readOnlyHint: false },
           },
           {
+            name: "register_service",
+            inputSchema: {
+              type: "object",
+              properties: {
+                service: {},
+                address_id: {},
+                address: {},
+                sender_domains: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "list_ledger",
+            inputSchema: { type: "object" },
+            annotations: { readOnlyHint: true },
+          },
+          {
+            name: "unregister_service",
+            inputSchema: {
+              type: "object",
+              required: ["entry_id", "request_key"],
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
             name: "list_mails",
             inputSchema: {
               type: "object",

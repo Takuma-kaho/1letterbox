@@ -2,15 +2,21 @@
 // See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
 import { decisionOperations } from "./approve";
 import { createAddress } from "./create-address";
+import { listLedger } from "./list-ledger";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
 import { pauseAddress, resumeAddress } from "./pause-address";
 import { readMail } from "./read-mail";
+import { registerService } from "./register-service";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
 import { suspendSelf } from "./suspend-self";
+import { unregisterService } from "./unregister-service";
 
 const DEFINITIONS: readonly AnyOperation[] = [
   createAddress,
+  registerService,
+  listLedger,
+  unregisterService,
   listMails,
   readMail,
   pauseAddress,

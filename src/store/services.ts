@@ -1,7 +1,7 @@
 // The services table. Names are unique without regard to case.
 // See docs/04_design/02_internal/01_data_structure.md「3-10. `services`」
 import { z } from "zod";
-import { ServiceId } from "../shared/ids";
+import { ServiceId, type AgentId } from "../shared/ids";
 import type { Db } from "./db";
 
 export const ServiceRow = z.object({
@@ -61,4 +61,104 @@ export function listServicesWithDomains(
     byName.set(row.name, domains);
   }
   return [...byName].map(([name, domains]) => ({ name, domains }));
+}
+
+/** The sender domains of a service. */
+export function listServiceDomains(db: Db, serviceId: ServiceId): string[] {
+  return db
+    .all(
+      z.object({ domain: z.string() }),
+      "SELECT domain FROM service_domains WHERE service_id = ? ORDER BY domain",
+      serviceId,
+    )
+    .map((row) => row.domain);
+}
+
+export function insertServiceDomain(
+  db: Db,
+  row: { service_id: ServiceId; domain: string; added_at: number },
+): void {
+  db.run(
+    "INSERT INTO service_domains (service_id, domain, added_at) VALUES (?, ?, ?)",
+    row.service_id,
+    row.domain,
+    row.added_at,
+  );
+}
+
+/**
+ * Whether an agent other than this one relies on the service: in its
+ * ledger, its view rules, or its confirm settings. Its sender domains then
+ * matter to that agent too.
+ */
+export function isServiceUsedByOthers(
+  db: Db,
+  serviceId: ServiceId,
+  agentId: AgentId,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found WHERE
+        EXISTS (SELECT 1 FROM ledger_entries WHERE service_id = ? AND agent_id != ?)
+        OR EXISTS (SELECT 1 FROM view_rules WHERE service_id = ? AND agent_id != ?)
+        OR EXISTS (SELECT 1 FROM confirm_settings WHERE service_id = ? AND agent_id != ?)`,
+      serviceId,
+      agentId,
+      serviceId,
+      agentId,
+      serviceId,
+      agentId,
+    ) !== null
+  );
+}
+
+/**
+ * Delete a service and its sender domains when nothing points at it any
+ * more. Returns whether it was deleted.
+ */
+export function deleteServiceIfUnused(db: Db, serviceId: ServiceId): boolean {
+  const used = db.first(
+    z.object({ found: z.literal(1) }),
+    `SELECT 1 AS found WHERE
+      EXISTS (SELECT 1 FROM ledger_entries WHERE service_id = ?)
+      OR EXISTS (SELECT 1 FROM view_rules WHERE service_id = ?)
+      OR EXISTS (SELECT 1 FROM confirm_settings WHERE service_id = ?)
+      OR EXISTS (SELECT 1 FROM codes WHERE service_id = ?)`,
+    serviceId,
+    serviceId,
+    serviceId,
+    serviceId,
+  );
+  if (used !== null) return false;
+  db.run("DELETE FROM service_domains WHERE service_id = ?", serviceId);
+  return db.run("DELETE FROM services WHERE id = ?", serviceId) > 0;
+}
+
+/**
+ * Whether a domain overlaps a sender domain of another service: the same
+ * domain, a parent of it, or a subdomain of it. Codes from overlapping
+ * domains could then be counted as either service's.
+ */
+export function overlapsOtherService(
+  db: Db,
+  domain: string,
+  serviceId: ServiceId | null,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found FROM service_domains
+        WHERE (? IS NULL OR service_id != ?)
+          AND (domain = ? OR substr(?, -length(domain) - 1) = '.' || domain
+            OR substr(domain, -length(?) - 1) = '.' || ?)
+        LIMIT 1`,
+      serviceId,
+      serviceId,
+      domain,
+      domain,
+      domain,
+      domain,
+    ) !== null
+  );
 }
