@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
 import { FakeClock } from "../../test/helpers/clock";
 import { withDb } from "../../test/helpers/db";
 import { FakeWaiter } from "../../test/helpers/waiter";
@@ -83,7 +84,10 @@ async function setup(
         clock,
         rateLimiter: new RateLimiter(clock),
         operations,
-        config: { address_domain: "agent.example.com" },
+        config: {
+          address_domain: "agent.example.com",
+          encryption_key: TEST_ENCRYPTION_KEY,
+        },
         waiter: new FakeWaiter(clock),
       };
     },

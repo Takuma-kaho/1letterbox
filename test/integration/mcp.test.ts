@@ -110,6 +110,19 @@ describe("/mcp", () => {
             annotations: { readOnlyHint: true },
           },
           {
+            name: "get_code",
+            inputSchema: {
+              type: "object",
+              properties: {
+                address_id: {},
+                service: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
             name: "pause_address",
             inputSchema: {
               type: "object",

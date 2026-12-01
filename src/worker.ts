@@ -128,7 +128,10 @@ export class DataStore extends StoreBase {
         clock: systemClock,
         rateLimiter: this.#rateLimiter,
         operations: OPERATIONS,
-        config: { address_domain: this.env.ADDRESS_DOMAIN },
+        config: {
+          address_domain: this.env.ADDRESS_DOMAIN,
+          encryption_key: this.env.ENCRYPTION_KEY,
+        },
         waiter: this.#waiters,
       },
       call,

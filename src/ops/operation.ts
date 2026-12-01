@@ -77,6 +77,8 @@ export function isWaiting<O>(step: Step<O>): step is Waiting {
 export type OperationConfig = {
   /** The domain of dedicated addresses, as `agent.example.com`. */
   address_domain: string;
+  /** The key secrets are encrypted with (base64). */
+  encryption_key: string;
 };
 
 export type OperationDefinition<I, O, P = undefined> = {
@@ -127,10 +129,14 @@ export type OperationDefinition<I, O, P = undefined> = {
   resume?(ctx: OperationContext, wait: WaitRow): Step<O>;
   /**
    * Work that must wait, done on the final result after the transaction,
-   * such as decrypting a code. Its output goes only to the caller: it is
-   * never stored.
+   * such as decrypting a code. It gets what prepare made. Its output goes
+   * only to the caller: it is never stored.
    */
-  finish?(config: OperationConfig, result: OpResult<O>): Promise<OpResult<O>>;
+  finish?(
+    config: OperationConfig,
+    result: OpResult<O>,
+    prepared: P,
+  ): Promise<OpResult<O>>;
 } & (
   | { writes: false }
   | {

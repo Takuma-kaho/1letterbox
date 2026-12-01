@@ -2,6 +2,7 @@
 // See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
 import { decisionOperations } from "./approve";
 import { createAddress } from "./create-address";
+import { getCode } from "./get-code";
 import { listLedger } from "./list-ledger";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
@@ -19,6 +20,7 @@ const DEFINITIONS: readonly AnyOperation[] = [
   unregisterService,
   listMails,
   readMail,
+  getCode,
   pauseAddress,
   resumeAddress,
   suspendSelf,

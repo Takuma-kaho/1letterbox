@@ -7,7 +7,7 @@ import {
 } from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
 import { agentRow } from "../../test/helpers/rows";
-import { ApprovalId, CodeId, SessionId, WaitId, newId } from "../shared/ids";
+import { ApprovalId, SessionId, WaitId, newId } from "../shared/ids";
 import { insertAgent } from "../store/agents";
 import {
   findApproval,
@@ -150,7 +150,6 @@ describe("expireApproval", () => {
 
 describe("approve, kinds and definitions it cannot run", () => {
   for (const overrides of [
-    { kind: "code", operation: null, target_id: newId(CodeId) },
     { kind: "send", operation: null },
     // No such operation is registered in this harness.
     { kind: "operation", operation: "send_mail" },
