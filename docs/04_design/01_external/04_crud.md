@@ -27,7 +27,7 @@
 | 操作 | 段階 | C | R | U | D |
 |---|---|---|---|---|---|
 | アドレスを発行する | 1 | `addresses`、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
-| 台帳に登録する（自分の専用アドレス） | 1（すでに送信元のドメインがあるサービスか、ほかのエージェントが使っているサービスに、送信元のドメインを増やすときは2） | `services`（なければ）、`ledger_entries`（その組の行がなければ）、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か、その組の行がもうあるか。ほかのエージェントが使っているか）、`services`、`service_domains`、`view_rules`・`confirm_settings`（ほかのエージェントが使っているか） |  | |
+| 台帳に登録する（自分の専用アドレス） | 1（すでに送信元のドメインがあるサービスか、ほかのエージェントが使っているサービスに、送信元のドメインを増やすときと、ほかのサービスのドメインと重なるドメインを足すときは2） | `services`（なければ）、`ledger_entries`（その組の行がなければ）、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か、その組の行がもうあるか。ほかのエージェントが使っているか）、`services`、`service_domains`、`view_rules`・`confirm_settings`（ほかのエージェントが使っているか） |  | |
 | 台帳に登録する（普段使いのアドレス） | 2 | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`services` |  | |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | 3 | `service_domains` | `mails`、`ledger_entries`（そのアドレスの台帳のサービス）、`services` | `codes`（そのドメインからそのアドレスに届いた、渡す前のコードを、そのサービスのものにする） | |
 | 台帳に登録したものを外す | 1 | | `ledger_entries`（登録した行か。発行した行は外せない）、`addresses`、`services` | | `ledger_entries`、`services`・`service_domains`（`ledger_entries`、`view_rules`、`confirm_settings`、`codes` のどれからも使われていなければ）、`confirm_settings`（そのエージェントの、そのサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ） |

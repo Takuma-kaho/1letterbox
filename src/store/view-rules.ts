@@ -64,3 +64,25 @@ export function isAddressInView(
     ) !== null
   );
 }
+
+/**
+ * Whether any of the agent's view rules can match mail at the address: one
+ * that names it, or one for every address. Unlike isAddressInView, the
+ * ledger does not count, so a personal address stops being readable when
+ * the user removes its rules, even if the agent registered services there.
+ */
+export function hasViewRuleFor(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found FROM view_rules
+        WHERE agent_id = ? AND (address_id = ? OR address_id IS NULL) LIMIT 1`,
+      agentId,
+      addressId,
+    ) !== null
+  );
+}

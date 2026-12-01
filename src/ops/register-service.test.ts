@@ -10,7 +10,7 @@ import { addressRow, agentRow } from "../../test/helpers/rows";
 import { AddressId, LedgerEntryId, ViewRuleId, newId } from "../shared/ids";
 import { insertAddress } from "../store/addresses";
 import type { Db } from "../store/db";
-import { findLedgerEntry } from "../store/ledger-entries";
+import { findLedgerEntry, insertLedgerEntry } from "../store/ledger-entries";
 import { findServiceByName, listServiceDomains } from "../store/services";
 import { insertViewRule } from "../store/view-rules";
 import { OPERATIONS } from "./registry";
@@ -159,6 +159,61 @@ describe("register_service with the agent's own address", () => {
   });
 });
 
+describe("register_service with domains of another service", () => {
+  for (const [title, domain] of [
+    ["the same domain", "example.com"],
+    ["a subdomain", "mail.example.com"],
+    ["a parent domain", "example.com.au"],
+  ] as const) {
+    it(`SEC02 asks the user before a new service takes ${title} of another service`, async () => {
+      const outcome = await withDb(async (db) => {
+        const owner = await agentWithAddress(db);
+        await owner.agentCall("register_service", {
+          service: "Example",
+          address_id: owner.addressId,
+          sender_domains: [
+            domain === "example.com.au" ? "mail.example.com.au" : "example.com",
+          ],
+          request_key: "key-owner",
+        });
+        const me = await agentWithAddress(db);
+        const result = await me.agentCall("register_service", {
+          service: "Lookalike",
+          address_id: me.addressId,
+          sender_domains: [domain],
+          request_key: "key-0001",
+        });
+        return { result, domains: domainsOf(db, "Lookalike") };
+      });
+      expect(outcome.result).toMatchObject({
+        result: { status: "waiting_approval" },
+      });
+      expect(outcome.domains).toEqual([]);
+    });
+  }
+
+  it("does not ask for a new service whose domains overlap no other service", async () => {
+    const outcome = await withDb(async (db) => {
+      const owner = await agentWithAddress(db);
+      await owner.agentCall("register_service", {
+        service: "Example",
+        address_id: owner.addressId,
+        sender_domains: ["example.com"],
+        request_key: "key-owner",
+      });
+      const me = await agentWithAddress(db);
+      return me.agentCall("register_service", {
+        service: "Other",
+        address_id: me.addressId,
+        // Only shares a suffix as text, not as a domain.
+        sender_domains: ["notexample.com"],
+        request_key: "key-0001",
+      });
+    });
+    expect(outcome).toMatchObject({ result: { status: "ok" } });
+  });
+});
+
 describe("register_service with a personal address", () => {
   it("SEC02 needs the user's approval for a personal address the agent can read", async () => {
     const outcome = await withDb(async (db) => {
@@ -265,6 +320,32 @@ describe("SEC01 register_service stays within the agent's reach", () => {
         result: { status: "not_found", message_id: "A07" },
       });
     expect(outcome.approvals).toBe(0);
+  });
+
+  it("SEC01 returns not_found for a personal address whose view rules were removed, even with a ledger row there", async () => {
+    const outcome = await withDb(async (db) => {
+      const me = await agentWithAddress(db);
+      const personal = addressRow({
+        address: "owner@example.org",
+        kind: "personal",
+      });
+      insertAddress(db, personal);
+      insertLedgerEntry(db, {
+        id: newId(LedgerEntryId),
+        agent_id: me.agent.id,
+        address_id: personal.id,
+        service_id: null,
+        source: "reported",
+        registered_at: 1_000,
+      });
+      return me.agentCall("register_service", {
+        service: "Example",
+        address: "owner@example.org",
+        sender_domains: ["example.com"],
+        request_key: "key-0001",
+      });
+    });
+    expect(outcome).toMatchObject({ result: { status: "not_found" } });
   });
 
   it("SEC01 returns not_found for a personal address the agent cannot read, and for a dedicated one given as text", async () => {

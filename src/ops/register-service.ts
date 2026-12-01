@@ -6,9 +6,10 @@
 // - A personal address: tier 2. Registering lets the agent get that
 //   service's codes there.
 // - The agent's own dedicated address: tier 1, unless it adds sender domains
-//   to a service that already has some, or that another agent relies on.
-//   Those domains decide which codes count as the service's for every agent,
-//   so the user must agree (tier 2). Giving a service of its own its first
+//   to a service that already has some, or that another agent relies on, or
+//   adds a domain that overlaps another service's (the same domain, a parent,
+//   or a subdomain), even under a new name. Those domains decide which codes
+//   count as the service's for every agent, so the user must agree (tier 2). Giving a service of its own its first
 //   domains, as right after create_address(service), is tier 1.
 // Registering again is not an error: new domains are added, and the existing
 // ledger row is returned.
@@ -35,8 +36,9 @@ import {
   insertServiceDomain,
   isServiceUsedByOthers,
   listServiceDomains,
+  overlapsOtherService,
 } from "../store/services";
-import { isAddressInView } from "../store/view-rules";
+import { hasViewRuleFor } from "../store/view-rules";
 import { RequestKey } from "./inputs";
 import type { OperationContext, OperationDefinition, Tier } from "./operation";
 
@@ -149,7 +151,7 @@ function targetOf(ctx: OperationContext, input: Input): AddressRow | null {
   return address !== null &&
     address.kind === "personal" &&
     address.status !== "deleted" &&
-    isAddressInView(ctx.db, agentId, address.id)
+    hasViewRuleFor(ctx.db, agentId, address.id)
     ? address
     : null;
 }
@@ -159,9 +161,18 @@ function tierOf(ctx: OperationContext, input: Input): Tier {
   if (ctx.actor.type !== "agent" || target === null) return 1;
   if (target.kind === "personal") return 2;
   const service = findServiceByName(ctx.db, input.service);
+  const known = service === null ? [] : listServiceDomains(ctx.db, service.id);
+  const adding = input.sender_domains.filter((d) => !known.includes(d));
+  if (adding.length === 0) return 1;
+  // A domain that overlaps another service's would take that service's
+  // codes, even under a new service name.
+  if (
+    adding.some((domain) =>
+      overlapsOtherService(ctx.db, domain, service?.id ?? null),
+    )
+  )
+    return 2;
   if (service === null) return 1;
-  const known = listServiceDomains(ctx.db, service.id);
-  if (input.sender_domains.every((domain) => known.includes(domain))) return 1;
   return known.length === 0 &&
     !isServiceUsedByOthers(ctx.db, service.id, ctx.actor.agent_id)
     ? 1

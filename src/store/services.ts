@@ -134,3 +134,31 @@ export function deleteServiceIfUnused(db: Db, serviceId: ServiceId): boolean {
   db.run("DELETE FROM service_domains WHERE service_id = ?", serviceId);
   return db.run("DELETE FROM services WHERE id = ?", serviceId) > 0;
 }
+
+/**
+ * Whether a domain overlaps a sender domain of another service: the same
+ * domain, a parent of it, or a subdomain of it. Codes from overlapping
+ * domains could then be counted as either service's.
+ */
+export function overlapsOtherService(
+  db: Db,
+  domain: string,
+  serviceId: ServiceId | null,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found FROM service_domains
+        WHERE (? IS NULL OR service_id != ?)
+          AND (domain = ? OR substr(?, -length(domain) - 1) = '.' || domain
+            OR substr(domain, -length(?) - 1) = '.' || ?)
+        LIMIT 1`,
+      serviceId,
+      serviceId,
+      domain,
+      domain,
+      domain,
+      domain,
+    ) !== null
+  );
+}
