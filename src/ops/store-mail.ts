@@ -1,11 +1,11 @@
 // The store stage: read the mail, take out codes and login links, hide them
-// in the text agents read, decide the kind and whether to quarantine, and
-// write the mail. Work that must wait (parsing, encryption, R2) is done
+// in the text agents read, label risks, decide the kind and whether to
+// quarantine (only mail to a paused address), and write the mail. Work that must wait (parsing, encryption, R2) is done
 // first; the rows are then written in one transaction in the data store.
 // A stage can run twice (a lost ack), so a mail already written is skipped.
 // See docs/04_design/02_internal/03_processing_logic.md「3-4. 取り出しと保存（store）」
 import type { Clock } from "../shared/clock";
-import type { MailKind, QuarantineReason } from "../shared/codes";
+import type { MailKind, QuarantineReason, RiskReason } from "../shared/codes";
 import { CODE_TTL_MS } from "../shared/config";
 import { encryptSecret, importSecretKey } from "../shared/crypto";
 import {
@@ -26,15 +26,13 @@ import { findServiceIdByDomain } from "../store/services";
 import { getUser } from "../store/users";
 import { findCode, findLoginLinks, hideValues } from "./extract-codes";
 import { parseMailContent } from "./mail-content";
+import { riskOf } from "./risk";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the store stage hands to the data store. Code values are encrypted. */
 export type MailRecord = {
-  job: MailJob & {
-    sender_verified: boolean;
-    safety: { phishing: boolean; injection: boolean };
-  };
+  job: MailJob & { sender_verified: boolean };
   from: string;
   subject: string;
   agent_text: string;
@@ -42,6 +40,7 @@ export type MailRecord = {
   in_reply_to: string | null;
   references: string[];
   hints: { has_code_or_link: boolean; is_bulk: boolean; is_automatic: boolean };
+  risk: RiskReason[];
   attachments: {
     id: AttachmentIdType;
     name: string;
@@ -54,10 +53,10 @@ export type MailRecord = {
 
 /** Run the store stage. Returns the job for the notify stage. */
 export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
-  const { sender_verified: senderVerified, safety } = job;
-  // The earlier stages always set these, so a job without them is a bug.
-  if (senderVerified === undefined || safety === undefined)
-    throw new Error("The job has no verify or check result.");
+  const { sender_verified: senderVerified } = job;
+  // The verify stage always sets it, so a job without it is a bug.
+  if (senderVerified === undefined)
+    throw new Error("The job has no verify result.");
   const next: MailJob = { ...job, stage: "notify" };
   const store = getDataStore(env);
   if (await store.isMailStored(job.mail_id)) return next;
@@ -65,9 +64,8 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
   const raw = await getFile(env.FILES, job.raw_key);
   if (raw === null) throw new Error("The raw mail is missing.");
   const content = await parseMailContent(raw);
+  const risk = riskOf(content, await store.servicesWithDomains());
 
-  // TODO(#25): ask the text model when auth words are there but no code or
-  // link was found (processing logic 3-4, step 3).
   const code = findCode(`${content.subject}\n${content.text}`);
   const loginLinks = findLoginLinks(
     content.text,
@@ -108,7 +106,7 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
   );
 
   await store.storeReceivedMail({
-    job: { ...job, sender_verified: senderVerified, safety },
+    job: { ...job, sender_verified: senderVerified },
     from: content.from,
     subject: hideValues(content.subject, hidden),
     agent_text: hideValues(content.text, hidden),
@@ -120,6 +118,7 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
       is_bulk: content.is_bulk,
       is_automatic: content.is_automatic,
     },
+    risk,
     attachments,
     codes,
   });
@@ -136,10 +135,7 @@ export function storeReceivedMailInStore(
   db.transaction(() => {
     if (mailExists(db, job.mail_id)) return;
     const address = findAddress(db, job.address_id);
-    const quarantine = quarantineReason(
-      job.safety,
-      address?.status === "paused",
-    );
+    const quarantine = quarantineReason(address?.status === "paused");
     const retentionDays = getUser(db)?.retention_days ?? null;
     insertMail(db, {
       id: job.mail_id,
@@ -161,6 +157,7 @@ export function storeReceivedMailInStore(
         record.from === "" ? null : findSenderKind(db, record.from),
         record.hints,
       ),
+      risk: record.risk,
       status: quarantine === null ? "normal" : "quarantined",
       quarantine_reason: quarantine,
       hidden_from_agents: false,
@@ -191,13 +188,8 @@ export function storeReceivedMailInStore(
   });
 }
 
-/** Why to quarantine, or null. A dangerous reason comes before a paused address. */
-export function quarantineReason(
-  safety: { phishing: boolean; injection: boolean },
-  isPaused: boolean,
-): QuarantineReason | null {
-  if (safety.injection) return "prompt_injection";
-  if (safety.phishing) return "phishing";
+/** Why to quarantine, or null. Only mail to a paused address is quarantined; risk only labels. */
+export function quarantineReason(isPaused: boolean): QuarantineReason | null {
   return isPaused ? "paused_address" : null;
 }
 

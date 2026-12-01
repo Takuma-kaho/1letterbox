@@ -12,13 +12,7 @@ export type LogEvent =
   | "consent_failed"
   | "mail_rejected"
   | "mail_stage_failed"
-  | "mail_job_invalid"
-  | "mail_checked"
-  | "model_failed";
-
-/** Why the model gave no answer: no answer in time, the call threw, the answer had an unknown shape, or the flags could not be read. */
-export type ModelFailure =
-  "timeout" | "error" | "unexpected_answer" | "unreadable_answer";
+  | "mail_job_invalid";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =
@@ -33,10 +27,6 @@ export type LogFields = {
   count?: number;
   elapsed_ms?: number;
   error_name?: ErrorName;
-  /** The result of the safety check. */
-  injection?: boolean;
-  phishing?: boolean;
-  model_failure?: ModelFailure;
 };
 
 /** The kind of an error, without its message or stack, which may hold mail content or secrets. */

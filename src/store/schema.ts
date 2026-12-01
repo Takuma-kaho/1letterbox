@@ -287,5 +287,9 @@ const V3 = [
   `CREATE UNIQUE INDEX ledger_entries_one_per_agent_service ON ledger_entries (agent_id, address_id, service_id)`,
 ];
 
+// Suspicious mail is labeled with reasons (a JSON list) instead of being
+// quarantined. Null means no label.
+const V4 = [`ALTER TABLE mails ADD COLUMN risk TEXT`];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
-export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2, V3];
+export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2, V3, V4];

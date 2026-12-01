@@ -34,6 +34,7 @@ type Output = {
   mails: {
     mail_id: string;
     sender_verified: boolean;
+    risk: string[];
     to: string;
     received_at: string;
     kind: string;
@@ -76,6 +77,7 @@ export const listMails: OperationDefinition<Input, Output> = {
         mails: page.map((row) => ({
           mail_id: row.id,
           sender_verified: row.sender_verified,
+          risk: row.risk,
           to: row.address,
           received_at: toIso(row.received_at),
           kind: row.kind,

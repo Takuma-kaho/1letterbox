@@ -32,12 +32,12 @@ const deps: VerifyDeps = {
 };
 
 describe("verifyMail", () => {
-  it("reads the raw mail and passes the result to the check stage", async () => {
+  it("reads the raw mail and passes the result to the store stage", async () => {
     const current = job();
     await env.FILES.put(current.raw_key, signedExample);
     expect(await verifyMail(env, current, deps)).toEqual({
       ...current,
-      stage: "check",
+      stage: "store",
       sender_verified: true,
     });
   });
@@ -46,7 +46,7 @@ describe("verifyMail", () => {
     const current = job();
     await env.FILES.put(current.raw_key, "From: a@example.com\r\n\r\nHi\r\n");
     expect(await verifyMail(env, current, deps)).toMatchObject({
-      stage: "check",
+      stage: "store",
       sender_verified: false,
     });
   });
@@ -54,7 +54,7 @@ describe("verifyMail", () => {
   it("marks forwarded personal mail as not verified until ARC is checked", async () => {
     const current = job({ connection_id: newId(MailConnectionId) });
     expect(await verifyMail(env, current, deps)).toMatchObject({
-      stage: "check",
+      stage: "store",
       sender_verified: false,
     });
   });

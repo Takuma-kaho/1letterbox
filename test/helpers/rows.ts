@@ -100,6 +100,7 @@ export function mailRow(
     references: null,
     reply_to_outgoing_id: null,
     kind: "notice",
+    risk: [],
     status: "normal",
     quarantine_reason: null,
     hidden_from_agents: false,

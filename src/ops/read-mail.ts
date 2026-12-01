@@ -3,7 +3,9 @@
 // - Codes and login links were hidden when the mail was stored.
 // - Links: by default only mails with a verified sender give links. For
 //   other mails the links are left out of `links` and hidden in the text too,
-//   so they do not reach the agent another way.
+//   so they do not reach the agent another way. A mail with a risk label
+//   never gives links, whatever the agent's link setting.
+// - risk is outside mail_content, since the sender did not write it.
 // - Received attachments are listed but not given in this version
 //   (withheld): giving them comes in a later version.
 // See docs/04_design/01_external/06_data_exchange.md「3-3. メールを読んだ結果」
@@ -23,6 +25,7 @@ const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'\])]+/gi;
 type Output = {
   mail_id: string;
   sender_verified: boolean;
+  risk: string[];
   received_at: string;
   kind: string;
   mail_content: {
@@ -58,16 +61,22 @@ export const readMail: OperationDefinition<Input, Output> = {
     const agent = findAgent(ctx.db, ctx.actor.agent_id);
     if (mail === null || agent === null)
       return { status: "not_found", message_id: "A07" };
-    const givesLinks = mail.sender_verified || agent.links === "all";
+    const risky = mail.risk.length > 0;
+    const givesLinks =
+      !risky && (mail.sender_verified || agent.links === "all");
     const urls = [...new Set(mail.agent_text.match(URL_IN_TEXT) ?? [])];
     const text = givesLinks
       ? mail.agent_text
-      : mail.agent_text.replace(URL_IN_TEXT, AGENT_MESSAGES.A24);
+      : mail.agent_text.replace(
+          URL_IN_TEXT,
+          risky ? AGENT_MESSAGES.A25 : AGENT_MESSAGES.A24,
+        );
     return {
       status: "ok",
       data: {
         mail_id: mail.id,
         sender_verified: mail.sender_verified,
+        risk: mail.risk,
         received_at: toIso(mail.received_at),
         kind: mail.kind,
         mail_content: {
