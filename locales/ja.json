@@ -5,6 +5,24 @@
     },
     "E02": {
       "body": "つながりません。少し待ってから、もう一度試してください"
+    },
+    "I02": {
+      "body": "承認しました"
+    },
+    "I03": {
+      "body": "拒否しました"
+    },
+    "I04": {
+      "body": "期限が切れました。{agent}にもう一度頼んでもらってください"
+    },
+    "I13": {
+      "body": "{agent}が止まっているため、実行しませんでした"
+    },
+    "I14": {
+      "body": "承認を待っている間に状況が変わったため、実行しませんでした"
+    },
+    "W03": {
+      "body": "送信元を確かめられませんでした"
     }
   },
   "codes": {},
@@ -12,6 +30,17 @@
     "login.github": "GitHubでログイン",
     "consent.allow": "許可する",
     "consent.deny": "拒否する",
-    "consent.loopback": "この端末の中のアプリに送られます"
+    "consent.loopback": "この端末の中のアプリに送られます",
+    "approvals.title": "承認",
+    "approvals.empty": "待っている承認はありません",
+    "approvals.approve": "承認する",
+    "approvals.reject": "拒否する",
+    "approvals.operation": "操作",
+    "approvals.service": "サービス",
+    "approvals.address": "アドレス",
+    "approvals.expires": "期限",
+    "approvals.kind.code": "認証コード",
+    "approvals.kind.send": "送信",
+    "approvals.kind.operation": "設定などの操作"
   }
 }

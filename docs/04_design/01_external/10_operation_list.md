@@ -74,6 +74,7 @@
 | 止められたエージェントを再開する | `resume_agent` | 3 |
 | サーバーでの処理を許す（ホスティング版） | なし | 3 |
 | 承認する／拒否する | `approve`、`reject` | 3 |
+| 待っている承認を見る | `list_approvals` | 3 |
 | ログイン、ログイン中の端末 | `list_sessions`、`revoke_session`（ログインは `/auth/github/*`） | 3 |
 | ホームのまとめを見る（件数、警告） | `get_home_summary` | 3 |
 | 記録を見る（すべてのエージェントの分） | `list_logs` | 3 |

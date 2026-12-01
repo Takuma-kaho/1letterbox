@@ -4,6 +4,7 @@
 // 「4-1. 入ってくる道」
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
+import { handleApprovals } from "./entry/auth/handle-approvals";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
 import { receiveEmail } from "./entry/email/receive-email";
@@ -71,6 +72,7 @@ function providerFor(origin: string): OAuthProvider<Env> {
         return (
           (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
           (await handleAuth(request, env)) ??
+          (await handleApprovals(request, env)) ??
           new Response(null, { status: 404 })
         );
       },

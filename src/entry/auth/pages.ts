@@ -1,5 +1,5 @@
-// The minimal pages served before the screen app exists: login, and the
-// page after login. Black and white, with as little text as possible, so
+// The minimal pages served before the screen app exists: login, the page
+// after login, allowing an agent to connect, and approvals. Black and white, with as little text as possible, so
 // they are easy to replace when the screens are built.
 // Text comes from the locale files. Every value is escaped.
 import { messageBody, screenText, type Locale } from "../../shared/i18n";
@@ -15,6 +15,8 @@ font:inherit;text-decoration:none;cursor:pointer}
 .button.secondary{background:#fff;color:#000}
 .row{display:flex;gap:12px}
 .note{font-size:14px}
+h1{font-size:20px}
+.item{display:flex;flex-direction:column;gap:4px;width:100%;padding:16px 0;border-top:1px solid #000;text-align:left}
 `;
 
 /**
@@ -105,4 +107,67 @@ export function errorPage(locale: Locale): string {
     locale,
     `<p class="note" role="alert">${escapeHtml(messageBody(locale, "E02"))}</p>`,
   );
+}
+
+/** One request on the approval page. Every value is escaped when shown. */
+export type ApprovalView = {
+  approval_id: string;
+  agent_name: string;
+  kind: string;
+  service: string | null;
+  address: string | null;
+  sender_verified: boolean | null;
+  operation: string | null;
+  details: { name: string; value: string }[];
+  expires_at: string;
+};
+
+/**
+ * S04 at its smallest, until the screens are built: the waiting requests,
+ * each with approve and reject, and a message after a decision. It never
+ * shows a code. Plain forms, no script.
+ */
+export function approvalsPage(
+  locale: Locale,
+  approvals: readonly ApprovalView[],
+  notice: string | null,
+): string {
+  const top =
+    notice === null
+      ? ""
+      : `<p class="note" role="status">${escapeHtml(notice)}</p>`;
+  const items =
+    approvals.length === 0
+      ? `<p class="note">${escapeHtml(screenText(locale, "approvals.empty"))}</p>`
+      : approvals.map((item) => approvalItem(locale, item)).join("");
+  return page(
+    locale,
+    `<h1>${escapeHtml(screenText(locale, "approvals.title"))}</h1>${top}${items}`,
+  );
+}
+
+function approvalItem(locale: Locale, item: ApprovalView): string {
+  const line = (key: string, value: string | null) =>
+    value === null
+      ? ""
+      : `<p class="note">${escapeHtml(screenText(locale, key))}: ${escapeHtml(value)}</p>`;
+  const warning =
+    item.sender_verified === false
+      ? `<p class="note" role="alert"><strong>${escapeHtml(messageBody(locale, "W03"))}</strong></p>`
+      : "";
+  const details = item.details
+    .map(
+      (d) =>
+        `<p class="note">${escapeHtml(d.name)}: ${escapeHtml(d.value)}</p>`,
+    )
+    .join("");
+  return `<section class="item">
+<p><strong>${escapeHtml(item.agent_name)}</strong> · ${escapeHtml(screenText(locale, `approvals.kind.${item.kind}`))}</p>
+${warning}${line("approvals.operation", item.operation)}${line("approvals.service", item.service)}${line("approvals.address", item.address)}${details}${line("approvals.expires", item.expires_at)}
+<form method="post" action="/approvals" class="row">
+<input type="hidden" name="approval_id" value="${escapeHtml(item.approval_id)}">
+<button class="button secondary" name="decision" value="reject">${escapeHtml(screenText(locale, "approvals.reject"))}</button>
+<button class="button" name="decision" value="approve">${escapeHtml(screenText(locale, "approvals.approve"))}</button>
+</form>
+</section>`;
 }

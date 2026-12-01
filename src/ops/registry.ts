@@ -3,6 +3,7 @@
 import { decisionOperations } from "./approve";
 import { createAddress } from "./create-address";
 import { getCode } from "./get-code";
+import { listApprovals } from "./list-approvals";
 import { listLedger } from "./list-ledger";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
@@ -30,6 +31,7 @@ const DEFINITIONS: readonly AnyOperation[] = [
 export const OPERATIONS: OperationRegistry = new Map(
   [
     ...DEFINITIONS,
+    listApprovals,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

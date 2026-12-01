@@ -17,8 +17,9 @@ import { approvalHarness } from "./approvals";
 import { TEST_ENCRYPTION_KEY } from "./executor";
 import { agentRow, mailRow } from "./rows";
 
-export const AGENT_OPERATIONS = [...OPERATIONS.values()].filter((op) =>
-  op.actors.includes("agent"),
+/** Every operation but approve and reject, which the harness wires itself. */
+export const AGENT_OPERATIONS = [...OPERATIONS.values()].filter(
+  (op) => op.name !== "approve" && op.name !== "reject",
 );
 
 /**

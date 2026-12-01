@@ -5,6 +5,24 @@
     },
     "E02": {
       "body": "Cannot connect. Wait a moment, then try again."
+    },
+    "I02": {
+      "body": "Approved"
+    },
+    "I03": {
+      "body": "Rejected"
+    },
+    "I04": {
+      "body": "This request has expired. Ask {agent} to ask again."
+    },
+    "I13": {
+      "body": "Not done, because {agent} is suspended."
+    },
+    "I14": {
+      "body": "Not done, because things changed while it was waiting."
+    },
+    "W03": {
+      "body": "The sender could not be verified."
     }
   },
   "codes": {},
@@ -12,6 +30,17 @@
     "login.github": "Log in with GitHub",
     "consent.allow": "Allow",
     "consent.deny": "Deny",
-    "consent.loopback": "Sent to an app on this device"
+    "consent.loopback": "Sent to an app on this device",
+    "approvals.title": "Approvals",
+    "approvals.empty": "No requests are waiting.",
+    "approvals.approve": "Approve",
+    "approvals.reject": "Reject",
+    "approvals.operation": "Action",
+    "approvals.service": "Service",
+    "approvals.address": "Address",
+    "approvals.expires": "Expires",
+    "approvals.kind.code": "Verification code",
+    "approvals.kind.send": "Sending",
+    "approvals.kind.operation": "Action such as a setting"
   }
 }
