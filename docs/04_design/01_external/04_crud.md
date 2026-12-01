@@ -89,8 +89,8 @@
 
 | 処理 | C | R | U | D |
 |---|---|---|---|---|
-| 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
-| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
+| 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`・`service_domains`（送信元のドメイン、怪しい印）、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
+| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`、`relay_queue`（ホスティング版）、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
 | メールを送る（承認の後も含む） | `audit_logs` | `outgoing_mails`、`outgoing_attachments`、`mail_connections`（普段使いのアドレスから送るとき） | `outgoing_mails`（送った／失敗、Message-ID）、`mail_connections`（送信のつながりが切れていると分かったとき） | |
 | 承認された操作を実行する | `audit_logs`。ほかは操作ごとに、2-1〜2-3と同じ | `approval_requests` | 操作ごとに、2-1〜2-3と同じ | 操作ごとに、2-1〜2-3と同じ |
 | 通知を送る | | `notification_targets`、`devices` | | |

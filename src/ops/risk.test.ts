@@ -91,6 +91,15 @@ describe("isServiceImpersonation", () => {
       ),
     ).toBe(true);
   });
+
+  it("skips a service with no known domain, so its real mail is not labeled", () => {
+    expect(
+      isServiceImpersonation(
+        content({ from: "hello@mail.newshop.example", from_name: "Newshop" }),
+        [{ name: "Newshop", domains: [] }],
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("riskOf", () => {
