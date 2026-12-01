@@ -113,6 +113,10 @@ function runApprovedOperation(
     approval.operation === null ? undefined : lookup(approval.operation);
   if (operation === undefined || !operation.writes)
     throw new Error("The approved operation cannot be run.");
+  // The stored input is the output of the first parse. Parsing it again
+  // must give the same value, so a tier 2 operation's input schema may only
+  // normalize (trim, lower case, remove repeats), never change the type of a
+  // field. A schema that does would fail here, before anything runs.
   const input = operation.input.parse(approval.operation_input);
   const agentCtx: OperationContext = {
     ...ctx,
