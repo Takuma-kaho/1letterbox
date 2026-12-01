@@ -43,3 +43,64 @@ export function listCodesByMail(db: Db, mailId: MailId): CodeRow[] {
     mailId,
   );
 }
+
+export function findCode(db: Db, id: CodeId): CodeRow | null {
+  return db.first(CodeRow, "SELECT * FROM codes WHERE id = ?", id);
+}
+
+export const GivableCodeRow = CodeRow.extend({
+  /** From the mail: who sent it, and whether that was verified. */
+  from_address: z.string(),
+  sender_verified: z.number().transform((flag) => flag === 1),
+});
+export type GivableCodeRow = z.output<typeof GivableCodeRow>;
+
+/**
+ * Codes not given yet at these addresses, that arrived at or after `since`
+ * and have not expired at `now`, with their mail's sender. Newest first, and
+ * a code before a link of the same mail. Expiry is decided here by time, so a
+ * code past its limit is never given even before it is cleaned up.
+ */
+export function listGivableCodes(
+  db: Db,
+  addressIds: readonly AddressId[],
+  since: number,
+  now: number,
+): GivableCodeRow[] {
+  if (addressIds.length === 0) return [];
+  const marks = addressIds.map(() => "?").join(", ");
+  return db.all(
+    GivableCodeRow,
+    `SELECT c.*, m.from_address, m.sender_verified FROM codes c JOIN mails m ON m.id = c.mail_id
+      WHERE c.address_id IN (${marks}) AND c.status = 'pending' AND c.received_at >= ? AND c.expires_at > ?
+      ORDER BY c.received_at DESC, c.mail_id DESC, CASE c.kind WHEN 'code' THEN 0 ELSE 1 END, c.id`,
+    ...addressIds,
+    since,
+    now,
+  );
+}
+
+/** The mail's sender of a code, and whether it was verified. */
+export function findGivableCode(db: Db, id: CodeId): GivableCodeRow | null {
+  return db.first(
+    GivableCodeRow,
+    `SELECT c.*, m.from_address, m.sender_verified FROM codes c JOIN mails m ON m.id = c.mail_id
+      WHERE c.id = ?`,
+    id,
+  );
+}
+
+/** Set when a code expires. */
+export function setCodeExpiry(db: Db, id: CodeId, expiresAt: number): void {
+  db.run("UPDATE codes SET expires_at = ? WHERE id = ?", expiresAt, id);
+}
+
+/** Delete a code, once given or rejected. Returns whether it was there. */
+export function deleteCode(db: Db, id: CodeId): boolean {
+  return db.run("DELETE FROM codes WHERE id = ?", id) > 0;
+}
+
+/** Delete every code taken from a mail. */
+export function deleteCodesOfMail(db: Db, mailId: MailId): void {
+  db.run("DELETE FROM codes WHERE mail_id = ?", mailId);
+}

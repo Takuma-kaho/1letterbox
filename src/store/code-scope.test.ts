@@ -1,0 +1,124 @@
+// The store queries get_code uses to decide where it may look.
+import { describe, expect, it } from "vitest";
+import { withDb } from "../../test/helpers/db";
+import { addressRow, agentRow } from "../../test/helpers/rows";
+import {
+  LedgerEntryId,
+  ServiceId,
+  ViewRuleId,
+  newId,
+  type AddressId,
+  type AgentId,
+} from "../shared/ids";
+import { insertAddress } from "./addresses";
+import { insertAgent } from "./agents";
+import { confirmModeOf, insertConfirmSetting } from "./confirm-settings";
+import type { Db } from "./db";
+import {
+  insertLedgerEntry,
+  listAddressesForService,
+  listAgentServicesAt,
+} from "./ledger-entries";
+import { findService, insertService } from "./services";
+import { insertViewRule } from "./view-rules";
+
+function agent(db: Db): AgentId {
+  const row = agentRow();
+  insertAgent(db, row);
+  return row.id;
+}
+
+function address(
+  db: Db,
+  name: string,
+  status: "active" | "deleted" = "active",
+) {
+  const row = addressRow({ address: `${name}@agent.example.com`, status });
+  insertAddress(db, row);
+  return row.id;
+}
+
+function service(db: Db, name: string): ServiceId {
+  const id = newId(ServiceId);
+  insertService(db, { id, name, created_at: 1_000 });
+  return id;
+}
+
+function register(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+  serviceId: ServiceId | null,
+) {
+  insertLedgerEntry(db, {
+    id: newId(LedgerEntryId),
+    agent_id: agentId,
+    address_id: addressId,
+    service_id: serviceId,
+    source: serviceId === null ? "issued" : "reported",
+    registered_at: 1_000,
+  });
+}
+
+describe("listAddressesForService", () => {
+  it("gives the agent's own addresses and shared ones for the service, not deleted ones or others'", async () => {
+    const found = await withDb((db) => {
+      const me = agent(db);
+      const owner = agent(db);
+      const shop = service(db, "Shop");
+      const mine = address(db, "mine");
+      const gone = address(db, "gone", "deleted");
+      const shared = address(db, "shared");
+      const notShared = address(db, "notshared");
+      register(db, me, mine, shop);
+      register(db, me, gone, shop);
+      register(db, owner, shared, shop);
+      register(db, owner, notShared, shop);
+      insertViewRule(db, {
+        id: newId(ViewRuleId),
+        agent_id: me,
+        address_id: shared,
+        sender: null,
+        service_id: null,
+        mail_kind: null,
+        origin: "shared",
+        origin_id: null,
+        created_at: 1_000,
+      });
+      return {
+        listed: listAddressesForService(db, me, shop).sort(),
+        expected: [mine, shared].sort(),
+      };
+    });
+    expect(found.listed).toEqual(found.expected);
+  });
+});
+
+describe("listAgentServicesAt and confirmModeOf", () => {
+  it('lists the services the agent registered at an address, and reads the mode with "always" as the default', async () => {
+    const found = await withDb((db) => {
+      const me = agent(db);
+      const shop = service(db, "Shop");
+      const bank = service(db, "Bank");
+      const at = address(db, "at");
+      register(db, me, at, null);
+      register(db, me, at, shop);
+      insertConfirmSetting(db, {
+        agent_id: me,
+        service_id: shop,
+        mode: "none",
+      });
+      return {
+        services: listAgentServicesAt(db, me, at),
+        shop: confirmModeOf(db, me, shop),
+        bank: confirmModeOf(db, me, bank),
+        name: findService(db, bank)?.name,
+        shopId: shop,
+      };
+    });
+    expect(found.services).toEqual([found.shopId]);
+    expect(found.shop).toBe("none");
+    expect(found.bank).toBe("always");
+    expect(found.name).toBe("Bank");
+  });
+});

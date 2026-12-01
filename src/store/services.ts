@@ -162,3 +162,7 @@ export function overlapsOtherService(
     ) !== null
   );
 }
+
+export function findService(db: Db, id: ServiceId): ServiceRow | null {
+  return db.first(ServiceRow, "SELECT * FROM services WHERE id = ?", id);
+}

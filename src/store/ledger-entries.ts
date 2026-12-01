@@ -125,3 +125,47 @@ export function listLedgerForAgent(db: Db, agentId: AgentId): LedgerListRow[] {
     agentId,
   );
 }
+
+/**
+ * Addresses where the agent may look for a service's codes: those it
+ * registered the service with, and shared addresses whose owner did.
+ * Deleted addresses are left out.
+ */
+export function listAddressesForService(
+  db: Db,
+  agentId: AgentId,
+  serviceId: ServiceId,
+): AddressId[] {
+  return db
+    .all(
+      z.object({ address_id: AddressId }),
+      `SELECT DISTINCT l.address_id FROM ledger_entries l JOIN addresses a ON a.id = l.address_id
+        WHERE l.service_id = ? AND a.status != 'deleted' AND (
+          l.agent_id = ?
+          OR l.address_id IN (
+            SELECT address_id FROM view_rules
+            WHERE agent_id = ? AND origin = 'shared' AND address_id IS NOT NULL))
+        ORDER BY l.address_id`,
+      serviceId,
+      agentId,
+      agentId,
+    )
+    .map((row) => row.address_id);
+}
+
+/** The services the agent registered at one address. */
+export function listAgentServicesAt(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): ServiceId[] {
+  return db
+    .all(
+      z.object({ service_id: ServiceId }),
+      `SELECT DISTINCT service_id FROM ledger_entries
+        WHERE agent_id = ? AND address_id = ? AND service_id IS NOT NULL`,
+      agentId,
+      addressId,
+    )
+    .map((row) => row.service_id);
+}
