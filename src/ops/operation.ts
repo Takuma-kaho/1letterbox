@@ -3,6 +3,7 @@
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
 import type { z } from "zod";
 import type { OperationName } from "../shared/codes";
+import type { WaitStatus } from "../shared/codes";
 import type { AgentId, CredentialId, SessionId, WaitId } from "../shared/ids";
 import type { OpResult, WakeKey } from "../shared/types";
 import type { Db } from "../store/db";
@@ -14,7 +15,8 @@ export type Tier = 1 | 2 | 3;
 export type AgentActor = {
   type: "agent";
   agent_id: AgentId;
-  credential_id: CredentialId;
+  /** Null when the operation runs on the user's approval, not on a call. */
+  credential_id: CredentialId | null;
 };
 export type UserActor = { type: "user"; session_id: SessionId };
 
@@ -52,6 +54,15 @@ export type Waiting = {
     wake_on: readonly WakeKey[];
     /** When the wait ends even with no wake: the 5 or 10 minute limit. */
     until: number;
+    /**
+     * The waiting status the agent was already given for this wait, on a
+     * call again with request_id. If it is still the same at the end, the
+     * short next_step (A14) is enough.
+     */
+    returned_before?: Extract<
+      WaitStatus,
+      "waiting_arrival" | "waiting_approval"
+    >;
   };
 };
 
@@ -72,6 +83,19 @@ export type OperationDefinition<I, O, P = undefined> = {
   name: OperationName;
   /** Who may call it. Others get not_available. */
   actors: readonly ("agent" | "user")[];
+  /**
+   * Whether a tier 2 call by an agent goes to the user for approval in this
+   * version. Without it, tier 2 is not_available. An operation with prepare
+   * cannot be approved, because the approval runs it later without that work.
+   * See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
+   */
+  approvable?: true;
+  /**
+   * Whether the agent may call again with only request_id, to continue a
+   * wait. Operations that can wait have it.
+   * See docs/04_design/01_external/06_data_exchange.md「3-8. 同じ呼び出しを2回しても安全にする」
+   */
+  recall?: true;
   /** The input shape. Write operations must include request_key. */
   input: z.ZodType<I>;
   /**

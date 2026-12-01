@@ -7,7 +7,7 @@
 import { z } from "zod";
 import type { JSONObject, JSONValue, Tool } from "@modelcontextprotocol/server";
 import { isToolName, type ToolName } from "../../shared/codes";
-import type { OperationRegistry } from "../../ops/run-operation";
+import type { AnyOperation, OperationRegistry } from "../../ops/run-operation";
 
 const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
   create_address:
@@ -48,13 +48,49 @@ export function listTools(operations: OperationRegistry): Tool[] {
         description: DESCRIPTIONS[name],
         // The shape the agent sends, before defaults and conversions are applied.
         inputSchema: {
-          ...toJsonObject(z.toJSONSchema(op.input, { io: "input" })),
+          ...inputSchemaOf(op),
           type: "object",
         },
         annotations: { readOnlyHint: !op.writes },
       },
     ];
   });
+}
+
+/**
+ * The input schema of a tool. A tool that can wait also takes request_id
+ * alone, to call again, so its other fields are not marked required.
+ * See docs/04_design/01_external/06_data_exchange.md「3-8. 同じ呼び出しを2回しても安全にする」
+ */
+function inputSchemaOf(op: AnyOperation): JSONObject {
+  const schema = toJsonObject(z.toJSONSchema(op.input, { io: "input" }));
+  if (op.recall !== true) return schema;
+  const { required, properties, ...rest } = schema;
+  const names = Array.isArray(required)
+    ? required.filter((name) => typeof name === "string")
+    : [];
+  return {
+    ...rest,
+    properties: {
+      ...(isJsonObject(properties) ? properties : {}),
+      request_id: {
+        type: "string",
+        description: REQUEST_ID_DESCRIPTION,
+      },
+    },
+    ...(names.length > 0
+      ? {
+          description: `${REQUEST_ID_DESCRIPTION} Otherwise required: ${names.join(", ")}.`,
+        }
+      : {}),
+  };
+}
+
+const REQUEST_ID_DESCRIPTION =
+  "To continue a call that returned request_id, pass only request_id.";
+
+function isJsonObject(value: JSONValue | undefined): value is JSONObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A JSON object, checked value by value, so it can be sent as it is. */

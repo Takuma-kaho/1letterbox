@@ -19,9 +19,9 @@ import { Waiters } from "../store/waiters";
 import { endWait, insertWait, type WaitRow } from "../store/waits";
 import type { OperationDefinition, Step } from "./operation";
 import { RateLimiter } from "./rate-limiter";
+import { storedResultOf } from "./stored-result";
 import {
   executeOperation,
-  storedResultOf,
   type AnyOperation,
   type OperationCall,
   type OperationOutcome,
@@ -261,19 +261,26 @@ describe("executeOperation, calls that wait", () => {
     });
   });
 
-  it("returns the same wait for a repeated request_key, without a new one", async () => {
+  it("continues the same wait for a repeated request_key, without a new one", async () => {
     const outcome = await withDb(async (db) => {
       const t = await setup(db, waitingOperation());
       const first = await t.call(input());
       const second = await t.call(input());
-      return { first, second, waits: t.waiter.waits.length };
+      return { first, second, waits: t.waiter.waits };
     });
     const firstId = requestIdOf(outcome.first);
     expect(outcome.second).toMatchObject({
-      result: { status: "waiting_arrival", request_id: firstId },
+      result: {
+        status: "waiting_arrival",
+        request_id: firstId,
+        message_id: "A14",
+      },
     });
-    // The repeat did not wait again.
-    expect(outcome.waits).toBe(1);
+    // The repeat waited on the first call's wait.
+    expect(outcome.waits.map((w) => w.keys[0])).toEqual([
+      `wait:${firstId}`,
+      `wait:${firstId}`,
+    ]);
   });
 
   it("stops at the wait's own limit when it comes before 30 seconds", async () => {
@@ -335,6 +342,8 @@ describe("executeOperation, calls that wait", () => {
       const t = await setup(db, waitingOperation());
       let other: unknown = null;
       t.waiter.onWait = async () => {
+        if (other !== null) return;
+        other = "running";
         other = await t.call({ ...input(), request_key: "key-0002" });
       };
       await t.call(input());
