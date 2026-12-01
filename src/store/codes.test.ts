@@ -97,10 +97,13 @@ describe("codes of one mail", () => {
       const code = addCode(db, a, { kind: "code", mail_id: link.mail_id });
       const listed = listGivableCodes(db, [a], 0, 15_000);
       const found = findGivableCode(db, code.id);
+      const marked = addCode(db, a, { status: "expired" });
+      const expired = findGivableCode(db, marked.id);
       deleteCodesOfMail(db, link.mail_id);
       return {
         kinds: listed.map((c) => c.kind),
         found,
+        expired,
         left: listGivableCodes(db, [a], 0, 15_000),
       };
     });
@@ -110,6 +113,7 @@ describe("codes of one mail", () => {
       from_address: "news@example.net",
       sender_verified: true,
     });
-    expect(result.left).toEqual([]);
+    expect(result.expired).toBeNull();
+    expect(result.left.map((c) => c.status)).toEqual([]);
   });
 });

@@ -80,12 +80,16 @@ export function listGivableCodes(
   );
 }
 
-/** The mail's sender of a code, and whether it was verified. */
+/**
+ * A code not given yet, with its mail's sender and whether it was verified.
+ * A code marked expired is left out, as listGivableCodes does; the time limit
+ * is checked by the caller, which knows which limit applies.
+ */
 export function findGivableCode(db: Db, id: CodeId): GivableCodeRow | null {
   return db.first(
     GivableCodeRow,
     `SELECT c.*, m.from_address, m.sender_verified FROM codes c JOIN mails m ON m.id = c.mail_id
-      WHERE c.id = ?`,
+      WHERE c.id = ? AND c.status = 'pending'`,
     id,
   );
 }
