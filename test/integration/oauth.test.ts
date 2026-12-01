@@ -193,6 +193,19 @@ describe("the consent page", () => {
     );
   });
 
+  // Browsers send `Origin: null` on a form post from a no-referrer page, and
+  // the decision checks the Origin.
+  it("lets the browser send its origin with the decision", async () => {
+    const clientId = await registerClient("Test Agent");
+    const { challenge } = await pkce();
+    const { response } = await openConsent(
+      clientId,
+      challenge,
+      await addSession(),
+    );
+    expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+  });
+
   it("shows an error page for a broken request", async () => {
     const response = await fetchApp("/oauth/authorize?client_id=nobody", {
       headers: { Cookie: `__Host-session=${await addSession()}` },
