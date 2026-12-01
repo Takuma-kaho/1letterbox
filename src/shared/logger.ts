@@ -2,7 +2,7 @@
 // counts, and result values. There is no field for free text, so bodies,
 // subjects, codes, links, and secrets cannot be passed by mistake.
 // See docs/05_development/01_coding_rules.md「6. ログ」
-import type { MailStage, OpStatus, ToolName } from "./codes";
+import type { MailStage, OpStatus, OperationName } from "./codes";
 import type { AgentId, CredentialId } from "./ids";
 
 export type LogEvent =
@@ -21,7 +21,7 @@ export type ErrorName =
 export type LogFields = {
   agent_id?: AgentId;
   credential_id?: CredentialId;
-  operation?: ToolName;
+  operation?: OperationName;
   stage?: MailStage;
   status?: OpStatus;
   count?: number;

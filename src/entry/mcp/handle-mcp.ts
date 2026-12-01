@@ -6,7 +6,7 @@
 import { Server, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { ERROR_STATUSES, type OpStatus } from "../../shared/codes";
-import { messageText } from "../../shared/messages";
+import { isAgentMessageId, messageText } from "../../shared/messages";
 import type { OpResult } from "../../shared/types";
 import {
   runOperation,
@@ -80,6 +80,9 @@ function createServer(
 
 /** A tool result with the same content as structured content and as text. */
 export function toolResult(result: OpResult<unknown>) {
+  // Screen messages belong to operations agents cannot call.
+  if (!isAgentMessageId(result.message_id))
+    throw new Error("A screen message was returned to an agent.");
   // The data comes first, so it can never replace the status or next_step.
   const body = {
     ...(isRecord(result.data) ? result.data : {}),

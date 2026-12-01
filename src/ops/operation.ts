@@ -2,10 +2,11 @@
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
 import type { z } from "zod";
-import type { ToolName } from "../shared/codes";
-import type { AgentId, CredentialId, SessionId } from "../shared/ids";
-import type { OpResult } from "../shared/types";
+import type { OperationName } from "../shared/codes";
+import type { AgentId, CredentialId, SessionId, WaitId } from "../shared/ids";
+import type { OpResult, WakeKey } from "../shared/types";
 import type { Db } from "../store/db";
+import type { WaitRow } from "../store/waits";
 
 /** The permission tier of a call. See docs/04_design/01_external/10_operation_list.md「1-2. 方針」 */
 export type Tier = 1 | 2 | 3;
@@ -22,13 +23,44 @@ export type OperationContext = {
   actor: AgentActor | UserActor;
   /** The time of the call, from the clock. */
   now: number;
+  /**
+   * Wake the calls waiting for a key. The wake happens after the transaction
+   * is kept, so a woken call always reads what this call wrote.
+   */
+  wake(key: WakeKey): void;
 };
 
-/** What is kept for a request_key: the status, the message, and IDs and states only. */
+/**
+ * What is kept for a request_key or a finished wait: the status, the message,
+ * the request_id while waiting, and IDs and states only.
+ */
 export type StoredResult = Pick<
   OpResult<unknown>,
-  "status" | "data" | "message_id"
+  "status" | "data" | "message_id" | "request_id"
 >;
+
+/**
+ * A call that has to wait, for a code to arrive or for the user's decision.
+ * The common flow waits outside the transaction, then calls `resume` again.
+ * See docs/04_design/01_external/06_data_exchange.md「3-6. 待つときの流れ」
+ */
+export type Waiting = {
+  waiting: {
+    wait_id: WaitId;
+    status: "waiting_arrival" | "waiting_approval";
+    /** What may change the outcome. The call is woken when one happens. */
+    wake_on: readonly WakeKey[];
+    /** When the wait ends even with no wake: the 5 or 10 minute limit. */
+    until: number;
+  };
+};
+
+/** What one step of an operation decided: a result, or to wait. */
+export type Step<O> = OpResult<O> | Waiting;
+
+export function isWaiting<O>(step: Step<O>): step is Waiting {
+  return "waiting" in step;
+}
 
 /** Settings from the setup that some operations need. */
 export type OperationConfig = {
@@ -37,7 +69,7 @@ export type OperationConfig = {
 };
 
 export type OperationDefinition<I, O, P = undefined> = {
-  name: ToolName;
+  name: OperationName;
   /** Who may call it. Others get not_available. */
   actors: readonly ("agent" | "user")[];
   /** The input shape. Write operations must include request_key. */
@@ -59,8 +91,22 @@ export type OperationDefinition<I, O, P = undefined> = {
    * transaction starts. Its result is passed to run.
    */
   prepare?(config: OperationConfig): Promise<P>;
-  /** Do the work. Runs inside a transaction, so it cannot wait. */
-  run(ctx: OperationContext, input: I, prepared: P): OpResult<O>;
+  /**
+   * Do the work. Runs inside a transaction, so it cannot wait. It may return
+   * Waiting instead of a result; then it must define resume.
+   */
+  run(ctx: OperationContext, input: I, prepared: P): Step<O>;
+  /**
+   * Look at a wait again, after a wake or when its time is up. Runs inside a
+   * transaction. It must not return Waiting once the wait's limit has passed.
+   */
+  resume?(ctx: OperationContext, wait: WaitRow): Step<O>;
+  /**
+   * Work that must wait, done on the final result after the transaction,
+   * such as decrypting a code. Its output goes only to the caller: it is
+   * never stored.
+   */
+  finish?(config: OperationConfig, result: OpResult<O>): Promise<OpResult<O>>;
 } & (
   | { writes: false }
   | {

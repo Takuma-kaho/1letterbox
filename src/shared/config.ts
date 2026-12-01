@@ -12,6 +12,12 @@ export const ID_RANDOM_LENGTH = 16;
 
 /** How long one call waits before returning a waiting result. Muse cuts a call at 45 seconds. */
 export const CALL_WAIT_MS = 30 * SECOND;
+/**
+ * Seconds until an agent should call again with request_id. The server
+ * already waits up to CALL_WAIT_MS in each call, so the agent calls again
+ * almost at once (proposal).
+ */
+export const RETRY_AFTER_SECONDS = 1;
 /** How long a code waits for the agent after it arrives. */
 export const CODE_TTL_MS = 5 * MINUTE;
 /** How long an approval request stays open. */

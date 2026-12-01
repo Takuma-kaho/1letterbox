@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { FakeClock } from "../../test/helpers/clock";
 import { withDb } from "../../test/helpers/db";
+import { FakeWaiter } from "../../test/helpers/waiter";
 import {
   agentRow,
   keyCredentialRow,
@@ -83,6 +84,7 @@ async function setup(
         rateLimiter: new RateLimiter(clock),
         operations,
         config: { address_domain: "agent.example.com" },
+        waiter: new FakeWaiter(clock),
       };
     },
   };
@@ -451,11 +453,7 @@ describe("executeOperation, steps 5 and 6: tier and scope", () => {
 
 describe("executeOperation, prepared work", () => {
   it("passes what the operation prepared, with the setup values, to run", async () => {
-    const op: OperationDefinition<
-      { request_key: string },
-      { domain: string },
-      string
-    > = {
+    const op: OperationDefinition<{ request_key: string }, unknown, string> = {
       ...testOperation(),
       input: z.strictObject({ request_key: z.string().min(8) }),
       prepare: (config) => Promise.resolve(config.address_domain),

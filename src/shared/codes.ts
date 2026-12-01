@@ -187,3 +187,14 @@ export const TOOL_NAMES = [
   "list_my_logs",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
+
+// Operations only a person can run, from the screen API. They are never
+// listed as tools.
+// See docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
+export const USER_OPERATION_NAMES = ["approve", "reject"] as const;
+export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
+export type OperationName = ToolName | UserOperationName;
+
+export function isToolName(name: string): name is ToolName {
+  return TOOL_NAMES.some((tool) => tool === name);
+}
