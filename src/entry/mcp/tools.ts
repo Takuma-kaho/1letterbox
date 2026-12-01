@@ -6,7 +6,7 @@
 // 「3-4. 最初の版で出すツールの説明文（英語）」
 import { z } from "zod";
 import type { JSONObject, JSONValue, Tool } from "@modelcontextprotocol/server";
-import type { ToolName } from "../../shared/codes";
+import { isToolName, type ToolName } from "../../shared/codes";
 import type { OperationRegistry } from "../../ops/run-operation";
 
 const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
@@ -39,18 +39,22 @@ const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
 
 /** The tools/list entries for the operations agents may call. */
 export function listTools(operations: OperationRegistry): Tool[] {
-  return [...operations.values()]
-    .filter((op) => op.actors.includes("agent"))
-    .map((op) => ({
-      name: op.name,
-      description: DESCRIPTIONS[op.name],
-      // The shape the agent sends, before defaults and conversions are applied.
-      inputSchema: {
-        ...toJsonObject(z.toJSONSchema(op.input, { io: "input" })),
-        type: "object",
+  return [...operations.values()].flatMap((op) => {
+    const { name } = op;
+    if (!op.actors.includes("agent") || !isToolName(name)) return [];
+    return [
+      {
+        name,
+        description: DESCRIPTIONS[name],
+        // The shape the agent sends, before defaults and conversions are applied.
+        inputSchema: {
+          ...toJsonObject(z.toJSONSchema(op.input, { io: "input" })),
+          type: "object",
+        },
+        annotations: { readOnlyHint: !op.writes },
       },
-      annotations: { readOnlyHint: !op.writes },
-    }));
+    ];
+  });
 }
 
 /** A JSON object, checked value by value, so it can be sent as it is. */

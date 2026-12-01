@@ -206,7 +206,9 @@ describe("create_address candidates", () => {
         ),
       );
     });
-    expect(result.data?.address).toBe(`fresh00000@${TEST_ADDRESS_DOMAIN}`);
+    expect("data" in result ? result.data?.address : null).toBe(
+      `fresh00000@${TEST_ADDRESS_DOMAIN}`,
+    );
   });
 
   it("fails when every candidate is taken", async () => {
@@ -253,6 +255,7 @@ function agentContext(db: Db, agentId: AgentId): OperationContext {
       credential_id: newId(CredentialId),
     },
     now: 1_000,
+    wake: () => undefined,
   };
 }
 

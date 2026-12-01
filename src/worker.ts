@@ -40,6 +40,7 @@ import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
 import type { MailId } from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
+import { Waiters } from "./store/waiters";
 import { mailExists } from "./store/mails";
 
 const MCP_PATH = "/mcp";
@@ -110,6 +111,8 @@ export default {
  */
 export class DataStore extends StoreBase {
   readonly #rateLimiter = new RateLimiter(systemClock);
+  /** Calls waiting for a code or an approval, in this object's memory. */
+  readonly #waiters = new Waiters();
 
   verify(credential: McpCredential): Promise<boolean> {
     return checkAgentCredential(
@@ -126,6 +129,7 @@ export class DataStore extends StoreBase {
         rateLimiter: this.#rateLimiter,
         operations: OPERATIONS,
         config: { address_domain: this.env.ADDRESS_DOMAIN },
+        waiter: this.#waiters,
       },
       call,
     );

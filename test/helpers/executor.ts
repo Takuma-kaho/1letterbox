@@ -11,6 +11,7 @@ import { insertCredential } from "../../src/store/agent-credentials";
 import type { Db } from "../../src/store/db";
 import { FakeClock } from "./clock";
 import { agentRow, keyCredentialRow } from "./rows";
+import { FakeWaiter } from "./waiter";
 
 export const TEST_KEY = "test-key-0123456789";
 export const TEST_ADDRESS_DOMAIN = "agent.example.com";
@@ -30,6 +31,7 @@ export async function agentCaller(
     rateLimiter: new RateLimiter(clock),
     operations: OPERATIONS,
     config: { address_domain: TEST_ADDRESS_DOMAIN },
+    waiter: new FakeWaiter(clock),
   };
   return {
     agent,

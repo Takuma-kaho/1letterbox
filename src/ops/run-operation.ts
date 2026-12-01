@@ -9,35 +9,53 @@
 // Steps 3 to 8 run in one transaction, so a failed call leaves nothing behind.
 // Calls stopped at steps 1 and 2 are not recorded, so a flood of refused
 // calls does not fill the audit log.
-// See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
+//
+// A call that has to wait (for a code, or for the user) cannot wait inside a
+// transaction. Its first transaction keeps what it made (the wait, the
+// approval request) and returns Waiting. The call then waits outside, up to
+// 30 seconds in all, and looks at the wait again in a new transaction each
+// time it is woken. It is recorded in the transaction that decides what the
+// call returns.
+// See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」 and
+// docs/04_design/01_external/06_data_exchange.md「3-6. 待つときの流れ」
 import type { z } from "zod";
 import type { Clock } from "../shared/clock";
 import {
   ERROR_STATUSES,
   RESULT_STATUSES,
+  isToolName,
   type OpStatus,
-  type ToolName,
+  type OperationName,
 } from "../shared/codes";
 import {
   API_CALLS_PER_MINUTE,
+  CALL_WAIT_MS,
   MCP_CALLS_PER_MINUTE,
+  RETRY_AFTER_SECONDS,
   SESSION_TTL_MS,
 } from "../shared/config";
-import { AuditLogId, newId } from "../shared/ids";
+import { AuditLogId, WaitId, newId } from "../shared/ids";
 import { errorNameOf, logEvent } from "../shared/logger";
-import { AGENT_MESSAGES, type AgentMessageId } from "../shared/messages";
-import type { OpResult } from "../shared/types";
+import { isMessageId } from "../shared/messages";
+import type { OpResult, WakeKey, Waiter } from "../shared/types";
 import { touchAgent } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
 import { findRequestKey, insertRequestKey } from "../store/request-keys";
 import { touchSession } from "../store/sessions";
+import { findWait } from "../store/waits";
 import { authenticate, hashCallSecret } from "./authenticate";
-import type {
-  OperationConfig,
-  OperationContext,
-  OperationDefinition,
+import {
+  isWaiting,
+  type AgentActor,
+  type OperationConfig,
+  type OperationContext,
+  type OperationDefinition,
+  type Step,
+  type StoredResult,
+  type UserActor,
+  type Waiting,
 } from "./operation";
 import type { RateLimiter } from "./rate-limiter";
 
@@ -89,6 +107,8 @@ export type ExecutorDeps = {
   rateLimiter: RateLimiter;
   operations: OperationRegistry;
   config: OperationConfig;
+  /** Where calls wait. Tests pass one that moves a fake clock instead. */
+  waiter: Waiter;
 };
 
 /** Send a call to the data store, where the common flow runs. */
@@ -135,7 +155,7 @@ export async function executeOperation(
 ): Promise<OperationOutcome> {
   const startedAt = deps.clock.now();
   const operation = deps.operations.get(call.operation);
-  const toolName: ToolName | undefined = operation?.name;
+  const opName: OperationName | undefined = operation?.name;
   try {
     const secretHash = await hashCallSecret(call);
     const now = deps.clock.now();
@@ -145,7 +165,7 @@ export async function executeOperation(
     if (auth.kind === "unauthorized" || auth.kind === "forbidden")
       return { kind: auth.kind };
     if (auth.kind === "agent" && auth.agent.status === "suspended") {
-      return finish({ status: "suspended", message_id: "A09" });
+      return respond({ status: "suspended", message_id: "A09" });
     }
 
     // 2. Rate limit, per connection or per login.
@@ -155,7 +175,7 @@ export async function executeOperation(
         : [auth.actor.session_id, API_CALLS_PER_MINUTE];
     const waitSeconds = deps.rateLimiter.take(rateKey, limit);
     if (waitSeconds > 0) {
-      return finish({
+      return respond({
         status: "rate_limited",
         retry_after: waitSeconds,
         message_id: "A10",
@@ -164,45 +184,155 @@ export async function executeOperation(
     }
 
     const prepared = await operation?.prepare?.(deps.config);
-    const ctx: OperationContext = { db: deps.db, actor: auth.actor, now };
-    const result = deps.db.transaction(() => {
-      const outcome = runChecked(ctx, operation, call.input, prepared);
-      // 8. Record.
-      if (ctx.actor.type === "agent") {
-        insertAuditLog(deps.db, {
-          id: newId(AuditLogId),
-          at: now,
-          actor: "agent",
-          agent_id: ctx.actor.agent_id,
-          action: "tool_called",
-          operation: toolName ?? null,
-          result: outcome.status,
-          target_id: null,
-        });
-        touchAgent(deps.db, ctx.actor.agent_id, now);
-      } else {
-        touchSession(deps.db, ctx.actor.session_id, now, now + SESSION_TTL_MS);
-      }
-      return outcome;
-    });
-    return finish(result);
+    const actor = auth.actor;
+    const first = inTransaction(deps, actor, opName, (ctx) =>
+      runChecked(ctx, operation, call.input, prepared),
+    );
+    const result = isWaiting(first)
+      ? await waitForResult(deps, actor, opName, operation, first, startedAt)
+      : first;
+    return respond(
+      operation?.finish === undefined
+        ? result
+        : await operation.finish(deps.config, result),
+    );
   } catch (error) {
     logEvent("operation_failed", {
-      ...(toolName === undefined ? {} : { operation: toolName }),
+      ...(opName === undefined ? {} : { operation: opName }),
       error_name: errorNameOf(error),
       elapsed_ms: deps.clock.now() - startedAt,
     });
     return { kind: "failed" };
   }
 
-  function finish(result: OpResult<unknown>): OperationOutcome {
+  function respond(result: OpResult<unknown>): OperationOutcome {
     logEvent("operation_finished", {
-      ...(toolName === undefined ? {} : { operation: toolName }),
+      ...(opName === undefined ? {} : { operation: opName }),
       status: result.status,
       elapsed_ms: deps.clock.now() - startedAt,
     });
     return { kind: "result", result };
   }
+}
+
+/**
+ * Run one step in a transaction at the current time. A step that decides the
+ * result is recorded in the same transaction (step 8). Wakes asked for by the
+ * step happen after the transaction is kept.
+ */
+function inTransaction(
+  deps: ExecutorDeps,
+  actor: AgentActor | UserActor,
+  opName: OperationName | undefined,
+  fn: (ctx: OperationContext) => Step<unknown>,
+): Step<unknown> {
+  const wakes: WakeKey[] = [];
+  const now = deps.clock.now();
+  const ctx: OperationContext = {
+    db: deps.db,
+    actor,
+    now,
+    wake: (key) => wakes.push(key),
+  };
+  const step = deps.db.transaction(() => {
+    const outcome = fn(ctx);
+    if (!isWaiting(outcome)) record(ctx, opName, outcome);
+    return outcome;
+  });
+  for (const key of wakes) deps.waiter.wake(key);
+  return step;
+}
+
+/** 8. Record the call, and when the caller was last seen. */
+function record(
+  ctx: OperationContext,
+  opName: OperationName | undefined,
+  result: OpResult<unknown>,
+): void {
+  if (ctx.actor.type === "agent") {
+    insertAuditLog(ctx.db, {
+      id: newId(AuditLogId),
+      at: ctx.now,
+      actor: "agent",
+      agent_id: ctx.actor.agent_id,
+      action: "tool_called",
+      operation: opName !== undefined && isToolName(opName) ? opName : null,
+      result: result.status,
+      target_id: null,
+    });
+    touchAgent(ctx.db, ctx.actor.agent_id, ctx.now);
+  } else {
+    touchSession(
+      ctx.db,
+      ctx.actor.session_id,
+      ctx.now,
+      ctx.now + SESSION_TTL_MS,
+    );
+  }
+}
+
+/**
+ * Wait outside the transaction until the call has a result, or until the
+ * call has waited as long as one call may. Each wake, and the end of the
+ * wait's own limit, looks at the wait again. A wake that changed nothing (a
+ * mail without a code) just waits again for the time left.
+ */
+async function waitForResult(
+  deps: ExecutorDeps,
+  actor: AgentActor | UserActor,
+  opName: OperationName | undefined,
+  operation: AnyOperation | undefined,
+  first: Waiting,
+  startedAt: number,
+): Promise<OpResult<unknown>> {
+  const callEnds = startedAt + CALL_WAIT_MS;
+  let step: Step<unknown> = first;
+  while (isWaiting(step)) {
+    const { waiting } = step;
+    const now = deps.clock.now();
+    if (now >= callEnds) {
+      const timedOut = waitingResult(waiting);
+      inTransaction(deps, actor, opName, () => timedOut);
+      return timedOut;
+    }
+    // Listening starts inside waitFor, with nothing awaited since the last
+    // transaction, so a wake in between cannot be missed.
+    const ms = Math.min(callEnds, waiting.until) - now;
+    if (ms > 0) await deps.waiter.waitFor(waiting.wake_on, ms);
+    step = inTransaction(deps, actor, opName, (ctx) =>
+      resumeWait(ctx, operation, waiting.wait_id),
+    );
+  }
+  return step;
+}
+
+/** Look at a wait again. Runs inside the transaction. */
+function resumeWait(
+  ctx: OperationContext,
+  operation: AnyOperation | undefined,
+  waitId: WaitId,
+): Step<unknown> {
+  const wait = findWait(ctx.db, waitId);
+  if (operation?.resume === undefined || wait === null)
+    throw new Error("A wait cannot be resumed.");
+  const step = operation.resume(ctx, wait);
+  // A wait past its limit must end, or the call would never return.
+  if (isWaiting(step) && step.waiting.until <= ctx.now)
+    throw new Error("A wait did not end at its limit.");
+  return step;
+}
+
+/**
+ * The result for a call that is still waiting: the request_id to call again
+ * with, and the first-time next_step, which says what to do while waiting.
+ */
+function waitingResult(waiting: Waiting["waiting"]): OpResult<unknown> {
+  return {
+    status: waiting.status,
+    request_id: waiting.wait_id,
+    retry_after: RETRY_AFTER_SECONDS,
+    message_id: waiting.status === "waiting_arrival" ? "A01" : "A02",
+  };
 }
 
 /** Steps 3 to 7. Runs inside the transaction. */
@@ -211,7 +341,7 @@ function runChecked(
   operation: AnyOperation | undefined,
   rawInput: unknown,
   prepared: unknown,
-): OpResult<unknown> {
+): Step<unknown> {
   if (operation === undefined || !operation.actors.includes(ctx.actor.type)) {
     return { status: "not_available", message_id: "A18" };
   }
@@ -229,7 +359,9 @@ function runChecked(
 
   // 4. A repeated request_key gets the first result, without running again.
   const requestKey =
-    operation.writes && ctx.actor.type === "agent" ? requestKeyOf(input) : null;
+    operation.writes && ctx.actor.type === "agent" && isToolName(operation.name)
+      ? requestKeyOf(input)
+      : null;
   if (requestKey !== null && ctx.actor.type === "agent") {
     const stored = findRequestKey(ctx.db, ctx.actor.agent_id, requestKey);
     // A key already used for another tool is a mistake by the agent. Its
@@ -256,17 +388,34 @@ function runChecked(
     return { status: "not_found", message_id: "A07" };
 
   // 7. Run.
-  const result = operation.run(ctx, input, prepared);
-  if (requestKey !== null && ctx.actor.type === "agent" && operation.writes) {
+  const step = operation.run(ctx, input, prepared);
+  if (
+    requestKey !== null &&
+    ctx.actor.type === "agent" &&
+    operation.writes &&
+    isToolName(operation.name)
+  ) {
+    // A call that waits keeps its request_id, so a repeat of the same
+    // request_key finds the same wait instead of starting another.
+    const stored: StoredResult = isWaiting(step)
+      ? storedOf(waitingResult(step.waiting))
+      : operation.storedResult(step);
     insertRequestKey(ctx.db, {
       agent_id: ctx.actor.agent_id,
       request_key: requestKey,
       operation: operation.name,
-      result: operation.storedResult(result),
+      result: stored,
       created_at: ctx.now,
     });
   }
-  return result;
+  return step;
+}
+
+function storedOf(result: OpResult<unknown>): StoredResult {
+  const { status, message_id, request_id } = result;
+  return request_id === undefined
+    ? { status, message_id }
+    : { status, message_id, request_id };
 }
 
 function parseInput(
@@ -299,7 +448,7 @@ function requestKeyOf(input: unknown): string {
 }
 
 /** A stored result as it was kept. It was written by this code, so only its shape is checked. */
-function storedResultOf(value: unknown): OpResult<unknown> {
+export function storedResultOf(value: unknown): OpResult<unknown> {
   if (
     typeof value === "object" &&
     value !== null &&
@@ -308,10 +457,16 @@ function storedResultOf(value: unknown): OpResult<unknown> {
   ) {
     const { status, message_id } = value;
     const data = "data" in value ? value.data : undefined;
+    const requestId = WaitId.safeParse(
+      "request_id" in value ? value.request_id : undefined,
+    );
     if (isStatus(status) && isMessageId(message_id)) {
-      return data === undefined
-        ? { status, message_id }
-        : { status, message_id, data };
+      return {
+        status,
+        message_id,
+        ...(data === undefined ? {} : { data }),
+        ...(requestId.success ? { request_id: requestId.data } : {}),
+      };
     }
   }
   throw new Error("A stored result has an unknown shape.");
@@ -321,8 +476,4 @@ function isStatus(value: unknown): value is OpStatus {
   return [...RESULT_STATUSES, ...ERROR_STATUSES].some(
     (status) => status === value,
   );
-}
-
-function isMessageId(value: unknown): value is AgentMessageId {
-  return typeof value === "string" && Object.hasOwn(AGENT_MESSAGES, value);
 }

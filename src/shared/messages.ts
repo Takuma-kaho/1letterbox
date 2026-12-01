@@ -33,6 +33,26 @@ export const AGENT_MESSAGES = {
 
 export type AgentMessageId = keyof typeof AGENT_MESSAGES;
 
+/**
+ * Screen messages an operation can return to the screen API. Their text is
+ * in the locale files, not here.
+ * See docs/04_design/01_external/09_message_list.md「4. お知らせ（I）」
+ */
+export const SCREEN_MESSAGE_IDS = ["I02", "I03", "I04"] as const;
+export type ScreenMessageId = (typeof SCREEN_MESSAGE_IDS)[number];
+export type MessageId = AgentMessageId | ScreenMessageId;
+
+export function isAgentMessageId(id: string): id is AgentMessageId {
+  return Object.hasOwn(AGENT_MESSAGES, id);
+}
+
+export function isMessageId(id: unknown): id is MessageId {
+  return (
+    typeof id === "string" &&
+    (isAgentMessageId(id) || SCREEN_MESSAGE_IDS.some((screen) => screen === id))
+  );
+}
+
 type Placeholders<S extends string> =
   S extends `${string}{${infer P}}${infer Rest}`
     ? P | Placeholders<Rest>
