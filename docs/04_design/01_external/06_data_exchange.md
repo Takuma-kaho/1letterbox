@@ -40,7 +40,7 @@
 | 台帳に登録したものを外す | `unregister_service` | `entry_id`（`register_service` で登録したもの） | `status` |
 | メールの一覧を見る | `list_mails` | `address_id`、`from`、`kind`、`since`（どれも省略できる）、`limit`（初期値20、最大100）、`cursor` | `mails`（3-2）、`next_cursor` |
 | メールを読む | `read_mail` | `mail_id` | 3-3 |
-| 認証コードを受け取る | `get_code` | `service` か `address_id`、`request_id`（待っているとき） | `kind`（`code` か `link`）、`value`、`received_at` |
+| 認証コードを受け取る | `get_code` | `service` か `address_id`（`ambiguous` の後は両方）、`request_key`、`request_id`（待っているとき） | `kind`（`code` か `link`）、`value`、`received_at` |
 | メールを送る | `send_mail` | `from_address_id`、`to`（複数できる）、`cc`（複数できる。省略できる）、`subject`、`body`、`reply_to_mail_id`（返信のとき）、`attachments`（付けるとき。3-7）、`request_id`（待っているとき） | `outgoing_id`（送るメールのID）、または `request_id`（待っているとき） |
 
 段階1と段階2の操作（どの段階かは、操作一覧で決める）：
@@ -147,7 +147,7 @@
 | `ok` | できた |
 | `waiting_arrival` | 認証コードが届くのを待っている。`request_id` と `retry_after`（何秒後に呼び直すか）を返す |
 | `waiting_approval` | 承認を待っている。`request_id` と `retry_after` を返す |
-| `ambiguous` | 当てはまる候補が2つ以上ある。実行せずに `candidates`（候補）を返す |
+| `ambiguous` | 当てはまる候補が2つ以上ある。実行せずに `candidates`（候補）を返す。`get_code` の候補は `service`（台帳のサービス名。台帳にないサービスのコードは送信元のドメイン）と `received_at`。選んだ候補の `service` と、`address_id` を一緒に入れて呼び直す |
 | `not_arrived` | 5分待っても、認証コードが届かなかった |
 | `rejected` | ユーザーが拒否した |
 | `expired` | 承認されないまま10分たった |

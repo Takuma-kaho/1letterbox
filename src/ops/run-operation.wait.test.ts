@@ -2,6 +2,7 @@
 // and the work done outside the transaction.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
 import { FakeClock } from "../../test/helpers/clock";
 import { withDb } from "../../test/helpers/db";
 import { agentRow, keyCredentialRow } from "../../test/helpers/rows";
@@ -120,7 +121,10 @@ async function setup(db: Db, operation: AnyOperation) {
     clock,
     rateLimiter: new RateLimiter(clock),
     operations: new Map([[operation.name, operation]]),
-    config: { address_domain: "agent.example.com" },
+    config: {
+      address_domain: "agent.example.com",
+      encryption_key: TEST_ENCRYPTION_KEY,
+    },
     waiter,
   };
   return {

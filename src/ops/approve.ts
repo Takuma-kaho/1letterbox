@@ -8,14 +8,18 @@
 // See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
 // 「8-3. 承認したときに、もう一度確かめること」
 import { z } from "zod";
-import { AuditLogId, ApprovalId, newId } from "../shared/ids";
+import { CODE_AFTER_APPROVAL_MS } from "../shared/config";
+import { AuditLogId, ApprovalId, CodeId, newId } from "../shared/ids";
 import type { ScreenMessageId } from "../shared/messages";
 import type { OpResult } from "../shared/types";
 import { findAgent } from "../store/agents";
 import { decideApproval, findApproval } from "../store/approval-requests";
 import type { ApprovalRow } from "../store/approval-requests";
 import { insertAuditLog } from "../store/audit-logs";
+import { deleteCode, findGivableCode, setCodeExpiry } from "../store/codes";
+import { listWaitsByApproval } from "../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
+import { canStillGetCode } from "./get-code";
 import {
   isWaiting,
   type OperationContext,
@@ -52,8 +56,7 @@ function approveOperation(
         case "operation":
           return runApprovedOperation(ctx, approval, lookup);
         case "code":
-          // TODO(#25): give the code (stage 4, with get_code).
-          throw new Error("Code approvals are not built yet.");
+          return approveCode(ctx, approval);
         case "send":
           throw new Error("Send approvals are not built yet.");
       }
@@ -74,7 +77,10 @@ const rejectOperation: OperationDefinition<Input, never> = {
     if (!("id" in approval)) return approval;
     decideApproval(ctx.db, approval.id, "rejected", ctx.now);
     endWaits(ctx, approval, "rejected", ENDED_RESULTS.rejected);
-    // TODO(#25): delete the code of a rejected code approval.
+    // A rejected code is never given to anyone.
+    const codeId = CodeId.safeParse(approval.target_id);
+    if (approval.kind === "code" && codeId.success)
+      deleteCode(ctx.db, codeId.data);
     logDecision(ctx, approval, "rejected", "rejected");
     return decided("rejected");
   },
@@ -131,6 +137,32 @@ function runApprovedOperation(
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
   endWaits(ctx, approval, "done", operation.storedResult(result));
   logDecision(ctx, approval, "approved", result.status);
+  return decided("approved");
+}
+
+/**
+ * Approve a code: check it again (8-3), then keep it 10 minutes from now and
+ * wake the waiting calls, which give it. The code itself is not touched here.
+ */
+function approveCode(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+): OpResult<never> {
+  if (findAgent(ctx.db, approval.agent_id)?.status !== "active")
+    return cancel(ctx, approval, "I13");
+  const codeId = CodeId.safeParse(approval.target_id);
+  const code = codeId.success ? findGivableCode(ctx.db, codeId.data) : null;
+  if (
+    code === null ||
+    code.expires_at <= ctx.now ||
+    !canStillGetCode(ctx.db, approval.agent_id, code)
+  )
+    return cancel(ctx, approval, "I14");
+  decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  setCodeExpiry(ctx.db, code.id, ctx.now + CODE_AFTER_APPROVAL_MS);
+  for (const wait of listWaitsByApproval(ctx.db, approval.id))
+    ctx.wake(`wait:${wait.id}`);
+  logDecision(ctx, approval, "approved", "ok");
   return decided("approved");
 }
 

@@ -1,6 +1,7 @@
 // An agent and a logged-in user on one store, with approve and reject wired
 // to the given operations, for tests of approvals through the common flow.
 import { z } from "zod";
+import { TEST_ENCRYPTION_KEY } from "./executor";
 import { decisionOperations } from "../../src/ops/approve";
 import { RequestKey } from "../../src/ops/inputs";
 import type { OperationDefinition } from "../../src/ops/operation";
@@ -66,7 +67,10 @@ export async function approvalHarness(
     clock,
     rateLimiter: new RateLimiter(clock),
     operations: registry,
-    config: { address_domain: "agent.example.com" },
+    config: {
+      address_domain: "agent.example.com",
+      encryption_key: TEST_ENCRYPTION_KEY,
+    },
     waiter,
   };
   return {

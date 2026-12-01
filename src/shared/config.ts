@@ -20,6 +20,10 @@ export const CALL_WAIT_MS = 30 * SECOND;
 export const RETRY_AFTER_SECONDS = 1;
 /** How long a code waits for the agent after it arrives. */
 export const CODE_TTL_MS = 5 * MINUTE;
+/** How long get_code waits for a code to arrive, from its first call. */
+export const CODE_WAIT_MS = 5 * MINUTE;
+/** How far before its first call get_code looks for codes that already arrived. */
+export const CODE_LOOKBACK_MS = 5 * MINUTE;
 /** How long an approval request stays open. */
 export const APPROVAL_TTL_MS = 10 * MINUTE;
 /** How long a code stays usable after it is approved. */

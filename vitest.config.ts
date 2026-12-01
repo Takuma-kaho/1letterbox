@@ -17,6 +17,7 @@ const SECURITY_LOGIC = [
   "src/ops/approvals.ts",
   "src/ops/approve.ts",
   "src/ops/register-service.ts",
+  "src/ops/get-code.ts",
 ];
 
 // Tests run inside the Workers runtime, with the bindings from wrangler.jsonc.

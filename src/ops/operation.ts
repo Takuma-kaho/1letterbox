@@ -77,6 +77,8 @@ export function isWaiting<O>(step: Step<O>): step is Waiting {
 export type OperationConfig = {
   /** The domain of dedicated addresses, as `agent.example.com`. */
   address_domain: string;
+  /** The key secrets are encrypted with (base64). */
+  encryption_key: string;
 };
 
 export type OperationDefinition<I, O, P = undefined> = {

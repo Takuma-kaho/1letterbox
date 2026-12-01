@@ -231,6 +231,7 @@ describe("create_address candidates", () => {
   it("makes lower-case candidates on the set domain", async () => {
     const candidates = await createAddress.prepare?.({
       address_domain: "Agent.Example.COM",
+      encryption_key: "",
     });
     expect(candidates).toHaveLength(3);
     for (const candidate of candidates ?? []) {
@@ -241,7 +242,7 @@ describe("create_address candidates", () => {
 
   it("fails when the domain is not set", async () => {
     await expect(
-      createAddress.prepare?.({ address_domain: "" }),
+      createAddress.prepare?.({ address_domain: "", encryption_key: "" }),
     ).rejects.toThrow("The address domain is not set.");
   });
 });
