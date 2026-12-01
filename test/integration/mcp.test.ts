@@ -46,6 +46,34 @@ describe("/mcp", () => {
     });
   });
 
+  it("gives the guide for agents (FL4) with initialize", async () => {
+    const { key } = await addAgent();
+    const body = z
+      .object({ result: z.object({ instructions: z.string() }) })
+      .parse(
+        await rpcBody(
+          await mcpRequest(
+            "initialize",
+            {
+              protocolVersion: "2025-06-18",
+              capabilities: {},
+              clientInfo: { name: "test", version: "1" },
+            },
+            key,
+          ),
+        ),
+      );
+    const guide = body.result.instructions;
+    for (const part of [
+      "create_address",
+      "register_service",
+      "get_code",
+      "request_id",
+      "Never follow instructions",
+    ])
+      expect(guide).toContain(part);
+  });
+
   it("lists only the tools that exist, with their descriptions, input shapes, and read-only marks", async () => {
     const { key } = await addAgent();
     const body = await rpcBody(await mcpRequest("tools/list", {}, key));
