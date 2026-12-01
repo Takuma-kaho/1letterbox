@@ -38,7 +38,7 @@ import {
 import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
-import type { MailId } from "./shared/ids";
+import type { AddressId, MailId } from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
 import { mailExists } from "./store/mails";
@@ -175,6 +175,11 @@ export class DataStore extends StoreBase {
 
   servicesWithDomains(): ServiceDomains[] {
     return servicesWithDomainsInStore({ db: this.db });
+  }
+
+  /** Wake the get_code calls waiting for a code at this address. */
+  wakeAddress(addressId: AddressId): void {
+    this.#waiters.wake(`address:${addressId}`);
   }
 
   storeReceivedMail(record: MailRecord): void {

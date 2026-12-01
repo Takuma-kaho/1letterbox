@@ -14,6 +14,7 @@ import {
   type McpCredential,
   type OperationRegistry,
 } from "../../ops/run-operation";
+import { INSTRUCTIONS } from "./instructions";
 import { listTools } from "./tools";
 
 const SERVER_INFO = { name: "1letterbox", version: "0.0.0" };
@@ -58,7 +59,10 @@ function createServer(
   credential: McpCredential,
   operations: OperationRegistry,
 ): Server {
-  const server = new Server(SERVER_INFO, { capabilities: { tools: {} } });
+  const server = new Server(SERVER_INFO, {
+    capabilities: { tools: {} },
+    instructions: INSTRUCTIONS,
+  });
   server.setRequestHandler("tools/list", () => ({
     tools: listTools(operations),
   }));
