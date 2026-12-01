@@ -38,7 +38,7 @@ import { AuditLogId, WaitId, newId } from "../shared/ids";
 import { errorNameOf, logEvent } from "../shared/logger";
 import { isMessageId } from "../shared/messages";
 import type { OpResult, WakeKey, Waiter } from "../shared/types";
-import { touchAgent } from "../store/agents";
+import { findAgent, touchAgent } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
@@ -315,6 +315,13 @@ function resumeWait(
   const wait = findWait(ctx.db, waitId);
   if (operation?.resume === undefined || wait === null)
     throw new Error("A wait cannot be resumed.");
+  // The agent may have been suspended or revoked while it waited. It gets
+  // nothing more, the same as a new call would.
+  if (
+    ctx.actor.type === "agent" &&
+    findAgent(ctx.db, ctx.actor.agent_id)?.status !== "active"
+  )
+    return { status: "suspended", message_id: "A09" };
   const step = operation.resume(ctx, wait);
   // A wait past its limit must end, or the call would never return.
   if (isWaiting(step) && step.waiting.until <= ctx.now)

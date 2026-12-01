@@ -10,7 +10,7 @@ import { CALL_WAIT_MS } from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import { AddressId, WaitId, newId } from "../shared/ids";
 import type { OpResult, WakeKey } from "../shared/types";
-import { insertAgent } from "../store/agents";
+import { insertAgent, suspendAgent } from "../store/agents";
 import { insertCredential } from "../store/agent-credentials";
 import { listAuditLogsByAgent } from "../store/audit-logs";
 import type { Db } from "../store/db";
@@ -307,6 +307,27 @@ describe("executeOperation, calls that wait", () => {
       return t.call(input());
     });
     expect(outcome).toEqual({ kind: "failed" });
+  });
+
+  it("returns suspended, not the result, when the agent was stopped while it waited", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db, waitingOperation());
+      t.waiter.onWait = (keys) => {
+        db.transaction(() => {
+          suspendAgent(db, t.agent.id, "anomaly");
+          endWait(db, waitIdOf(keys), "done", {
+            status: "ok",
+            message_id: "A23",
+          });
+        });
+        t.waiter.wake(`wait:${waitIdOf(keys)}`);
+      };
+      return t.call(input());
+    });
+    expect(outcome).toEqual({
+      kind: "result",
+      result: { status: "suspended", message_id: "A09" },
+    });
   });
 
   it("does not hold a transaction while it waits, so other calls run", async () => {
