@@ -34,7 +34,11 @@ export function hasInjectionPhrase(text: string): boolean {
   return INJECTION_PHRASES.some((phrase) => phrase.test(text));
 }
 
-/** Whether the sender's name has a ledger service's name but the domain is not the service's. */
+/**
+ * Whether the sender's name has a ledger service's name but the domain is not
+ * the service's. A service with no known domain is skipped: there is nothing
+ * to compare, and right after signing up most services have none yet.
+ */
 export function isServiceImpersonation(
   content: Pick<MailContent, "from" | "from_name">,
   services: readonly ServiceDomains[],
@@ -44,6 +48,7 @@ export function isServiceImpersonation(
   return services.some(
     (service) =>
       service.name.length >= 3 &&
+      service.domains.length > 0 &&
       name.includes(service.name.toLowerCase()) &&
       !service.domains.some((d) => domain === d || domain.endsWith(`.${d}`)),
   );
