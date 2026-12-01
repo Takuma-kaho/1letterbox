@@ -17,13 +17,18 @@ font:inherit;text-decoration:none;cursor:pointer}
 .note{font-size:14px}
 `;
 
-/** Headers for every page: no framing, no sniffing, no referrer, and only the inline style. */
+/**
+ * Headers for every page: no framing, no sniffing, no referrer to other
+ * sites, and only the inline style. The referrer policy must not be
+ * no-referrer: with it, browsers send `Origin: null` on a form post, and the
+ * consent decision, which checks the Origin, would always be refused.
+ */
 export const PAGE_HEADERS: Readonly<Record<string, string>> = {
   "Content-Type": "text/html; charset=utf-8",
   "Content-Security-Policy":
     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin",
   "Cache-Control": "no-store",
 };
 
