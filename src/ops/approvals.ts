@@ -67,7 +67,7 @@ export function requestApproval(
     started_at: ctx.now,
     expires_at: expiresAt,
   });
-  // TODO(#15): send the approval notice (N04) once notifications exist (stage 8).
+  // TODO(#51): send the approval notice (N04).
   return waitingFor(waitId, expiresAt);
 }
 
