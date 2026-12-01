@@ -526,3 +526,35 @@ describe("get_code, review fixes", () => {
     expect(outcome.expires).toBe(outcome.later);
   });
 });
+
+describe("get_code, a personal address no longer readable", () => {
+  it("SEC01 gives nothing from a personal address whose view rules were removed, even with the service registered there", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db, { confirm: "none" });
+      const personal = addressRow({
+        address: "owner@example.org",
+        kind: "personal",
+      });
+      insertAddress(db, personal);
+      insertLedgerEntry(db, {
+        id: newId(LedgerEntryId),
+        agent_id: t.agent.id,
+        address_id: personal.id,
+        service_id: t.serviceId,
+        source: "reported",
+        registered_at: 1_000,
+      });
+      await t.addCode({ addressId: personal.id, value: "400001" });
+      const byAddress = await t.getCode({ address_id: personal.id });
+      const byService = await t.getCode();
+      return { byAddress, byService };
+    });
+    expect(outcome.byAddress).toMatchObject({
+      result: { status: "not_found" },
+    });
+    // By service it looks only at the agent's own dedicated address.
+    expect(outcome.byService).toMatchObject({
+      result: { status: "waiting_arrival" },
+    });
+  });
+});

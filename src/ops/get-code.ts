@@ -45,7 +45,7 @@ import {
   listAgentServicesAt,
 } from "../store/ledger-entries";
 import { findService, findServiceByName } from "../store/services";
-import { isAddressInView } from "../store/view-rules";
+import { hasViewRuleFor, isAddressInView } from "../store/view-rules";
 import {
   endWait,
   insertWait,
@@ -181,16 +181,27 @@ export function canStillGetCode(
   code: Pick<GivableCodeRow, "address_id" | "service_id">,
 ): boolean {
   const address = findAddress(db, code.address_id);
-  if (
-    address === null ||
-    address.status === "deleted" ||
-    !isAddressInView(db, agentId, address.id)
-  )
-    return false;
+  if (address === null || !canReach(db, agentId, address)) return false;
   return (
     address.kind !== "personal" ||
     (code.service_id !== null &&
       listAgentServicesAt(db, agentId, address.id).includes(code.service_id))
+  );
+}
+
+/**
+ * Whether the agent may look at an address for codes. A dedicated address:
+ * its own, or shared with it. A personal address: readable through its view
+ * rules (a ledger row alone does not count), with at least one service the
+ * agent registered there.
+ */
+function canReach(db: Db, agentId: AgentId, address: AddressRow): boolean {
+  if (address.status === "deleted") return false;
+  if (address.kind === "dedicated")
+    return isAddressInView(db, agentId, address.id);
+  return (
+    hasViewRuleFor(db, agentId, address.id) &&
+    listAgentServicesAt(db, agentId, address.id).length > 0
   );
 }
 
@@ -210,7 +221,10 @@ function scopeOf(ctx: OperationContext, input: Input): Scope | null {
     if (service === null) return null;
     const addresses = listAddressesForService(ctx.db, agentId, service.id)
       .map((id) => findAddress(ctx.db, id))
-      .filter((address) => address !== null);
+      .filter(
+        (address): address is AddressRow =>
+          address !== null && canReach(ctx.db, agentId, address),
+      );
     return addresses.length === 0
       ? null
       : {
@@ -222,15 +236,7 @@ function scopeOf(ctx: OperationContext, input: Input): Scope | null {
   }
 
   const address = findAddress(ctx.db, input.address_id);
-  if (
-    address === null ||
-    address.status === "deleted" ||
-    !isAddressInView(ctx.db, agentId, address.id) ||
-    // A personal address gives only codes of services the agent registered there.
-    (address.kind === "personal" &&
-      listAgentServicesAt(ctx.db, agentId, address.id).length === 0)
-  )
-    return null;
+  if (address === null || !canReach(ctx.db, agentId, address)) return null;
   // With an address, a name that is not a service is a sender domain, from
   // the candidates of an ambiguous result.
   const selector: Selector =
