@@ -60,7 +60,11 @@ export async function handleApprovals(
       case "failed":
         return failed(locale);
       case "result": {
-        const data = ListData.parse(outcome.result.data);
+        if (outcome.result.status === "rate_limited")
+          return tooMany(outcome.result.retry_after);
+        const data = ListData.safeParse(outcome.result.data);
+        if (outcome.result.status !== "ok" || !data.success)
+          return failed(locale);
         const message = SCREEN_MESSAGE_IDS.find(
           (id) => id === url.searchParams.get("message"),
         );
@@ -69,11 +73,14 @@ export async function handleApprovals(
             ? null
             : messageBody(locale, message).replaceAll(
                 "{agent}",
-                data.about_agent ?? "",
+                data.data.about_agent ?? "",
               );
-        return new Response(approvalsPage(locale, data.approvals, notice), {
-          headers: PAGE_HEADERS,
-        });
+        return new Response(
+          approvalsPage(locale, data.data.approvals, notice),
+          {
+            headers: PAGE_HEADERS,
+          },
+        );
       }
     }
   }
@@ -83,7 +90,12 @@ export async function handleApprovals(
     const origin = request.headers.get("Origin");
     if (origin !== url.origin || sessionToken === null)
       return new Response(null, { status: 403 });
-    const form = await request.formData();
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return new Response(null, { status: 400 });
+    }
     const approvalId = ApprovalId.safeParse(form.get("approval_id"));
     const decision = form.get("decision");
     if (
@@ -104,6 +116,8 @@ export async function handleApprovals(
       case "failed":
         return failed(locale);
       case "result": {
+        if (outcome.result.status === "rate_limited")
+          return tooMany(outcome.result.retry_after);
         const message = SCREEN_MESSAGE_IDS.find(
           (id) => id === outcome.result.message_id,
         );
@@ -130,6 +144,17 @@ function call(
     host_origin: url.origin,
     operation,
   };
+}
+
+/** Too many calls from this login: try again later, as the API would say. */
+function tooMany(retryAfter: number | undefined): Response {
+  return new Response(null, {
+    status: 429,
+    headers: {
+      "Retry-After": String(retryAfter ?? 60),
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 function failed(locale: Locale): Response {

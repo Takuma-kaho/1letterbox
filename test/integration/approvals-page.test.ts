@@ -157,6 +157,33 @@ describe("/approvals", () => {
     );
   });
 
+  it("answers 400 to a post that is not a form", async () => {
+    const cookie = await addSession();
+    const response = await exports.default.fetch(`${ORIGIN}/approvals`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `__Host-session=${cookie}`,
+        Origin: ORIGIN,
+      },
+      body: "{}",
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("answers 429 with Retry-After once the login made too many calls", async () => {
+    const cookie = await addSession();
+    let last: Response | null = null;
+    // The screen allows 120 calls a minute per login.
+    for (let i = 0; i <= 120; i++) {
+      last = await getPage(cookie);
+      if (last.status === 429) break;
+      await last.body?.cancel();
+    }
+    expect(last?.status).toBe(429);
+    expect(Number(last?.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
   it("refuses a form that is not a decision", async () => {
     const cookie = await addSession();
     const response = await exports.default.fetch(`${ORIGIN}/approvals`, {
