@@ -1,10 +1,13 @@
 // Branches of the approval parts that the common flow never reaches: they
 // guard against bugs, and must fail instead of going on.
 import { describe, expect, it } from "vitest";
-import { approvableOperation } from "../../test/helpers/approvals";
+import {
+  approvableOperation,
+  approvalHarness,
+} from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
 import { agentRow } from "../../test/helpers/rows";
-import { ApprovalId, SessionId, WaitId, newId } from "../shared/ids";
+import { ApprovalId, CodeId, SessionId, WaitId, newId } from "../shared/ids";
 import { insertAgent } from "../store/agents";
 import {
   findApproval,
@@ -18,6 +21,7 @@ import {
   requestApproval,
   resumeApprovalWait,
 } from "./approvals";
+import { decisionOperations } from "./approve";
 import type { OperationContext } from "./operation";
 
 function context(db: Db, actor: OperationContext["actor"]): OperationContext {
@@ -140,6 +144,39 @@ describe("expireApproval", () => {
       open: "expired",
       ended: "done",
       approval: "expired",
+    });
+  });
+});
+
+describe("approve, kinds and definitions it cannot run", () => {
+  for (const overrides of [
+    { kind: "code", operation: null, target_id: newId(CodeId) },
+    { kind: "send", operation: null },
+    // No such operation is registered in this harness.
+    { kind: "operation", operation: "send_mail" },
+  ] as const) {
+    it(`fails for a ${overrides.kind} request (${overrides.operation ?? "no operation"})`, async () => {
+      const outcome = await withDb(async (db) => {
+        const t = await approvalHarness(db, []);
+        const row = approval(t.agent.id, {
+          ...overrides,
+          expires_at: t.clock.now() + 60_000,
+        });
+        insertApproval(db, row);
+        return t.userCall("approve", { approval_id: row.id });
+      });
+      expect(outcome).toEqual({ kind: "failed" });
+    });
+  }
+
+  it("fails when run for a request that is not there", async () => {
+    await withDb((db) => {
+      const [approve, reject] = decisionOperations(() => undefined);
+      const ctx = context(db, { type: "user", session_id: newId(SessionId) });
+      for (const op of [approve, reject])
+        expect(() =>
+          op?.run(ctx, { approval_id: newId(ApprovalId) }, undefined),
+        ).toThrow();
     });
   });
 });

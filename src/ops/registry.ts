@@ -1,5 +1,6 @@
 // The operations that exist in this version, by name.
 // See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
+import { decisionOperations } from "./approve";
 import { createAddress } from "./create-address";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
@@ -19,5 +20,9 @@ const DEFINITIONS: readonly AnyOperation[] = [
 ];
 
 export const OPERATIONS: OperationRegistry = new Map(
-  DEFINITIONS.map((op) => [op.name, op]),
+  [
+    ...DEFINITIONS,
+    // approve runs approved operations, found here when it runs.
+    ...decisionOperations((name) => OPERATIONS.get(name)),
+  ].map((op) => [op.name, op]),
 );

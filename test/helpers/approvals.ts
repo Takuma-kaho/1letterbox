@@ -1,6 +1,7 @@
-// An agent and a logged-in user on one store, for tests of approvals
-// through the common flow.
+// An agent and a logged-in user on one store, with approve and reject wired
+// to the given operations, for tests of approvals through the common flow.
 import { z } from "zod";
+import { decisionOperations } from "../../src/ops/approve";
 import { RequestKey } from "../../src/ops/inputs";
 import type { OperationDefinition } from "../../src/ops/operation";
 import { RateLimiter } from "../../src/ops/rate-limiter";
@@ -55,7 +56,11 @@ export async function approvalHarness(
     expires_at: Number.MAX_SAFE_INTEGER,
   });
   const registry = new Map<string, AnyOperation>();
-  for (const op of operations) registry.set(op.name, op);
+  for (const op of [
+    ...operations,
+    ...decisionOperations((name) => registry.get(name)),
+  ])
+    registry.set(op.name, op);
   const deps = {
     db,
     clock,

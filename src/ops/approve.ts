@@ -1,0 +1,182 @@
+// approve and reject: the user decides an agent's approval request. Only a
+// person can call them (tier 3); they are never listed as tools.
+// Before running an approved operation, what the agent asked for is checked
+// again, because things may have changed while it waited (8-3). If the check
+// fails, nothing runs: the request and its waits are cancelled, and the agent
+// gets not_found. The approved operation runs in the agent's name; the log
+// keeps that the user approved it.
+// See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
+// 「8-3. 承認したときに、もう一度確かめること」
+import { z } from "zod";
+import { AuditLogId, ApprovalId, newId } from "../shared/ids";
+import type { ScreenMessageId } from "../shared/messages";
+import type { OpResult } from "../shared/types";
+import { findAgent } from "../store/agents";
+import { decideApproval, findApproval } from "../store/approval-requests";
+import type { ApprovalRow } from "../store/approval-requests";
+import { insertAuditLog } from "../store/audit-logs";
+import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
+import {
+  isWaiting,
+  type OperationContext,
+  type OperationDefinition,
+} from "./operation";
+import type { AnyOperation } from "./run-operation";
+
+const Input = z.strictObject({ approval_id: ApprovalId });
+type Input = z.infer<typeof Input>;
+
+/** Finds an operation by name, to run an approved one. */
+export type OperationLookup = (name: string) => AnyOperation | undefined;
+
+/** approve and reject. approve runs operations found through the lookup. */
+export function decisionOperations(lookup: OperationLookup): AnyOperation[] {
+  return [approveOperation(lookup), rejectOperation];
+}
+
+function approveOperation(
+  lookup: OperationLookup,
+): OperationDefinition<Input, never> {
+  return {
+    name: "approve",
+    actors: ["user"],
+    input: Input,
+    // A person's call; request_key is only for agents.
+    writes: true,
+    tier: () => 3,
+    inScope: (ctx, input) => findApproval(ctx.db, input.approval_id) !== null,
+    run(ctx, input) {
+      const approval = pendingApproval(ctx, input);
+      if (!("id" in approval)) return approval;
+      switch (approval.kind) {
+        case "operation":
+          return runApprovedOperation(ctx, approval, lookup);
+        case "code":
+          // TODO(#25): give the code (stage 4, with get_code).
+          throw new Error("Code approvals are not built yet.");
+        case "send":
+          throw new Error("Send approvals are not built yet.");
+      }
+    },
+    storedResult: (result) => result,
+  };
+}
+
+const rejectOperation: OperationDefinition<Input, never> = {
+  name: "reject",
+  actors: ["user"],
+  input: Input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) => findApproval(ctx.db, input.approval_id) !== null,
+  run(ctx, input) {
+    const approval = pendingApproval(ctx, input);
+    if (!("id" in approval)) return approval;
+    decideApproval(ctx.db, approval.id, "rejected", ctx.now);
+    endWaits(ctx, approval, "rejected", ENDED_RESULTS.rejected);
+    // TODO(#25): delete the code of a rejected code approval.
+    logDecision(ctx, approval, "rejected", "rejected");
+    return decided("rejected");
+  },
+  storedResult: (result) => result,
+};
+
+/**
+ * The request if it is still pending and in time. Otherwise what the screen
+ * shows: a request decided before (a double press) is left as it is, and one
+ * past its limit ends as expired.
+ */
+function pendingApproval(
+  ctx: OperationContext,
+  input: Input,
+): ApprovalRow | OpResult<never> {
+  const approval = findApproval(ctx.db, input.approval_id);
+  if (approval === null) throw new Error("The approval is not in scope.");
+  if (approval.status !== "pending") return decided(approval.status);
+  if (approval.expires_at <= ctx.now) {
+    expireApproval(ctx, approval);
+    return decided("expired");
+  }
+  return approval;
+}
+
+/**
+ * Check the request again, then run the operation in the agent's name.
+ * The result goes to the waits, and the waiting calls are woken.
+ */
+function runApprovedOperation(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+  lookup: OperationLookup,
+): OpResult<never> {
+  const operation =
+    approval.operation === null ? undefined : lookup(approval.operation);
+  if (operation === undefined || !operation.writes)
+    throw new Error("The approved operation cannot be run.");
+  // The stored input is the output of the first parse. Parsing it again
+  // must give the same value, so a tier 2 operation's input schema may only
+  // normalize (trim, lower case, remove repeats), never change the type of a
+  // field. A schema that does would fail here, before anything runs.
+  const input = operation.input.parse(approval.operation_input);
+  const agentCtx: OperationContext = {
+    ...ctx,
+    actor: { type: "agent", agent_id: approval.agent_id, credential_id: null },
+  };
+  if (findAgent(ctx.db, approval.agent_id)?.status !== "active")
+    return cancel(ctx, approval, "I13");
+  if (!operation.inScope(agentCtx, input)) return cancel(ctx, approval, "I14");
+
+  const result = operation.run(agentCtx, input, undefined);
+  if (isWaiting(result)) throw new Error("An approved operation waited.");
+  decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  endWaits(ctx, approval, "done", operation.storedResult(result));
+  logDecision(ctx, approval, "approved", result.status);
+  return decided("approved");
+}
+
+/** Do not run: cancel the request and its waits, and say why on the screen. */
+function cancel(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+  why: Extract<ScreenMessageId, "I13" | "I14">,
+): OpResult<never> {
+  decideApproval(ctx.db, approval.id, "cancelled", ctx.now);
+  endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
+  logDecision(ctx, approval, "approved", "cancelled");
+  return { status: "not_found", message_id: why };
+}
+
+/** What the screen shows for a request in a decided state. */
+function decided(
+  status: Exclude<ApprovalRow["status"], "pending">,
+): OpResult<never> {
+  switch (status) {
+    case "approved":
+      return { status: "ok", message_id: "I02" };
+    case "rejected":
+      return { status: "rejected", message_id: "I03" };
+    case "expired":
+      return { status: "expired", message_id: "I04" };
+    case "cancelled":
+      return { status: "not_found", message_id: "I14" };
+  }
+}
+
+/** Record who decided: the user, about this agent's request. */
+function logDecision(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+  action: "approved" | "rejected",
+  result: string,
+): void {
+  insertAuditLog(ctx.db, {
+    id: newId(AuditLogId),
+    at: ctx.now,
+    actor: "user",
+    agent_id: approval.agent_id,
+    action,
+    operation: approval.operation,
+    result,
+    target_id: approval.id,
+  });
+}
