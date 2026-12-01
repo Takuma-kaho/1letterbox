@@ -21,7 +21,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
-      // Never reach Cloudflare from tests. Workers AI is replaced by fakes.
+      // Never reach Cloudflare from tests.
       remoteBindings: false,
       // Test values only. GitHub is faked in the tests.
       miniflare: {

@@ -8,10 +8,7 @@ import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
 import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
-import {
-  servicesWithDomainsInStore,
-  type ServiceDomains,
-} from "./ops/check-mail";
+import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
   type ConnectInput,

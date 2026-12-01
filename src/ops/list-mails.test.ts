@@ -17,6 +17,7 @@ const Listed = z.object({
         z.object({
           mail_id: z.string(),
           sender_verified: z.boolean(),
+          risk: z.array(z.string()),
           to: z.string(),
           received_at: z.string(),
           kind: z.string(),
@@ -48,6 +49,7 @@ describe("list_mails", () => {
         subject: "Your invoice",
         sender_verified: false,
         kind: "other",
+        risk: ["misleading_link"],
       });
       return [await caller.call("list_mails"), older, newer] as const;
     });
@@ -56,19 +58,21 @@ describe("list_mails", () => {
     expect(data.mails[0]).toMatchObject({
       mail_id: newer.id,
       sender_verified: false,
+      risk: ["misleading_link"],
       received_at: new Date(2_000).toISOString(),
       kind: "other",
       has_attachments: false,
       mail_content: { from: "billing@example.org", subject: "Your invoice" },
     });
     expect(data.mails[0]?.to).toMatch(/@agent\.example\.com$/);
+    expect(data.mails[1]?.risk).toEqual([]);
     expect(data.next_cursor).toBeNull();
   });
 
   it("does not list quarantined, discarded, or hidden mails", async () => {
     const outcome = await withDb(async (db) => {
       const { caller, add } = await agentWithAddress(db);
-      add({ status: "quarantined", quarantine_reason: "phishing" });
+      add({ status: "quarantined", quarantine_reason: "paused_address" });
       add({ status: "discarded" });
       add({ hidden_from_agents: true });
       return caller.call("list_mails");

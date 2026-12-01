@@ -1,7 +1,7 @@
 // Reading a raw mail into what the later stages use: the sender, subject,
 // text, links, a few headers, and attachments. HTML is turned into text, and
 // each link keeps both the text shown and the real target.
-// See docs/04_design/02_internal/03_processing_logic.md「3-3. 安全チェック（check）」 and
+// See docs/04_design/02_internal/03_processing_logic.md「3-3. 怪しい印」 and
 // 「3-4. 取り出しと保存（store）」
 import PostalMime from "postal-mime";
 

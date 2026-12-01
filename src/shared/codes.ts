@@ -54,12 +54,15 @@ export const MAIL_KINDS = [
 export type MailKind = (typeof MAIL_KINDS)[number];
 export const MAIL_STATUSES = ["normal", "quarantined", "discarded"] as const;
 export type MailStatus = (typeof MAIL_STATUSES)[number];
-export const QUARANTINE_REASONS = [
-  "phishing",
-  "prompt_injection",
-  "paused_address",
-] as const;
+export const QUARANTINE_REASONS = ["paused_address"] as const;
 export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
+/** Why a mail got a risk label. Labeled mail is not hidden. */
+export const RISK_REASONS = [
+  "injection_phrase",
+  "service_impersonation",
+  "misleading_link",
+] as const;
+export type RiskReason = (typeof RISK_REASONS)[number];
 export const CODE_KINDS = ["code", "link"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
 export const CODE_STATUSES = ["pending", "expired"] as const;
@@ -161,7 +164,7 @@ export type ViewRuleOrigin = (typeof VIEW_RULE_ORIGINS)[number];
 
 // The stages a received mail goes through, in order.
 // See docs/04_design/02_internal/01_data_structure.md「5-3. Queuesに入れる形（`MailJob`）」
-export const MAIL_STAGES = ["verify", "check", "store", "notify"] as const;
+export const MAIL_STAGES = ["verify", "store", "notify"] as const;
 export type MailStage = (typeof MAIL_STAGES)[number];
 
 // The tools listed for agents in this version.

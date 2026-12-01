@@ -3,8 +3,13 @@
 // See docs/04_design/02_internal/01_data_structure.md「3-19. `mails`」「3-20. `attachments`」 and
 // docs/04_design/02_internal/03_processing_logic.md「4. 見せる範囲の判定」
 import { z } from "zod";
-import { MAIL_KINDS, MAIL_STATUSES, QUARANTINE_REASONS } from "../shared/codes";
-import type { MailKind } from "../shared/codes";
+import {
+  MAIL_KINDS,
+  MAIL_STATUSES,
+  QUARANTINE_REASONS,
+  RISK_REASONS,
+} from "../shared/codes";
+import type { MailKind, RiskReason } from "../shared/codes";
 import {
   AddressId,
   AttachmentId,
@@ -15,6 +20,17 @@ import {
 import type { Db } from "./db";
 
 const Flag = z.union([z.literal(0), z.literal(1)]).transform((n) => n === 1);
+
+/** The risk reasons, kept as a JSON list. Null (no label) reads as an empty list. */
+const Risk = z
+  .string()
+  .nullable()
+  .transform((text): unknown => (text === null ? [] : JSON.parse(text)))
+  .pipe(z.array(z.enum(RISK_REASONS)));
+
+function riskColumn(risk: readonly RiskReason[]): string | null {
+  return risk.length === 0 ? null : JSON.stringify(risk);
+}
 
 export const MailRow = z.object({
   id: MailId,
@@ -29,6 +45,7 @@ export const MailRow = z.object({
   references: z.string().nullable(),
   reply_to_outgoing_id: OutgoingMailId.nullable(),
   kind: z.enum(MAIL_KINDS),
+  risk: Risk,
   status: z.enum(MAIL_STATUSES),
   quarantine_reason: z.enum(QUARANTINE_REASONS).nullable(),
   hidden_from_agents: Flag,
@@ -40,9 +57,9 @@ export type MailRow = z.output<typeof MailRow>;
 export function insertMail(db: Db, row: MailRow): void {
   db.run(
     `INSERT INTO mails (id, address_id, from_address, sender_verified, subject, agent_text, raw_key,
-      message_id, in_reply_to, "references", reply_to_outgoing_id, kind, status, quarantine_reason,
-      hidden_from_agents, received_at, delete_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      message_id, in_reply_to, "references", reply_to_outgoing_id, kind, risk, status,
+      quarantine_reason, hidden_from_agents, received_at, delete_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     row.address_id,
     row.from_address,
@@ -55,6 +72,7 @@ export function insertMail(db: Db, row: MailRow): void {
     row.references,
     row.reply_to_outgoing_id,
     row.kind,
+    riskColumn(row.risk),
     row.status,
     row.quarantine_reason,
     row.hidden_from_agents ? 1 : 0,
@@ -135,6 +153,7 @@ export const MailListItem = z.object({
   sender_verified: Flag,
   subject: z.string(),
   kind: z.enum(MAIL_KINDS),
+  risk: Risk,
   received_at: z.number().int(),
   has_attachments: Flag,
 });
@@ -157,7 +176,7 @@ export function listVisibleMails(
   return db.all(
     MailListItem,
     `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
-    SELECT m.id, a.address, m.from_address, m.sender_verified, m.subject, m.kind, m.received_at,
+    SELECT m.id, a.address, m.from_address, m.sender_verified, m.subject, m.kind, m.risk, m.received_at,
       EXISTS (SELECT 1 FROM attachments t WHERE t.mail_id = m.id) AS has_attachments
     FROM mails m JOIN addresses a ON a.id = m.address_id, me
     WHERE ${VISIBLE}

@@ -13,13 +13,13 @@ export type VerifyDeps = { lookupTxt: KeyLookup; clock: Clock };
 
 const DEFAULT_DEPS: VerifyDeps = { lookupTxt, clock: systemClock };
 
-/** Run the verify stage. Returns the job for the check stage. */
+/** Run the verify stage. Returns the job for the store stage. */
 export async function verifyMail(
   env: Env,
   job: MailJob,
   deps: VerifyDeps = DEFAULT_DEPS,
 ): Promise<MailJob> {
-  const next: MailJob = { ...job, stage: "check" };
+  const next: MailJob = { ...job, stage: "store" };
   if (job.connection_id !== undefined)
     // TODO(#27): check forwarded personal mail with ARC.
     return { ...next, sender_verified: false };

@@ -40,6 +40,7 @@ describe("read_mail", () => {
         data: {
           mail_id: mail.id,
           sender_verified: true,
+          risk: [],
           received_at: new Date(5_000).toISOString(),
           kind: "notice",
           mail_content: {
@@ -83,6 +84,25 @@ describe("read_mail", () => {
     });
   });
 
+  it("gives no links of a labeled mail, even to an agent set to get all links, and says why in the text", async () => {
+    const outcome = await withDb(async (db) => {
+      const { caller, add } = await agentWithAddress(db, { links: "all" });
+      const mail = add({ agent_text: TEXT, risk: ["injection_phrase"] });
+      return caller.call("read_mail", { mail_id: mail.id });
+    });
+    expect(outcome).toMatchObject({
+      result: {
+        data: {
+          risk: ["injection_phrase"],
+          mail_content: {
+            text: `Welcome. Start here: ${AGENT_MESSAGES.A25}\nYour code: ${AGENT_MESSAGES.A16}`,
+            links: [],
+          },
+        },
+      },
+    });
+  });
+
   it("gives links of an unverified sender, marked as such, when the agent is set to get all links", async () => {
     const outcome = await withDb(async (db) => {
       const { caller, add } = await agentWithAddress(db, { links: "all" });
@@ -107,7 +127,7 @@ describe("read_mail", () => {
     const outcomes = await withDb(async (db) => {
       const { caller, add } = await agentWithAddress(db);
       const ids = [
-        add({ status: "quarantined", quarantine_reason: "phishing" }).id,
+        add({ status: "quarantined", quarantine_reason: "paused_address" }).id,
         add({ hidden_from_agents: true }).id,
         add({ kind: "auth" }).id,
         newId(MailId),

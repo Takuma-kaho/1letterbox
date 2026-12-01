@@ -16,8 +16,5 @@ export const MailJob = z.strictObject({
   /** Decided at the entry, so the raw mail can be stored under it. */
   mail_id: MailId,
   sender_verified: z.boolean().optional(),
-  safety: z
-    .strictObject({ phishing: z.boolean(), injection: z.boolean() })
-    .optional(),
 });
 export type MailJob = z.infer<typeof MailJob>;

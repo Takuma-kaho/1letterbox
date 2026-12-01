@@ -40,14 +40,14 @@ function message(body: unknown, attempts = 1) {
 }
 
 function stagesWith(handler: StageHandler): StageHandlers {
-  return { verify: handler, check: handler, store: handler, notify: handler };
+  return { verify: handler, store: handler, notify: handler };
 }
 
 describe("handleQueueBatch", () => {
   it("runs the job's stage, queues the job it returns, and acks", async () => {
     const send = vi.spyOn(env.MAIL_QUEUE, "send");
     const current = job();
-    const next = { ...current, stage: "check" as const, sender_verified: true };
+    const next = { ...current, stage: "store" as const, sender_verified: true };
     const handler = vi.fn<StageHandler>().mockResolvedValue(next);
     const { msg, ack, retry } = message(current);
     await handleQueueBatch({ messages: [msg] }, env, stagesWith(handler));
@@ -83,7 +83,7 @@ describe("handleQueueBatch", () => {
   it("gives up after the last retry, and logs only the stage and the kind of error", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const { msg, ack, retry } = message(
-      job({ stage: "check" }),
+      job({ stage: "store" }),
       PIPELINE_RETRIES + 1,
     );
     await handleQueueBatch(
@@ -96,7 +96,7 @@ describe("handleQueueBatch", () => {
     expect(log).toHaveBeenCalledWith(
       JSON.stringify({
         event: "mail_stage_failed",
-        stage: "check",
+        stage: "store",
         count: PIPELINE_RETRIES + 1,
         error_name: "TypeError",
       }),
