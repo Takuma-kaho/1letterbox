@@ -21,11 +21,9 @@
 import type { z } from "zod";
 import type { Clock } from "../shared/clock";
 import {
-  ERROR_STATUSES,
-  RESULT_STATUSES,
   isToolName,
-  type OpStatus,
   type OperationName,
+  type WaitStatus,
 } from "../shared/codes";
 import {
   API_CALLS_PER_MINUTE,
@@ -36,7 +34,6 @@ import {
 } from "../shared/config";
 import { AuditLogId, WaitId, newId } from "../shared/ids";
 import { errorNameOf, logEvent } from "../shared/logger";
-import { isMessageId } from "../shared/messages";
 import type { OpResult, WakeKey, Waiter } from "../shared/types";
 import { findAgent, touchAgent } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
@@ -45,6 +42,7 @@ import type { Db } from "../store/db";
 import { findRequestKey, insertRequestKey } from "../store/request-keys";
 import { touchSession } from "../store/sessions";
 import { findWait } from "../store/waits";
+import { requestApproval, resumeApprovalWait } from "./approvals";
 import { authenticate, hashCallSecret } from "./authenticate";
 import {
   isWaiting,
@@ -58,6 +56,7 @@ import {
   type Waiting,
 } from "./operation";
 import type { RateLimiter } from "./rate-limiter";
+import { storedResultOf } from "./stored-result";
 
 /** How an agent connected: with a key, or with an OAuth connection. */
 export type McpCredential =
@@ -286,12 +285,13 @@ async function waitForResult(
   startedAt: number,
 ): Promise<OpResult<unknown>> {
   const callEnds = startedAt + CALL_WAIT_MS;
+  const returnedBefore = first.waiting.returned_before ?? null;
   let step: Step<unknown> = first;
   while (isWaiting(step)) {
     const { waiting } = step;
     const now = deps.clock.now();
     if (now >= callEnds) {
-      const timedOut = waitingResult(waiting);
+      const timedOut = waitingResult(waiting, returnedBefore);
       inTransaction(deps, actor, opName, () => timedOut);
       return timedOut;
     }
@@ -306,14 +306,18 @@ async function waitForResult(
   return step;
 }
 
-/** Look at a wait again. Runs inside the transaction. */
+/**
+ * Look at a wait again. Operations that wait on their own (get_code) read it
+ * themselves; a tier 2 call waits only for its approval. Runs inside the
+ * transaction.
+ */
 function resumeWait(
   ctx: OperationContext,
   operation: AnyOperation | undefined,
   waitId: WaitId,
 ): Step<unknown> {
   const wait = findWait(ctx.db, waitId);
-  if (operation?.resume === undefined || wait === null)
+  if (operation === undefined || wait === null)
     throw new Error("A wait cannot be resumed.");
   // The agent may have been suspended or revoked while it waited. It gets
   // nothing more, the same as a new call would.
@@ -322,7 +326,10 @@ function resumeWait(
     findAgent(ctx.db, ctx.actor.agent_id)?.status !== "active"
   )
     return { status: "suspended", message_id: "A09" };
-  const step = operation.resume(ctx, wait);
+  const step =
+    operation.resume === undefined
+      ? resumeApprovalWait(ctx, wait)
+      : operation.resume(ctx, wait);
   // A wait past its limit must end, or the call would never return.
   if (isWaiting(step) && step.waiting.until <= ctx.now)
     throw new Error("A wait did not end at its limit.");
@@ -333,12 +340,22 @@ function resumeWait(
  * The result for a call that is still waiting: the request_id to call again
  * with, and the first-time next_step, which says what to do while waiting.
  */
-function waitingResult(waiting: Waiting["waiting"]): OpResult<unknown> {
+function waitingResult(
+  waiting: Waiting["waiting"],
+  returnedBefore: WaitStatus | null,
+): OpResult<unknown> {
   return {
     status: waiting.status,
     request_id: waiting.wait_id,
     retry_after: RETRY_AFTER_SECONDS,
-    message_id: waiting.status === "waiting_arrival" ? "A01" : "A02",
+    // The full text once per kind of waiting. A wait that went from a code
+    // arriving to an approval gets A02, so the agent asks the user once.
+    message_id:
+      returnedBefore === waiting.status
+        ? "A14"
+        : waiting.status === "waiting_arrival"
+          ? "A01"
+          : "A02",
   };
 }
 
@@ -353,18 +370,23 @@ function runChecked(
     return { status: "not_available", message_id: "A18" };
   }
 
-  // 3. Input shape.
-  const parsed = parseInput(operation.input, rawInput);
-  if (!parsed.success) {
-    return {
-      status: "invalid_input",
-      message_id: "A08",
-      message_params: { field: parsed.field },
-    };
+  // 3. Input shape. A call again with request_id only looks at its wait, so
+  // it needs nothing else, not even a request_key.
+  const recall =
+    operation.recall === true && ctx.actor.type === "agent"
+      ? recallOf(rawInput)
+      : null;
+  if (recall !== null) {
+    return recall.success
+      ? resumeRecall(ctx, operation, recall.request_id)
+      : invalidInput("request_id");
   }
+  const parsed = parseInput(operation.input, rawInput);
+  if (!parsed.success) return invalidInput(parsed.field);
   const input: unknown = parsed.data;
 
   // 4. A repeated request_key gets the first result, without running again.
+  // If the first call was left waiting, it continues that wait.
   const requestKey =
     operation.writes && ctx.actor.type === "agent" && isToolName(operation.name)
       ? requestKeyOf(input)
@@ -373,29 +395,35 @@ function runChecked(
     const stored = findRequestKey(ctx.db, ctx.actor.agent_id, requestKey);
     // A key already used for another tool is a mistake by the agent. Its
     // result belongs to the other tool, so it is not returned.
-    if (stored !== null && stored.operation !== operation.name) {
-      return {
-        status: "invalid_input",
-        message_id: "A08",
-        message_params: { field: "request_key" },
-      };
+    if (stored !== null && stored.operation !== operation.name)
+      return invalidInput("request_key");
+    if (stored !== null) {
+      const first = storedResultOf(stored.result);
+      return first.request_id === undefined
+        ? first
+        : resumeRecall(ctx, operation, first.request_id);
     }
-    if (stored !== null) return storedResultOf(stored.result);
   }
 
-  // 5. Tier. A person may run every tier.
-  if (ctx.actor.type === "agent") {
-    const tier = operation.tier(ctx, input);
-    // TODO(#15): run tier 2 operations through an approval.
-    if (tier !== 1) return { status: "not_available", message_id: "A18" };
-  }
-
-  // 6. Scope. Things outside it look the same as things that do not exist.
+  // 6. Scope, before the tier, so the user is never asked about something
+  // the agent may not touch. Things outside it look the same as things that
+  // do not exist.
   if (!operation.inScope(ctx, input))
     return { status: "not_found", message_id: "A07" };
 
-  // 7. Run.
-  const step = operation.run(ctx, input, prepared);
+  // 5. Tier. A person may run every tier. A tier 2 call goes to the user
+  // when this version allows it; other tier 2 calls are not_available.
+  let step: Step<unknown>;
+  const tier = ctx.actor.type === "agent" ? operation.tier(ctx, input) : 1;
+  if (tier === 2 && operation.approvable === true) {
+    step = requestApproval(ctx, operation, input);
+  } else if (tier !== 1) {
+    return { status: "not_available", message_id: "A18" };
+  } else {
+    // 7. Run.
+    step = operation.run(ctx, input, prepared);
+  }
+
   if (
     requestKey !== null &&
     ctx.actor.type === "agent" &&
@@ -405,7 +433,7 @@ function runChecked(
     // A call that waits keeps its request_id, so a repeat of the same
     // request_key finds the same wait instead of starting another.
     const stored: StoredResult = isWaiting(step)
-      ? storedOf(waitingResult(step.waiting))
+      ? storedOf(waitingResult(step.waiting, null))
       : operation.storedResult(step);
     insertRequestKey(ctx.db, {
       agent_id: ctx.actor.agent_id,
@@ -416,6 +444,54 @@ function runChecked(
     });
   }
   return step;
+}
+
+/**
+ * Continue a wait the agent was given. Only the agent that started it, with
+ * the same tool, may continue it; anything else looks as if it did not exist.
+ */
+function resumeRecall(
+  ctx: OperationContext,
+  operation: AnyOperation,
+  waitId: WaitId,
+): Step<unknown> {
+  const wait = findWait(ctx.db, waitId);
+  if (
+    wait === null ||
+    ctx.actor.type !== "agent" ||
+    wait.agent_id !== ctx.actor.agent_id ||
+    wait.tool !== operation.name
+  )
+    return { status: "not_found", message_id: "A07" };
+  const step = resumeWait(ctx, operation, wait.id);
+  if (!isWaiting(step)) return step;
+  const seen = wait.status;
+  return seen === "waiting_arrival" || seen === "waiting_approval"
+    ? { waiting: { ...step.waiting, returned_before: seen } }
+    : step;
+}
+
+/**
+ * The request_id of a call again, or null when the input has none. Other
+ * fields are ignored: the call only looks at the wait.
+ */
+function recallOf(
+  input: unknown,
+): { success: true; request_id: WaitId } | { success: false } | null {
+  if (typeof input !== "object" || input === null || !("request_id" in input))
+    return null;
+  const parsed = WaitId.safeParse(input.request_id);
+  return parsed.success
+    ? { success: true, request_id: parsed.data }
+    : { success: false };
+}
+
+function invalidInput(field: string): OpResult<unknown> {
+  return {
+    status: "invalid_input",
+    message_id: "A08",
+    message_params: { field },
+  };
 }
 
 function storedOf(result: OpResult<unknown>): StoredResult {
@@ -452,35 +528,4 @@ function requestKeyOf(input: unknown): string {
     return input.request_key;
   }
   throw new Error("A write operation has no request_key in its input.");
-}
-
-/** A stored result as it was kept. It was written by this code, so only its shape is checked. */
-export function storedResultOf(value: unknown): OpResult<unknown> {
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "status" in value &&
-    "message_id" in value
-  ) {
-    const { status, message_id } = value;
-    const data = "data" in value ? value.data : undefined;
-    const requestId = WaitId.safeParse(
-      "request_id" in value ? value.request_id : undefined,
-    );
-    if (isStatus(status) && isMessageId(message_id)) {
-      return {
-        status,
-        message_id,
-        ...(data === undefined ? {} : { data }),
-        ...(requestId.success ? { request_id: requestId.data } : {}),
-      };
-    }
-  }
-  throw new Error("A stored result has an unknown shape.");
-}
-
-function isStatus(value: unknown): value is OpStatus {
-  return [...RESULT_STATUSES, ...ERROR_STATUSES].some(
-    (status) => status === value,
-  );
 }

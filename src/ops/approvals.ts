@@ -1,0 +1,132 @@
+// Waiting for the user's approval, on the agent's side: making the approval
+// request and its wait for a tier 2 call, and reading where a wait stands.
+// Expiry is decided by time when a request is read, so an expired request is
+// never treated as pending, even before it is cleaned up.
+// See docs/04_design/02_internal/03_processing_logic.md「8-1. 待つ（エージェントの側）」 and
+// 「9. 期限の処理」
+import { isToolName, type WaitStatus } from "../shared/codes";
+import { APPROVAL_TTL_MS } from "../shared/config";
+import { ApprovalId, WaitId, newId } from "../shared/ids";
+import type { OpResult } from "../shared/types";
+import {
+  decideApproval,
+  findApproval,
+  insertApproval,
+  type ApprovalRow,
+} from "../store/approval-requests";
+import { endWait, insertWait, listWaitsByApproval } from "../store/waits";
+import type { WaitRow } from "../store/waits";
+import type { OperationContext, Step, Waiting } from "./operation";
+import type { AnyOperation } from "./run-operation";
+import { storedResultOf } from "./stored-result";
+
+/** What the agent gets when a wait ends this way. IDs and states only. */
+export const ENDED_RESULTS = {
+  rejected: { status: "rejected", message_id: "A04" },
+  expired: { status: "expired", message_id: "A05" },
+  // Checked again on approval and not run (processing logic 8-3).
+  cancelled: { status: "not_found", message_id: "A07" },
+} as const satisfies Record<string, OpResult<never>>;
+
+/**
+ * Ask the user to approve a tier 2 call: make the approval request and the
+ * wait the agent calls again with. Runs inside the transaction.
+ */
+export function requestApproval(
+  ctx: OperationContext,
+  operation: AnyOperation,
+  input: unknown,
+): Waiting {
+  if (ctx.actor.type !== "agent" || operation.prepare !== undefined)
+    throw new Error("This call cannot be approved.");
+  const tool = operation.name;
+  if (!isToolName(tool)) throw new Error("Only tools can be approved.");
+  const approvalId = newId(ApprovalId);
+  const expiresAt = ctx.now + APPROVAL_TTL_MS;
+  insertApproval(ctx.db, {
+    id: approvalId,
+    agent_id: ctx.actor.agent_id,
+    kind: "operation",
+    target_id: null,
+    operation: tool,
+    operation_input: input,
+    status: "pending",
+    created_at: ctx.now,
+    expires_at: expiresAt,
+    decided_at: null,
+  });
+  const waitId = newId(WaitId);
+  insertWait(ctx.db, {
+    id: waitId,
+    agent_id: ctx.actor.agent_id,
+    tool,
+    input,
+    status: "waiting_approval",
+    approval_id: approvalId,
+    result: null,
+    started_at: ctx.now,
+    expires_at: expiresAt,
+  });
+  // TODO(#51): send the approval notice (N04).
+  return waitingFor(waitId, expiresAt);
+}
+
+/**
+ * Where a wait for an approval stands. Ended waits give their stored result;
+ * a request past its limit ends as expired. Runs inside the transaction.
+ */
+export function resumeApprovalWait(
+  ctx: OperationContext,
+  wait: WaitRow,
+): Step<unknown> {
+  if (wait.status !== "waiting_approval" || wait.approval_id === null)
+    return endedResult(wait);
+  const approval = findApproval(ctx.db, wait.approval_id);
+  if (approval === null) throw new Error("A wait has no approval request.");
+  if (approval.status === "pending" && approval.expires_at <= ctx.now) {
+    expireApproval(ctx, approval);
+    return ENDED_RESULTS.expired;
+  }
+  return waitingFor(wait.id, approval.expires_at);
+}
+
+/** End a pending request past its limit, and every wait on it. */
+export function expireApproval(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+): void {
+  decideApproval(ctx.db, approval.id, "expired", ctx.now);
+  endWaits(ctx, approval, "expired", ENDED_RESULTS.expired);
+}
+
+/**
+ * End every wait on a request with the same result, and wake the calls
+ * waiting on them. The result must hold IDs and states only.
+ */
+export function endWaits(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+  status: Exclude<WaitStatus, "waiting_arrival" | "waiting_approval">,
+  result: unknown,
+): void {
+  for (const wait of listWaitsByApproval(ctx.db, approval.id)) {
+    if (endWait(ctx.db, wait.id, status, result)) ctx.wake(`wait:${wait.id}`);
+  }
+}
+
+/** The result kept on a wait that has ended. */
+function endedResult(wait: WaitRow): OpResult<unknown> {
+  if (wait.result === null) throw new Error("An ended wait has no result.");
+  return storedResultOf(wait.result);
+}
+
+function waitingFor(waitId: WaitId, until: number): Waiting {
+  return {
+    waiting: {
+      wait_id: waitId,
+      status: "waiting_approval",
+      wake_on: [`wait:${waitId}`],
+      until,
+    },
+  };
+}

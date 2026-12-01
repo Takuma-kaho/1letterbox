@@ -12,10 +12,15 @@ import {
 import type { Db } from "../store/db";
 import { findSessionByTokenHash } from "../store/sessions";
 import type { AgentActor, UserActor } from "./operation";
+import type { CredentialId } from "../shared/ids";
 import type { OperationCall } from "./run-operation";
 
 export type Authenticated =
-  | { kind: "agent"; actor: AgentActor; agent: AgentRow }
+  | {
+      kind: "agent";
+      actor: AgentActor & { credential_id: CredentialId };
+      agent: AgentRow;
+    }
   | { kind: "user"; actor: UserActor }
   | { kind: "unauthorized" }
   | { kind: "forbidden" };
