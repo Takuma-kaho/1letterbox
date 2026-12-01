@@ -70,7 +70,8 @@ IDは、「種類を表す頭の文字＋推測されにくいランダムな文
 |---|---|---|
 | メールの種類 | `auth` / `notice` / `promo` / `personal` / `other` | 認証 / お知らせ / 広告 / 人から / その他 |
 | メールの状態 | `normal` / `quarantined` / `discarded` | 通常 / 隔離 / 捨てた |
-| 隔離の理由 | `phishing` / `prompt_injection` / `paused_address` | 詐欺の疑い / 指示が仕込まれている疑い / 止めたアドレスに届いた（危ない理由もあるときは、危ない理由を優先する） |
+| 隔離の理由 | `paused_address` | 止めたアドレスに届いた |
+| 怪しい印の理由 | `injection_phrase` / `service_impersonation` / `misleading_link` | AIへの指示に使われる言い回しがある / 台帳のサービスの名前を名乗っているのに、そのサービスのドメインから来ていない / 見た目と行き先のドメインが違うリンクがある |
 | 取り出したものの種類 | `code` / `link` | 認証コード / ログイン用のリンク |
 | 認証コードの状態 | `pending` / `expired` | 渡す前 / 期限切れ（渡したものは消すので、状態を持たない） |
 | 添付ファイルの扱い（渡すとき） | `provided` / `withheld` / `needs_approval` | 渡した / 渡さない / 承認が要る |

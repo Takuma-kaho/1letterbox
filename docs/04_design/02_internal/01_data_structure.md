@@ -284,6 +284,7 @@
 | `references` | JSON（空可） | Message-IDの並び |
 | `reply_to_outgoing_id` | TEXT（空可） | → `outgoing_mails`（返信と見分けたとき） |
 | `kind` | TEXT | メールの種類 |
+| `risk` | JSON（空可） | 怪しい印の理由の並び。なければ空 |
 | `status` | TEXT | `normal` / `quarantined` / `discarded` |
 | `quarantine_reason` | TEXT（空可） | |
 | `hidden_from_agents` | INTEGER | |
@@ -420,14 +421,13 @@ type OpResult<T> = {
 
 ```ts
 type MailJob = {
-  stage: "verify" | "check" | "store" | "notify"
+  stage: "verify" | "store" | "notify"
   raw_key: string                    // 元のメールの場所
   address_id: AddressId              // 届いたアドレス
   connection_id?: MailConnectionId   // 普段使いのメールの転送のとき
   received_at: number
   mail_id: MailId                    // 受け付けで決める
   sender_verified?: boolean          // 送信元の確認の結果（verify の後）
-  safety?: { phishing: boolean; injection: boolean }  // check の後
 }
 ```
 
