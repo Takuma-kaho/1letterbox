@@ -27,10 +27,10 @@
 | 操作 | 段階 | C | R | U | D |
 |---|---|---|---|---|---|
 | アドレスを発行する | 1 | `addresses`、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
-| 台帳に登録する（自分の専用アドレス） | 1（すでにあるサービスの送信元のドメインを増やすときは2） | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か）、`services` |  | |
+| 台帳に登録する（自分の専用アドレス） | 1（すでに送信元のドメインがあるサービスか、ほかのエージェントが使っているサービスに、送信元のドメインを増やすときは2） | `services`（なければ）、`ledger_entries`（その組の行がなければ）、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か、その組の行がもうあるか。ほかのエージェントが使っているか）、`services`、`service_domains`、`view_rules`・`confirm_settings`（ほかのエージェントが使っているか） |  | |
 | 台帳に登録する（普段使いのアドレス） | 2 | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`services` |  | |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | 3 | `service_domains` | `mails`、`ledger_entries`（そのアドレスの台帳のサービス）、`services` | `codes`（そのドメインからそのアドレスに届いた、渡す前のコードを、そのサービスのものにする） | |
-| 台帳に登録したものを外す | 1 | | `ledger_entries`（登録した行か。発行した行は外せない）、`addresses`、`services` | | `ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（そのエージェントの、そのサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ） |
+| 台帳に登録したものを外す | 1 | | `ledger_entries`（登録した行か。発行した行は外せない）、`addresses`、`services` | | `ledger_entries`、`services`・`service_domains`（`ledger_entries`、`view_rules`、`confirm_settings`、`codes` のどれからも使われていなければ）、`confirm_settings`（そのエージェントの、そのサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ） |
 | 台帳を見る | 1 | | `ledger_entries`、`view_rules`（共有されたアドレス）、`addresses`、`services`、`agents` | | |
 | アドレスを止める／再開する（エージェントが止めたものを再開する：1。人間が止めたものを再開する：2） | 1／2 | | `addresses`、`ledger_entries`（持ち主か） | `addresses`（状態、止めた人） | |
 | アドレスを消す | 2 | `retired_addresses` | `addresses`、`ledger_entries` | `addresses`（状態を「消した」にする）、`mails`（エージェントに見せないようにする）、`approval_requests`（そのアドレスの待っているものを取り消す）、`outgoing_mails`（そのアドレスから送る、承認待ちのものを取り消す） | `ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（持ち主のエージェントの、そのアドレスで使ったサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ）、`view_rules`（そのアドレスの分）、`codes`（そのアドレスの分） |
