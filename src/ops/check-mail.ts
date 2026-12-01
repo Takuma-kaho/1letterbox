@@ -11,6 +11,7 @@
 // See docs/04_design/02_internal/03_processing_logic.md「3-3. 安全チェック（check）」
 import { askModel, type ModelMessage } from "../external/workers-ai";
 import { SAFETY_CHUNK_CHARS, SAFETY_MAX_CHUNKS } from "../shared/config";
+import { logEvent } from "../shared/logger";
 import type { MailJob } from "../shared/mail-job";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
@@ -152,7 +153,11 @@ export function modelClassifier(ai: Ai): Classifier {
       { role: "system", content: INSTRUCTIONS },
       { role: "user", content: `<email>\n${content}\n</email>` },
     ];
-    return readAnswer(await askModel(ai, messages));
+    const answer = await askModel(ai, messages);
+    const safety = readAnswer(answer);
+    if (answer !== null && safety === null)
+      logEvent("model_failed", { model_failure: "unreadable_answer" });
+    return safety;
   };
 }
 
@@ -187,6 +192,10 @@ export async function checkMail(
     services,
     classify,
   );
+  logEvent("mail_checked", {
+    injection: safety.injection,
+    phishing: safety.phishing,
+  });
   return { ...job, stage: "store", safety };
 }
 
