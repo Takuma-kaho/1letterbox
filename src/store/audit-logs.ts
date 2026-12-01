@@ -35,7 +35,8 @@ export function insertAuditLog(db: Db, row: AuditLogRow): void {
 }
 
 /**
- * One agent's logs, newest first. `before` is the cursor: the `at` and `id`
+ * The logs of one agent's own actions, newest first. Rows about the agent
+ * made by others (the user's approvals) are not included. `before` is the cursor: the `at` and `id`
  * of the last row of the previous page. Rows at the same time are ordered by ID.
  */
 export function listAuditLogsByAgent(
@@ -51,7 +52,7 @@ export function listAuditLogsByAgent(
   return db.all(
     AuditLogRow,
     `SELECT * FROM audit_logs
-      WHERE agent_id = ?
+      WHERE agent_id = ? AND actor = 'agent'
         AND (? IS NULL OR at >= ?)
         AND (? IS NULL OR at < ? OR (at = ? AND id < ?))
       ORDER BY at DESC, id DESC
