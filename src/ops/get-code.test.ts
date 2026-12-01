@@ -25,6 +25,8 @@ import { findCode } from "../store/codes";
 import { insertLedgerEntry } from "../store/ledger-entries";
 import { insertViewRule } from "../store/view-rules";
 import { getCode } from "./get-code";
+import { importSecretKey } from "../shared/crypto";
+import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
 import { MailRow } from "../store/mails";
 
 const MINUTE = 60_000;
@@ -448,6 +450,7 @@ describe("get_code, where it looks", () => {
 
 describe("get_code, guards", () => {
   it("is never in scope for a person, and keeps a result without data as it is", async () => {
+    const key = await importSecretKey(TEST_ENCRYPTION_KEY);
     await withDb((db) => {
       const ctx = {
         db,
@@ -457,11 +460,69 @@ describe("get_code, guards", () => {
       };
       const input = { service: "Example", request_key: "key-0001" };
       expect(getCode.inScope(ctx, input)).toBe(false);
-      expect(() => getCode.run(ctx, input, undefined)).toThrow();
+      expect(() => getCode.run(ctx, input, key)).toThrow();
     });
     expect(
       getCode.writes &&
         getCode.storedResult({ status: "not_found", message_id: "A07" }),
     ).toEqual({ status: "not_found", message_id: "A07" });
+  });
+});
+
+describe("get_code, review fixes", () => {
+  it("gives each candidate's address, so picking one from a service-only call works", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db, { confirm: "none" });
+      await t.addCode({ value: "300001", from: "x@a.example.net" });
+      await t.addCode({ value: "300002", from: "x@b.example.net" });
+      const first = await t.getCode();
+      const candidates = z
+        .object({
+          candidates: z.array(
+            z.object({ service: z.string(), address_id: AddressId }),
+          ),
+        })
+        .parse(dataOf(first)).candidates;
+      const pick = candidates.find((c) => c.service === "a.example.net");
+      if (pick === undefined) throw new Error("No candidate.");
+      const picked = await t.getCode({
+        address_id: pick.address_id,
+        service: pick.service,
+      });
+      return { first, pick, picked, addressId: t.addressId };
+    });
+    expect(outcome.first).toMatchObject({ result: { status: "ambiguous" } });
+    expect(outcome.pick.address_id).toBe(outcome.addressId);
+    // A service not in the ledger: found, and waiting for the user.
+    expect(outcome.picked).toMatchObject({
+      result: { status: "waiting_approval" },
+    });
+  });
+
+  it("fails before deleting anything when the encryption key is broken", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db, {
+        confirm: "none",
+        encryptionKey: "not-a-key",
+      });
+      const code = await t.addCode();
+      const result = await t.getCode();
+      return { result, left: findCode(db, code.id) };
+    });
+    expect(outcome.result).toEqual({ kind: "failed" });
+    expect(outcome.left).not.toBeNull();
+  });
+
+  it("keeps a later expiry when the user approves", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const code = await t.addCode();
+      await t.getCode();
+      const later = t.clock.now() + 3 * CODE_AFTER_APPROVAL_MS;
+      db.run("UPDATE codes SET expires_at = ? WHERE id = ?", later, code.id);
+      await t.userCall("approve", { approval_id: onlyApprovalId(db) });
+      return { expires: findCode(db, code.id)?.expires_at, later };
+    });
+    expect(outcome.expires).toBe(outcome.later);
   });
 });

@@ -42,6 +42,7 @@ export async function approvalHarness(
   db: Db,
   operations: AnyOperation[],
   agent: AgentRow = agentRow(),
+  encryptionKey: string = TEST_ENCRYPTION_KEY,
 ) {
   const clock = new FakeClock();
   const waiter = new FakeWaiter(clock);
@@ -69,7 +70,7 @@ export async function approvalHarness(
     operations: registry,
     config: {
       address_domain: "agent.example.com",
-      encryption_key: TEST_ENCRYPTION_KEY,
+      encryption_key: encryptionKey,
     },
     waiter,
   };

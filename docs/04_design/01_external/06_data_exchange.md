@@ -147,7 +147,7 @@
 | `ok` | できた |
 | `waiting_arrival` | 認証コードが届くのを待っている。`request_id` と `retry_after`（何秒後に呼び直すか）を返す |
 | `waiting_approval` | 承認を待っている。`request_id` と `retry_after` を返す |
-| `ambiguous` | 当てはまる候補が2つ以上ある。実行せずに `candidates`（候補）を返す。`get_code` の候補は `service`（台帳のサービス名。台帳にないサービスのコードは送信元のドメイン）と `received_at`。選んだ候補の `service` と、`address_id` を一緒に入れて呼び直す |
+| `ambiguous` | 当てはまる候補が2つ以上ある。実行せずに `candidates`（候補）を返す。`get_code` の候補は `service`（台帳のサービス名。台帳にないサービスのコードは送信元のドメイン）、`address_id`（届いたアドレス）、`received_at`。選んだ候補の `service` と `address_id` を一緒に入れて呼び直す |
 | `not_arrived` | 5分待っても、認証コードが届かなかった |
 | `rejected` | ユーザーが拒否した |
 | `expired` | 承認されないまま10分たった |

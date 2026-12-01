@@ -27,9 +27,14 @@ export const AGENT_OPERATIONS = [...OPERATIONS.values()].filter((op) =>
  */
 export async function codeSetup(
   db: Db,
-  options: { confirm?: "none" | "always" } = {},
+  options: { confirm?: "none" | "always"; encryptionKey?: string } = {},
 ) {
-  const t = await approvalHarness(db, AGENT_OPERATIONS, agentRow());
+  const t = await approvalHarness(
+    db,
+    AGENT_OPERATIONS,
+    agentRow(),
+    options.encryptionKey,
+  );
   const created = z
     .object({ result: z.object({ data: z.object({ address_id: AddressId }) }) })
     .parse(

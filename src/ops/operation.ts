@@ -129,10 +129,14 @@ export type OperationDefinition<I, O, P = undefined> = {
   resume?(ctx: OperationContext, wait: WaitRow): Step<O>;
   /**
    * Work that must wait, done on the final result after the transaction,
-   * such as decrypting a code. Its output goes only to the caller: it is
-   * never stored.
+   * such as decrypting a code. It gets what prepare made. Its output goes
+   * only to the caller: it is never stored.
    */
-  finish?(config: OperationConfig, result: OpResult<O>): Promise<OpResult<O>>;
+  finish?(
+    config: OperationConfig,
+    result: OpResult<O>,
+    prepared: P,
+  ): Promise<OpResult<O>>;
 } & (
   | { writes: false }
   | {

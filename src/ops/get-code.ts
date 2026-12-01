@@ -81,7 +81,12 @@ const Input = z
   );
 type Input = z.infer<typeof Input>;
 
-type Candidate = { service: string; received_at: string };
+/** One choice of an ambiguous result: call again with its address_id and service. */
+type Candidate = {
+  service: string;
+  address_id: AddressId;
+  received_at: string;
+};
 type Output =
   /** Inside the transaction: the value is still encrypted. */
   | { kind: CodeKind; received_at: string; sealed: ArrayBuffer }
@@ -105,7 +110,7 @@ type Scope = {
   selector: Selector;
 };
 
-export const getCode: OperationDefinition<Input, Output> = {
+export const getCode: OperationDefinition<Input, Output, CryptoKey> = {
   name: "get_code",
   actors: ["agent"],
   recall: true,
@@ -146,10 +151,12 @@ export const getCode: OperationDefinition<Input, Output> = {
         return keptResult(wait.result);
     }
   },
-  async finish(config, result) {
+  // The key is read before the transaction, so a missing or broken key
+  // fails the call before a code is deleted.
+  prepare: (config) => importSecretKey(config.encryption_key),
+  async finish(_config, result, key) {
     const data = result.data;
     if (data === undefined || !("sealed" in data)) return result;
-    const key = await importSecretKey(config.encryption_key);
     const value = await decryptSecret(
       key,
       new Uint8Array(data.sealed),
@@ -262,6 +269,7 @@ function look(
               ? null
               : findService(ctx.db, code.service_id)?.name) ??
             domainOf(code.from_address),
+          address_id: code.address_id,
           received_at: toIso(code.received_at),
         })),
       },
@@ -367,7 +375,7 @@ function askApproval(
       expires_at: expiresAt,
     });
   else linkWaitToApproval(ctx.db, id, approvalId, expiresAt);
-  // TODO(#25): send the approval notice (N01) once notifications exist (stage 8).
+  // TODO(#51): send the approval notice (N01).
   return {
     waiting: {
       wait_id: id,
@@ -485,7 +493,11 @@ const KeptData = z
     z.object({ kind: z.enum(CODE_KINDS), received_at: z.string() }),
     z.object({
       candidates: z.array(
-        z.object({ service: z.string(), received_at: z.string() }),
+        z.object({
+          service: z.string(),
+          address_id: AddressId,
+          received_at: z.string(),
+        }),
       ),
     }),
   ])

@@ -193,7 +193,7 @@ export async function executeOperation(
     return respond(
       operation?.finish === undefined
         ? result
-        : await operation.finish(deps.config, result),
+        : await operation.finish(deps.config, result, prepared),
     );
   } catch (error) {
     logEvent("operation_failed", {

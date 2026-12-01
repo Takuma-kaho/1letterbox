@@ -8,6 +8,7 @@ import { onlyApprovalId, requestIdOf } from "../helpers/approvals";
 import { codeSetup, dataOf } from "../helpers/codes";
 import { withDb } from "../helpers/db";
 import { findCode } from "../../src/store/codes";
+import { MailRow } from "../../src/store/mails";
 
 const SECRET = "918273";
 const AnyRow = z.record(z.string(), z.unknown());
@@ -101,6 +102,34 @@ describe("SEC08 a code is given once", () => {
       result: { status: "rejected", message_id: "A04" },
     });
     expect(outcome.left).toBeNull();
+  });
+});
+
+describe("SEC08 rejecting removes the whole mail's values", () => {
+  it("SEC08 deletes the login link next to a rejected code, so it cannot be asked for again", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const code = await t.addCode({ value: SECRET });
+      const mail = db.first(
+        MailRow,
+        "SELECT * FROM mails WHERE id = ?",
+        code.mail_id,
+      );
+      if (mail === null) throw new Error("No mail.");
+      const link = await t.addCode({
+        value: "https://example.com/login?t=secret",
+        kind: "link",
+        mail,
+      });
+      await t.getCode();
+      await t.userCall("reject", { approval_id: onlyApprovalId(db) });
+      const again = await t.getCode();
+      return { link: findCode(db, link.id), again };
+    });
+    expect(outcome.link).toBeNull();
+    expect(outcome.again).toMatchObject({
+      result: { status: "waiting_arrival" },
+    });
   });
 });
 

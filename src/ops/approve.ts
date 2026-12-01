@@ -16,7 +16,12 @@ import { findAgent } from "../store/agents";
 import { decideApproval, findApproval } from "../store/approval-requests";
 import type { ApprovalRow } from "../store/approval-requests";
 import { insertAuditLog } from "../store/audit-logs";
-import { deleteCode, findGivableCode, setCodeExpiry } from "../store/codes";
+import {
+  deleteCodesOfMail,
+  findCode,
+  findGivableCode,
+  setCodeExpiry,
+} from "../store/codes";
 import { listWaitsByApproval } from "../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
 import { canStillGetCode } from "./get-code";
@@ -77,10 +82,14 @@ const rejectOperation: OperationDefinition<Input, never> = {
     if (!("id" in approval)) return approval;
     decideApproval(ctx.db, approval.id, "rejected", ctx.now);
     endWaits(ctx, approval, "rejected", ENDED_RESULTS.rejected);
-    // A rejected code is never given to anyone.
+    // A rejected code is never given to anyone, and neither is anything
+    // else taken from its mail (a login link next to it).
     const codeId = CodeId.safeParse(approval.target_id);
-    if (approval.kind === "code" && codeId.success)
-      deleteCode(ctx.db, codeId.data);
+    const code =
+      approval.kind === "code" && codeId.success
+        ? findCode(ctx.db, codeId.data)
+        : null;
+    if (code !== null) deleteCodesOfMail(ctx.db, code.mail_id);
     logDecision(ctx, approval, "rejected", "rejected");
     return decided("rejected");
   },
@@ -159,7 +168,13 @@ function approveCode(
   )
     return cancel(ctx, approval, "I14");
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
-  setCodeExpiry(ctx.db, code.id, ctx.now + CODE_AFTER_APPROVAL_MS);
+  // Never shorter than now: another request for the same code (a shared
+  // address) may keep it longer.
+  setCodeExpiry(
+    ctx.db,
+    code.id,
+    Math.max(code.expires_at, ctx.now + CODE_AFTER_APPROVAL_MS),
+  );
   for (const wait of listWaitsByApproval(ctx.db, approval.id))
     ctx.wake(`wait:${wait.id}`);
   logDecision(ctx, approval, "approved", "ok");
