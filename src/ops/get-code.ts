@@ -45,7 +45,11 @@ import {
   listAgentServicesAt,
 } from "../store/ledger-entries";
 import { findService, findServiceByName } from "../store/services";
-import { hasViewRuleFor, isAddressInView } from "../store/view-rules";
+import {
+  hasViewRuleFor,
+  isAddressInView,
+  listAddressIdsInView,
+} from "../store/view-rules";
 import {
   endWait,
   insertWait,
@@ -205,6 +209,68 @@ function canReach(db: Db, agentId: AgentId, address: AddressRow): boolean {
   );
 }
 
+/** A code the agent could get with get_code, without its value. */
+export type WaitingCode = {
+  address_id: AddressId;
+  /** The service, or the sender's domain when it is not in the ledger. */
+  service: string;
+  received_at: string;
+};
+
+/**
+ * The codes get_code could give the agent now, one per address and service,
+ * newest first: for list_mails to point at get_code. Where it looks and
+ * which codes count are get_code's own rules, so it never tells about a
+ * code get_code would not give. Never the value.
+ */
+export function waitingCodes(
+  ctx: OperationContext,
+  filter: { address_id: AddressId | null; from: string | null },
+): WaitingCode[] {
+  if (ctx.actor.type !== "agent") return [];
+  const agentId = ctx.actor.agent_id;
+  const ids =
+    filter.address_id === null
+      ? listAddressIdsInView(ctx.db, agentId)
+      : [filter.address_id];
+  const addresses = ids
+    .map((id) => findAddress(ctx.db, id))
+    .filter(
+      (address): address is AddressRow =>
+        address !== null && canReach(ctx.db, agentId, address),
+    );
+  if (addresses.length === 0) return [];
+  const codes = givableCodes(
+    ctx.db,
+    { agentId, addresses, selector: null },
+    ctx.now - CODE_LOOKBACK_MS,
+    ctx.now,
+  ).filter((code) => filter.from === null || code.from_address === filter.from);
+  const seen = new Set<string>();
+  const waiting: WaitingCode[] = [];
+  for (const code of codes) {
+    const service = serviceLabel(ctx.db, code);
+    const key = `${code.address_id} ${service}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    waiting.push({
+      address_id: code.address_id,
+      service,
+      received_at: toIso(code.received_at),
+    });
+  }
+  return waiting;
+}
+
+/** The service a code is for, or its sender's domain when that is not known. */
+function serviceLabel(db: Db, code: GivableCodeRow): string {
+  return (
+    (code.service_id === null
+      ? null
+      : findService(db, code.service_id)?.name) ?? domainOf(code.from_address)
+  );
+}
+
 /**
  * Where the call may look (processing logic 6-1, step 1). Null when nothing:
  * the agent then gets not_found, the same as for things that do not exist.
@@ -270,11 +336,7 @@ function look(
       status: "ambiguous",
       data: {
         candidates: chosen.map((code) => ({
-          service:
-            (code.service_id === null
-              ? null
-              : findService(ctx.db, code.service_id)?.name) ??
-            domainOf(code.from_address),
+          service: serviceLabel(ctx.db, code),
           address_id: code.address_id,
           received_at: toIso(code.received_at),
         })),
@@ -294,7 +356,7 @@ function look(
 /** The codes the call may get, newest first. */
 function givableCodes(
   db: Db,
-  scope: Scope,
+  scope: Pick<Scope, "agentId" | "addresses" | "selector">,
   since: number,
   now: number,
 ): GivableCodeRow[] {

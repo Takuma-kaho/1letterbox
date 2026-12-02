@@ -17,6 +17,10 @@ The user can see everything you do and decides what needs approval.
 3. \`get_code\` with the service (or the address_id). If the code has not
    arrived yet, the call waits up to 30 seconds.
 
+Always use \`get_code\` for verification codes and login links. Verification
+mails are not shown by \`list_mails\` or \`read_mail\`, so an empty list does
+not mean the code has not come.
+
 ## When a result says to wait
 
 - \`waiting_arrival\` or \`waiting_approval\` comes with a \`request_id\`.

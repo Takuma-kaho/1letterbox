@@ -86,3 +86,20 @@ export function hasViewRuleFor(
     ) !== null
   );
 }
+
+/**
+ * Every address named in the agent's view rules or ledger, in any state.
+ * Callers decide which of them the agent may still reach.
+ */
+export function listAddressIdsInView(db: Db, agentId: AgentId): AddressId[] {
+  return db
+    .all(
+      z.object({ address_id: AddressId }),
+      `SELECT address_id FROM view_rules WHERE agent_id = ? AND address_id IS NOT NULL
+        UNION SELECT address_id FROM ledger_entries WHERE agent_id = ?
+        ORDER BY address_id`,
+      agentId,
+      agentId,
+    )
+    .map((row) => row.address_id);
+}

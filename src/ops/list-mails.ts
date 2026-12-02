@@ -1,15 +1,18 @@
 // list_mails: an agent lists the mails it may read, newest first. The sender
 // and subject are written by the sender, so they are given inside
-// mail_content, the same as the body.
+// mail_content, the same as the body. When verification mails are hidden
+// from the agent, the result says so and points at get_code.
 // See docs/04_design/01_external/06_data_exchange.md「3-2. メールの一覧の1件」 and
 // docs/04_design/02_internal/03_processing_logic.md「4. 見せる範囲の判定」
 import { z } from "zod";
 import { MAIL_KINDS } from "../shared/codes";
 import { AddressId, MailId } from "../shared/ids";
 import { IsoTime, toIso } from "../shared/time";
+import { findAgent } from "../store/agents";
 import { listVisibleMails } from "../store/mails";
 import { isAddressInView } from "../store/view-rules";
 import { Cursor, Limit, encodeCursor } from "./inputs";
+import { waitingCodes, type WaitingCode } from "./get-code";
 import type { OperationDefinition } from "./operation";
 
 const Input = z.strictObject({
@@ -42,6 +45,8 @@ type Output = {
     mail_content: { from: string; subject: string };
   }[];
   next_cursor: string | null;
+  /** Codes get_code could give, when verification mails are hidden. */
+  codes_waiting?: WaitingCode[];
 };
 
 export const listMails: OperationDefinition<Input, Output> = {
@@ -71,6 +76,20 @@ export const listMails: OperationDefinition<Input, Output> = {
     const page = rows.slice(0, input.limit);
     const last = page.at(-1);
     const hasMore = rows.length > input.limit && last !== undefined;
+    // Verification mails are hidden from an agent by default, so an agent
+    // looking here for a code would think none came. Say so, and on the
+    // first page name the codes get_code could give (within the filters).
+    const hidesAuth =
+      findAgent(ctx.db, ctx.actor.agent_id)?.auth_mails !== "shown";
+    const codes =
+      hidesAuth &&
+      input.cursor === undefined &&
+      (input.kind === undefined || input.kind === "auth")
+        ? waitingCodes(ctx, {
+            address_id: input.address_id ?? null,
+            from: input.from ?? null,
+          })
+        : [];
     return {
       status: "ok",
       data: {
@@ -85,8 +104,17 @@ export const listMails: OperationDefinition<Input, Output> = {
           mail_content: { from: row.from_address, subject: row.subject },
         })),
         next_cursor: hasMore ? encodeCursor(last.received_at, last.id) : null,
+        ...(codes.length > 0 ? { codes_waiting: codes } : {}),
       },
-      message_id: hasMore ? "A22" : "A23",
+      message_id: !hidesAuth
+        ? hasMore
+          ? "A22"
+          : "A23"
+        : hasMore
+          ? "A27"
+          : codes.length > 0
+            ? "A29"
+            : "A26",
     };
   },
 };

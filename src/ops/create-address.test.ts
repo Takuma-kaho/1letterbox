@@ -45,7 +45,7 @@ describe("create_address", () => {
     });
     const { address_id, address } = dataOf(outcome);
     expect(outcome).toMatchObject({
-      result: { status: "ok", message_id: "A23" },
+      result: { status: "ok", message_id: "A28" },
     });
     expect(AddressId.safeParse(address_id).success).toBe(true);
     expect(address).toMatch(ADDRESS_PATTERN);

@@ -38,7 +38,7 @@
 | 台帳に登録する | `register_service` | `service`、`address_id`（自分の専用アドレス）か `address`（普段使いのアドレス）、`sender_domains`（送信元のドメイン）、`request_id`（待っているとき） | `entry_id`（普段使いのアドレスなら、承認が要る） |
 | 台帳を見る | `list_ledger` | なし | `entries`（`entry_id`、`service`、`address_id`、`address`、`kind`、`role`（`owner`：自分のもの／`shared`：共有されたもの）、`status`、`registered_at`） |
 | 台帳に登録したものを外す | `unregister_service` | `entry_id`（`register_service` で登録したもの） | `status` |
-| メールの一覧を見る | `list_mails` | `address_id`、`from`、`kind`、`since`（どれも省略できる）、`limit`（初期値20、最大100）、`cursor` | `mails`（3-2）、`next_cursor` |
+| メールの一覧を見る | `list_mails` | `address_id`、`from`、`kind`、`since`（どれも省略できる）、`limit`（初期値20、最大100）、`cursor` | `mails`（3-2）、`next_cursor`、`codes_waiting`（認証メールを見せない設定で、`get_code` で受け取れるコードがあるとき） |
 | メールを読む | `read_mail` | `mail_id` | 3-3 |
 | 認証コードを受け取る | `get_code` | `service` か `address_id`（`ambiguous` の後は両方）、`request_key`、`request_id`（待っているとき） | `kind`（`code` か `link`）、`value`、`received_at` |
 | メールを送る | `send_mail` | `from_address_id`、`to`（複数できる）、`cc`（複数できる。省略できる）、`subject`、`body`、`reply_to_mail_id`（返信のとき）、`attachments`（付けるとき。3-7）、`request_id`（待っているとき） | `outgoing_id`（送るメールのID）、または `request_id`（待っているとき） |
@@ -83,6 +83,7 @@
 - 送れる範囲は、送るアドレス（専用／普段使い）ごとの決まりで確かめる
 - 1日に送れる数は、`to` と `cc` を合わせた宛先の人数で数える
 - `list_mails` と `read_mail` は、認証メールを見せない設定のとき、認証メールを `not_found` として扱う
+- 認証メールを見せない設定のとき、`list_mails` は、認証メールが一覧に出ないことと、コードは `get_code` で受け取ることを `next_step` で伝える（A26、A27、A29）。1ページ目で、`get_code` で受け取れるコードがあれば、`codes_waiting`（`address_id`、`service`（台帳にないサービスは送信元のドメイン）、`received_at`）も返す。値は返さない。探す範囲とコードの決まりは `get_code` と同じで、`address_id` と `from` で絞る。`kind` に認証以外を指定したときは返さない。一覧で「届いていない」と思わせないため
 - `pause_address`、`resume_address`、`delete_address`、`transfer_address`、`share_address`、`unshare_address` に入れられるのは、専用アドレスだけ。普段使いのアドレスは `not_found` を返す
 - `list_my_logs` が返すのは、そのエージェント自身の操作の記録だけ。隔離などの記録は返さない
 
