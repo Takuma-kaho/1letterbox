@@ -114,7 +114,8 @@ export const createAddress: OperationDefinition<
     return {
       status: "ok",
       data: { address_id: addressId, address },
-      message_id: "A23",
+      // The next steps of signing up: register the service, then get_code.
+      message_id: "A28",
     };
   },
   storedResult: (result) => result,

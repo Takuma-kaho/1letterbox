@@ -29,6 +29,12 @@ export const AGENT_MESSAGES = {
   A21: "Your connection is now stopped. Tell the user, so they can check it in the app.",
   A22: "There are more results. To see them, call again with `cursor` set to `next_cursor`.",
   A23: "Done. Continue with your task.",
+  // list_mails when verification mails are hidden from the agent. The hint
+  // is conditional, so an agent summing up its mail does not ask for codes.
+  A26: "Done. Verification mails are not listed here. If you need a verification code or login link, call get_code.",
+  A27: "There are more results. To see them, call again with `cursor` set to `next_cursor`. Verification mails are not listed here. If you need a verification code or login link, call get_code.",
+  A29: "Done. A verification code or login link has arrived (see `codes_waiting`). Verification mails are not listed here. If you need it, call get_code with its `address_id`.",
+  A28: "Address created. After you sign up with it, call register_service with the service and the domains it sends mail from. To get a verification code or login link, call get_code.",
 } as const;
 
 export type AgentMessageId = keyof typeof AGENT_MESSAGES;
