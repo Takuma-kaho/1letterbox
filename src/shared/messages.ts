@@ -44,7 +44,17 @@ export type AgentMessageId = keyof typeof AGENT_MESSAGES;
  * in the locale files, not here.
  * See docs/04_design/01_external/09_message_list.md「4. お知らせ（I）」
  */
-export const SCREEN_MESSAGE_IDS = ["I02", "I03", "I04", "I13", "I14"] as const;
+export const SCREEN_MESSAGE_IDS = [
+  "I01",
+  "I02",
+  "I03",
+  "I04",
+  "I05",
+  "I06",
+  "I12",
+  "I13",
+  "I14",
+] as const;
 export type ScreenMessageId = (typeof SCREEN_MESSAGE_IDS)[number];
 export type MessageId = AgentMessageId | ScreenMessageId;
 

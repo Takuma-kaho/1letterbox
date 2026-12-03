@@ -57,6 +57,7 @@
 | 操作 | 名前 |
 |---|---|
 | ホームのまとめ（件数、警告） | `get_home_summary` |
+| すべてのアドレスを見る | `list_addresses` |
 | すべてのメールを見る、読む | `list_all_mails`、`read_any_mail` |
 | 承認する、拒否する | `approve`、`reject` |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | `add_service_domain` |
@@ -65,7 +66,7 @@
 | 送信をつなぐ、外す | `connect_sending`、`disconnect_sending` |
 | 普段使いのアドレスから送れるようにする | `allow_personal_sender` |
 | 普段使いのアドレスの送れる範囲を足す | `add_personal_send_rule` |
-| エージェントを登録する、取り消す、名前を変える、再開する | `register_agent`、`revoke_agent`、`rename_agent`、`resume_agent` |
+| エージェントを登録する、1体ごとの設定を見る、取り消す、名前を変える、再開する | `register_agent`、`get_agent`、`revoke_agent`、`rename_agent`、`resume_agent` |
 | 通知先を足す、外す、試す | `add_notification_target`、`remove_notification_target`、`test_notification` |
 | 言語を変える | `change_locale` |
 | ログイン中の端末を見る、取り消す | `list_sessions`、`revoke_session` |
@@ -91,7 +92,7 @@
 | 待っているもの | 承認を押すと `/approvals/{ID}`（S04ポップアップ）、隔離を押すと `/quarantine/{ID}`（S11の隔離タブ）へ |
 | カード | 押すと `/agents/{ID}`（S03ポップアップ）へ。止まっているカードの「再開する」→ C10 → `resume_agent` |
 | エージェントを登録 | ポップアップを開く。名前（1〜50文字）と、つなぎ方（ログイン連携／鍵）を入れる → `register_agent`<br>ログイン連携：つなぎ方の案内とMCPの住所を出す<br>鍵：I06で鍵を一度だけ出す |
-| 横断検索（検索ボタン / `⌘K`） | トップバーからポップアップを開き、`list_ledger` の結果からサービス名・アドレス・エージェント名で逆引きする。結果を押すと S03 ポップアップまたは `/mail?address={ID}` へ移動する |
+| 横断検索（検索ボタン / `⌘K`） | トップバーからポップアップを開き、`list_addresses` の結果からサービス名・アドレス・エージェント名で逆引きする。結果を押すと S03 ポップアップまたは `/mail?address={ID}` へ移動する |
 
 ### 3-3. S11 メール（S05 隔離タブを含む）
 
@@ -129,7 +130,7 @@
 
 | 項目 | 動き |
 |---|---|
-| 開いたとき | `list_ledger`（S03内ではそのエージェント分、横断検索ポップアップでは全エージェント分） |
+| 開いたとき | `list_addresses`（S03内では `agent_id` でそのエージェント分、横断検索ポップアップでは全エージェント分） |
 | 検索 | サービス名・アドレス・エージェント名の一部 |
 | 行のメニュー（`⋯`） | メールを見る：`/mail?address={ID}` へ移動<br>止める：`pause_address` → I01（「元に戻す」で `resume_address`）<br>再開する：`resume_address`<br>消す：C01 → `delete_address`<br>引き継ぐ、共有する：相手のエージェントを選ぶ → `transfer_address`、`share_address`<br>登録を外す：`unregister_service`<br>送信元の種類を直す：種類を選ぶ → `set_sender_kind` |
 | 出す項目 | そのアドレスでできるものだけ |
@@ -138,7 +139,7 @@
 
 | タブ | 動き |
 |---|---|
-| 上の部分 | 名前を変える：1〜50文字 → `rename_agent` → I05。取り消す：C03 → `revoke_agent`。止まっていれば、理由と「再開する」（C10 → `resume_agent`） |
+| 上の部分 | 開いたとき `get_agent`。名前を変える：1〜50文字 → `rename_agent` → I05。取り消す：C03 → `revoke_agent`。止まっていれば、理由と「再開する」（C10 → `resume_agent`） |
 | アドレス | そのエージェントのアドレス一覧と操作（3-6）。各アドレスから `/mail?address={ID}` へ移動できる |
 | 見せる範囲 | 決まりを足す（タブの中でその場に開く）：アドレス、送信元、サービス、種類から1つ以上選ぶ → `change_permission`。外す：`change_permission`。認証メールを見せる：C09 → `change_permission` |
 | 送る | 普段使いのアドレスごとのスイッチ：入れるときC11 → `allow_personal_sender`、切るとき `change_permission`<br>送れる範囲：宛先（アドレスか `@ドメイン`）を足す、外す。普段使いのアドレスの範囲を足すときC12 → `add_personal_send_rule`<br>1日に送れる数：1〜500（案）<br>添付ファイルの承認：毎回承認／範囲の中なら承認なし |

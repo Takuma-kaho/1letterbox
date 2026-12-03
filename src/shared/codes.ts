@@ -189,12 +189,30 @@ export const TOOL_NAMES = [
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 // Operations only a person can run, from the screen API. They are never
-// listed as tools.
-// See docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
+// listed as tools. Only operations up to stage 5 are listed so far.
+// See docs/04_design/01_external/10_operation_list.md「2. 操作の一覧」 and
+// docs/04_design/02_internal/04_screen_detail.md「2-3. 人間だけの操作の名前」
 export const USER_OPERATION_NAMES = [
   "approve",
   "reject",
   "list_approvals",
+  "get_home_summary",
+  "register_agent",
+  "get_agent",
+  "rename_agent",
+  "revoke_agent",
+  "resume_agent",
+  "list_addresses",
+  "delete_address",
+  "transfer_address",
+  "share_address",
+  "set_sender_kind",
+  "list_all_mails",
+  "read_any_mail",
+  "add_service_domain",
+  "release_quarantined",
+  "discard_quarantined",
+  "restore_quarantined",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;
