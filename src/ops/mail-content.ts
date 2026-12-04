@@ -15,6 +15,8 @@ export type MailContent = {
   from_name: string;
   subject: string;
   text: string;
+  /** Original HTML body if the email included one, before sanitization. */
+  html?: string | null;
   links: MailLink[];
   message_id: string | null;
   in_reply_to: string | null;
@@ -51,6 +53,7 @@ export async function parseMailContent(raw: Uint8Array): Promise<MailContent> {
         : "",
     subject: email.subject ?? "",
     text,
+    html: email.html ?? null,
     links,
     message_id: email.messageId ?? null,
     in_reply_to: email.inReplyTo ?? null,

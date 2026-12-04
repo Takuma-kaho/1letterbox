@@ -79,6 +79,8 @@ export type OperationConfig = {
   address_domain: string;
   /** The key secrets are encrypted with (base64). */
   encryption_key: string;
+  /** Optional R2 file store for operations that read raw mails. */
+  files?: R2Bucket;
 };
 
 export type OperationDefinition<I, O, P = undefined> = {

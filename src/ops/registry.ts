@@ -17,6 +17,14 @@ import {
   unshareAgentAddress,
 } from "./manage-addresses";
 import {
+  addServiceDomain,
+  discardQuarantined,
+  listAllMails,
+  readAnyMail,
+  releaseQuarantined,
+  restoreQuarantined,
+} from "./manage-mails";
+import {
   changeAgentPermission,
   getAgent,
   registerAgent,
@@ -62,6 +70,12 @@ export const OPERATIONS: OperationRegistry = new Map(
     shareAddress,
     unshareAgentAddress,
     setSenderKind,
+    listAllMails,
+    readAnyMail,
+    addServiceDomain,
+    releaseQuarantined,
+    discardQuarantined,
+    restoreQuarantined,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

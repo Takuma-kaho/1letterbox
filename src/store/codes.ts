@@ -113,3 +113,27 @@ export function deleteCodesOfMail(db: Db, mailId: MailId): void {
 export function deleteCodesByAddress(db: Db, addressId: AddressId): void {
   db.run("DELETE FROM codes WHERE address_id = ?", addressId);
 }
+
+/** Link pending unattributed codes from this sender domain at this address to the service. */
+export function assignServiceToPendingCodes(
+  db: Db,
+  addressId: AddressId,
+  domain: string,
+  serviceId: ServiceId,
+): void {
+  db.run(
+    `UPDATE codes SET service_id = ?
+      WHERE address_id = ? AND status = 'pending' AND service_id IS NULL
+        AND mail_id IN (
+          SELECT id FROM mails WHERE address_id = ?
+            AND (substr(from_address, instr(from_address, '@') + 1) = ?
+              OR substr(from_address, -length(?) - 1) = '.' || ?)
+        )`,
+    serviceId,
+    addressId,
+    addressId,
+    domain,
+    domain,
+    domain,
+  );
+}
