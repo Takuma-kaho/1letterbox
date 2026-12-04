@@ -24,6 +24,7 @@ import {
   newId,
   randomPart,
 } from "../../../src/shared/ids";
+import { sanitizeMailHtml } from "../../../src/shared/sanitize-html";
 import {
   SCREEN_API,
   type ApprovalItem,
@@ -63,8 +64,7 @@ type MockMail = {
   sender_verified: boolean;
   risk: RiskReason[];
   text: string | null;
-  html_blocked: string | null;
-  html_images: string | null;
+  raw_html: string | null;
   attachments: ScreenAttachment[];
 };
 
@@ -247,10 +247,8 @@ export function createMockScreenApiClient(
       sender_verified: true,
       risk: [],
       text: "Pull request #56 was merged into main.",
-      html_blocked:
-        "<p><strong>Pull request #56</strong> was merged into <code>main</code>.</p>",
-      html_images:
-        "<p><strong>Pull request #56</strong> was merged into <code>main</code>.</p><p><em>[External images enabled]</em></p>",
+      raw_html:
+        '<p><strong>Pull request #56</strong> was merged into <code>main</code>.</p><script>alert(1)</script><p><a href="https://github.com">View on GitHub</a> · <a href="javascript:alert(1)">Ignored</a></p><img src="https://example.com/pixel.png" alt="Logo">',
       attachments: [
         {
           attachment_id: id((v) => AttachmentId.parse(v), "a_", 1),
@@ -274,8 +272,7 @@ export function createMockScreenApiClient(
       sender_verified: false,
       risk: ["injection_phrase"],
       text: "Invoice #1042 is attached. Please review your billing details.",
-      html_blocked: null,
-      html_images: null,
+      raw_html: null,
       attachments: [],
     },
     {
@@ -292,8 +289,7 @@ export function createMockScreenApiClient(
       sender_verified: true,
       risk: [],
       text: "Staging deployment reached 80% of its daily quota.",
-      html_blocked: null,
-      html_images: null,
+      raw_html: null,
       attachments: [],
     },
   ];
@@ -638,6 +634,12 @@ export function createMockScreenApiClient(
               )
               .map((s) => ({ service_id: s.service_id, name: s.name })) ?? []);
         const allowImages = input.allow_external_images === true;
+        const sanitized =
+          m.raw_html === null
+            ? null
+            : sanitizeMailHtml(m.raw_html, {
+                allowExternalImages: allowImages,
+              });
         return {
           status: "ok",
           message_id: "A23",
@@ -656,8 +658,8 @@ export function createMockScreenApiClient(
             risk: [...m.risk],
             readable_agents: readableFor(m.address_id),
             text: m.text,
-            sanitized_html: allowImages ? m.html_images : m.html_blocked,
-            has_blocked_images: m.html_blocked !== null && !allowImages,
+            sanitized_html: sanitized?.html ?? null,
+            has_blocked_images: sanitized?.has_blocked_images ?? false,
             attachments: [...m.attachments],
             candidate_services: candidateServices,
           },
