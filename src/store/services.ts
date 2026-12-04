@@ -79,7 +79,7 @@ export function insertServiceDomain(
   row: { service_id: ServiceId; domain: string; added_at: number },
 ): void {
   db.run(
-    "INSERT INTO service_domains (service_id, domain, added_at) VALUES (?, ?, ?)",
+    "INSERT OR IGNORE INTO service_domains (service_id, domain, added_at) VALUES (?, ?, ?)",
     row.service_id,
     row.domain,
     row.added_at,

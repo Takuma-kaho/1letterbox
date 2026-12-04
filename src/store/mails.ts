@@ -9,13 +9,18 @@ import {
   QUARANTINE_REASONS,
   RISK_REASONS,
 } from "../shared/codes";
-import type { MailKind, RiskReason } from "../shared/codes";
+import type {
+  MailKind,
+  MailStatus,
+  QuarantineReason,
+  RiskReason,
+} from "../shared/codes";
 import {
   AddressId,
+  AgentId,
   AttachmentId,
   MailId,
   OutgoingMailId,
-  type AgentId,
 } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -255,5 +260,169 @@ export function hideMailsByAddress(db: Db, addressId: AddressId): void {
   db.run(
     "UPDATE mails SET hidden_from_agents = 1 WHERE address_id = ?",
     addressId,
+  );
+}
+
+export const ScreenMailRow = z.object({
+  id: MailId,
+  address_id: AddressId,
+  address: z.string(),
+  from_address: z.string(),
+  subject: z.string(),
+  received_at: z.number().int(),
+  delete_at: z.number().int().nullable(),
+  kind: z.enum(MAIL_KINDS),
+  status: z.enum(MAIL_STATUSES),
+  sender_verified: Flag,
+  risk: Risk,
+  has_attachments: Flag,
+});
+export type ScreenMailRow = z.output<typeof ScreenMailRow>;
+
+function escapeLike(text: string): string {
+  return text
+    .replaceAll("\\", "\\\\")
+    .replaceAll("%", "\\%")
+    .replaceAll("_", "\\_");
+}
+
+/**
+ * List mails for the human screen (S11 / S05), newest first.
+ * `inbox` shows normal mails; `quarantine` shows quarantined mails; `all` shows
+ * every non-discarded mail.
+ */
+export function listScreenMails(
+  db: Db,
+  filter: {
+    tab: "inbox" | "all" | "quarantine";
+    agent_id: AgentId | null;
+    address_id: AddressId | null;
+    kind: MailKind | null;
+    query: string | null;
+    before: { at: number; id: MailId } | null;
+    limit: number;
+  },
+): ScreenMailRow[] {
+  const statusClause =
+    filter.tab === "quarantine"
+      ? "m.status = 'quarantined'"
+      : filter.tab === "all"
+        ? "m.status != 'discarded'"
+        : "m.status = 'normal'";
+  const likePattern =
+    filter.query === null
+      ? null
+      : `%${escapeLike(filter.query.toLowerCase())}%`;
+
+  const agentClause =
+    filter.agent_id === null
+      ? ""
+      : `AND (
+          EXISTS (
+            SELECT 1 FROM agents me WHERE me.id = ? AND ${VISIBLE}
+          )
+          OR (m.status = 'quarantined' AND (
+            m.address_id IN (SELECT address_id FROM ledger_entries WHERE agent_id = ? AND source = 'issued')
+            OR m.address_id IN (SELECT address_id FROM view_rules WHERE agent_id = ? AND origin = 'shared' AND address_id IS NOT NULL)
+          ))
+        )`;
+
+  const params: (string | number | null)[] = [];
+  if (filter.agent_id !== null) {
+    params.push(filter.agent_id, filter.agent_id, filter.agent_id);
+  }
+  params.push(
+    filter.address_id,
+    filter.address_id,
+    filter.kind,
+    filter.kind,
+    likePattern,
+    likePattern,
+    likePattern,
+    filter.before?.at ?? null,
+    filter.before?.at ?? null,
+    filter.before?.at ?? null,
+    filter.before?.id ?? null,
+    filter.limit,
+  );
+
+  return db.all(
+    ScreenMailRow,
+    `SELECT m.id, m.address_id, a.address, m.from_address, m.subject, m.received_at, m.delete_at,
+        m.kind, m.status, m.sender_verified, m.risk,
+        EXISTS (SELECT 1 FROM attachments t WHERE t.mail_id = m.id) AS has_attachments
+      FROM mails m JOIN addresses a ON a.id = m.address_id
+      WHERE ${statusClause}
+        ${agentClause}
+        AND (? IS NULL OR m.address_id = ?)
+        AND (? IS NULL OR m.kind = ?)
+        AND (? IS NULL OR lower(m.from_address) LIKE ? ESCAPE '\\' OR lower(m.subject) LIKE ? ESCAPE '\\')
+        AND (? IS NULL OR m.received_at < ? OR (m.received_at = ? AND m.id < ?))
+      ORDER BY m.received_at DESC, m.id DESC
+      LIMIT ?`,
+    ...params,
+  );
+}
+
+/**
+ * Non-revoked agents that can read this mail (or, for a quarantined mail, the
+ * address owner and shared agents that would receive it upon release).
+ */
+export function listReadableAgentsForMail(
+  db: Db,
+  mail: Pick<MailRow, "id" | "address_id" | "status">,
+): { agent_id: AgentId; name: string }[] {
+  if (mail.status === "quarantined") {
+    return db.all(
+      z.object({ agent_id: AgentId, name: z.string() }),
+      `SELECT DISTINCT a.id AS agent_id, a.name
+        FROM agents a
+        WHERE a.status != 'revoked' AND (
+          a.id IN (SELECT agent_id FROM ledger_entries WHERE address_id = ? AND source = 'issued')
+          OR a.id IN (SELECT agent_id FROM view_rules WHERE address_id = ? AND origin = 'shared')
+        )
+        ORDER BY a.name, a.id`,
+      mail.address_id,
+      mail.address_id,
+    );
+  }
+  return db.all(
+    z.object({ agent_id: AgentId, name: z.string() }),
+    `SELECT me.id AS agent_id, me.name
+      FROM agents me, mails m
+      WHERE m.id = ? AND me.status != 'revoked' AND ${VISIBLE}
+      ORDER BY me.name, me.id`,
+    mail.id,
+  );
+}
+
+export function updateMailStatus(
+  db: Db,
+  mailId: MailId,
+  fromStatus: MailStatus,
+  toStatus: MailStatus,
+  quarantineReason: QuarantineReason | null,
+  deleteAt?: number | null,
+): boolean {
+  if (deleteAt === undefined) {
+    return (
+      db.run(
+        "UPDATE mails SET status = ?, quarantine_reason = ? WHERE id = ? AND status = ?",
+        toStatus,
+        quarantineReason,
+        mailId,
+        fromStatus,
+      ) > 0
+    );
+  }
+  return (
+    db.run(
+      "UPDATE mails SET status = ?, quarantine_reason = ?, delete_at = ? WHERE id = ? AND status = ?",
+      toStatus,
+      quarantineReason,
+      deleteAt,
+      mailId,
+      fromStatus,
+    ) > 0
   );
 }

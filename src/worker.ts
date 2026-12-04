@@ -135,6 +135,7 @@ export class DataStore extends StoreBase {
         config: {
           address_domain: this.env.ADDRESS_DOMAIN,
           encryption_key: this.env.ENCRYPTION_KEY,
+          files: this.env.FILES,
         },
         waiter: this.#waiters,
       },
