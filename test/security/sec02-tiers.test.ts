@@ -49,4 +49,55 @@ describe("SEC02 tools outside v1 and human-only operations", () => {
       });
     }
   });
+
+  it("SEC02 returns not_available when an agent attempts to widen permissions via change_permission", async () => {
+    const { key } = await addAgent();
+    const wideningCalls = [
+      {
+        item: "links",
+        action: "set",
+        value: { mode: "all" },
+        request_key: "sec02-widen-01",
+      },
+      {
+        item: "auth_mails",
+        action: "set",
+        value: { mode: "shown" },
+        request_key: "sec02-widen-02",
+      },
+      {
+        item: "daily_send_limit",
+        action: "set",
+        value: { limit: 100 },
+        request_key: "sec02-widen-03",
+      },
+      {
+        item: "send_attachment",
+        action: "set",
+        value: { mode: "within_range" },
+        request_key: "sec02-widen-04",
+      },
+      {
+        item: "send_rule",
+        action: "add",
+        value: { scope: "dedicated", recipient: "@example.com" },
+        request_key: "sec02-widen-05",
+      },
+      {
+        item: "view_rule",
+        action: "add",
+        value: { mail_kind: "notice" },
+        request_key: "sec02-widen-06",
+      },
+    ];
+    for (const args of wideningCalls) {
+      const body = await callTool(key, "change_permission", args);
+      expect(body).toMatchObject({
+        result: {
+          isError: true,
+          structuredContent: { status: "not_available" },
+        },
+      });
+    }
+  });
 });

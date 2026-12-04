@@ -20,6 +20,7 @@ const SECURITY_LOGIC = [
   "src/ops/get-code.ts",
   "src/ops/reply-match.ts",
   "src/ops/send-mail.ts",
+  "src/ops/change-permission.ts",
 ];
 
 // Tests run inside the Workers runtime, with the bindings from wrangler.jsonc.

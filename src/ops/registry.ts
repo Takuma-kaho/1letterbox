@@ -1,8 +1,10 @@
 // The operations that exist in this version, by name.
 // See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
 import { decisionOperations } from "./approve";
+import { changePermission } from "./change-permission";
 import { createAddress } from "./create-address";
 import { getCode } from "./get-code";
+import { getMyPermissions } from "./get-my-permissions";
 import { getHomeSummary } from "./home-summary";
 import { listApprovals } from "./list-approvals";
 import { listLedger } from "./list-ledger";
@@ -39,6 +41,7 @@ import type { AnyOperation, OperationRegistry } from "./run-operation";
 import { sendMail } from "./send-mail";
 import { suspendSelf } from "./suspend-self";
 import { unregisterService } from "./unregister-service";
+import { unshareAddress } from "./unshare-address";
 
 const DEFINITIONS: readonly AnyOperation[] = [
   createAddress,
@@ -51,6 +54,9 @@ const DEFINITIONS: readonly AnyOperation[] = [
   sendMail,
   pauseAddress,
   resumeAddress,
+  unshareAddress,
+  getMyPermissions,
+  changePermission,
   suspendSelf,
   listMyLogs,
 ];
