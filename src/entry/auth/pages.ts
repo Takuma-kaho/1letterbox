@@ -66,11 +66,6 @@ export function loginPage(
   );
 }
 
-/** The page after login, until the home screen exists. It is empty on purpose. */
-export function homePlaceholder(locale: Locale): string {
-  return page(locale, "");
-}
-
 /**
  * The page where the user allows an agent to connect: the agent's name as it
  * gave it, where the tokens will be sent, and two buttons. The name is not

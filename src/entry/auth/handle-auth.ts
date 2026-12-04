@@ -1,18 +1,13 @@
-// The screen login with GitHub, and the minimal pages around it.
+// The screen login with GitHub.
 //   GET /login                 the login page (S01)
 //   GET /auth/github/login     goes to GitHub, with a state and a PKCE challenge kept in a cookie
 //   GET /auth/github/callback  back from GitHub: checks the state, logs in, sets the login cookie
-//   GET /                      the page after login, until the home screen exists
 // See docs/04_design/02_internal/04_screen_detail.md「3-1. S01 ログイン」 and
 // docs/04_design/02_internal/02_external_interface.md「9. GitHub」
 import { SESSION_TTL_MS } from "../../shared/config";
 import { pickLocale } from "../../shared/i18n";
 import { randomPart } from "../../shared/ids";
-import {
-  completeGitHubLogin,
-  githubAuthorizeUrl,
-  isLoggedIn,
-} from "../../ops/login";
+import { completeGitHubLogin, githubAuthorizeUrl } from "../../ops/login";
 import {
   LOGIN_STATE_COOKIE,
   SESSION_COOKIE,
@@ -21,7 +16,7 @@ import {
   safeReturnPath,
   setCookie,
 } from "./cookies";
-import { PAGE_HEADERS, homePlaceholder, loginPage } from "./pages";
+import { PAGE_HEADERS, loginPage } from "./pages";
 
 /** How long a login started at GitHub may take. */
 const LOGIN_STATE_MAX_AGE_SECONDS = 600;
@@ -51,10 +46,6 @@ export async function handleAuth(
       return startLogin(url, env);
     case "/auth/github/callback":
       return finishLogin(request, url, env);
-    case "/":
-      if (await isLoggedIn(env, cookieValue(request, SESSION_COOKIE)))
-        return html(homePlaceholder(locale));
-      return redirect("/login");
     default:
       return null;
   }

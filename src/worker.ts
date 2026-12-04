@@ -7,6 +7,7 @@ import { handleApi } from "./entry/api/handle-api";
 import { handleApprovals } from "./entry/auth/handle-approvals";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
+import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
@@ -73,6 +74,7 @@ function providerFor(origin: string): OAuthProvider<Env> {
           (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
           (await handleAuth(request, env)) ??
           (await handleApprovals(request, env)) ??
+          (await handleWeb(request, env)) ??
           new Response(null, { status: 404 })
         );
       },

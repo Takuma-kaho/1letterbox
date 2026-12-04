@@ -41,6 +41,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    exclude: ["node_modules/**", "dist/**", "web/**"],
     coverage: {
       provider: "istanbul",
       include: SECURITY_LOGIC,
