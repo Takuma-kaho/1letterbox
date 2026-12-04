@@ -189,6 +189,7 @@ export const ScreenAttachmentSchema = z.strictObject({
   name: z.string(),
   type: z.string(),
   size: z.number().int().nonnegative(),
+  download_path: z.string(),
 });
 export type ScreenAttachment = z.infer<typeof ScreenAttachmentSchema>;
 

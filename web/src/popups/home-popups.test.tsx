@@ -31,6 +31,23 @@ describe("Home popups", () => {
     expect(await screen.findByRole("status")).toBeDefined();
   });
 
+  it("opens first waiting request for /approvals and handles reject status", async () => {
+    const navigate = vi.fn();
+    const onClose = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <ApprovalPopup approvalId="" onClose={onClose} clock={FIXED_CLOCK} />
+      </AppProvider>,
+    );
+
+    expect(await screen.findByText("Service: GitHub")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain("Rejected");
+  });
+
   it("shows OAuth guidance without calling API and issues a key once on key tab", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const spy = vi.spyOn(api, "call");

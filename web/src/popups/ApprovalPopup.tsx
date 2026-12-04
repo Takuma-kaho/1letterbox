@@ -33,6 +33,7 @@ export function ApprovalPopup({
 }: ApprovalPopupProps) {
   const { locale, api, navigate, refreshSummary, showToast } = useApp();
   const [approvals, setApprovals] = useState<readonly ApprovalItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [nowMs, setNowMs] = useState(() => clock.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,9 +41,14 @@ export function ApprovalPopup({
   const open = approvalId !== undefined;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setLoaded(false);
+      return;
+    }
+    let cancelled = false;
     setError(null);
     void api.call("list_approvals", {}).then((outcome) => {
+      if (cancelled) return;
       if (
         outcome.kind === "result" &&
         outcome.result.status === "ok" &&
@@ -50,7 +56,11 @@ export function ApprovalPopup({
       ) {
         setApprovals(outcome.result.data.approvals);
       }
+      setLoaded(true);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [open, approvalId, api]);
 
   useEffect(() => {
@@ -80,9 +90,15 @@ export function ApprovalPopup({
       setError(msg(locale, "E02"));
       return;
     }
-    if (outcome.result.status !== "ok") {
+    const decidedOk =
+      outcome.result.status === "ok" ||
+      (op === "reject" && outcome.result.status === "rejected");
+    if (!decidedOk) {
       setError(
-        msg(locale, outcome.result.message_id, outcome.result.message_params),
+        msg(locale, outcome.result.message_id, {
+          agent: current.agent_name,
+          ...outcome.result.message_params,
+        }),
       );
       return;
     }
@@ -155,7 +171,7 @@ export function ApprovalPopup({
       }
     >
       {error !== null && <ErrorMessage message={error} />}
-      {current === undefined ? (
+      {!loaded ? null : current === undefined ? (
         <EmptyState title={t(locale, "approvals.empty")} />
       ) : (
         <>

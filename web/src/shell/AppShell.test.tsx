@@ -1,11 +1,21 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ScreenApiClient } from "../lib/api";
 import { createMockScreenApiClient } from "../lib/mock-api";
 import { parseRoute } from "../lib/router";
-import { AppProvider } from "./AppContext";
+import { AppProvider, SUMMARY_POLL_MS } from "./AppContext";
 import { AppShell } from "./AppShell";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const FIXED_CLOCK = { now: () => 1_796_350_000_000 };
 
@@ -54,5 +64,35 @@ describe("router and AppShell", () => {
 
     fireEvent.keyDown(window, { key: "k", metaKey: true });
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("polls get_home_summary every 30 seconds while visible", async () => {
+    vi.useFakeTimers();
+    const base = createMockScreenApiClient(FIXED_CLOCK);
+    let summaryCalls = 0;
+    const api: ScreenApiClient = {
+      call(op, input) {
+        if (op === "get_home_summary") summaryCalls += 1;
+        return base.call(op, input);
+      },
+    };
+
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AppShell activeNav="home" onOpenSearch={vi.fn()}>
+          <p>Content</p>
+        </AppShell>
+      </AppProvider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(summaryCalls).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SUMMARY_POLL_MS);
+    });
+    expect(summaryCalls).toBe(2);
   });
 });

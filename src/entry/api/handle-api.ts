@@ -1,17 +1,89 @@
-// The screen API at /api/ops/{operation}. The screen sends the input as JSON
-// with POST, and the login cookie comes with it. The common request flow
-// checks the cookie and that the call comes from the app's own site.
-// See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」 and
-// docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
+// The screen API at /api/ops/{operation} and attachment download at
+// /api/attachments/{attachment_id}. Operations use POST JSON with Origin +
+// login cookie checks through runOperation; attachment downloads verify the
+// login cookie and force safe attachment disposition headers.
+// See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」,
+// docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」, and
+// docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」
+import { downloadAttachment } from "../../ops/manage-mails";
 import { runOperation } from "../../ops/run-operation";
 import { SESSION_COOKIE, cookieValue } from "../auth/cookies";
 
-const PATH_PREFIX = "/api/ops/";
+const OPS_PREFIX = "/api/ops/";
+const ATTACHMENTS_PREFIX = "/api/attachments/";
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.length);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
+function attachmentDisposition(name: string): string {
+  const cleaned = name
+    .replaceAll("\r", "")
+    .replaceAll("\n", "")
+    .replaceAll("/", "_")
+    .replaceAll("\\", "_")
+    .trim();
+  const safeUtf8 = cleaned === "" ? "attachment" : cleaned;
+  const ascii =
+    safeUtf8
+      .replace(/[^A-Za-z0-9._ -]/g, "_")
+      .replaceAll('"', "_")
+      .trim() || "attachment";
+  const encoded = encodeURIComponent(safeUtf8).replace(
+    /['()*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+async function handleAttachmentDownload(
+  request: Request,
+  env: Env,
+  attachmentId: string,
+): Promise<Response> {
+  if (request.method !== "GET") {
+    return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  }
+  if (attachmentId === "" || attachmentId.includes("/")) {
+    return new Response(null, { status: 404 });
+  }
+  const outcome = await downloadAttachment(env, {
+    session_token: cookieValue(request, SESSION_COOKIE),
+    attachment_id: attachmentId,
+  });
+  switch (outcome.kind) {
+    case "unauthorized":
+      return new Response(null, { status: 401 });
+    case "not_found":
+      return new Response(null, { status: 404 });
+    case "ok":
+      return new Response(toArrayBuffer(outcome.bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": attachmentDisposition(outcome.name),
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+          "Cache-Control": "no-store",
+        },
+      });
+  }
+}
 
 /** Serve one screen API request. */
 export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith(PATH_PREFIX))
+  if (url.pathname.startsWith(ATTACHMENTS_PREFIX)) {
+    return handleAttachmentDownload(
+      request,
+      env,
+      url.pathname.slice(ATTACHMENTS_PREFIX.length),
+    );
+  }
+  if (!url.pathname.startsWith(OPS_PREFIX))
     return new Response(null, { status: 404 });
   if (request.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -28,7 +100,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     session_token: cookieValue(request, SESSION_COOKIE),
     origin: request.headers.get("Origin"),
     host_origin: url.origin,
-    operation: url.pathname.slice(PATH_PREFIX.length),
+    operation: url.pathname.slice(OPS_PREFIX.length),
     input,
   });
   switch (outcome.kind) {

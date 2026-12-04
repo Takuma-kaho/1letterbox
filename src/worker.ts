@@ -4,7 +4,6 @@
 // 「4-1. 入ってくる道」
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
-import { handleApprovals } from "./entry/auth/handle-approvals";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
 import { handleWeb } from "./entry/web/handle-web";
@@ -22,6 +21,10 @@ import {
   type LoginInput,
   type LoginOutcome,
 } from "./ops/login";
+import {
+  findAttachmentForSessionInStore,
+  type AttachmentLookupOutcome,
+} from "./ops/manage-mails";
 import { RateLimiter } from "./ops/rate-limiter";
 import {
   decideRecipientInStore,
@@ -73,7 +76,6 @@ function providerFor(origin: string): OAuthProvider<Env> {
         return (
           (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
           (await handleAuth(request, env)) ??
-          (await handleApprovals(request, env)) ??
           (await handleWeb(request, env)) ??
           new Response(null, { status: 404 })
         );
@@ -163,6 +165,16 @@ export class DataStore extends StoreBase {
     return checkSessionInStore(
       { db: this.db, clock: systemClock },
       sessionToken,
+    );
+  }
+
+  findAttachmentForSession(input: {
+    session_token: string;
+    attachment_id: string;
+  }): Promise<AttachmentLookupOutcome> {
+    return findAttachmentForSessionInStore(
+      { db: this.db, clock: systemClock },
+      input,
     );
   }
 

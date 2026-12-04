@@ -183,6 +183,7 @@
     "mail.filterAddress": "アドレス",
     "mail.filterKind": "種類",
     "mail.empty": "メールはありません",
+    "mail.loadMore": "続きを読む",
     "mail.selectPrompt": "メールを選んでください",
     "mail.backToList": "一覧へ戻る",
     "mail.from": "送信元",

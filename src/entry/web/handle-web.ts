@@ -1,8 +1,9 @@
 // Serves the built React screen app (dist/web) through Workers Static Assets.
-// Worker routes (/mcp, /oauth/*, /api/*, /login, /auth/*, /approvals) run
-// before this handler, so static assets can never shadow API or auth endpoints.
-// Known SPA routes require a valid login cookie and always receive strict SPA
-// security headers; unknown paths return null so the Worker answers 404.
+// Worker routes (/mcp, /oauth/*, /api/*, /login, /auth/*) run before this
+// handler, so static assets can never shadow API or auth endpoints.
+// Known SPA routes (including /approvals and /approvals/{id}) require a valid
+// login cookie and always receive strict SPA security headers; unknown paths
+// return null so the Worker answers 404.
 // See docs/04_design/02_internal/04_screen_detail.md「2-1. 画面の道（URL）」
 import { isLoggedIn } from "../../ops/login";
 import { SESSION_COOKIE, cookieValue, safeReturnPath } from "../auth/cookies";
@@ -25,7 +26,7 @@ export const SPA_HEADERS: Readonly<Record<string, string>> = {
 
 const SPA_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/$/,
-  /^\/approvals\/[A-Za-z0-9_-]+$/,
+  /^\/approvals(?:\/[A-Za-z0-9_-]+)?$/,
   /^\/agents\/[A-Za-z0-9_-]+$/,
   /^\/mail(?:\/[A-Za-z0-9_-]+)?$/,
   /^\/quarantine(?:\/[A-Za-z0-9_-]+)?$/,

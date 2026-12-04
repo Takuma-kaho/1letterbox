@@ -183,6 +183,7 @@
     "mail.filterAddress": "Address",
     "mail.filterKind": "Kind",
     "mail.empty": "No mails.",
+    "mail.loadMore": "Load more",
     "mail.selectPrompt": "Select a mail to read.",
     "mail.backToList": "Back to list",
     "mail.from": "From",

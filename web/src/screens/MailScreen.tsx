@@ -31,6 +31,8 @@ export type MailScreenProps = {
   initialAddressId?: string;
 };
 
+const SEARCH_DEBOUNCE_MS = 500;
+
 type MailDetail = ScreenOutput<"read_any_mail">;
 
 function parseTab(value: string): MailScreenTab {
@@ -39,6 +41,12 @@ function parseTab(value: string): MailScreenTab {
 
 function parseMailKind(value: string): MailKind | undefined {
   return MAIL_KINDS.find((k) => k === value);
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function MailScreen({
@@ -53,8 +61,11 @@ export function MailScreen({
   const [addressFilter, setAddressFilter] = useState(initialAddressId ?? "");
   const [kindFilter, setKindFilter] = useState("");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [addresses, setAddresses] = useState<readonly ScreenAddress[]>([]);
   const [mails, setMails] = useState<readonly ScreenMailItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialMailId ?? null,
   );
@@ -86,30 +97,80 @@ export function MailScreen({
     });
   }, [api]);
 
+  useEffect(() => {
+    if (query === debouncedQuery) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, debouncedQuery]);
+
+  const buildFilterInput = useCallback(
+    (cursor?: string) => {
+      const parsedAgent = AgentId.safeParse(agentFilter);
+      const parsedAddress = AddressId.safeParse(addressFilter);
+      const kind = parseMailKind(kindFilter);
+      const trimmedQuery = debouncedQuery.trim();
+      return {
+        tab,
+        ...(parsedAgent.success ? { agent_id: parsedAgent.data } : {}),
+        ...(parsedAddress.success ? { address_id: parsedAddress.data } : {}),
+        ...(kind !== undefined ? { kind } : {}),
+        ...(trimmedQuery !== "" ? { query: trimmedQuery } : {}),
+        ...(cursor !== undefined ? { cursor } : {}),
+      };
+    },
+    [tab, agentFilter, addressFilter, kindFilter, debouncedQuery],
+  );
+
   const loadMails = useCallback(async () => {
-    const parsedAgent = AgentId.safeParse(agentFilter);
-    const parsedAddress = AddressId.safeParse(addressFilter);
-    const kind = parseMailKind(kindFilter);
-    const trimmedQuery = query.trim();
-    const res = await api.call("list_all_mails", {
-      tab,
-      ...(parsedAgent.success ? { agent_id: parsedAgent.data } : {}),
-      ...(parsedAddress.success ? { address_id: parsedAddress.data } : {}),
-      ...(kind !== undefined ? { kind } : {}),
-      ...(trimmedQuery !== "" ? { query: trimmedQuery } : {}),
-    });
+    const res = await api.call("list_all_mails", buildFilterInput());
     if (
       res.kind === "result" &&
       res.result.status === "ok" &&
       res.result.data !== undefined
     ) {
       setMails(res.result.data.mails);
+      setNextCursor(res.result.data.next_cursor);
     }
-  }, [api, tab, agentFilter, addressFilter, kindFilter, query]);
+  }, [api, buildFilterInput]);
 
   useEffect(() => {
-    void loadMails();
-  }, [loadMails]);
+    let cancelled = false;
+    void api.call("list_all_mails", buildFilterInput()).then((res) => {
+      if (cancelled) return;
+      if (
+        res.kind === "result" &&
+        res.result.status === "ok" &&
+        res.result.data !== undefined
+      ) {
+        setMails(res.result.data.mails);
+        setNextCursor(res.result.data.next_cursor);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, buildFilterInput]);
+
+  async function handleLoadMore() {
+    if (nextCursor === null || loadingMore) return;
+    setLoadingMore(true);
+    const res = await api.call("list_all_mails", buildFilterInput(nextCursor));
+    setLoadingMore(false);
+    if (
+      res.kind === "result" &&
+      res.result.status === "ok" &&
+      res.result.data !== undefined
+    ) {
+      const { mails: page, next_cursor: next } = res.result.data;
+      setMails((prev) => {
+        const seen = new Set(prev.map((m) => m.mail_id));
+        return [...prev, ...page.filter((m) => !seen.has(m.mail_id))];
+      });
+      setNextCursor(next);
+    }
+  }
 
   const loadDetail = useCallback(
     async (mailIdText: string, allowExternalImages = false) => {
@@ -351,6 +412,18 @@ export function MailScreen({
               </button>
             ))
           )}
+          {nextCursor !== null && (
+            <div className={styles.loadMore}>
+              <Button
+                variant="secondary"
+                size="sm"
+                isLoading={loadingMore}
+                onClick={() => void handleLoadMore()}
+              >
+                {t(locale, "mail.loadMore")}
+              </Button>
+            </div>
+          )}
         </div>
 
         <div className={styles.detailPane}>
@@ -455,9 +528,22 @@ export function MailScreen({
                     {t(locale, "mail.attachments")}
                   </Text>
                   {detail.attachments.map((att) => (
-                    <Text key={att.attachment_id} variant="secondary" mono>
-                      {att.name} ({att.type}, {att.size} B)
-                    </Text>
+                    <a
+                      key={att.attachment_id}
+                      href={att.download_path}
+                      download={att.name}
+                      className={styles.attachmentLink}
+                    >
+                      <Paperclip
+                        size={13}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{att.name}</span>
+                      <Text variant="caption" mono tone="muted" as="span">
+                        ({att.type}, {formatBytes(att.size)})
+                      </Text>
+                    </a>
                   ))}
                 </div>
               )}
