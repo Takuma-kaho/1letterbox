@@ -525,7 +525,7 @@ export function AgentDetailPopup({
                       label: codeLabel(locale, "mail_kind", k),
                     })),
                   ]}
-                  onChange={(e) => setNewKind(e.target.value)}
+                  onChange={setNewKind}
                 />
                 <Button
                   variant="secondary"
@@ -595,8 +595,8 @@ export function AgentDetailPopup({
                         value: m,
                         label: codeLabel(locale, "confirm_mode", m),
                       }))}
-                      onChange={(e) => {
-                        const mode = parseConfirmMode(e.target.value);
+                      onChange={(nextValue) => {
+                        const mode = parseConfirmMode(nextValue);
                         if (validId === null || mode === null) return;
                         void api
                           .call("change_agent_permission", {
@@ -624,8 +624,8 @@ export function AgentDetailPopup({
                 value: m,
                 label: codeLabel(locale, "link_mode", m),
               }))}
-              onChange={(e) => {
-                const mode = parseLinkMode(e.target.value);
+              onChange={(nextValue) => {
+                const mode = parseLinkMode(nextValue);
                 if (validId === null || mode === null) return;
                 void api
                   .call("change_agent_permission", {

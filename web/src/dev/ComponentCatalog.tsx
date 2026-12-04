@@ -168,7 +168,7 @@ export function ComponentCatalog() {
               { value: "auth", label: "Auth" },
               { value: "promo", label: "Promo" },
             ]}
-            onChange={(e) => setKind(e.target.value)}
+            onChange={setKind}
           />
           <Switch
             label="Show auth mails"

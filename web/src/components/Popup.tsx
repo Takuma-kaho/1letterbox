@@ -3,7 +3,6 @@
 // See docs/04_design/01_external/11_ui_design.md「4. ポップアップ（モーダル）の共通規範」
 import { X } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
-import { Button } from "./Button";
 import { cx } from "./cx";
 import styles from "./Popup.module.css";
 
@@ -58,13 +57,14 @@ export function Popup({
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            ariaLabel={closeLabel}
+          <button
+            type="button"
+            aria-label={closeLabel}
             onClick={onClose}
-            icon={<X size={16} strokeWidth={1.75} />}
-          />
+            className={styles.closeButton}
+          >
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
         </div>
         <div className={styles.body}>{children}</div>
         {footer !== undefined && <div className={styles.footer}>{footer}</div>}

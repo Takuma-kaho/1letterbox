@@ -69,7 +69,11 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
           <Text variant="sectionTitle">{t(locale, "home.waiting")}</Text>
-          <CountBadge count={summary.pending_approval_count} />
+          {summary.pending_approval_count > 0 && (
+            <Text variant="secondary" tone="muted" mono>
+              {summary.pending_approval_count}
+            </Text>
+          )}
         </div>
 
         {summary.approvals.length === 0 ? (
