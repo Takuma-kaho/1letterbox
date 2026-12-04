@@ -26,6 +26,28 @@ describe("createMockScreenApiClient", () => {
     if (mails.kind === "result") {
       expect(mails.result.data?.mails).toHaveLength(1);
     }
+
+    const inbox = await api.call("list_all_mails", { tab: "inbox" });
+    expect(inbox.kind).toBe("result");
+    if (inbox.kind === "result" && inbox.result.data?.mails[0] !== undefined) {
+      const id = inbox.result.data.mails[0].mail_id;
+      const blocked = await api.call("read_any_mail", { mail_id: id });
+      expect(blocked.kind).toBe("result");
+      if (blocked.kind === "result") {
+        expect(blocked.result.data?.has_blocked_images).toBe(true);
+        expect(blocked.result.data?.sanitized_html).not.toContain("<script");
+        expect(blocked.result.data?.sanitized_html).not.toContain("<img");
+      }
+      const allowed = await api.call("read_any_mail", {
+        mail_id: id,
+        allow_external_images: true,
+      });
+      expect(allowed.kind).toBe("result");
+      if (allowed.kind === "result") {
+        expect(allowed.result.data?.has_blocked_images).toBe(false);
+        expect(allowed.result.data?.sanitized_html).toContain("<img");
+      }
+    }
   });
 
   it("mutates state across approvals, agents, addresses, and quarantine operations", async () => {
