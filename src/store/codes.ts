@@ -108,3 +108,8 @@ export function deleteCode(db: Db, id: CodeId): boolean {
 export function deleteCodesOfMail(db: Db, mailId: MailId): void {
   db.run("DELETE FROM codes WHERE mail_id = ?", mailId);
 }
+
+/** Delete every code belonging to an address (e.g. when the address is deleted). */
+export function deleteCodesByAddress(db: Db, addressId: AddressId): void {
+  db.run("DELETE FROM codes WHERE address_id = ?", addressId);
+}

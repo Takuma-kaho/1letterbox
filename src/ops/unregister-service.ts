@@ -1,6 +1,7 @@
-// unregister_service: an agent removes a ledger row it registered itself.
-// The row made when the address was created cannot be removed (it goes
-// with the address). What the agent can read does not change.
+// unregister_service: remove a reported ledger row. An agent may remove only
+// rows it registered itself; the user may remove any reported row. The row
+// made when the address was created (source = "issued") cannot be removed (it
+// goes with the address). What the agent can read does not change.
 // The confirm setting for the service goes too, if the agent no longer
 // uses the service at any address, and the service itself once nothing
 // points at it.
@@ -19,20 +20,16 @@ type Input = ParsedScreenInput<"unregister_service">;
 
 export const unregisterService: OperationDefinition<Input, never> = {
   name: "unregister_service",
-  actors: ["agent"],
+  actors: ["agent", "user"],
   input: SCREEN_API.unregister_service.input,
   writes: true,
   tier: () => 1,
-  // Only its own reported rows. Issued rows and others' rows look as if
-  // they do not exist.
+  // Issued rows cannot be removed. An agent may remove only its own reported
+  // rows; the user may remove any agent's reported row.
   inScope(ctx, input) {
     const entry = findLedgerEntry(ctx.db, input.entry_id);
-    return (
-      ctx.actor.type === "agent" &&
-      entry !== null &&
-      entry.agent_id === ctx.actor.agent_id &&
-      entry.source === "reported"
-    );
+    if (entry === null || entry.source !== "reported") return false;
+    return ctx.actor.type === "user" || entry.agent_id === ctx.actor.agent_id;
   },
   run(ctx, input) {
     const entry = findLedgerEntry(ctx.db, input.entry_id);

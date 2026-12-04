@@ -70,6 +70,89 @@ export function deleteViewRule(
   );
 }
 
+/** Agents (not revoked) that currently have a shared read rule for this address. */
+export function listSharedAgentsForAddress(
+  db: Db,
+  addressId: AddressId,
+): { agent_id: AgentId; name: string }[] {
+  return db.all(
+    z.object({ agent_id: AgentId, name: z.string() }),
+    `SELECT DISTINCT a.id AS agent_id, a.name
+      FROM view_rules vr
+      JOIN agents a ON a.id = vr.agent_id
+      WHERE vr.address_id = ? AND vr.origin = 'shared' AND a.status != 'revoked'
+      ORDER BY a.name, a.id`,
+    addressId,
+  );
+}
+
+export function hasSharedViewRule(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      "SELECT 1 AS found FROM view_rules WHERE agent_id = ? AND address_id = ? AND origin = 'shared' LIMIT 1",
+      agentId,
+      addressId,
+    ) !== null
+  );
+}
+
+export function deleteSharedViewRules(
+  db: Db,
+  addressId: AddressId,
+  agentId?: AgentId,
+): void {
+  if (agentId === undefined) {
+    db.run(
+      "DELETE FROM view_rules WHERE address_id = ? AND origin = 'shared'",
+      addressId,
+    );
+  } else {
+    db.run(
+      "DELETE FROM view_rules WHERE address_id = ? AND agent_id = ? AND origin = 'shared'",
+      addressId,
+      agentId,
+    );
+  }
+}
+
+export function deleteViewRulesByAddress(db: Db, addressId: AddressId): void {
+  db.run("DELETE FROM view_rules WHERE address_id = ?", addressId);
+}
+
+/**
+ * Move the address owner's issued view rule to the new owner, drop the previous
+ * owner's remaining rules on that address, and drop any redundant shared rule
+ * the new owner previously held. Other agents' shared rules stay intact.
+ */
+export function transferAddressViewRules(
+  db: Db,
+  addressId: AddressId,
+  fromAgentId: AgentId,
+  toAgentId: AgentId,
+): void {
+  db.run(
+    "DELETE FROM view_rules WHERE address_id = ? AND agent_id = ? AND origin = 'shared'",
+    addressId,
+    toAgentId,
+  );
+  db.run(
+    "UPDATE view_rules SET agent_id = ? WHERE address_id = ? AND agent_id = ? AND origin = 'issued'",
+    toAgentId,
+    addressId,
+    fromAgentId,
+  );
+  db.run(
+    "DELETE FROM view_rules WHERE address_id = ? AND agent_id = ?",
+    addressId,
+    fromAgentId,
+  );
+}
+
 /**
  * Whether an address is within the agent's reach: a view rule names it, or
  * the agent has it in the ledger. Other addresses look as if they do not exist.

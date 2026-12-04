@@ -249,3 +249,11 @@ export function countQuarantinedMails(db: Db): number {
     )?.n ?? 0
   );
 }
+
+/** Hide every mail at an address from agents (kept for the user until retention ends). */
+export function hideMailsByAddress(db: Db, addressId: AddressId): void {
+  db.run(
+    "UPDATE mails SET hidden_from_agents = 1 WHERE address_id = ?",
+    addressId,
+  );
+}
