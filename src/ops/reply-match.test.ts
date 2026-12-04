@@ -210,4 +210,84 @@ describe("reply-match (processing logic 5)", () => {
       expect(findMail(db, incomingId)?.reply_to_outgoing_id).toBe(newerSent);
     });
   });
+
+  it("returns null for empty sender, unknown sender, empty subject, non-matching subject, or missing original message_id", async () => {
+    await withDb((db) => {
+      const agent = agentRow({ name: "Muse" });
+      const addr = addressRow({ address: "bot@agent.example.com" });
+      insertAgent(db, agent);
+      insertAddress(db, addr);
+
+      const noMsgIdMail = mailRow({
+        address_id: addr.id,
+        from_address: "dan@example.com",
+        subject: "No id",
+        message_id: null,
+        received_at: 1000,
+      });
+      insertMail(db, noMsgIdMail);
+
+      const now = REPLY_WINDOW_MS + 10_000;
+      insertOutgoingMail(db, {
+        id: newId(OutgoingMailId),
+        agent_id: agent.id,
+        from_address_id: addr.id,
+        to: ["dan@example.com"],
+        cc: [],
+        recipient_count: 1,
+        subject: "Topic A",
+        body: "Body",
+        message_id: "<sent-dan@agent.example.com>",
+        reply_to_mail_id: noMsgIdMail.id,
+        status: "sent",
+        created_at: now - 1000,
+        sent_at: now - 1000,
+        delete_at: null,
+      });
+
+      // Empty sender or sender with no candidates.
+      expect(
+        findReplyTarget(db, {
+          from: "   ",
+          subject: "Topic A",
+          sender_verified: true,
+          in_reply_to: null,
+          references: [],
+          received_at: now,
+        }),
+      ).toBeNull();
+      expect(
+        findReplyTarget(db, {
+          from: "nobody@example.com",
+          subject: "Topic A",
+          sender_verified: true,
+          in_reply_to: null,
+          references: [],
+          received_at: now,
+        }),
+      ).toBeNull();
+
+      // Blank angle-bracket header IDs, original mail without Message-ID, and non-matching / empty subject.
+      expect(
+        findReplyTarget(db, {
+          from: "dan@example.com",
+          subject: "Re: ",
+          sender_verified: true,
+          in_reply_to: "<>",
+          references: ["   ", "<unrelated@example.com>"],
+          received_at: now,
+        }),
+      ).toBeNull();
+      expect(
+        findReplyTarget(db, {
+          from: "dan@example.com",
+          subject: "Different topic",
+          sender_verified: true,
+          in_reply_to: "<other@example.com>",
+          references: [],
+          received_at: now,
+        }),
+      ).toBeNull();
+    });
+  });
 });

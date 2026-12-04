@@ -20,11 +20,13 @@ import {
 } from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import {
+  AddressId,
   CredentialId,
   LedgerEntryId,
   OutgoingMailId,
   SendRuleId,
   SessionId,
+  UserId,
   ViewRuleId,
   newId,
 } from "../shared/ids";
@@ -35,6 +37,7 @@ import {
   insertAgent,
   setAgentDailySendLimit,
   setAgentSendAttachment,
+  suspendAgent,
 } from "../store/agents";
 import { listPendingApprovals } from "../store/approval-requests";
 import type { Db } from "../store/db";
@@ -47,11 +50,13 @@ import {
 } from "../store/outgoing-mails";
 import { insertSendRule } from "../store/send-rules";
 import { insertSession } from "../store/sessions";
+import { insertUser } from "../store/users";
 import { insertViewRule } from "../store/view-rules";
 import { RateLimiter } from "./rate-limiter";
 import { OPERATIONS } from "./registry";
 import { executeOperation } from "./run-operation";
 import {
+  canSendFromAddress,
   decodeBase64Strict,
   isBlockedAttachment,
   needsSendApproval,
@@ -266,8 +271,8 @@ describe("send_mail operation and send approvals", () => {
 
       const input = {
         from_address_id: h.address.id,
-        to: ["Alice@Example.COM"],
-        cc: ["bob@example.com"],
+        to: ["Alice@Example.COM", "alice@example.com"],
+        cc: ["alice@example.com", "bob@example.com", "BOB@example.com"],
         subject: "Re: Project kickoff",
         body: "Sounds great!",
         reply_to_mail_id: original.id,
@@ -525,6 +530,67 @@ describe("send_mail operation and send approvals", () => {
     });
   });
 
+  it("cancels send approval with I13 when agent is suspended", async () => {
+    await withDb(async (db) => {
+      const h1 = await setupSendHarness(db);
+      const w1 = await h1.callAgent("send_mail", {
+        from_address_id: h1.address.id,
+        to: ["d@outside.example"],
+        subject: "Suspended agent",
+        body: "Body",
+        request_key: "send-susp-0001",
+      });
+      if (w1.kind !== "result" || w1.result.request_id === undefined)
+        throw new Error("expected wait");
+      const a1 = listPendingApprovals(db, h1.clock.now())[0];
+      if (a1 === undefined) throw new Error("expected approval");
+      suspendAgent(db, h1.agent.id, "self");
+      const cancelled = await h1.callUser("approve", { approval_id: a1.id });
+      expect(cancelled.kind === "result" && cancelled.result).toMatchObject({
+        status: "not_found",
+        message_id: "I13",
+      });
+      expect(
+        findOutgoingMail(db, OutgoingMailId.parse(a1.target_id))?.status,
+      ).toBe("cancelled");
+      expect(h1.sent).toHaveLength(0);
+    });
+  });
+
+  it("records send_failed and wakes with A15 when approved delivery fails", async () => {
+    await withDb(async (db) => {
+      const h2 = await setupSendHarness(db, () =>
+        Promise.resolve({ kind: "failed" }),
+      );
+      const w2 = await h2.callAgent("send_mail", {
+        from_address_id: h2.address.id,
+        to: ["e@outside.example"],
+        subject: "Approved fail",
+        body: "Body",
+        request_key: "send-appfail-0001",
+      });
+      if (w2.kind !== "result" || w2.result.request_id === undefined)
+        throw new Error("expected wait");
+      const a2 = listPendingApprovals(db, h2.clock.now())[0];
+      if (a2 === undefined) throw new Error("expected approval");
+      const approved = await h2.callUser("approve", { approval_id: a2.id });
+      expect(approved.kind === "result" && approved.result).toMatchObject({
+        status: "ok",
+        message_id: "I02",
+      });
+      expect(
+        findOutgoingMail(db, OutgoingMailId.parse(a2.target_id))?.status,
+      ).toBe("failed");
+      const recalled = await h2.callAgent("send_mail", {
+        request_id: w2.result.request_id,
+      });
+      expect(recalled.kind === "result" && recalled.result).toMatchObject({
+        status: "send_failed",
+        message_id: "A15",
+      });
+    });
+  });
+
   it("enforces SEC01 scope, executable/size attachment limits, daily send limit, and SEC07 audit privacy", async () => {
     await withDb(async (db) => {
       const h = await setupSendHarness(db);
@@ -647,6 +713,149 @@ describe("send_mail operation and send approvals", () => {
       );
       expect(logs).not.toContain("SECRET_SUBJECT_XYZ");
       expect(logs).not.toContain("SECRET_BODY_XYZ");
+
+      // Invalid base64 attachment -> invalid_input (A08).
+      const badB64 = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@example.com"],
+        subject: "Bad b64",
+        body: "Body",
+        attachments: [
+          {
+            name: "note.txt",
+            type: "text/plain",
+            content_base64: "%%%not-base64%%%",
+          },
+        ],
+        request_key: "send-badb64-0001",
+      });
+      expect(badB64.kind === "result" && badB64.result).toMatchObject({
+        status: "invalid_input",
+        message_id: "A08",
+      });
+
+      // canSendFromAddress rejects missing or personal addresses.
+      expect(canSendFromAddress(db, h.agent.id, newId(AddressId))).toBe(false);
+      const personal = addressRow({
+        kind: "personal",
+        address: "me@gmail.com",
+      });
+      insertAddress(db, personal);
+      expect(canSendFromAddress(db, h.agent.id, personal.id)).toBe(false);
+    });
+  });
+
+  it("sets delete_at from retention_days, tolerates malformed reply references, and fails cleanly when emailSender or R2 blob is missing", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      insertUser(db, {
+        id: newId(UserId),
+        github_login: "owner",
+        locale: "ja",
+        retention_days: 30,
+        created_at: h.clock.now(),
+      });
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@example.com",
+        created_at: h.clock.now(),
+      });
+      const badRefsMail = mailRow({
+        address_id: h.address.id,
+        from_address: "alice@example.com",
+        subject: "Broken refs",
+        message_id: null,
+        references: "{not-json",
+        received_at: h.clock.now() - 1000,
+      });
+      insertMail(db, badRefsMail);
+
+      const sent = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["alice@example.com"],
+        subject: "Re: Broken refs",
+        body: "Still sends cleanly",
+        reply_to_mail_id: badRefsMail.id,
+        request_key: "send-ret-0001",
+      });
+      expect(sent.kind === "result" && sent.result.status).toBe("ok");
+      if (sent.kind === "result") {
+        const outId = z
+          .object({ outgoing_id: OutgoingMailId })
+          .parse(sent.result.data).outgoing_id;
+        expect(findOutgoingMail(db, outId)?.delete_at).toBe(
+          h.clock.now() + 30 * 24 * 60 * 60 * 1000,
+        );
+      }
+
+      // Approved mail whose R2 blob vanished -> send_failed.
+      const waitAtt = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["outside@other.example"],
+        subject: "Missing blob",
+        body: "Body",
+        attachments: [
+          {
+            name: "gone.txt",
+            type: "text/plain",
+            content_base64: btoa("hello"),
+          },
+        ],
+        request_key: "send-missing-blob-0001",
+      });
+      if (waitAtt.kind !== "result" || waitAtt.result.request_id === undefined)
+        throw new Error("expected wait");
+      const approval = listPendingApprovals(db, h.clock.now())[0];
+      if (approval === undefined) throw new Error("expected approval");
+      const attRows = listOutgoingAttachments(
+        db,
+        OutgoingMailId.parse(approval.target_id),
+      );
+      for (const att of attRows) await env.FILES.delete(att.content_key);
+      await h.callUser("approve", { approval_id: approval.id });
+      const recalled = await h.callAgent("send_mail", {
+        request_id: waitAtt.result.request_id,
+      });
+      expect(recalled.kind === "result" && recalled.result).toMatchObject({
+        status: "send_failed",
+        message_id: "A15",
+      });
+
+      // Missing emailSender binding fails cleanly with send_failed.
+      const noSenderRes = await executeOperation(
+        {
+          db,
+          clock: h.clock,
+          rateLimiter: new RateLimiter(h.clock),
+          operations: OPERATIONS,
+          config: {
+            address_domain: TEST_ADDRESS_DOMAIN,
+            encryption_key: TEST_ENCRYPTION_KEY,
+          },
+          waiter: new FakeWaiter(h.clock),
+        },
+        {
+          channel: "mcp",
+          credential: { method: "key", key: "send-test-key-0123456789" },
+          operation: "send_mail",
+          input: {
+            from_address_id: h.address.id,
+            to: ["alice@example.com"],
+            subject: "No binding",
+            body: "Body",
+            request_key: "send-nobinding-0001",
+          },
+        },
+      );
+      expect(noSenderRes.kind === "result" && noSenderRes.result).toMatchObject(
+        {
+          status: "send_failed",
+          message_id: "A15",
+        },
+      );
     });
   });
 });
