@@ -5,8 +5,7 @@
 // uses the service at any address, and the service itself once nothing
 // points at it.
 // See docs/04_design/01_external/04_crud.md「2-1. アドレスと台帳」
-import { z } from "zod";
-import { LedgerEntryId } from "../shared/ids";
+import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
 import { deleteConfirmSetting } from "../store/confirm-settings";
 import {
   agentUsesService,
@@ -14,19 +13,14 @@ import {
   findLedgerEntry,
 } from "../store/ledger-entries";
 import { deleteServiceIfUnused } from "../store/services";
-import { RequestKey } from "./inputs";
 import type { OperationDefinition } from "./operation";
 
-const Input = z.strictObject({
-  entry_id: LedgerEntryId,
-  request_key: RequestKey,
-});
-type Input = z.infer<typeof Input>;
+type Input = ParsedScreenInput<"unregister_service">;
 
 export const unregisterService: OperationDefinition<Input, never> = {
   name: "unregister_service",
   actors: ["agent"],
-  input: Input,
+  input: SCREEN_API.unregister_service.input,
   writes: true,
   tier: () => 1,
   // Only its own reported rows. Issued rows and others' rows look as if

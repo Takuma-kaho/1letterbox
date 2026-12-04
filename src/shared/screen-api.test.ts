@@ -3,6 +3,7 @@ import {
   AddressId,
   AgentId,
   ApprovalId,
+  MailId,
   ServiceId,
   ViewRuleId,
   newId,
@@ -157,6 +158,95 @@ describe("screenResultSchema", () => {
         status: "not_found",
         message_id: "I13",
         message_params: { agent: "Muse-Dev" },
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("SCREEN_API inputs and results (addresses and mail)", () => {
+  it("normalises sender and accepts null kind on set_sender_kind", () => {
+    const set = SCREEN_API.set_sender_kind.input.parse({
+      sender: "  Billing@Example.COM ",
+      kind: "notice",
+    });
+    expect(set).toEqual({ sender: "billing@example.com", kind: "notice" });
+    expect(
+      SCREEN_API.set_sender_kind.input.parse({
+        sender: "billing@example.com",
+        kind: null,
+      }).kind,
+    ).toBeNull();
+  });
+
+  it("rejects request_key on human-only unshare_agent_address", () => {
+    const addressId = newId(AddressId);
+    const agentId = newId(AgentId);
+    expect(
+      SCREEN_API.unshare_agent_address.input.safeParse({
+        address_id: addressId,
+        agent_id: agentId,
+      }).success,
+    ).toBe(true);
+    expect(
+      SCREEN_API.unshare_agent_address.input.safeParse({
+        address_id: addressId,
+        request_key: "key-not-allowed",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("applies default limit and rejects stage 6 sent tab on list_all_mails", () => {
+    expect(SCREEN_API.list_all_mails.input.parse({}).limit).toBe(20);
+    expect(
+      SCREEN_API.list_all_mails.input.safeParse({ tab: "sent" }).success,
+    ).toBe(false);
+    expect(
+      SCREEN_API.list_all_mails.input.safeParse({ tab: "quarantine" }).success,
+    ).toBe(true);
+  });
+
+  it("validates read_any_mail input IDs and full OpResult shape", () => {
+    const addressId = newId(AddressId);
+    const mailId = newId(MailId);
+    expect(
+      SCREEN_API.read_any_mail.input.safeParse({ mail_id: addressId }).success,
+    ).toBe(false);
+    expect(
+      SCREEN_API.read_any_mail.input.safeParse({ mail_id: mailId }).success,
+    ).toBe(true);
+
+    const schema = screenResultSchema("read_any_mail");
+    expect(
+      schema.safeParse({
+        status: "ok",
+        data: {
+          mail_id: mailId,
+          address_id: addressId,
+          to: "bot@agent.example.com",
+          from: "noreply@example.com",
+          sender_domain: "example.com",
+          subject: "Hello",
+          received_at: "2026-12-04T01:00:00.000Z",
+          delete_at: null,
+          kind: "notice",
+          status: "normal",
+          sender_verified: true,
+          risk: [],
+          readable_agents: [],
+          text: "Body text",
+          sanitized_html: null,
+          has_blocked_images: false,
+          attachments: [],
+          candidate_services: [],
+        },
+        message_id: "A23",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      screenResultSchema("discard_quarantined").safeParse({
+        status: "ok",
+        message_id: "I12",
       }).success,
     ).toBe(true);
   });

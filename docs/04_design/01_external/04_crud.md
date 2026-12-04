@@ -32,11 +32,13 @@
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | 3 | `service_domains` | `mails`、`ledger_entries`（そのアドレスの台帳のサービス）、`services` | `codes`（そのドメインからそのアドレスに届いた、渡す前のコードを、そのサービスのものにする） | |
 | 台帳に登録したものを外す | 1 | | `ledger_entries`（登録した行か。発行した行は外せない）、`addresses`、`services` | | `ledger_entries`、`services`・`service_domains`（`ledger_entries`、`view_rules`、`confirm_settings`、`codes` のどれからも使われていなければ）、`confirm_settings`（そのエージェントの、そのサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ） |
 | 台帳を見る | 1 | | `ledger_entries`、`view_rules`（共有されたアドレス）、`addresses`、`services`、`agents` | | |
+| すべてのアドレスを見る（`list_addresses`） | 3 | | `addresses`、`ledger_entries`、`services`、`service_domains`、`view_rules`、`agents` | | |
 | アドレスを止める／再開する（エージェントが止めたものを再開する：1。人間が止めたものを再開する：2） | 1／2 | | `addresses`、`ledger_entries`（持ち主か） | `addresses`（状態、止めた人） | |
 | アドレスを消す | 2 | `retired_addresses` | `addresses`、`ledger_entries` | `addresses`（状態を「消した」にする）、`mails`（エージェントに見せないようにする）、`approval_requests`（そのアドレスの待っているものを取り消す）、`outgoing_mails`（そのアドレスから送る、承認待ちのものを取り消す） | `ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（持ち主のエージェントの、そのアドレスで使ったサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ）、`view_rules`（そのアドレスの分）、`codes`（そのアドレスの分） |
 | 引き継ぐ | 2 | | `ledger_entries` | `ledger_entries`、`view_rules`（持ち主が読める決まりを、新しいエージェントに移す）、`approval_requests`・`outgoing_mails`（前のエージェントの、そのアドレスの承認待ちを取り消す） | `view_rules`（前のエージェントの、そのアドレスの分の残り。ほかのエージェントへの共有は残す） |
 | 共有する | 2 | `view_rules` | `ledger_entries` | | |
 | 共有をやめる | 1 | | `view_rules`、`ledger_entries` | | `view_rules` |
+| 画面から共有をやめる（`unshare_agent_address`） | 3 | | `view_rules`、`addresses` | | `view_rules` |
 
 ### 2-2. メール
 
