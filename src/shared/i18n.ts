@@ -54,3 +54,23 @@ export function messageBody(locale: Locale, id: string, part = "body"): string {
     FILES[locale].messages[id]?.[part] ?? FILES.en.messages[id]?.[part] ?? id
   );
 }
+
+/** Format a message with `{param}` substitutions. */
+export function formatMessage(
+  locale: Locale,
+  id: string,
+  params?: Readonly<Record<string, string | number>>,
+  part = "body",
+): string {
+  let text = messageBody(locale, id, part);
+  if (params === undefined) return text;
+  for (const [key, value] of Object.entries(params)) {
+    text = text.replaceAll(`{${key}}`, String(value));
+  }
+  return text;
+}
+
+/** Display label for a code definition value (for example `agent_status.active`). */
+export function codeText(locale: Locale, key: string): string {
+  return FILES[locale].codes[key] ?? FILES.en.codes[key] ?? key;
+}
