@@ -4,10 +4,11 @@ import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { systemClock } from "../../src/shared/clock";
+import { AttachmentId, newId } from "../../src/shared/ids";
 import { SCREEN_API, screenResultSchema } from "../../src/shared/screen-api";
 import { listCodesByMail } from "../../src/store/codes";
 import { putFile } from "../../src/store/files";
-import { insertMail } from "../../src/store/mails";
+import { insertAttachment, insertMail } from "../../src/store/mails";
 import {
   ORIGIN,
   addSession,
@@ -165,10 +166,21 @@ describe("Stage 5 screen API end-to-end", () => {
       quarantine_reason: "paused_address",
       received_at: now - 5_000,
     });
+    const attachmentId = newId(AttachmentId);
+    const attachmentKey = `attachments/${attachmentId}`;
     await withAppDb((db) => {
       insertMail(db, htmlMail);
+      insertAttachment(db, {
+        id: attachmentId,
+        mail_id: htmlMail.id,
+        name: "report <script>.html",
+        type: "text/html",
+        size: 16,
+        content_key: attachmentKey,
+      });
       insertMail(db, qMail);
     });
+    await putFile(env.FILES, attachmentKey, toBuffer("<script>x</script>"));
     await putFile(
       env.FILES,
       htmlMail.raw_key,
@@ -210,6 +222,46 @@ describe("Stage 5 screen API end-to-end", () => {
     expect(readData.has_blocked_images).toBe(true);
     expect(readData.sanitized_html).not.toContain("<script");
     expect(readData.sanitized_html).not.toContain("<img");
+    expect(readData.attachments).toHaveLength(1);
+    const attachment = readData.attachments[0];
+    if (attachment === undefined) throw new Error("expected attachment");
+    expect(attachment.download_path).toBe(`/api/attachments/${attachmentId}`);
+
+    // Attachment download enforces login, method, and safe attachment headers.
+    const unauthDownload = await exports.default.fetch(
+      `${ORIGIN}${attachment.download_path}`,
+    );
+    expect(unauthDownload.status).toBe(401);
+
+    const wrongMethod = await exports.default.fetch(
+      `${ORIGIN}${attachment.download_path}`,
+      {
+        method: "POST",
+        headers: { Cookie: `__Host-session=${cookie}` },
+      },
+    );
+    expect(wrongMethod.status).toBe(405);
+
+    const download = await exports.default.fetch(
+      `${ORIGIN}${attachment.download_path}`,
+      { headers: { Cookie: `__Host-session=${cookie}` } },
+    );
+    expect(download.status).toBe(200);
+    expect(download.headers.get("Content-Type")).toBe(
+      "application/octet-stream",
+    );
+    expect(download.headers.get("Content-Disposition")).toContain(
+      "attachment;",
+    );
+    expect(download.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'none'; sandbox",
+    );
+    expect(download.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(download.headers.get("Cross-Origin-Resource-Policy")).toBe(
+      "same-origin",
+    );
+    expect(download.headers.get("Cache-Control")).toBe("no-store");
+    expect(await download.text()).toBe("<script>x</script>");
 
     // Discard -> Restore -> Release quarantined mail and verify verification code extraction.
     expect(

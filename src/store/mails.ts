@@ -246,6 +246,10 @@ export function listAttachmentsByMail(db: Db, mailId: MailId): AttachmentRow[] {
   );
 }
 
+export function findAttachment(db: Db, id: AttachmentId): AttachmentRow | null {
+  return db.first(AttachmentRow, "SELECT * FROM attachments WHERE id = ?", id);
+}
+
 export function countQuarantinedMails(db: Db): number {
   return (
     db.first(

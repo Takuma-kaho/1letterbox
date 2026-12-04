@@ -1,21 +1,25 @@
-// The approval page (/approvals): a logged-in user sees the waiting
-// requests and decides them with plain forms.
+// Approvals routing (/approvals -> SPA) and screen API decision flow
+// (/api/ops/{list_approvals,approve,reject}), replacing the stage 4 temporary
+// SSR approval form.
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { systemClock } from "../../src/shared/clock";
 import { APPROVAL_TTL_MS } from "../../src/shared/config";
 import { ApprovalId, LedgerEntryId, newId } from "../../src/shared/ids";
-import { insertLedgerEntry } from "../../src/store/ledger-entries";
+import { SCREEN_API, screenResultSchema } from "../../src/shared/screen-api";
+import { insertAddress } from "../../src/store/addresses";
 import {
   findApproval,
   insertApproval,
 } from "../../src/store/approval-requests";
-import { insertAddress } from "../../src/store/addresses";
+import { insertLedgerEntry } from "../../src/store/ledger-entries";
 import { ORIGIN, addAgent, addSession, withAppDb } from "../helpers/app";
 import { putCode } from "../helpers/codes";
 import { addressRow } from "../helpers/rows";
-import { systemClock } from "../../src/shared/clock";
 
 const CODE_VALUE = "730264";
+const DataEnvelope = z.object({ data: z.unknown() });
 
 /** A pending code request from a new agent, with a code from the given sender. */
 async function pendingCodeRequest(
@@ -61,8 +65,8 @@ async function pendingCodeRequest(
   return approvalId;
 }
 
-function getPage(cookie: string | null, query = ""): Promise<Response> {
-  return exports.default.fetch(`${ORIGIN}/approvals${query}`, {
+function getPage(path: string, cookie: string | null): Promise<Response> {
+  return exports.default.fetch(`${ORIGIN}${path}`, {
     headers: {
       "Accept-Language": "en",
       ...(cookie === null ? {} : { Cookie: `__Host-session=${cookie}` }),
@@ -71,176 +75,124 @@ function getPage(cookie: string | null, query = ""): Promise<Response> {
   });
 }
 
-function decide(
-  cookie: string,
-  approvalId: string,
-  decision: "approve" | "reject",
+function postOp(
+  cookie: string | null,
+  operation: string,
+  input: unknown,
   origin: string | null = ORIGIN,
 ): Promise<Response> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/x-www-form-urlencoded",
-    Cookie: `__Host-session=${cookie}`,
+    "Content-Type": "application/json",
   };
+  if (cookie !== null) headers.Cookie = `__Host-session=${cookie}`;
   if (origin !== null) headers.Origin = origin;
-  return exports.default.fetch(`${ORIGIN}/approvals`, {
+  return exports.default.fetch(`${ORIGIN}/api/ops/${operation}`, {
     method: "POST",
     headers,
-    body: new URLSearchParams({ approval_id: approvalId, decision }).toString(),
-    redirect: "manual",
+    body: JSON.stringify(input),
   });
 }
 
-describe("/approvals", () => {
-  it("sends a visitor who is not logged in to the login page first", async () => {
-    const response = await getPage(null);
-    expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/login?return=%2Fapprovals");
-  });
+describe("/approvals SPA route and approval API flow", () => {
+  it("redirects unauthenticated /approvals to /login and serves the SPA shell to logged-in users", async () => {
+    const unauth = await getPage("/approvals", null);
+    expect(unauth.status).toBe(302);
+    expect(unauth.headers.get("Location")).toBe("/login?return=%2Fapprovals");
 
-  it("lists a waiting code request without the code, and warns when the sender is not verified", async () => {
     const cookie = await addSession();
-    await pendingCodeRequest({ verified: false });
-    const response = await getPage(cookie);
-    const html = await response.text();
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Security-Policy")).toContain(
+    const spa = await getPage("/approvals", cookie);
+    expect(spa.status).toBe(200);
+    expect(spa.headers.get("Content-Security-Policy")).toContain(
       "frame-ancestors 'none'",
     );
-    expect(html).toContain("Helper Bot");
-    expect(html).toContain("shop.example.com");
-    expect(html).toContain("The sender could not be verified.");
-    // SEC07: the code is never on the page.
-    expect(html).not.toContain(CODE_VALUE);
+    expect(spa.headers.get("Content-Security-Policy")).not.toContain(
+      "unsafe-inline",
+    );
+    expect(await spa.text()).toContain('<div id="root"></div>');
+
+    // Legacy stage 4 SSR form endpoint is retired.
+    const legacyPost = await exports.default.fetch(`${ORIGIN}/approvals`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: `__Host-session=${cookie}`,
+        Origin: ORIGIN,
+      },
+      body: "approval_id=req_x&decision=approve",
+    });
+    expect(legacyPost.status).toBe(404);
   });
 
-  it("approves, then shows I02 on the list (PRG)", async () => {
+  it("lists waiting code requests without leaking the code (SEC07) and preserves unverified status", async () => {
     const cookie = await addSession();
-    const approvalId = await pendingCodeRequest();
-    const posted = await decide(cookie, approvalId, "approve");
-    expect(posted.status).toBe(303);
-    const location = posted.headers.get("Location") ?? "";
-    expect(location).toBe(`/approvals?message=I02&about=${approvalId}`);
-    const page = await (
-      await getPage(cookie, location.slice("/approvals".length))
-    ).text();
-    expect(page).toContain("Approved");
-    expect(await withAppDb((db) => findApproval(db, approvalId)?.status)).toBe(
+    const approvalId = await pendingCodeRequest({ verified: false });
+    const response = await postOp(cookie, "list_approvals", {});
+    expect(response.status).toBe(200);
+    const rawText = await response.text();
+    // SEC07: the verification code never appears in screen responses.
+    expect(rawText).not.toContain(CODE_VALUE);
+    const json: unknown = JSON.parse(rawText);
+    screenResultSchema("list_approvals").parse(json);
+    const data = SCREEN_API.list_approvals.output.parse(
+      DataEnvelope.parse(json).data,
+    );
+    const item = data.approvals.find((a) => a.approval_id === approvalId);
+    expect(item?.agent_name).toBe("Helper Bot");
+    expect(item?.sender_verified).toBe(false);
+  });
+
+  it("approves with I02, rejects with I03, and returns I04 with agent name when expired", async () => {
+    const cookie = await addSession();
+
+    const toApprove = await pendingCodeRequest();
+    expect(
+      await (
+        await postOp(cookie, "approve", { approval_id: toApprove })
+      ).json(),
+    ).toMatchObject({ status: "ok", message_id: "I02" });
+    expect(await withAppDb((db) => findApproval(db, toApprove)?.status)).toBe(
       "approved",
     );
-  });
 
-  it("rejects, and shows I03", async () => {
-    const cookie = await addSession();
-    const approvalId = await pendingCodeRequest();
-    const posted = await decide(cookie, approvalId, "reject");
-    expect(posted.headers.get("Location")).toBe(
-      `/approvals?message=I03&about=${approvalId}`,
-    );
-    expect(await withAppDb((db) => findApproval(db, approvalId)?.status)).toBe(
+    const toReject = await pendingCodeRequest();
+    expect(
+      await (await postOp(cookie, "reject", { approval_id: toReject })).json(),
+    ).toMatchObject({ status: "rejected", message_id: "I03" });
+    expect(await withAppDb((db) => findApproval(db, toReject)?.status)).toBe(
       "rejected",
     );
-  });
 
-  it("shows I04 with the agent's name for a request that expired", async () => {
-    const cookie = await addSession();
-    const approvalId = await pendingCodeRequest({
+    const expired = await pendingCodeRequest({
       createdAt: systemClock.now() - APPROVAL_TTL_MS,
     });
-    const posted = await decide(cookie, approvalId, "approve");
-    const location = posted.headers.get("Location") ?? "";
-    expect(location).toBe(`/approvals?message=I04&about=${approvalId}`);
-    const page = await (
-      await getPage(cookie, location.slice("/approvals".length))
-    ).text();
-    expect(page).toContain(
-      "This request has expired. Ask Helper Bot to ask again.",
-    );
-  });
-
-  it("answers 400 to a post that is not a form", async () => {
-    const cookie = await addSession();
-    const response = await exports.default.fetch(`${ORIGIN}/approvals`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Cookie: `__Host-session=${cookie}`,
-        Origin: ORIGIN,
-      },
-      body: "{}",
+    expect(
+      await (await postOp(cookie, "approve", { approval_id: expired })).json(),
+    ).toMatchObject({
+      status: "expired",
+      message_id: "I04",
     });
-    expect(response.status).toBe(400);
   });
 
-  it("answers 429 with Retry-After once the login made too many calls", async () => {
-    const cookie = await addSession();
-    let last: Response | null = null;
-    // The screen allows 120 calls a minute per login.
-    for (let i = 0; i <= 120; i++) {
-      last = await getPage(cookie);
-      if (last.status === 429) break;
-      await last.body?.cancel();
-    }
-    expect(last?.status).toBe(429);
-    expect(Number(last?.headers.get("Retry-After"))).toBeGreaterThan(0);
-  });
-
-  it("refuses a form that is not a decision", async () => {
-    const cookie = await addSession();
-    const response = await exports.default.fetch(`${ORIGIN}/approvals`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Cookie: `__Host-session=${cookie}`,
-        Origin: ORIGIN,
-      },
-      body: "approval_id=req_x&decision=maybe",
-    });
-    expect(response.status).toBe(400);
-  });
-});
-
-describe("SEC10 cross-site decisions", () => {
-  it("SEC10 refuses a decision posted from another site, or without a login", async () => {
-    const cookie = await addSession();
-    const approvalId = await pendingCodeRequest();
-    for (const origin of ["https://evil.example", "null", null]) {
-      const response = await decide(cookie, approvalId, "approve", origin);
-      expect(response.status).toBe(403);
-    }
-    const noLogin = await exports.default.fetch(`${ORIGIN}/approvals`, {
-      method: "POST",
-      headers: {
-        Origin: ORIGIN,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        approval_id: approvalId,
-        decision: "approve",
-      }).toString(),
-    });
-    expect(noLogin.status).toBe(403);
-    expect(await withAppDb((db) => findApproval(db, approvalId)?.status)).toBe(
-      "pending",
-    );
-  });
-
-  it("SEC10 refuses approve and reject on the screen API from another site", async () => {
+  it("SEC10 refuses approve and reject on the screen API from another site or without login", async () => {
     const cookie = await addSession();
     const approvalId = await pendingCodeRequest();
     for (const operation of ["approve", "reject"]) {
-      const response = await exports.default.fetch(
-        `${ORIGIN}/api/ops/${operation}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Cookie: `__Host-session=${cookie}`,
-            Origin: "https://evil.example",
-          },
-          body: JSON.stringify({ approval_id: approvalId }),
-        },
+      for (const origin of ["https://evil.example", "null", null]) {
+        const response = await postOp(
+          cookie,
+          operation,
+          { approval_id: approvalId },
+          origin,
+        );
+        expect(response.status).toBe(403);
+      }
+      const noLogin = await postOp(
+        null,
+        operation,
+        { approval_id: approvalId },
+        ORIGIN,
       );
-      expect(response.status).toBe(403);
+      expect(noLogin.status).toBe(401);
     }
     expect(await withAppDb((db) => findApproval(db, approvalId)?.status)).toBe(
       "pending",

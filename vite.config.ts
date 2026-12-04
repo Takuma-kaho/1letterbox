@@ -19,7 +19,6 @@ export default defineConfig({
       "/auth": WORKER_DEV_ORIGIN,
       "/login": WORKER_DEV_ORIGIN,
       "/oauth": WORKER_DEV_ORIGIN,
-      "/approvals": WORKER_DEV_ORIGIN,
     },
   },
 });

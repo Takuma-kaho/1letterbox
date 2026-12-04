@@ -29,17 +29,22 @@ export type AppContextValue = {
   showToast: (toast: ToastState) => void;
 };
 
+/** Periodic refresh interval for counts and warnings (04_screen_detail.md 2-2). */
+export const SUMMARY_POLL_MS = 30_000;
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({
   api,
   navigate,
   locale: initialLocale,
+  pollIntervalMs = SUMMARY_POLL_MS,
   children,
 }: {
   api: ScreenApiClient;
   navigate: (to: string) => void;
   locale?: Locale;
+  pollIntervalMs?: number;
   children: ReactNode;
 }) {
   const [locale] = useState<Locale>(() => initialLocale ?? detectLocale());
@@ -64,7 +69,14 @@ export function AppProvider({
 
   useEffect(() => {
     void refreshSummary();
-  }, [refreshSummary]);
+    if (pollIntervalMs <= 0) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") {
+        void refreshSummary();
+      }
+    }, pollIntervalMs);
+    return () => window.clearInterval(timer);
+  }, [refreshSummary, pollIntervalMs]);
 
   const showToast = useCallback((next: ToastState) => setToast(next), []);
 

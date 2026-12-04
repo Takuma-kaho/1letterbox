@@ -122,9 +122,29 @@
 .attachments {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
+}
+
+.attachmentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.attachmentLink:hover {
+  text-decoration: underline;
+}
+
+.loadMore {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
 }
 
 .quarantineBar {

@@ -255,6 +255,7 @@ export function createMockScreenApiClient(
           name: "diff-summary.txt",
           type: "text/plain",
           size: 2048,
+          download_path: `/api/attachments/${id((v) => AttachmentId.parse(v), "a_", 1)}`,
         },
       ],
     },
@@ -369,7 +370,7 @@ export function createMockScreenApiClient(
         approvals = approvals.filter(
           (a) => a.approval_id !== input.approval_id,
         );
-        return { status: "ok", message_id: "I03" };
+        return { status: "rejected", message_id: "I03" };
       }
       case "register_agent": {
         const input = SCREEN_API.register_agent.input.parse(rawInput);
@@ -594,11 +595,17 @@ export function createMockScreenApiClient(
             return false;
           return true;
         });
+        const offset =
+          input.cursor !== undefined && /^offset:\d+$/.test(input.cursor)
+            ? Number(input.cursor.slice("offset:".length))
+            : 0;
+        const page = filtered.slice(offset, offset + input.limit);
+        const nextOffset = offset + page.length;
         return {
           status: "ok",
           message_id: "A23",
           data: {
-            mails: filtered.slice(0, input.limit).map((m) => ({
+            mails: page.map((m) => ({
               mail_id: m.mail_id,
               address_id: m.address_id,
               to: m.to,
@@ -613,7 +620,8 @@ export function createMockScreenApiClient(
               has_attachments: m.attachments.length > 0,
               readable_agents: readableFor(m.address_id),
             })),
-            next_cursor: null,
+            next_cursor:
+              nextOffset < filtered.length ? `offset:${nextOffset}` : null,
           },
         };
       }

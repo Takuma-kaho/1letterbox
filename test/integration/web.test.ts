@@ -51,7 +51,7 @@ describe("Web SPA delivery and routing priority", () => {
     expect(asset.headers.get("Cache-Control")).toContain("immutable");
   });
 
-  it("keeps Worker routes (/login, /approvals, /api/*) ahead of static assets and returns 404 for unknown paths", async () => {
+  it("hands /approvals to the SPA, keeps Worker routes (/login, /api/*) ahead of static assets, and returns 404 for unknown paths", async () => {
     const token = await addSession();
 
     const login = await get("/login", { "Accept-Language": "en" });
@@ -60,13 +60,26 @@ describe("Web SPA delivery and routing priority", () => {
       "style-src 'unsafe-inline'",
     );
 
+    const unauthApprovals = await get("/approvals");
+    expect(unauthApprovals.status).toBe(302);
+    expect(unauthApprovals.headers.get("Location")).toBe(
+      "/login?return=%2Fapprovals",
+    );
+
     const approvals = await get("/approvals", {
       Cookie: `__Host-session=${token}`,
     });
     expect(approvals.status).toBe(200);
-    expect(approvals.headers.get("Content-Security-Policy")).toContain(
-      "style-src 'unsafe-inline'",
+    expect(approvals.headers.get("Content-Security-Policy")).not.toContain(
+      "unsafe-inline",
     );
+    expect(await approvals.text()).toContain('<div id="root"></div>');
+
+    const postApprovals = await exports.default.fetch(`${ORIGIN}/approvals`, {
+      method: "POST",
+      headers: { Cookie: `__Host-session=${token}`, Origin: ORIGIN },
+    });
+    expect(postApprovals.status).toBe(404);
 
     const missingAsset = await get("/assets/does-not-exist.js");
     expect(missingAsset.status).toBe(404);

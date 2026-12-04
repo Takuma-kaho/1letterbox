@@ -4,9 +4,11 @@
 // See docs/04_design/01_external/04_crud.md「2-1」「2-2」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」「3-5. S05 隔離」
 import { z } from "zod";
+import type { Clock } from "../shared/clock";
 import { CODE_TTL_MS } from "../shared/config";
 import { encryptSecret, importSecretKey } from "../shared/crypto";
 import {
+  AttachmentId,
   AuditLogId,
   CodeId,
   MailId,
@@ -24,15 +26,18 @@ import { findAddress } from "../store/addresses";
 import { findAgent } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
 import { assignServiceToPendingCodes, insertCode } from "../store/codes";
+import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
 import { getFile } from "../store/files";
 import { listLedgerEntriesByAddress } from "../store/ledger-entries";
 import {
+  findAttachment,
   findMail,
   listAttachmentsByMail,
   listReadableAgentsForMail,
   listScreenMails,
   updateMailStatus,
+  type AttachmentRow,
 } from "../store/mails";
 import {
   findService,
@@ -44,6 +49,7 @@ import {
 import { getUser } from "../store/users";
 import { findCode, findLoginLinks } from "./extract-codes";
 import { Cursor, encodeCursor } from "./inputs";
+import { checkSessionInStore } from "./login";
 import { parseMailContent } from "./mail-content";
 import type {
   OperationConfig,
@@ -80,6 +86,59 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
   return copy.buffer;
+}
+
+/** Same-origin download path for a mail attachment shown in S11. */
+export function attachmentDownloadPath(id: AttachmentId): string {
+  return `/api/attachments/${id}`;
+}
+
+export type AttachmentLookupOutcome =
+  | { kind: "unauthorized" }
+  | { kind: "not_found" }
+  | { kind: "ok"; attachment: AttachmentRow };
+
+export type AttachmentDownloadOutcome =
+  | { kind: "unauthorized" }
+  | { kind: "not_found" }
+  | { kind: "ok"; name: string; type: string; bytes: Uint8Array };
+
+/** Authorize the login session and locate an attachment row inside DataStore. */
+export async function findAttachmentForSessionInStore(
+  deps: { db: Db; clock: Clock },
+  input: { session_token: string; attachment_id: string },
+): Promise<AttachmentLookupOutcome> {
+  if (!(await checkSessionInStore(deps, input.session_token))) {
+    return { kind: "unauthorized" };
+  }
+  const parsed = AttachmentId.safeParse(input.attachment_id);
+  if (!parsed.success) return { kind: "not_found" };
+  const attachment = findAttachment(deps.db, parsed.data);
+  if (attachment === null || findMail(deps.db, attachment.mail_id) === null) {
+    return { kind: "not_found" };
+  }
+  return { kind: "ok", attachment };
+}
+
+/** Download a stored mail attachment for a logged-in screen user. */
+export async function downloadAttachment(
+  env: Env,
+  input: { session_token: string | null; attachment_id: string },
+): Promise<AttachmentDownloadOutcome> {
+  if (input.session_token === null) return { kind: "unauthorized" };
+  const lookup = await getDataStore(env).findAttachmentForSession({
+    session_token: input.session_token,
+    attachment_id: input.attachment_id,
+  });
+  if (lookup.kind !== "ok") return lookup;
+  const bytes = await getFile(env.FILES, lookup.attachment.content_key);
+  if (bytes === null) return { kind: "not_found" };
+  return {
+    kind: "ok",
+    name: lookup.attachment.name,
+    type: lookup.attachment.type,
+    bytes,
+  };
 }
 
 export const listAllMails: OperationDefinition<
@@ -271,6 +330,7 @@ export const readAnyMail: OperationDefinition<
           name: att.name,
           type: att.type,
           size: att.size,
+          download_path: attachmentDownloadPath(att.id),
         })),
         candidate_services: candidateServices,
       },
