@@ -1,10 +1,33 @@
 {
   "messages": {
+    "C01": {
+      "body": "Once deleted, this address can never be used again. Delete it?",
+      "confirm": "Delete"
+    },
+    "C03": {
+      "body": "{agent} will no longer be able to connect. Revoke it?",
+      "confirm": "Revoke"
+    },
+    "C08": {
+      "body": "This mail arrived while the address was paused. Release it to {agent}?",
+      "confirm": "Release"
+    },
+    "C09": {
+      "body": "{agent} will be able to read verification mails. Codes and login links are hidden, but anything missed could be visible. Show them?",
+      "confirm": "Show"
+    },
+    "C10": {
+      "body": "{agent} is suspended (reason: {reason}). Have you checked the activity? Resume it?",
+      "confirm": "Resume"
+    },
     "E01": {
       "body": "This account cannot be used. Log in with the account you set up with."
     },
     "E02": {
       "body": "Cannot connect. Wait a moment, then try again."
+    },
+    "I01": {
+      "body": "Paused"
     },
     "I02": {
       "body": "Approved"
@@ -15,6 +38,15 @@
     "I04": {
       "body": "This request has expired. Ask {agent} to ask again."
     },
+    "I05": {
+      "body": "Saved"
+    },
+    "I06": {
+      "body": "This key is shown only once. Give it to your agent now."
+    },
+    "I12": {
+      "body": "Discarded"
+    },
     "I13": {
       "body": "Not done, because {agent} is suspended."
     },
@@ -23,9 +55,40 @@
     },
     "W03": {
       "body": "The sender could not be verified."
+    },
+    "W05": {
+      "body": "{agent} is suspended."
     }
   },
-  "codes": {},
+  "codes": {
+    "agent_status.active": "Active",
+    "agent_status.suspended": "Suspended",
+    "agent_status.revoked": "Revoked",
+    "suspended_reason.anomaly": "Unusual activity",
+    "suspended_reason.inactive": "Unused for 90 days",
+    "suspended_reason.self": "Stopped by itself",
+    "credential_method.oauth": "OAuth",
+    "credential_method.key": "Key",
+    "address_status.active": "Active",
+    "address_status.paused": "Paused",
+    "mail_kind.auth": "Auth",
+    "mail_kind.notice": "Notice",
+    "mail_kind.promo": "Promo",
+    "mail_kind.personal": "Personal",
+    "mail_kind.other": "Other",
+    "mail_status.normal": "Normal",
+    "mail_status.quarantined": "Quarantined",
+    "mail_status.discarded": "Discarded",
+    "risk.injection_phrase": "Instruction-like text",
+    "risk.service_impersonation": "Possible impersonation",
+    "risk.misleading_link": "Misleading link",
+    "confirm_mode.none": "No confirmation",
+    "confirm_mode.always": "Always confirm",
+    "link_mode.verified_only": "Verified senders only",
+    "link_mode.all": "All senders",
+    "auth_mail_mode.hidden": "Hidden",
+    "auth_mail_mode.shown": "Shown"
+  },
   "screens": {
     "login.github": "Log in with GitHub",
     "consent.allow": "Allow",
@@ -39,8 +102,101 @@
     "approvals.service": "Service",
     "approvals.address": "Address",
     "approvals.expires": "Expires",
+    "approvals.remaining": "Time left",
     "approvals.kind.code": "Verification code",
     "approvals.kind.send": "Sending",
-    "approvals.kind.operation": "Action such as a setting"
+    "approvals.kind.operation": "Action such as a setting",
+    "nav.home": "Home",
+    "nav.mail": "Mail",
+    "nav.settings": "Settings",
+    "nav.search": "Search",
+    "common.cancel": "Cancel",
+    "common.close": "Close",
+    "common.copy": "Copy",
+    "common.copied": "Copied",
+    "common.undo": "Undo",
+    "common.save": "Save",
+    "common.add": "Add",
+    "common.remove": "Remove",
+    "common.review": "Review",
+    "common.resume": "Resume",
+    "common.retry": "Retry",
+    "common.prev": "Prev",
+    "common.next": "Next",
+    "common.all": "All",
+    "common.none": "None",
+    "common.loading": "Loading...",
+    "home.waiting": "Waiting",
+    "home.quarantineLink": "{count} quarantined mail(s)",
+    "home.agents": "Agents",
+    "home.agentsEmpty": "No agents registered yet.",
+    "home.registerAgent": "Register agent",
+    "home.addressesCount": "Addresses {count}",
+    "home.pendingCount": "Pending {count}",
+    "home.revokedAgents": "Revoked ({count})",
+    "register.title": "Register agent",
+    "register.methodOauth": "OAuth login",
+    "register.methodKey": "Connect with key",
+    "register.oauthGuide": "Connect your agent to the MCP URL below. The approval page will open and register the agent automatically.",
+    "register.mcpUrl": "MCP URL",
+    "register.name": "Agent name",
+    "register.namePlaceholder": "e.g. Muse-Main",
+    "register.submit": "Issue key",
+    "register.keyLabel": "Connection key",
+    "search.title": "Search",
+    "search.placeholder": "Search by service, address, or agent",
+    "search.empty": "No matching addresses.",
+    "search.openAgent": "Agent",
+    "search.openMail": "Mail",
+    "agent.tab.addresses": "Addresses",
+    "agent.tab.viewRules": "Read scope",
+    "agent.tab.codes": "Auth codes",
+    "agent.tab.other": "Other",
+    "agent.revoke": "Revoke",
+    "agent.name": "Name",
+    "agent.address.viewMail": "View mail",
+    "agent.address.pause": "Pause",
+    "agent.address.resume": "Resume",
+    "agent.address.delete": "Delete",
+    "agent.address.transfer": "Transfer",
+    "agent.address.share": "Share",
+    "agent.address.unshare": "Unshare",
+    "agent.address.unregister": "Unregister service",
+    "agent.address.setSenderKind": "Change sender kind",
+    "agent.address.empty": "No addresses yet.",
+    "agent.address.colAddress": "Address",
+    "agent.address.colService": "Service",
+    "agent.address.colStatus": "Status",
+    "agent.address.colShared": "Shared with",
+    "agent.viewRules.add": "Add rule",
+    "agent.viewRules.empty": "No read scope rules.",
+    "agent.viewRules.authMails": "Show verification mails",
+    "agent.viewRules.sender": "Sender",
+    "agent.viewRules.kind": "Kind",
+    "agent.codes.empty": "No confirmation settings yet.",
+    "agent.other.links": "Link handling",
+    "mail.tab.inbox": "Inbox",
+    "mail.tab.all": "All",
+    "mail.tab.quarantine": "Quarantine",
+    "mail.searchPlaceholder": "Search sender or subject",
+    "mail.filterAgent": "Agent",
+    "mail.filterAddress": "Address",
+    "mail.filterKind": "Kind",
+    "mail.empty": "No mails.",
+    "mail.selectPrompt": "Select a mail to read.",
+    "mail.backToList": "Back to list",
+    "mail.from": "From",
+    "mail.to": "To",
+    "mail.receivedAt": "Received",
+    "mail.readableAgents": "Readable by",
+    "mail.attachments": "Attachments",
+    "mail.blockedImages": "External images are blocked.",
+    "mail.showImages": "Show images",
+    "mail.addDomain": "Add sender domain to service",
+    "mail.quarantine.discard": "Discard",
+    "mail.quarantine.release": "Release to agent",
+    "mail.htmlFrameTitle": "HTML mail body",
+    "settings.title": "Settings",
+    "settings.stageNote": "General, mail connections, notifications, activity, and data settings arrive in stages 7-8."
   }
 }

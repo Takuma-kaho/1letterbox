@@ -1,10 +1,33 @@
 {
   "messages": {
+    "C01": {
+      "body": "このアドレスは消すと二度と使えません。消しますか？",
+      "confirm": "消す"
+    },
+    "C03": {
+      "body": "{agent}は、つながらなくなります。取り消しますか？",
+      "confirm": "取り消す"
+    },
+    "C08": {
+      "body": "アドレスを止めていた間に届いたメールです。{agent}に渡しますか？",
+      "confirm": "渡す"
+    },
+    "C09": {
+      "body": "認証メールも{agent}に見せます。コードとログイン用のリンクは伏せますが、取り出しそこねたものは見えることがあります。見せますか？",
+      "confirm": "見せる"
+    },
+    "C10": {
+      "body": "{agent}は止まっています（理由：{reason}）。記録を確かめましたか？再開しますか？",
+      "confirm": "再開する"
+    },
     "E01": {
       "body": "このアカウントでは使えません。導入したときのアカウントでログインしてください"
     },
     "E02": {
       "body": "つながりません。少し待ってから、もう一度試してください"
+    },
+    "I01": {
+      "body": "止めました"
     },
     "I02": {
       "body": "承認しました"
@@ -15,6 +38,15 @@
     "I04": {
       "body": "期限が切れました。{agent}にもう一度頼んでもらってください"
     },
+    "I05": {
+      "body": "保存しました"
+    },
+    "I06": {
+      "body": "この鍵は、今しか表示しません。エージェントに渡してください"
+    },
+    "I12": {
+      "body": "捨てました"
+    },
     "I13": {
       "body": "{agent}が止まっているため、実行しませんでした"
     },
@@ -23,9 +55,40 @@
     },
     "W03": {
       "body": "送信元を確かめられませんでした"
+    },
+    "W05": {
+      "body": "{agent}は止まっています"
     }
   },
-  "codes": {},
+  "codes": {
+    "agent_status.active": "稼働中",
+    "agent_status.suspended": "停止中",
+    "agent_status.revoked": "取り消し済み",
+    "suspended_reason.anomaly": "いつもと違う動きをした",
+    "suspended_reason.inactive": "90日使っていない",
+    "suspended_reason.self": "自分で止めた",
+    "credential_method.oauth": "ログイン連携",
+    "credential_method.key": "鍵",
+    "address_status.active": "受信中",
+    "address_status.paused": "停止中",
+    "mail_kind.auth": "認証",
+    "mail_kind.notice": "お知らせ",
+    "mail_kind.promo": "広告",
+    "mail_kind.personal": "やり取り",
+    "mail_kind.other": "その他",
+    "mail_status.normal": "通常",
+    "mail_status.quarantined": "隔離",
+    "mail_status.discarded": "捨てた",
+    "risk.injection_phrase": "命令のような文",
+    "risk.service_impersonation": "なりすましの疑い",
+    "risk.misleading_link": "紛らわしいリンク",
+    "confirm_mode.none": "確認なし",
+    "confirm_mode.always": "毎回確認",
+    "link_mode.verified_only": "確かめた送信元だけ",
+    "link_mode.all": "すべて",
+    "auth_mail_mode.hidden": "見せない",
+    "auth_mail_mode.shown": "見せる"
+  },
   "screens": {
     "login.github": "GitHubでログイン",
     "consent.allow": "許可する",
@@ -39,8 +102,101 @@
     "approvals.service": "サービス",
     "approvals.address": "アドレス",
     "approvals.expires": "期限",
+    "approvals.remaining": "残り",
     "approvals.kind.code": "認証コード",
     "approvals.kind.send": "送信",
-    "approvals.kind.operation": "設定などの操作"
+    "approvals.kind.operation": "設定などの操作",
+    "nav.home": "ホーム",
+    "nav.mail": "メール",
+    "nav.settings": "設定",
+    "nav.search": "検索",
+    "common.cancel": "やめる",
+    "common.close": "閉じる",
+    "common.copy": "コピー",
+    "common.copied": "コピーしました",
+    "common.undo": "元に戻す",
+    "common.save": "保存",
+    "common.add": "足す",
+    "common.remove": "外す",
+    "common.review": "確かめる",
+    "common.resume": "再開する",
+    "common.retry": "やり直す",
+    "common.prev": "前へ",
+    "common.next": "次へ",
+    "common.all": "すべて",
+    "common.none": "なし",
+    "common.loading": "読み込み中…",
+    "home.waiting": "確認待ち",
+    "home.quarantineLink": "隔離メールが{count}件あります",
+    "home.agents": "エージェント",
+    "home.agentsEmpty": "登録されているエージェントはありません",
+    "home.registerAgent": "エージェントを登録",
+    "home.addressesCount": "アドレス {count}",
+    "home.pendingCount": "承認待ち {count}",
+    "home.revokedAgents": "取り消し済み（{count}）",
+    "register.title": "エージェントを登録",
+    "register.methodOauth": "ログイン連携",
+    "register.methodKey": "鍵で接続",
+    "register.oauthGuide": "エージェントから次のMCPのURLへ接続すると、ログイン連携の許可画面が開き、自動で登録されます。",
+    "register.mcpUrl": "MCPのURL",
+    "register.name": "エージェント名",
+    "register.namePlaceholder": "例：Muse-Main",
+    "register.submit": "鍵を発行する",
+    "register.keyLabel": "接続の鍵",
+    "search.title": "横断検索",
+    "search.placeholder": "サービス名・アドレス・エージェント名で探す",
+    "search.empty": "見つかりませんでした",
+    "search.openAgent": "エージェント",
+    "search.openMail": "メール",
+    "agent.tab.addresses": "アドレス",
+    "agent.tab.viewRules": "見せる範囲",
+    "agent.tab.codes": "認証コード",
+    "agent.tab.other": "そのほか",
+    "agent.revoke": "取り消す",
+    "agent.name": "名前",
+    "agent.address.viewMail": "メールを見る",
+    "agent.address.pause": "止める",
+    "agent.address.resume": "再開する",
+    "agent.address.delete": "消す",
+    "agent.address.transfer": "引き継ぐ",
+    "agent.address.share": "共有する",
+    "agent.address.unshare": "共有をやめる",
+    "agent.address.unregister": "登録を外す",
+    "agent.address.setSenderKind": "送信元の種類を直す",
+    "agent.address.empty": "アドレスはまだありません",
+    "agent.address.colAddress": "アドレス",
+    "agent.address.colService": "サービス",
+    "agent.address.colStatus": "状態",
+    "agent.address.colShared": "共有",
+    "agent.viewRules.add": "決まりを足す",
+    "agent.viewRules.empty": "見せる範囲の決まりはありません",
+    "agent.viewRules.authMails": "認証メールを見せる",
+    "agent.viewRules.sender": "送信元",
+    "agent.viewRules.kind": "種類",
+    "agent.codes.empty": "確認の設定はまだありません",
+    "agent.other.links": "リンクの渡し方",
+    "mail.tab.inbox": "受信トレイ",
+    "mail.tab.all": "すべて",
+    "mail.tab.quarantine": "隔離",
+    "mail.searchPlaceholder": "送信元・件名で探す",
+    "mail.filterAgent": "エージェント",
+    "mail.filterAddress": "アドレス",
+    "mail.filterKind": "種類",
+    "mail.empty": "メールはありません",
+    "mail.selectPrompt": "メールを選んでください",
+    "mail.backToList": "一覧へ戻る",
+    "mail.from": "送信元",
+    "mail.to": "宛先",
+    "mail.receivedAt": "受信日時",
+    "mail.readableAgents": "読めるエージェント",
+    "mail.attachments": "添付ファイル",
+    "mail.blockedImages": "外の画像は読み込んでいません",
+    "mail.showImages": "表示する",
+    "mail.addDomain": "送信元のドメインをサービスに足す",
+    "mail.quarantine.discard": "捨てる",
+    "mail.quarantine.release": "エージェントに渡す",
+    "mail.htmlFrameTitle": "HTMLメール本文",
+    "settings.title": "設定",
+    "settings.stageNote": "一般・メール連携・通知・履歴・データ管理の設定は段階7〜8で追加します。"
   }
 }
