@@ -35,6 +35,21 @@ export function confirmModeOf(
   );
 }
 
+export function hasConfirmSetting(
+  db: Db,
+  agentId: AgentId,
+  serviceId: ServiceId,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      "SELECT 1 AS found FROM confirm_settings WHERE agent_id = ? AND service_id = ? LIMIT 1",
+      agentId,
+      serviceId,
+    ) !== null
+  );
+}
+
 export function deleteConfirmSetting(
   db: Db,
   agentId: AgentId,
