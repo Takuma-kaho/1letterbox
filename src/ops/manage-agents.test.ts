@@ -209,6 +209,62 @@ describe("home and agent management operations", () => {
           result: { status: "ok", message_id: "I05" },
         });
       }
+
+      // Stage 6 sending settings: send_rule add/remove, daily_send_limit, send_attachment.
+      const addedSendRule = await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "send_rule",
+        action: "add",
+        value: { scope: "dedicated", recipient: "  @Partner.Example " },
+      });
+      if (addedSendRule.kind !== "result")
+        throw new Error("expected send rule result");
+      const sendRuleId = SCREEN_API.change_agent_permission.output.parse(
+        addedSendRule.result.data,
+      )?.rule_id;
+      expect(sendRuleId).toMatch(/^sr_/);
+
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "daily_send_limit",
+        action: "set",
+        value: { limit: 75 },
+      });
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "send_attachment",
+        action: "set",
+        value: { mode: "within_range" },
+      });
+
+      const afterSend = await t.userCall("get_agent", {
+        agent_id: t.agent.id,
+      });
+      if (afterSend.kind !== "result") throw new Error("expected detail");
+      const sendDetail = SCREEN_API.get_agent.output.parse(
+        afterSend.result.data,
+      );
+      expect(sendDetail.daily_send_limit).toBe(75);
+      expect(sendDetail.send_attachment).toBe("within_range");
+      expect(sendDetail.send_rules).toContainEqual({
+        rule_id: sendRuleId,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@partner.example",
+      });
+
+      if (sendRuleId !== undefined) {
+        const removedSend = await t.userCall("change_agent_permission", {
+          agent_id: t.agent.id,
+          item: "send_rule",
+          action: "remove",
+          value: { rule_id: sendRuleId },
+        });
+        expect(removedSend).toMatchObject({
+          kind: "result",
+          result: { status: "ok", message_id: "I05" },
+        });
+      }
     });
   });
 

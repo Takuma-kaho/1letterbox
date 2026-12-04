@@ -21,7 +21,7 @@ afterEach(() => {
 const FIXED_CLOCK = { now: () => 1_796_350_000_000 };
 
 describe("MailScreen", () => {
-  it("shows stage 5 tabs only (no Sent tab), sandboxed HTML iframe, and image opt-in", async () => {
+  it("shows stage 6 tabs including Sent, sandboxed HTML iframe, and image opt-in", async () => {
     const navigate = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
 
@@ -35,10 +35,11 @@ describe("MailScreen", () => {
       await screen.findByText("[1LetterBox] Pull request #56 merged"),
     ).toBeDefined();
 
-    // Only Inbox, All, and conditional Quarantine tab exist (no Sent tab).
+    // Inbox, Sent, All, and conditional Quarantine tab exist.
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((el) => el.textContent)).toEqual([
       "Inbox",
+      "Sent",
       "All",
       "Quarantine1",
     ]);
@@ -76,14 +77,18 @@ describe("MailScreen", () => {
     const addrId = newId(AddressId);
     const page1: ScreenMailItem = {
       mail_id: newId(MailId),
+      direction: "received",
       address_id: addrId,
       to: "a@agent.example.com",
+      cc: [],
       from: "first@example.com",
       subject: "First page mail",
       received_at: "2026-12-03T10:00:00.000Z",
       delete_at: null,
       kind: "notice",
       status: "normal",
+      outgoing_status: null,
+      sender_agent: null,
       sender_verified: true,
       risk: [],
       has_attachments: false,
@@ -190,5 +195,24 @@ describe("MailScreen", () => {
     expect(screen.getByRole("dialog")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Release" }));
     expect(await screen.findByText("Saved")).toBeDefined();
+  });
+
+  it("displays outgoing mail details, status tags, and oa_ attachment downloads on Sent tab", async () => {
+    const navigate = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <MailScreen initialTab="sent" />
+      </AppProvider>,
+    );
+
+    const row = await screen.findByText("Re: Weekly release checklist");
+    fireEvent.click(row);
+    expect(await screen.findByText("CC: team@example.com")).toBeDefined();
+    expect(screen.getByText(/Sent by: Muse-Main/)).toBeDefined();
+    const attLink = screen.getByRole("link", { name: /release-notes\.txt/ });
+    expect(attLink.getAttribute("href")).toMatch(/^\/api\/attachments\/oa_/);
+    expect(attLink.getAttribute("download")).toBe("release-notes.txt");
   });
 });

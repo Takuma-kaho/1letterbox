@@ -48,6 +48,35 @@ describe("Home popups", () => {
     expect(toast.textContent).toContain("Rejected");
   });
 
+  it("renders full outgoing mail preview for kind=send approvals", async () => {
+    const navigate = vi.fn();
+    const onClose = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <ApprovalPopup
+          approvalId="req_0000000000000003"
+          onClose={onClose}
+          clock={FIXED_CLOCK}
+        />
+      </AppProvider>,
+    );
+
+    expect(
+      await screen.findByText("From: github-a8f2@agent.example.com"),
+    ).toBeDefined();
+    expect(screen.getByText("To: partner@outside.example")).toBeDefined();
+    expect(screen.getByText("CC: ops@example.com")).toBeDefined();
+    expect(
+      screen.getByText("Subject: Schedule confirmation for Friday"),
+    ).toBeDefined();
+    expect(
+      screen.getByText(/Confirming our Friday 14:00 JST sync/),
+    ).toBeDefined();
+    expect(screen.getByText("Attachments: agenda.pdf (42.0 KB)")).toBeDefined();
+  });
+
   it("shows OAuth guidance without calling API and issues a key once on key tab", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const spy = vi.spyOn(api, "call");

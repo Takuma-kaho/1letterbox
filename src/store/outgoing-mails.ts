@@ -197,7 +197,7 @@ export function listScreenOutgoingMails(
     agent_id: AgentId | null;
     address_id: AddressId | null;
     query: string | null;
-    before: { at: number; id: OutgoingMailId } | null;
+    before: { at: number; id: string } | null;
     limit: number;
   },
 ): ScreenOutgoingRow[] {

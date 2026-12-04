@@ -11,9 +11,25 @@ describe("createMockScreenApiClient", () => {
     expect(summary.kind).toBe("result");
     if (summary.kind !== "result") return;
     expect(summary.result.status).toBe("ok");
-    expect(summary.result.data?.pending_approval_count).toBe(2);
+    expect(summary.result.data?.pending_approval_count).toBe(3);
     expect(summary.result.data?.quarantined_count).toBe(1);
     expect(summary.result.data?.warnings).toHaveLength(1);
+
+    const sent = await api.call("list_all_mails", { tab: "sent" });
+    expect(sent.kind).toBe("result");
+    if (sent.kind === "result") {
+      expect(sent.result.data?.mails).toHaveLength(2);
+      const firstSentId = sent.result.data?.mails[0]?.mail_id;
+      if (firstSentId !== undefined) {
+        const readSent = await api.call("read_any_mail", {
+          mail_id: firstSentId,
+        });
+        expect(readSent.kind).toBe("result");
+        if (readSent.kind === "result") {
+          expect(readSent.result.data?.direction).toBe("sent");
+        }
+      }
+    }
 
     const addresses = await api.call("list_addresses", {});
     expect(addresses.kind).toBe("result");

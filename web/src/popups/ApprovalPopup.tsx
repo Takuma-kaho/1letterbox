@@ -12,6 +12,7 @@ import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
 import { msg, t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
+import styles from "./ApprovalPopup.module.css";
 
 export type ApprovalPopupProps = {
   approvalId: string | undefined;
@@ -193,14 +194,52 @@ export function ApprovalPopup({
           )}
           {current.address !== null && (
             <Text variant="secondary" mono tone="secondary">
-              {t(locale, "approvals.address")}: {current.address}
+              {current.kind === "send"
+                ? t(locale, "mail.from")
+                : t(locale, "approvals.address")}
+              : {current.address}
             </Text>
           )}
-          {current.details.map((d) => (
-            <Text key={d.name} variant="secondary" tone="secondary">
-              {d.name}: {d.value}
-            </Text>
-          ))}
+          {current.kind === "send" ? (
+            <div className={styles.sendPreview}>
+              {current.details.map((d) => {
+                const label =
+                  d.name === "to" ||
+                  d.name === "cc" ||
+                  d.name === "subject" ||
+                  d.name === "body" ||
+                  d.name === "attachments"
+                    ? t(locale, `approvals.send.${d.name}`)
+                    : d.name;
+                if (d.name === "body") {
+                  return (
+                    <div key={d.name}>
+                      <Text variant="caption" tone="muted">
+                        {label}
+                      </Text>
+                      <pre className={styles.sendBody}>{d.value}</pre>
+                    </div>
+                  );
+                }
+                return (
+                  <Text
+                    key={d.name}
+                    variant="secondary"
+                    mono={d.name === "to" || d.name === "cc"}
+                    tone="secondary"
+                  >
+                    {label}: {d.value}
+                  </Text>
+                );
+              })}
+            </div>
+          ) : (
+            current.details.map((d) => (
+              <Text key={d.name} variant="secondary" tone="secondary">
+                {d.name}: {d.value}
+              </Text>
+            ))
+          )}
           <Text variant="caption" mono tone="muted">
             {t(locale, "approvals.remaining")}: {formatRemaining(remainingMs)}
           </Text>

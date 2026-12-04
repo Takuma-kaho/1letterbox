@@ -303,7 +303,7 @@ export function listScreenMails(
     address_id: AddressId | null;
     kind: MailKind | null;
     query: string | null;
-    before: { at: number; id: MailId } | null;
+    before: { at: number; id: string } | null;
     limit: number;
   },
 ): ScreenMailRow[] {

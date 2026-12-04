@@ -25,6 +25,10 @@
   flex-wrap: wrap;
 }
 
+.inlineForm > :first-child {
+  flex: 1 1 260px;
+}
+
 .ruleList {
   display: flex;
   flex-direction: column;

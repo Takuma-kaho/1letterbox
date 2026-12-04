@@ -10,7 +10,12 @@ export type AppRoute =
   | { screen: "dev_catalog" };
 
 function parseMailTab(value: string | null): MailScreenTab | undefined {
-  if (value === "inbox" || value === "all" || value === "quarantine") {
+  if (
+    value === "inbox" ||
+    value === "sent" ||
+    value === "all" ||
+    value === "quarantine"
+  ) {
     return value;
   }
   return undefined;

@@ -1,6 +1,12 @@
 // Shared text input primitive without focus border highlight.
 // See docs/04_design/01_external/11_ui_design.md「2-4. 動き・インタラクション」
-import { useId, type ChangeEventHandler, type ReactNode } from "react";
+import {
+  useId,
+  type ChangeEventHandler,
+  type FocusEventHandler,
+  type KeyboardEventHandler,
+  type ReactNode,
+} from "react";
 import { cx } from "./cx";
 import styles from "./Input.module.css";
 
@@ -9,7 +15,11 @@ export type InputProps = {
   label?: string;
   value: string;
   onChange: ChangeEventHandler<HTMLInputElement>;
+  onBlur?: FocusEventHandler<HTMLInputElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
   type?: "text" | "search" | "email" | "password" | "number";
+  min?: number;
+  max?: number;
   name?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -25,7 +35,11 @@ export function Input({
   label,
   value,
   onChange,
+  onBlur,
+  onKeyDown,
   type = "text",
+  min,
+  max,
   name,
   placeholder,
   disabled = false,
@@ -56,9 +70,13 @@ export function Input({
         <input
           id={inputId}
           type={type}
+          min={min}
+          max={max}
           name={name}
           value={value}
           onChange={onChange}
+          onBlur={onBlur}
+          onKeyDown={onKeyDown}
           placeholder={placeholder}
           disabled={disabled}
           aria-label={ariaLabel}
