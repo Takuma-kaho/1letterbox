@@ -1,0 +1,244 @@
+// The outgoing_mails and outgoing_attachments tables: mails agents send or ask
+// to send, plus their attachments in R2.
+// See docs/04_design/02_internal/01_data_structure.md「3-23. `outgoing_mails`」「3-24. `outgoing_attachments`」
+import { z } from "zod";
+import { OUTGOING_STATUSES, type OutgoingStatus } from "../shared/codes";
+import {
+  AddressId,
+  AgentId,
+  MailId,
+  OutgoingAttachmentId,
+  OutgoingMailId,
+} from "../shared/ids";
+import type { Db } from "./db";
+
+const StringList = z
+  .string()
+  .transform((text): unknown => JSON.parse(text))
+  .pipe(z.array(z.string()));
+
+export const OutgoingMailRow = z.object({
+  id: OutgoingMailId,
+  agent_id: AgentId,
+  from_address_id: AddressId,
+  to: StringList,
+  cc: StringList,
+  recipient_count: z.number().int(),
+  subject: z.string(),
+  body: z.string(),
+  message_id: z.string(),
+  reply_to_mail_id: MailId.nullable(),
+  status: z.enum(OUTGOING_STATUSES),
+  created_at: z.number().int(),
+  sent_at: z.number().int().nullable(),
+  delete_at: z.number().int().nullable(),
+});
+export type OutgoingMailRow = z.output<typeof OutgoingMailRow>;
+
+export const OutgoingAttachmentRow = z.object({
+  id: OutgoingAttachmentId,
+  outgoing_mail_id: OutgoingMailId,
+  name: z.string(),
+  type: z.string(),
+  size: z.number().int(),
+  content_key: z.string(),
+});
+export type OutgoingAttachmentRow = z.infer<typeof OutgoingAttachmentRow>;
+
+export function insertOutgoingMail(db: Db, row: OutgoingMailRow): void {
+  db.run(
+    `INSERT INTO outgoing_mails (id, agent_id, from_address_id, "to", cc, recipient_count,
+      subject, body, message_id, reply_to_mail_id, status, created_at, sent_at, delete_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.id,
+    row.agent_id,
+    row.from_address_id,
+    JSON.stringify(row.to),
+    JSON.stringify(row.cc),
+    row.recipient_count,
+    row.subject,
+    row.body,
+    row.message_id,
+    row.reply_to_mail_id,
+    row.status,
+    row.created_at,
+    row.sent_at,
+    row.delete_at,
+  );
+}
+
+export function insertOutgoingAttachment(
+  db: Db,
+  row: OutgoingAttachmentRow,
+): void {
+  db.run(
+    `INSERT INTO outgoing_attachments (id, outgoing_mail_id, name, type, size, content_key)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+    row.id,
+    row.outgoing_mail_id,
+    row.name,
+    row.type,
+    row.size,
+    row.content_key,
+  );
+}
+
+export function findOutgoingMail(
+  db: Db,
+  id: OutgoingMailId,
+): OutgoingMailRow | null {
+  return db.first(
+    OutgoingMailRow,
+    "SELECT * FROM outgoing_mails WHERE id = ?",
+    id,
+  );
+}
+
+export function listOutgoingAttachments(
+  db: Db,
+  outgoingMailId: OutgoingMailId,
+): OutgoingAttachmentRow[] {
+  return db.all(
+    OutgoingAttachmentRow,
+    "SELECT * FROM outgoing_attachments WHERE outgoing_mail_id = ? ORDER BY id",
+    outgoingMailId,
+  );
+}
+
+export function findOutgoingAttachment(
+  db: Db,
+  id: OutgoingAttachmentId,
+): OutgoingAttachmentRow | null {
+  return db.first(
+    OutgoingAttachmentRow,
+    "SELECT * FROM outgoing_attachments WHERE id = ?",
+    id,
+  );
+}
+
+/** Mark an outgoing mail as sent and store the Message-ID assigned at send time. */
+export function markOutgoingMailSent(
+  db: Db,
+  id: OutgoingMailId,
+  messageId: string,
+  sentAt: number,
+): void {
+  db.run(
+    "UPDATE outgoing_mails SET status = 'sent', message_id = ?, sent_at = ? WHERE id = ?",
+    messageId,
+    sentAt,
+    id,
+  );
+}
+
+export function updateOutgoingMailStatus(
+  db: Db,
+  id: OutgoingMailId,
+  status: OutgoingStatus,
+): void {
+  db.run("UPDATE outgoing_mails SET status = ? WHERE id = ?", status, id);
+}
+
+/** Total recipient count sent by an agent since a timestamp (UTC day start). */
+export function countSentRecipientsSince(
+  db: Db,
+  agentId: AgentId,
+  sinceMs: number,
+): number {
+  return (
+    db.first(
+      z.object({ total: z.number().int() }),
+      `SELECT COALESCE(SUM(recipient_count), 0) AS total
+        FROM outgoing_mails
+        WHERE agent_id = ? AND status = 'sent' AND sent_at >= ?`,
+      agentId,
+      sinceMs,
+    )?.total ?? 0
+  );
+}
+
+/** Sent mails within the reply window, newest first, for matching replies. */
+export function listSentCandidatesSince(
+  db: Db,
+  sinceMs: number,
+): OutgoingMailRow[] {
+  return db.all(
+    OutgoingMailRow,
+    `SELECT * FROM outgoing_mails
+      WHERE status = 'sent' AND sent_at >= ?
+      ORDER BY sent_at DESC, id DESC`,
+    sinceMs,
+  );
+}
+
+const Flag = z.union([z.literal(0), z.literal(1)]).transform((n) => n === 1);
+
+export const ScreenOutgoingRow = z.object({
+  id: OutgoingMailId,
+  agent_id: AgentId,
+  agent_name: z.string(),
+  from_address_id: AddressId,
+  from_address: z.string(),
+  to: StringList,
+  cc: StringList,
+  subject: z.string(),
+  status: z.enum(OUTGOING_STATUSES),
+  created_at: z.number().int(),
+  sent_at: z.number().int().nullable(),
+  delete_at: z.number().int().nullable(),
+  has_attachments: Flag,
+});
+export type ScreenOutgoingRow = z.output<typeof ScreenOutgoingRow>;
+
+/** List outgoing mails for the human screen (S11 Sent tab), newest first. */
+export function listScreenOutgoingMails(
+  db: Db,
+  filter: {
+    agent_id: AgentId | null;
+    address_id: AddressId | null;
+    query: string | null;
+    before: { at: number; id: OutgoingMailId } | null;
+    limit: number;
+  },
+): ScreenOutgoingRow[] {
+  const conditions: string[] = [];
+  const params: (string | number | null)[] = [];
+  if (filter.agent_id !== null) {
+    conditions.push("o.agent_id = ?");
+    params.push(filter.agent_id);
+  }
+  if (filter.address_id !== null) {
+    conditions.push("o.from_address_id = ?");
+    params.push(filter.address_id);
+  }
+  if (filter.query !== null && filter.query !== "") {
+    const pattern = `%${filter.query.toLowerCase()}%`;
+    conditions.push(
+      '(LOWER(o."to") LIKE ? OR LOWER(o.cc) LIKE ? OR LOWER(o.subject) LIKE ? OR LOWER(a.address) LIKE ?)',
+    );
+    params.push(pattern, pattern, pattern, pattern);
+  }
+  if (filter.before !== null) {
+    conditions.push(
+      "(COALESCE(o.sent_at, o.created_at) < ? OR (COALESCE(o.sent_at, o.created_at) = ? AND o.id < ?))",
+    );
+    params.push(filter.before.at, filter.before.at, filter.before.id);
+  }
+  const where =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  return db.all(
+    ScreenOutgoingRow,
+    `SELECT o.id, o.agent_id, ag.name AS agent_name, o.from_address_id,
+        a.address AS from_address, o."to", o.cc, o.subject, o.status,
+        o.created_at, o.sent_at, o.delete_at,
+        EXISTS (SELECT 1 FROM outgoing_attachments oa WHERE oa.outgoing_mail_id = o.id) AS has_attachments
+      FROM outgoing_mails o
+      JOIN addresses a ON a.id = o.from_address_id
+      JOIN agents ag ON ag.id = o.agent_id
+      ${where}
+      ORDER BY COALESCE(o.sent_at, o.created_at) DESC, o.id DESC
+      LIMIT ?`,
+    ...params,
+    filter.limit,
+  );
+}

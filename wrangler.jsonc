@@ -11,6 +11,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DataStore"] }],
   // Raw mails and attachments.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "1letterbox-files" }],
+  // Dedicated-address outgoing mail via Cloudflare Email Service.
+  "send_email": [{ "name": "EMAIL" }],
   // Received mails, from one stage to the next. A failed stage is retried up
   // to 3 times, the same as PIPELINE_RETRIES in the code.
   "queues": {
