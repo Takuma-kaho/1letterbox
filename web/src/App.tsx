@@ -6,6 +6,7 @@ import { Text } from "./components/Text";
 import { t } from "./lib/i18n";
 import { createMockScreenApiClient } from "./lib/mock-api";
 import { useRouter } from "./lib/router";
+import { HomeScreen } from "./screens/HomeScreen";
 import { AppProvider, useApp } from "./shell/AppContext";
 import { AppShell } from "./shell/AppShell";
 
@@ -54,7 +55,9 @@ export function App() {
   return (
     <AppProvider api={api} navigate={navigate}>
       <AppShell activeNav={activeNav} onOpenSearch={() => undefined}>
-        {activeNav === "home" && <PlaceholderBody titleKey="nav.home" />}
+        {activeNav === "home" && (
+          <HomeScreen onOpenRegister={() => undefined} />
+        )}
         {activeNav === "mail" && <PlaceholderBody titleKey="nav.mail" />}
         {activeNav === "settings" && (
           <PlaceholderBody
