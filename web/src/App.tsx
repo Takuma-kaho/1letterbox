@@ -1,11 +1,14 @@
 // Root component of the 1LetterBox screen application.
 // Wires URL routing, AppProvider (currently backed by the stage 5 mock
-// client), AppShell, and the dev-only component catalog (/_dev/components).
-import { lazy, Suspense, useMemo } from "react";
+// client), AppShell, screens, popups, and the dev-only component catalog.
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Text } from "./components/Text";
 import { t } from "./lib/i18n";
 import { createMockScreenApiClient } from "./lib/mock-api";
 import { useRouter } from "./lib/router";
+import { ApprovalPopup } from "./popups/ApprovalPopup";
+import { RegisterAgentPopup } from "./popups/RegisterAgentPopup";
+import { SearchPopup } from "./popups/SearchPopup";
 import { HomeScreen } from "./screens/HomeScreen";
 import { AppProvider, useApp } from "./shell/AppContext";
 import { AppShell } from "./shell/AppShell";
@@ -41,6 +44,8 @@ function PlaceholderBody({
 export function App() {
   const api = useMemo(() => createMockScreenApiClient(), []);
   const { route, navigate } = useRouter();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
 
   if (route.screen === "dev_catalog" && DevComponentCatalog !== null) {
     return (
@@ -51,12 +56,13 @@ export function App() {
   }
 
   const activeNav = route.screen === "dev_catalog" ? "home" : route.screen;
+  const approvalId = route.screen === "home" ? route.approvalId : undefined;
 
   return (
     <AppProvider api={api} navigate={navigate}>
-      <AppShell activeNav={activeNav} onOpenSearch={() => undefined}>
+      <AppShell activeNav={activeNav} onOpenSearch={() => setSearchOpen(true)}>
         {activeNav === "home" && (
-          <HomeScreen onOpenRegister={() => undefined} />
+          <HomeScreen onOpenRegister={() => setRegisterOpen(true)} />
         )}
         {activeNav === "mail" && <PlaceholderBody titleKey="nav.mail" />}
         {activeNav === "settings" && (
@@ -66,6 +72,13 @@ export function App() {
           />
         )}
       </AppShell>
+
+      <ApprovalPopup approvalId={approvalId} onClose={() => navigate("/")} />
+      <RegisterAgentPopup
+        open={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+      />
+      <SearchPopup open={searchOpen} onClose={() => setSearchOpen(false)} />
     </AppProvider>
   );
 }
