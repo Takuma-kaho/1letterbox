@@ -6,7 +6,7 @@
 // 「9. 期限の処理」
 import { isToolName, type WaitStatus } from "../shared/codes";
 import { APPROVAL_TTL_MS } from "../shared/config";
-import { ApprovalId, WaitId, newId } from "../shared/ids";
+import { ApprovalId, OutgoingMailId, WaitId, newId } from "../shared/ids";
 import type { OpResult } from "../shared/types";
 import {
   decideApproval,
@@ -14,6 +14,7 @@ import {
   insertApproval,
   type ApprovalRow,
 } from "../store/approval-requests";
+import { updateOutgoingMailStatus } from "../store/outgoing-mails";
 import { endWait, insertWait, listWaitsByApproval } from "../store/waits";
 import type { WaitRow } from "../store/waits";
 import type { OperationContext, Step, Waiting } from "./operation";
@@ -96,6 +97,12 @@ export function expireApproval(
   approval: ApprovalRow,
 ): void {
   decideApproval(ctx.db, approval.id, "expired", ctx.now);
+  if (approval.kind === "send") {
+    const outgoingId = OutgoingMailId.safeParse(approval.target_id);
+    if (outgoingId.success) {
+      updateOutgoingMailStatus(ctx.db, outgoingId.data, "expired");
+    }
+  }
   endWaits(ctx, approval, "expired", ENDED_RESULTS.expired);
 }
 

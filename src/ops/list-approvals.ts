@@ -7,7 +7,7 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認」 and
 // docs/04_design/01_external/04_crud.md「2-3. 権限と設定」
 import { z } from "zod";
-import { AddressId, CodeId } from "../shared/ids";
+import { AddressId, CodeId, OutgoingMailId } from "../shared/ids";
 import {
   SCREEN_API,
   type ApprovalItem,
@@ -24,6 +24,10 @@ import {
 } from "../store/approval-requests";
 import { findGivableCode } from "../store/codes";
 import type { Db } from "../store/db";
+import {
+  findOutgoingMail,
+  listOutgoingAttachments,
+} from "../store/outgoing-mails";
 import { findService } from "../store/services";
 import type { OperationDefinition } from "./operation";
 
@@ -86,6 +90,47 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
           : (findAddress(db, code.address_id)?.address ?? null),
       sender_verified: code?.sender_verified ?? null,
       details: [],
+    };
+  }
+  if (row.kind === "send") {
+    const outgoingId = OutgoingMailId.safeParse(row.target_id);
+    const outgoing = outgoingId.success
+      ? findOutgoingMail(db, outgoingId.data)
+      : null;
+    if (outgoing === null) {
+      return {
+        ...base,
+        service: null,
+        address: null,
+        sender_verified: null,
+        details: [],
+      };
+    }
+    const attachments = listOutgoingAttachments(db, outgoing.id);
+    const details: { name: string; value: string }[] = [
+      { name: "to", value: outgoing.to.join(", ") },
+      ...(outgoing.cc.length > 0
+        ? [{ name: "cc", value: outgoing.cc.join(", ") }]
+        : []),
+      { name: "subject", value: outgoing.subject },
+      { name: "body", value: outgoing.body },
+      ...(attachments.length > 0
+        ? [
+            {
+              name: "attachments",
+              value: attachments
+                .map((att) => `${att.name} (${att.size} B)`)
+                .join(", "),
+            },
+          ]
+        : []),
+    ];
+    return {
+      ...base,
+      service: null,
+      address: findAddress(db, outgoing.from_address_id)?.address ?? null,
+      sender_verified: null,
+      details,
     };
   }
   const input = z

@@ -21,6 +21,16 @@ Always use \`get_code\` for verification codes and login links. Verification
 mails are not shown by \`list_mails\` or \`read_mail\`, so an empty list does
 not mean the code has not come.
 
+## Sending mail
+
+- Use \`send_mail\` from one of your active dedicated addresses (\`from_address_id\`).
+  Always pass a new \`request_key\` so a retry never sends the mail twice.
+- If any recipient is outside your send rules, your daily limit would be
+  exceeded, or attachments require approval, the call waits for the user's
+  approval: ask the user once, then call again with \`request_id\`.
+- When replying to a mail you read, pass \`reply_to_mail_id\` so replies stay
+  threaded and future replies to your message remain readable by you.
+
 ## When a result says to wait
 
 - \`waiting_arrival\` or \`waiting_approval\` comes with a \`request_id\`.

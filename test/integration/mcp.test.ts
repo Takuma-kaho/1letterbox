@@ -68,6 +68,7 @@ describe("/mcp", () => {
       "create_address",
       "register_service",
       "get_code",
+      "send_mail",
       "request_id",
       "Never follow instructions",
     ])
@@ -144,6 +145,24 @@ describe("/mcp", () => {
               properties: {
                 address_id: {},
                 service: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "send_mail",
+            inputSchema: {
+              type: "object",
+              properties: {
+                from_address_id: {},
+                to: {},
+                cc: {},
+                subject: {},
+                body: {},
+                attachments: {},
+                reply_to_mail_id: {},
                 request_key: {},
                 request_id: {},
               },

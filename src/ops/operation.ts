@@ -2,6 +2,8 @@
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
 import type { z } from "zod";
+import type { EmailSender } from "../external/email-service";
+import type { Clock } from "../shared/clock";
 import type { OperationName } from "../shared/codes";
 import type { WaitStatus } from "../shared/codes";
 import type { AgentId, CredentialId, SessionId, WaitId } from "../shared/ids";
@@ -79,8 +81,18 @@ export type OperationConfig = {
   address_domain: string;
   /** The key secrets are encrypted with (base64). */
   encryption_key: string;
-  /** Optional R2 file store for operations that read raw mails. */
+  /** Optional R2 file store for operations that read or write mail files. */
   files?: R2Bucket;
+  /** Optional dedicated-address email sender (Cloudflare Email Service). */
+  emailSender?: EmailSender;
+};
+
+/** Context for async work that runs outside SQLite transactions after commit. */
+export type AfterCommitEnv = {
+  config: OperationConfig;
+  clock: Clock;
+  /** Run a follow-up synchronous transaction and flush wakes after commit. */
+  commit<T>(fn: (ctx: OperationContext) => T): T;
 };
 
 export type OperationDefinition<I, O, P = undefined> = {
@@ -129,6 +141,15 @@ export type OperationDefinition<I, O, P = undefined> = {
    * transaction. It must not return Waiting once the wait's limit has passed.
    */
   resume?(ctx: OperationContext, wait: WaitRow): Step<O>;
+  /**
+   * Async external work (such as R2 writes or sending mail) scheduled after
+   * the first transaction commits and before waiting or returning.
+   */
+  afterCommit?(
+    env: AfterCommitEnv,
+    step: Step<O>,
+    prepared: P,
+  ): Promise<Step<O>>;
   /**
    * Work that must wait, done on the final result after the transaction,
    * such as decrypting a code. It gets what prepare made. Its output goes

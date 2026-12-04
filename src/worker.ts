@@ -9,6 +9,7 @@ import { handleAuth } from "./entry/auth/handle-auth";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
+import { cloudflareEmailSender } from "./external/email-service";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
@@ -138,6 +139,9 @@ export class DataStore extends StoreBase {
           address_domain: this.env.ADDRESS_DOMAIN,
           encryption_key: this.env.ENCRYPTION_KEY,
           files: this.env.FILES,
+          ...(this.env.EMAIL === undefined
+            ? {}
+            : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
         },
         waiter: this.#waiters,
       },

@@ -1,0 +1,652 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { FakeClock } from "../../test/helpers/clock";
+import { withDb } from "../../test/helpers/db";
+import {
+  TEST_ADDRESS_DOMAIN,
+  TEST_ENCRYPTION_KEY,
+} from "../../test/helpers/executor";
+import { addressRow, agentRow, mailRow } from "../../test/helpers/rows";
+import { FakeWaiter } from "../../test/helpers/waiter";
+import type {
+  EmailSender,
+  OutgoingEmailPayload,
+  SendMailOutcome,
+} from "../external/email-service";
+import {
+  APPROVAL_TTL_MS,
+  OUTGOING_ATTACHMENTS_MAX_BYTES,
+} from "../shared/config";
+import { sha256Hex } from "../shared/crypto";
+import {
+  CredentialId,
+  LedgerEntryId,
+  OutgoingMailId,
+  SendRuleId,
+  SessionId,
+  ViewRuleId,
+  newId,
+} from "../shared/ids";
+import { SCREEN_API } from "../shared/screen-api";
+import { insertAddress, pauseAddress } from "../store/addresses";
+import { insertCredential } from "../store/agent-credentials";
+import {
+  insertAgent,
+  setAgentDailySendLimit,
+  setAgentSendAttachment,
+} from "../store/agents";
+import { listPendingApprovals } from "../store/approval-requests";
+import type { Db } from "../store/db";
+import { getFile } from "../store/files";
+import { insertLedgerEntry } from "../store/ledger-entries";
+import { insertMail } from "../store/mails";
+import {
+  findOutgoingMail,
+  listOutgoingAttachments,
+} from "../store/outgoing-mails";
+import { insertSendRule } from "../store/send-rules";
+import { insertSession } from "../store/sessions";
+import { insertViewRule } from "../store/view-rules";
+import { RateLimiter } from "./rate-limiter";
+import { OPERATIONS } from "./registry";
+import { executeOperation } from "./run-operation";
+import {
+  decodeBase64Strict,
+  isBlockedAttachment,
+  needsSendApproval,
+} from "./send-mail";
+
+async function setupSendHarness(
+  db: Db,
+  sendHandler?: (mail: OutgoingEmailPayload) => Promise<SendMailOutcome>,
+) {
+  const clock = new FakeClock(1_796_400_000_000);
+  const waiter = new FakeWaiter(clock);
+  const sent: OutgoingEmailPayload[] = [];
+  let seq = 0;
+  const emailSender: EmailSender = {
+    async send(mail) {
+      sent.push(mail);
+      if (sendHandler !== undefined) return sendHandler(mail);
+      seq += 1;
+      return { kind: "sent", message_id: `<cf-sent-${seq}@agent.example.com>` };
+    },
+  };
+
+  const agent = agentRow({ name: "Muse-Sender" });
+  const otherAgent = agentRow({ name: "Muse-Other" });
+  insertAgent(db, agent);
+  insertAgent(db, otherAgent);
+
+  const agentKey = "send-test-key-0123456789";
+  insertCredential(db, {
+    id: newId(CredentialId),
+    agent_id: agent.id,
+    method: "key",
+    key_hash: await sha256Hex(agentKey),
+    oauth_client_id: null,
+    created_at: clock.now(),
+  });
+
+  const sessionToken = "send-session-token-0123456789";
+  insertSession(db, {
+    id: newId(SessionId),
+    token_hash: await sha256Hex(sessionToken),
+    device_name: "Test",
+    last_used_at: clock.now(),
+    expires_at: clock.now() + 86_400_000,
+  });
+
+  const address = addressRow({ address: "sender@agent.example.com" });
+  const otherAddress = addressRow({ address: "other@agent.example.com" });
+  insertAddress(db, address);
+  insertAddress(db, otherAddress);
+
+  insertLedgerEntry(db, {
+    id: newId(LedgerEntryId),
+    agent_id: agent.id,
+    address_id: address.id,
+    service_id: null,
+    source: "issued",
+    registered_at: clock.now(),
+  });
+  insertViewRule(db, {
+    id: newId(ViewRuleId),
+    agent_id: agent.id,
+    address_id: address.id,
+    sender: null,
+    service_id: null,
+    mail_kind: null,
+    origin: "issued",
+    origin_id: null,
+    created_at: clock.now(),
+  });
+  insertLedgerEntry(db, {
+    id: newId(LedgerEntryId),
+    agent_id: otherAgent.id,
+    address_id: otherAddress.id,
+    service_id: null,
+    source: "issued",
+    registered_at: clock.now(),
+  });
+
+  const deps = {
+    db,
+    clock,
+    rateLimiter: new RateLimiter(clock),
+    operations: OPERATIONS,
+    config: {
+      address_domain: TEST_ADDRESS_DOMAIN,
+      encryption_key: TEST_ENCRYPTION_KEY,
+      files: env.FILES,
+      emailSender,
+    },
+    waiter,
+  };
+
+  const callAgent = (operation: string, input: unknown) =>
+    executeOperation(deps, {
+      channel: "mcp",
+      credential: { method: "key", key: agentKey },
+      operation,
+      input,
+    });
+
+  const callUser = (operation: string, input: unknown) =>
+    executeOperation(deps, {
+      channel: "api",
+      session_token: sessionToken,
+      origin: "https://app.example",
+      host_origin: "https://app.example",
+      operation,
+      input,
+    });
+
+  return {
+    clock,
+    waiter,
+    sent,
+    agent,
+    otherAgent,
+    address,
+    otherAddress,
+    callAgent,
+    callUser,
+  };
+}
+
+describe("send_mail helpers", () => {
+  it("evaluates send approval rules, daily limits, attachment rules, and file checks", () => {
+    const rules = [{ recipient: "@example.com" }];
+    expect(
+      needsSendApproval({
+        recipients: ["alice@example.com"],
+        rules,
+        sentToday: 19,
+        dailySendLimit: 20,
+        hasAttachments: false,
+        sendAttachmentMode: "always",
+      }),
+    ).toBe(false);
+
+    // Exceeds daily limit by 1 -> needs approval.
+    expect(
+      needsSendApproval({
+        recipients: ["alice@example.com", "bob@example.com"],
+        rules,
+        sentToday: 19,
+        dailySendLimit: 20,
+        hasAttachments: false,
+        sendAttachmentMode: "within_range",
+      }),
+    ).toBe(true);
+
+    // Attachment with "always" needs approval; "within_range" does not.
+    expect(
+      needsSendApproval({
+        recipients: ["alice@example.com"],
+        rules,
+        sentToday: 0,
+        dailySendLimit: 20,
+        hasAttachments: true,
+        sendAttachmentMode: "always",
+      }),
+    ).toBe(true);
+    expect(
+      needsSendApproval({
+        recipients: ["alice@example.com"],
+        rules,
+        sentToday: 0,
+        dailySendLimit: 20,
+        hasAttachments: true,
+        sendAttachmentMode: "within_range",
+      }),
+    ).toBe(false);
+
+    expect(
+      isBlockedAttachment("installer.EXE", "application/octet-stream"),
+    ).toBe(true);
+    expect(isBlockedAttachment("run.sh", "text/plain")).toBe(true);
+    expect(
+      isBlockedAttachment("file.bin.txt", "application/x-msdownload"),
+    ).toBe(true);
+    expect(isBlockedAttachment("invoice.pdf", "application/pdf")).toBe(false);
+
+    expect(
+      new TextDecoder().decode(decodeBase64Strict("aGVsbG8=") ?? undefined),
+    ).toBe("hello");
+    expect(decodeBase64Strict("not!valid!base64")).toBeNull();
+  });
+});
+
+describe("send_mail operation and send approvals", () => {
+  it("sends directly when within send_rules, threads replies, uploads attachments, and is idempotent on request_key", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@example.com",
+        created_at: h.clock.now(),
+      });
+      setAgentSendAttachment(db, h.agent.id, "within_range");
+
+      const original = mailRow({
+        address_id: h.address.id,
+        from_address: "alice@example.com",
+        subject: "Project kickoff",
+        message_id: "<orig-1@example.com>",
+        references: JSON.stringify(["<root-0@example.com>"]),
+        received_at: h.clock.now() - 1000,
+      });
+      insertMail(db, original);
+
+      const input = {
+        from_address_id: h.address.id,
+        to: ["Alice@Example.COM"],
+        cc: ["bob@example.com"],
+        subject: "Re: Project kickoff",
+        body: "Sounds great!",
+        reply_to_mail_id: original.id,
+        attachments: [
+          {
+            name: "plan.txt",
+            type: "text/plain",
+            content_base64: btoa("step 1"),
+          },
+        ],
+        request_key: "send-direct-0001",
+      };
+
+      const first = await h.callAgent("send_mail", input);
+      expect(first.kind).toBe("result");
+      if (first.kind !== "result") return;
+      expect(first.result.status).toBe("ok");
+      expect(first.result.message_id).toBe("A23");
+      expect(h.sent).toHaveLength(1);
+      expect(h.sent[0]).toMatchObject({
+        from: "sender@agent.example.com",
+        to: ["alice@example.com"],
+        cc: ["bob@example.com"],
+        subject: "Re: Project kickoff",
+        text: "Sounds great!",
+        in_reply_to: "<orig-1@example.com>",
+        references: ["<root-0@example.com>", "<orig-1@example.com>"],
+      });
+
+      const outgoingId = z
+        .object({ outgoing_id: OutgoingMailId })
+        .parse(first.result.data).outgoing_id;
+      const row = findOutgoingMail(db, outgoingId);
+      expect(row?.status).toBe("sent");
+      expect(row?.message_id).toBe("<cf-sent-1@agent.example.com>");
+
+      const attRows = listOutgoingAttachments(db, outgoingId);
+      expect(attRows).toHaveLength(1);
+      const storedBytes = await getFile(
+        env.FILES,
+        attRows[0]?.content_key ?? "",
+      );
+      expect(new TextDecoder().decode(storedBytes ?? undefined)).toBe("step 1");
+
+      // Repeating same request_key returns the first result without sending twice.
+      const replay = await h.callAgent("send_mail", input);
+      expect(replay).toEqual(first);
+      expect(h.sent).toHaveLength(1);
+    });
+  });
+
+  it("returns send_failed (A15) when delivery fails and records failed status", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db, () =>
+        Promise.resolve({ kind: "failed" }),
+      );
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "alice@example.com",
+        created_at: h.clock.now(),
+      });
+
+      const res = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["alice@example.com"],
+        subject: "Will fail",
+        body: "Body",
+        request_key: "send-fail-0001",
+      });
+      expect(res.kind).toBe("result");
+      if (res.kind !== "result") return;
+      expect(res.result).toMatchObject({
+        status: "send_failed",
+        message_id: "A15",
+      });
+
+      // Replaying same request_key returns send_failed without re-sending.
+      const replay = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["alice@example.com"],
+        subject: "Will fail",
+        body: "Body",
+        request_key: "send-fail-0001",
+      });
+      expect(replay).toEqual(res);
+      expect(h.sent).toHaveLength(1);
+    });
+  });
+
+  it("waits for approval outside send_rules, delivers on approve without double-send (SEC11), and wakes recall", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+
+      const waiting = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["external@stranger.example"],
+        subject: "Hello stranger",
+        body: "Full message body for review",
+        attachments: [
+          {
+            name: "doc.txt",
+            type: "text/plain",
+            content_base64: btoa("attached content"),
+          },
+        ],
+        request_key: "send-approve-0001",
+      });
+      expect(waiting.kind).toBe("result");
+      if (waiting.kind !== "result") return;
+      expect(waiting.result.status).toBe("waiting_approval");
+      expect(waiting.result.message_id).toBe("A02");
+      expect(h.sent).toHaveLength(0);
+      const requestId = waiting.result.request_id;
+      if (requestId === undefined) throw new Error("expected request_id");
+
+      // list_approvals shows full mail details for human review on S04.
+      const listed = await h.callUser("list_approvals", {});
+      expect(listed.kind).toBe("result");
+      if (listed.kind !== "result") return;
+      const listData = SCREEN_API.list_approvals.output.parse(
+        listed.result.data,
+      );
+      expect(listData.approvals).toHaveLength(1);
+      const item = listData.approvals[0];
+      expect(item?.kind).toBe("send");
+      expect(item?.address).toBe("sender@agent.example.com");
+      expect(item?.details).toEqual([
+        { name: "to", value: "external@stranger.example" },
+        { name: "subject", value: "Hello stranger" },
+        { name: "body", value: "Full message body for review" },
+        { name: "attachments", value: "doc.txt (16 B)" },
+      ]);
+
+      // Approve delivers the mail (reading attachment from R2).
+      const approved = await h.callUser("approve", {
+        approval_id: item?.approval_id,
+      });
+      expect(approved.kind).toBe("result");
+      if (approved.kind !== "result") return;
+      expect(approved.result).toMatchObject({
+        status: "ok",
+        message_id: "I02",
+      });
+      expect(h.sent).toHaveLength(1);
+      expect(h.sent[0]?.attachments).toHaveLength(1);
+      expect(
+        new TextDecoder().decode(h.sent[0]?.attachments?.[0]?.content),
+      ).toBe("attached content");
+
+      // SEC11: double-clicking approve does NOT send a second email.
+      const secondClick = await h.callUser("approve", {
+        approval_id: item?.approval_id,
+      });
+      expect(secondClick.kind).toBe("result");
+      expect(h.sent).toHaveLength(1);
+
+      // Agent recalls with request_id and gets ok + outgoing_id.
+      const recalled = await h.callAgent("send_mail", {
+        request_id: requestId,
+      });
+      expect(recalled.kind).toBe("result");
+      if (recalled.kind !== "result") return;
+      expect(recalled.result.status).toBe("ok");
+      expect(recalled.result.message_id).toBe("A23");
+    });
+  });
+
+  it("handles reject, expiry, and target-changed cancellation (I14) cleanly", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+
+      // 1. Reject
+      const w1 = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@outside.example"],
+        subject: "Reject me",
+        body: "Body",
+        request_key: "send-rej-0001",
+      });
+      if (w1.kind !== "result" || w1.result.request_id === undefined)
+        throw new Error("expected wait");
+      const a1 = listPendingApprovals(db, h.clock.now())[0];
+      if (a1 === undefined) throw new Error("expected approval");
+      const rejected = await h.callUser("reject", { approval_id: a1.id });
+      expect(rejected.kind === "result" && rejected.result.status).toBe(
+        "rejected",
+      );
+      expect(
+        findOutgoingMail(db, OutgoingMailId.parse(a1.target_id))?.status,
+      ).toBe("rejected");
+      const r1 = await h.callAgent("send_mail", {
+        request_id: w1.result.request_id,
+      });
+      expect(r1.kind === "result" && r1.result).toMatchObject({
+        status: "rejected",
+        message_id: "A04",
+      });
+
+      // 2. Expiry after 10 minutes
+      const w2 = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["b@outside.example"],
+        subject: "Expire me",
+        body: "Body",
+        request_key: "send-exp-0001",
+      });
+      if (w2.kind !== "result" || w2.result.request_id === undefined)
+        throw new Error("expected wait");
+      const a2 = listPendingApprovals(db, h.clock.now())[0];
+      if (a2 === undefined) throw new Error("expected approval");
+      h.clock.advance(APPROVAL_TTL_MS + 1);
+      const r2 = await h.callAgent("send_mail", {
+        request_id: w2.result.request_id,
+      });
+      expect(r2.kind === "result" && r2.result).toMatchObject({
+        status: "expired",
+        message_id: "A05",
+      });
+      expect(
+        findOutgoingMail(db, OutgoingMailId.parse(a2.target_id))?.status,
+      ).toBe("expired");
+
+      // 3. Sender address paused while waiting -> approve cancels with I14 and never sends.
+      const w3 = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["c@outside.example"],
+        subject: "Paused while waiting",
+        body: "Body",
+        request_key: "send-cancel-0001",
+      });
+      if (w3.kind !== "result" || w3.result.request_id === undefined)
+        throw new Error("expected wait");
+      const a3 = listPendingApprovals(db, h.clock.now())[0];
+      if (a3 === undefined) throw new Error("expected approval");
+      pauseAddress(db, h.address.id, "user", h.clock.now());
+      const cancelled = await h.callUser("approve", { approval_id: a3.id });
+      expect(cancelled.kind === "result" && cancelled.result).toMatchObject({
+        status: "not_found",
+        message_id: "I14",
+      });
+      expect(
+        findOutgoingMail(db, OutgoingMailId.parse(a3.target_id))?.status,
+      ).toBe("cancelled");
+      expect(h.sent).toHaveLength(0);
+      const r3 = await h.callAgent("send_mail", {
+        request_id: w3.result.request_id,
+      });
+      expect(r3.kind === "result" && r3.result).toMatchObject({
+        status: "not_found",
+        message_id: "A07",
+      });
+    });
+  });
+
+  it("enforces SEC01 scope, executable/size attachment limits, daily send limit, and SEC07 audit privacy", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@example.com",
+        created_at: h.clock.now(),
+      });
+      setAgentDailySendLimit(db, h.agent.id, 1);
+
+      // Other agent's address -> not_found even with blocked attachment.
+      const otherRes = await h.callAgent("send_mail", {
+        from_address_id: h.otherAddress.id,
+        to: ["a@example.com"],
+        subject: "Probe",
+        body: "Body",
+        attachments: [
+          {
+            name: "bad.exe",
+            type: "application/x-msdownload",
+            content_base64: btoa("x"),
+          },
+        ],
+        request_key: "send-scope-0001",
+      });
+      expect(otherRes.kind === "result" && otherRes.result.status).toBe(
+        "not_found",
+      );
+
+      // Unreadable reply_to_mail_id -> not_found.
+      const secretMail = mailRow({
+        address_id: h.otherAddress.id,
+        from_address: "secret@example.com",
+        subject: "Secret",
+        received_at: h.clock.now(),
+      });
+      insertMail(db, secretMail);
+      const badReply = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@example.com"],
+        subject: "Reply probe",
+        body: "Body",
+        reply_to_mail_id: secretMail.id,
+        request_key: "send-scope-0002",
+      });
+      expect(badReply.kind === "result" && badReply.result.status).toBe(
+        "not_found",
+      );
+
+      // Executable attachment -> file_not_allowed (A12).
+      const blocked = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@example.com"],
+        subject: "Exe",
+        body: "Body",
+        attachments: [
+          {
+            name: "payload.exe",
+            type: "application/octet-stream",
+            content_base64: btoa("MZ"),
+          },
+        ],
+        request_key: "send-exe-0001",
+      });
+      expect(blocked.kind === "result" && blocked.result).toMatchObject({
+        status: "file_not_allowed",
+        message_id: "A12",
+      });
+
+      // Oversized attachment (> 18MB) -> file_too_large (A11).
+      const bigBase64 = "A".repeat(
+        Math.ceil((((OUTGOING_ATTACHMENTS_MAX_BYTES + 3) / 3) * 4) / 4) * 4,
+      );
+      const tooLarge = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@example.com"],
+        subject: "Huge",
+        body: "Body",
+        attachments: [
+          {
+            name: "huge.bin.txt",
+            type: "text/plain",
+            content_base64: bigBase64,
+          },
+        ],
+        request_key: "send-huge-0001",
+      });
+      expect(tooLarge.kind === "result" && tooLarge.result).toMatchObject({
+        status: "file_too_large",
+        message_id: "A11",
+      });
+
+      // Daily limit = 1: first send goes through, second send requires approval.
+      const ok1 = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@example.com"],
+        subject: "SECRET_SUBJECT_XYZ",
+        body: "SECRET_BODY_XYZ",
+        request_key: "send-limit-0001",
+      });
+      expect(ok1.kind === "result" && ok1.result.status).toBe("ok");
+
+      const wait2 = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["a@example.com"],
+        subject: "Second today",
+        body: "Body",
+        request_key: "send-limit-0002",
+      });
+      expect(wait2.kind === "result" && wait2.result.status).toBe(
+        "waiting_approval",
+      );
+
+      // SEC07: audit logs never contain subject or body.
+      const logs = JSON.stringify(
+        db.all(z.record(z.string(), z.unknown()), "SELECT * FROM audit_logs"),
+      );
+      expect(logs).not.toContain("SECRET_SUBJECT_XYZ");
+      expect(logs).not.toContain("SECRET_BODY_XYZ");
+    });
+  });
+});

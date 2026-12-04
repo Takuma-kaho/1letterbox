@@ -150,7 +150,7 @@ describe("expireApproval", () => {
 
 describe("approve, kinds and definitions it cannot run", () => {
   for (const overrides of [
-    { kind: "send", operation: null },
+    { kind: "operation", operation: null },
     // No such operation is registered in this harness.
     { kind: "operation", operation: "send_mail" },
   ] as const) {
