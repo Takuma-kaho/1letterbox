@@ -6,6 +6,7 @@ import { Text } from "./components/Text";
 import { t } from "./lib/i18n";
 import { createMockScreenApiClient } from "./lib/mock-api";
 import { useRouter } from "./lib/router";
+import { AgentDetailPopup } from "./popups/AgentDetailPopup";
 import { ApprovalPopup } from "./popups/ApprovalPopup";
 import { RegisterAgentPopup } from "./popups/RegisterAgentPopup";
 import { SearchPopup } from "./popups/SearchPopup";
@@ -57,6 +58,8 @@ export function App() {
 
   const activeNav = route.screen === "dev_catalog" ? "home" : route.screen;
   const approvalId = route.screen === "home" ? route.approvalId : undefined;
+  const agentId = route.screen === "home" ? route.agentId : undefined;
+  const agentTab = route.screen === "home" ? route.agentTab : undefined;
 
   return (
     <AppProvider api={api} navigate={navigate}>
@@ -74,6 +77,11 @@ export function App() {
       </AppShell>
 
       <ApprovalPopup approvalId={approvalId} onClose={() => navigate("/")} />
+      <AgentDetailPopup
+        agentId={agentId}
+        {...(agentTab !== undefined ? { initialTab: agentTab } : {})}
+        onClose={() => navigate("/")}
+      />
       <RegisterAgentPopup
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}
