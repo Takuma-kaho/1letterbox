@@ -25,6 +25,16 @@
     "ALLOWED_GITHUB_LOGIN": "",
     "ADDRESS_DOMAIN": "",
   },
+  // Built React screen assets (dist/web). Every request enters the Worker
+  // first so auth, API, OAuth, and MCP routes always take precedence and SPA
+  // pages always receive the strict SPA security headers.
+  "assets": {
+    "directory": "./dist/web",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": true,
+  },
   "observability": {
     "enabled": true,
   },
