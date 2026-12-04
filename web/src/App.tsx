@@ -1,10 +1,12 @@
 // Root component of the 1LetterBox screen application.
-// Wires URL routing, AppProvider (currently backed by the stage 5 mock
-// client), AppShell, screens, popups, and the dev-only component catalog.
+// Connects to the real /api/ops/* screen API by default (redirecting to /login
+// on HTTP 401). In local Vite dev mode only, appending ?mock=1 loads the
+// in-memory stage 5 mock so screens can be previewed without GitHub OAuth;
+// Vite tree-shakes both the dev catalog and mock client out of production builds.
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Text } from "./components/Text";
+import { createHttpScreenApiClient, type ScreenApiClient } from "./lib/api";
 import { t } from "./lib/i18n";
-import { createMockScreenApiClient } from "./lib/mock-api";
 import { useRouter } from "./lib/router";
 import { AgentDetailPopup } from "./popups/AgentDetailPopup";
 import { ApprovalPopup } from "./popups/ApprovalPopup";
@@ -22,6 +24,26 @@ const DevComponentCatalog = import.meta.env.DEV
       })),
     )
   : null;
+
+const DevMockApp = import.meta.env.DEV
+  ? lazy(() =>
+      import("./lib/mock-api").then((mod) => ({
+        default: function MockAppBridge() {
+          const mockApi = useMemo(() => mod.createMockScreenApiClient(), []);
+          return <App api={mockApi} />;
+        },
+      })),
+    )
+  : null;
+
+function redirectToLogin(): void {
+  const returnPath = `${window.location.pathname}${window.location.search}`;
+  const target =
+    returnPath === "/" || returnPath === ""
+      ? "/login"
+      : `/login?return=${encodeURIComponent(returnPath)}`;
+  window.location.assign(target);
+}
 
 function PlaceholderBody({
   titleKey,
@@ -43,11 +65,29 @@ function PlaceholderBody({
   );
 }
 
-export function App() {
-  const api = useMemo(() => createMockScreenApiClient(), []);
+export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
+  const useDevMock =
+    import.meta.env.DEV &&
+    providedApi === undefined &&
+    new URLSearchParams(window.location.search).get("mock") === "1";
+
+  const defaultApi = useMemo(
+    () =>
+      providedApi ??
+      (useDevMock ? null : createHttpScreenApiClient(redirectToLogin)),
+    [providedApi, useDevMock],
+  );
   const { route, navigate } = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+
+  if (useDevMock && DevMockApp !== null) {
+    return (
+      <Suspense fallback={null}>
+        <DevMockApp />
+      </Suspense>
+    );
+  }
 
   if (route.screen === "dev_catalog" && DevComponentCatalog !== null) {
     return (
@@ -57,13 +97,15 @@ export function App() {
     );
   }
 
+  if (defaultApi === null) return null;
+
   const activeNav = route.screen === "dev_catalog" ? "home" : route.screen;
   const approvalId = route.screen === "home" ? route.approvalId : undefined;
   const agentId = route.screen === "home" ? route.agentId : undefined;
   const agentTab = route.screen === "home" ? route.agentTab : undefined;
 
   return (
-    <AppProvider api={api} navigate={navigate}>
+    <AppProvider api={defaultApi} navigate={navigate}>
       <AppShell activeNav={activeNav} onOpenSearch={() => setSearchOpen(true)}>
         {activeNav === "home" && (
           <HomeScreen onOpenRegister={() => setRegisterOpen(true)} />

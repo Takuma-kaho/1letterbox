@@ -15,6 +15,7 @@ import { ConfirmPopup } from "../components/ConfirmPopup";
 import { CountBadge } from "../components/CountBadge";
 import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
 import { codeLabel, msg, t } from "../lib/i18n";
@@ -26,17 +27,39 @@ export type HomeScreenProps = {
 };
 
 export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
-  const { locale, api, navigate, summary, refreshSummary, showToast } =
-    useApp();
+  const {
+    locale,
+    api,
+    navigate,
+    summary,
+    summaryError,
+    refreshSummary,
+    showToast,
+  } = useApp();
   const [resumeTarget, setResumeTarget] = useState<AgentSummary | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
 
   if (summary === null) {
     return (
       <div className={styles.page}>
-        <Text variant="secondary" tone="muted">
-          {t(locale, "common.loading")}
-        </Text>
+        {summaryError ? (
+          <ErrorMessage
+            message={msg(locale, "E02")}
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void refreshSummary()}
+              >
+                {t(locale, "common.retry")}
+              </Button>
+            }
+          />
+        ) : (
+          <Text variant="secondary" tone="muted">
+            {t(locale, "common.loading")}
+          </Text>
+        )}
       </div>
     );
   }
