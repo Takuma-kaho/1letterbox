@@ -3,14 +3,19 @@ import {
   AddressId,
   AgentId,
   ApprovalId,
-  MailId,
   ServiceId,
   ViewRuleId,
   newId,
 } from "./ids";
-import { SCREEN_API, screenResultSchema } from "./screen-api";
+import { RequestKey, SCREEN_API, screenResultSchema } from "./screen-api";
 
-describe("SCREEN_API inputs", () => {
+describe("SCREEN_API inputs (home, approvals, agents)", () => {
+  it("validates RequestKey length bounds", () => {
+    expect(RequestKey.safeParse("1234567").success).toBe(false);
+    expect(RequestKey.safeParse("12345678").success).toBe(true);
+    expect(RequestKey.safeParse("a".repeat(101)).success).toBe(false);
+  });
+
   it("trims and enforces length bounds on agent names", () => {
     const parsed = SCREEN_API.register_agent.input.parse({
       name: "  Muse-Main  ",
@@ -35,21 +40,19 @@ describe("SCREEN_API inputs", () => {
     ).toBe(false);
   });
 
-  it("requires at least one condition when adding a view_rule", () => {
+  it("requires at least one condition when adding a view_rule via change_agent_permission", () => {
     const agentId = newId(AgentId);
     expect(
-      SCREEN_API.change_permission.input.safeParse({
+      SCREEN_API.change_agent_permission.input.safeParse({
         agent_id: agentId,
-        request_key: "req-key-0001",
         item: "view_rule",
         action: "add",
         value: {},
       }).success,
     ).toBe(false);
 
-    const valid = SCREEN_API.change_permission.input.safeParse({
+    const valid = SCREEN_API.change_agent_permission.input.safeParse({
       agent_id: agentId,
-      request_key: "req-key-0001",
       item: "view_rule",
       action: "add",
       value: { sender: "  News@Example.COM " },
@@ -64,15 +67,14 @@ describe("SCREEN_API inputs", () => {
     }
   });
 
-  it("accepts removing a view_rule and updating confirm settings", () => {
+  it("accepts removing a view_rule and updating confirm settings without request_key", () => {
     const agentId = newId(AgentId);
     const ruleId = newId(ViewRuleId);
     const serviceId = newId(ServiceId);
 
     expect(
-      SCREEN_API.change_permission.input.safeParse({
+      SCREEN_API.change_agent_permission.input.safeParse({
         agent_id: agentId,
-        request_key: "req-key-0002",
         item: "view_rule",
         action: "remove",
         value: { rule_id: ruleId },
@@ -80,27 +82,39 @@ describe("SCREEN_API inputs", () => {
     ).toBe(true);
 
     expect(
-      SCREEN_API.change_permission.input.safeParse({
+      SCREEN_API.change_agent_permission.input.safeParse({
         agent_id: agentId,
-        request_key: "req-key-0003",
         item: "confirm",
         action: "set",
         value: { service_id: serviceId, mode: "none" },
       }).success,
     ).toBe(true);
+
+    expect(
+      SCREEN_API.change_agent_permission.input.safeParse({
+        agent_id: agentId,
+        request_key: "key-should-fail",
+        item: "links",
+        action: "set",
+        value: { mode: "all" },
+      }).success,
+    ).toBe(false);
   });
 
-  it("applies the default limit and rejects stage 6 sent tab on list_all_mails", () => {
-    const parsed = SCREEN_API.list_all_mails.input.parse({});
-    expect(parsed.limit).toBe(20);
+  it("prevents mixing up branded IDs across fields", () => {
+    const addressId = newId(AddressId);
+    const agentId = newId(AgentId);
     expect(
-      SCREEN_API.list_all_mails.input.safeParse({ tab: "sent" }).success,
+      SCREEN_API.get_agent.input.safeParse({ agent_id: addressId }).success,
     ).toBe(false);
+    expect(
+      SCREEN_API.get_agent.input.safeParse({ agent_id: agentId }).success,
+    ).toBe(true);
   });
 });
 
 describe("screenResultSchema", () => {
-  it("validates a home summary OpResult and rejects malformed data or unknown message IDs", () => {
+  it("validates a home summary OpResult and rejects unknown message IDs", () => {
     const agentId = newId(AgentId);
     const schema = screenResultSchema("get_home_summary");
     const valid = schema.safeParse({
@@ -144,17 +158,6 @@ describe("screenResultSchema", () => {
         message_id: "I13",
         message_params: { agent: "Muse-Dev" },
       }).success,
-    ).toBe(true);
-  });
-
-  it("prevents mixing up branded IDs across fields", () => {
-    const addressId = newId(AddressId);
-    const mailId = newId(MailId);
-    expect(
-      SCREEN_API.read_any_mail.input.safeParse({ mail_id: addressId }).success,
-    ).toBe(false);
-    expect(
-      SCREEN_API.read_any_mail.input.safeParse({ mail_id: mailId }).success,
     ).toBe(true);
   });
 });

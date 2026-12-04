@@ -6,32 +6,15 @@
 // After a decision, only the message ID and the request ID go in the URL;
 // names are looked up again, so nothing about the request is in the URL.
 // See docs/04_design/02_internal/04_screen_detail.md「1-2. 方針」 and「3-4. S04 承認」
-import { z } from "zod";
 import { runOperation, type OperationCall } from "../../ops/run-operation";
 import { pickLocale, messageBody, type Locale } from "../../shared/i18n";
 import { ApprovalId } from "../../shared/ids";
 import { SCREEN_MESSAGE_IDS } from "../../shared/messages";
+import { SCREEN_API } from "../../shared/screen-api";
 import { SESSION_COOKIE, cookieValue } from "./cookies";
 import { PAGE_HEADERS, approvalsPage, errorPage } from "./pages";
 
 export const APPROVALS_PATH = "/approvals";
-
-const ListData = z.object({
-  approvals: z.array(
-    z.object({
-      approval_id: z.string(),
-      agent_name: z.string(),
-      kind: z.string(),
-      service: z.string().nullable(),
-      address: z.string().nullable(),
-      sender_verified: z.boolean().nullable(),
-      operation: z.string().nullable(),
-      details: z.array(z.object({ name: z.string(), value: z.string() })),
-      expires_at: z.string(),
-    }),
-  ),
-  about_agent: z.string().nullable(),
-});
 
 /** Serve the approval page. Returns null for other paths. */
 export async function handleApprovals(
@@ -62,7 +45,9 @@ export async function handleApprovals(
       case "result": {
         if (outcome.result.status === "rate_limited")
           return tooMany(outcome.result.retry_after);
-        const data = ListData.safeParse(outcome.result.data);
+        const data = SCREEN_API.list_approvals.output.safeParse(
+          outcome.result.data,
+        );
         if (outcome.result.status !== "ok" || !data.success)
           return failed(locale);
         const message = SCREEN_MESSAGE_IDS.find(

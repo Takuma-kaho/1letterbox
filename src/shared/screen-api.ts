@@ -1,26 +1,23 @@
-// Input and output shapes for the stage 5 screen API (/api/ops/{operation}).
-// Keeping these in shared lets both web/ (mock and real client) and src/ops/
-// validate against the exact same contracts without web/ importing ops/.
-// Stage 6 (sending), stage 7 (personal mail), and stage 8 (notifications,
-// global logs, data export/wipe) operations are intentionally excluded here.
+// Input and output shapes for the stage 5 screen API (/api/ops/{operation}):
+// home, approvals, and agent management. Address and mail screen contracts
+// come in the next PR.
+// Keeping these in shared lets both web/ (which may only import shared) and
+// src/ops/ validate against one single source of truth. Operations where the
+// screen needs an explicit agent_id (such as change_agent_permission) use a
+// separate user-only name so MCP tool schemas stay clean for agents.
 // See docs/04_design/02_internal/04_screen_detail.md「2-3. 人間だけの操作の名前」 and
 // 「3. 画面ごと」
 import { z } from "zod";
 import {
-  ADDRESS_KINDS,
   AGENT_STATUSES,
   APPROVAL_KINDS,
   AUTH_MAIL_MODES,
   CONFIRM_MODES,
   CREDENTIAL_METHODS,
   ERROR_STATUSES,
-  LEDGER_SOURCES,
   LINK_MODES,
   MAIL_KINDS,
-  MAIL_STATUSES,
-  PAUSED_BY,
   RESULT_STATUSES,
-  RISK_REASONS,
   SUSPENDED_REASONS,
   TOOL_NAMES,
   VIEW_RULE_ORIGINS,
@@ -29,9 +26,6 @@ import {
   AddressId,
   AgentId,
   ApprovalId,
-  AttachmentId,
-  LedgerEntryId,
-  MailId,
   ServiceId,
   ViewRuleId,
   WaitId,
@@ -42,8 +36,8 @@ import {
   type AgentMessageId,
 } from "./messages";
 
-/** Shared write-idempotency key required on operations shared with MCP tools. */
-export const ScreenRequestKey = z.string().min(8).max(100);
+/** The key an agent sets on each write call, so a repeated call runs once. */
+export const RequestKey = z.string().min(8).max(100);
 
 /** Agent display name (1 to 50 characters after trimming). */
 export const AgentNameInput = z.string().trim().min(1).max(50);
@@ -69,7 +63,7 @@ const MessageIdSchema = z.union([
 const EmptyData = z.undefined();
 
 // ---------------------------------------------------------------------------
-// Shared output items
+// Shared output items (home, approvals, agent detail)
 // ---------------------------------------------------------------------------
 
 /** One waiting approval request shown on Home or in the Approval popup (S04). */
@@ -77,10 +71,13 @@ export const ApprovalItemSchema = z.strictObject({
   approval_id: ApprovalId,
   agent_name: z.string(),
   kind: z.enum(APPROVAL_KINDS),
+  /** The service, or the sender's domain when the service is not known. */
   service: z.string().nullable(),
   address: z.string().nullable(),
+  /** For a code: whether its sender was verified. */
   sender_verified: z.boolean().nullable(),
   operation: z.enum(TOOL_NAMES).nullable(),
+  /** What the operation would do: its input, without request_key. */
   details: z.array(z.strictObject({ name: z.string(), value: z.string() })),
   expires_at: IsoDateTime,
 });
@@ -129,65 +126,8 @@ export const ScreenConfirmSettingSchema = z.strictObject({
 });
 export type ScreenConfirmSetting = z.infer<typeof ScreenConfirmSettingSchema>;
 
-/** One service linked to an address in the Addresses tab / search popup (S02). */
-export const ScreenAddressServiceSchema = z.strictObject({
-  entry_id: LedgerEntryId,
-  service_id: ServiceId.nullable(),
-  name: z.string().nullable(),
-  source: z.enum(LEDGER_SOURCES),
-  domains: z.array(z.string()),
-});
-export type ScreenAddressService = z.infer<typeof ScreenAddressServiceSchema>;
-
-const AgentRefSchema = z.strictObject({
-  agent_id: AgentId,
-  name: z.string(),
-});
-
-/** One non-deleted address row for S03 Addresses tab and cross-agent search (S02). */
-export const ScreenAddressSchema = z.strictObject({
-  address_id: AddressId,
-  address: z.string(),
-  kind: z.enum(ADDRESS_KINDS),
-  status: z.enum(["active", "paused"]),
-  paused_by: z.enum(PAUSED_BY).nullable(),
-  owner_agent_id: AgentId.nullable(),
-  owner_agent_name: z.string().nullable(),
-  services: z.array(ScreenAddressServiceSchema),
-  shared_with: z.array(AgentRefSchema),
-  created_at: IsoDateTime,
-});
-export type ScreenAddress = z.infer<typeof ScreenAddressSchema>;
-
-/** Summary row in the Mail screen list pane (S11 / S05). */
-export const ScreenMailItemSchema = z.strictObject({
-  mail_id: MailId,
-  address_id: AddressId,
-  to: z.string(),
-  from: z.string(),
-  subject: z.string(),
-  received_at: IsoDateTime,
-  delete_at: IsoDateTime.nullable(),
-  kind: z.enum(MAIL_KINDS),
-  status: z.enum(MAIL_STATUSES),
-  sender_verified: z.boolean(),
-  risk: z.array(z.enum(RISK_REASONS)),
-  has_attachments: z.boolean(),
-  readable_agents: z.array(AgentRefSchema),
-});
-export type ScreenMailItem = z.infer<typeof ScreenMailItemSchema>;
-
-/** Attachment metadata shown when reading a mail on the screen (S11). */
-export const ScreenAttachmentSchema = z.strictObject({
-  attachment_id: AttachmentId,
-  name: z.string(),
-  type: z.string(),
-  size: z.number().int().nonnegative(),
-});
-export type ScreenAttachment = z.infer<typeof ScreenAttachmentSchema>;
-
 // ---------------------------------------------------------------------------
-// Stage 5 permission change inputs (S03)
+// Stage 5 agent permission change inputs (S03, human-only)
 // ---------------------------------------------------------------------------
 
 const ViewRuleConditionValue = z
@@ -206,38 +146,33 @@ const ViewRuleConditionValue = z
     { message: "At least one view rule condition is required." },
   );
 
-export const ChangePermissionScreenInput = z.union([
+export const ChangeAgentPermissionInput = z.union([
   z.strictObject({
     agent_id: AgentId,
-    request_key: ScreenRequestKey,
     item: z.literal("view_rule"),
     action: z.literal("add"),
     value: ViewRuleConditionValue,
   }),
   z.strictObject({
     agent_id: AgentId,
-    request_key: ScreenRequestKey,
     item: z.literal("view_rule"),
     action: z.literal("remove"),
     value: z.strictObject({ rule_id: ViewRuleId }),
   }),
   z.strictObject({
     agent_id: AgentId,
-    request_key: ScreenRequestKey,
     item: z.literal("auth_mails"),
     action: z.literal("set"),
     value: z.strictObject({ mode: z.enum(AUTH_MAIL_MODES) }),
   }),
   z.strictObject({
     agent_id: AgentId,
-    request_key: ScreenRequestKey,
     item: z.literal("links"),
     action: z.literal("set"),
     value: z.strictObject({ mode: z.enum(LINK_MODES) }),
   }),
   z.strictObject({
     agent_id: AgentId,
-    request_key: ScreenRequestKey,
     item: z.literal("confirm"),
     action: z.literal("set"),
     value: z.strictObject({
@@ -248,11 +183,10 @@ export const ChangePermissionScreenInput = z.union([
 ]);
 
 // ---------------------------------------------------------------------------
-// Stage 5 screen operation contracts
+// Screen operation contracts: home, approvals, and agents
 // ---------------------------------------------------------------------------
 
-export const MAIL_SCREEN_TABS = ["inbox", "all", "quarantine"] as const;
-export type MailScreenTab = (typeof MAIL_SCREEN_TABS)[number];
+const ApprovalDecisionInput = z.strictObject({ approval_id: ApprovalId });
 
 export const SCREEN_API = {
   // Home & approvals
@@ -274,15 +208,15 @@ export const SCREEN_API = {
     }),
   },
   approve: {
-    input: z.strictObject({ approval_id: ApprovalId }),
+    input: ApprovalDecisionInput,
     output: EmptyData,
   },
   reject: {
-    input: z.strictObject({ approval_id: ApprovalId }),
+    input: ApprovalDecisionInput,
     output: EmptyData,
   },
 
-  // Agents & stage 5 permissions
+  // Agents & stage 5 permissions (key registration only; OAuth registers on /oauth/authorize)
   register_agent: {
     input: z.strictObject({ name: AgentNameInput }),
     output: z.strictObject({ agent_id: AgentId, key: z.string().min(1) }),
@@ -315,124 +249,9 @@ export const SCREEN_API = {
     input: z.strictObject({ agent_id: AgentId }),
     output: EmptyData,
   },
-  change_permission: {
-    input: ChangePermissionScreenInput,
+  change_agent_permission: {
+    input: ChangeAgentPermissionInput,
     output: z.strictObject({ rule_id: ViewRuleId.optional() }).optional(),
-  },
-
-  // Addresses & cross-agent search
-  list_addresses: {
-    input: z.strictObject({ agent_id: AgentId.optional() }),
-    output: z.strictObject({ addresses: z.array(ScreenAddressSchema) }),
-  },
-  pause_address: {
-    input: z.strictObject({
-      address_id: AddressId,
-      request_key: ScreenRequestKey,
-    }),
-    output: EmptyData,
-  },
-  resume_address: {
-    input: z.strictObject({
-      address_id: AddressId,
-      request_key: ScreenRequestKey,
-    }),
-    output: EmptyData,
-  },
-  delete_address: {
-    input: z.strictObject({ address_id: AddressId }),
-    output: EmptyData,
-  },
-  transfer_address: {
-    input: z.strictObject({ address_id: AddressId, to_agent_id: AgentId }),
-    output: EmptyData,
-  },
-  share_address: {
-    input: z.strictObject({ address_id: AddressId, to_agent_id: AgentId }),
-    output: EmptyData,
-  },
-  unshare_address: {
-    input: z.strictObject({
-      address_id: AddressId,
-      agent_id: AgentId.optional(),
-      request_key: ScreenRequestKey,
-    }),
-    output: EmptyData,
-  },
-  unregister_service: {
-    input: z.strictObject({
-      entry_id: LedgerEntryId,
-      request_key: ScreenRequestKey,
-    }),
-    output: EmptyData,
-  },
-  set_sender_kind: {
-    input: z.strictObject({
-      sender: NormalisedSender,
-      kind: z.enum(MAIL_KINDS).nullable(),
-    }),
-    output: EmptyData,
-  },
-
-  // Mail & quarantine (stage 5: received and quarantined mail)
-  list_all_mails: {
-    input: z.strictObject({
-      tab: z.enum(MAIL_SCREEN_TABS).optional(),
-      agent_id: AgentId.optional(),
-      address_id: AddressId.optional(),
-      kind: z.enum(MAIL_KINDS).optional(),
-      query: z.string().trim().max(200).optional(),
-      limit: z.number().int().min(1).max(100).default(20),
-      cursor: z.string().min(1).optional(),
-    }),
-    output: z.strictObject({
-      mails: z.array(ScreenMailItemSchema),
-      next_cursor: z.string().nullable(),
-    }),
-  },
-  read_any_mail: {
-    input: z.strictObject({
-      mail_id: MailId,
-      allow_external_images: z.boolean().optional(),
-    }),
-    output: z.strictObject({
-      mail_id: MailId,
-      address_id: AddressId,
-      to: z.string(),
-      from: z.string(),
-      sender_domain: z.string(),
-      subject: z.string(),
-      received_at: IsoDateTime,
-      delete_at: IsoDateTime.nullable(),
-      kind: z.enum(MAIL_KINDS),
-      status: z.enum(MAIL_STATUSES),
-      sender_verified: z.boolean(),
-      risk: z.array(z.enum(RISK_REASONS)),
-      readable_agents: z.array(AgentRefSchema),
-      text: z.string().nullable(),
-      sanitized_html: z.string().nullable(),
-      has_blocked_images: z.boolean(),
-      attachments: z.array(ScreenAttachmentSchema),
-      candidate_services: z.array(
-        z.strictObject({ service_id: ServiceId, name: z.string() }),
-      ),
-    }),
-  },
-  add_service_domain: {
-    input: z.strictObject({ mail_id: MailId, service_id: ServiceId }),
-    output: EmptyData,
-  },
-  release_quarantined: {
-    input: z.strictObject({ mail_id: MailId }),
-    output: EmptyData,
-  },
-  discard_quarantined: {
-    input: z.strictObject({ mail_id: MailId }),
-    output: EmptyData,
-  },
-  restore_quarantined: {
-    input: z.strictObject({ mail_id: MailId }),
-    output: EmptyData,
   },
 } as const;
 

@@ -202,17 +202,7 @@ export const USER_OPERATION_NAMES = [
   "rename_agent",
   "revoke_agent",
   "resume_agent",
-  "list_addresses",
-  "delete_address",
-  "transfer_address",
-  "share_address",
-  "set_sender_kind",
-  "list_all_mails",
-  "read_any_mail",
-  "add_service_domain",
-  "release_quarantined",
-  "discard_quarantined",
-  "restore_quarantined",
+  "change_agent_permission",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

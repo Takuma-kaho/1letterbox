@@ -7,10 +7,10 @@
 // keeps that the user approved it.
 // See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
 // 「8-3. 承認したときに、もう一度確かめること」
-import { z } from "zod";
 import { CODE_AFTER_APPROVAL_MS } from "../shared/config";
-import { AuditLogId, ApprovalId, CodeId, newId } from "../shared/ids";
+import { AuditLogId, CodeId, newId } from "../shared/ids";
 import type { ScreenMessageId } from "../shared/messages";
+import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
 import type { OpResult } from "../shared/types";
 import { findAgent } from "../store/agents";
 import { decideApproval, findApproval } from "../store/approval-requests";
@@ -32,8 +32,7 @@ import {
 } from "./operation";
 import type { AnyOperation } from "./run-operation";
 
-const Input = z.strictObject({ approval_id: ApprovalId });
-type Input = z.infer<typeof Input>;
+type Input = ParsedScreenInput<"approve">;
 
 /** Finds an operation by name, to run an approved one. */
 export type OperationLookup = (name: string) => AnyOperation | undefined;
@@ -49,7 +48,7 @@ function approveOperation(
   return {
     name: "approve",
     actors: ["user"],
-    input: Input,
+    input: SCREEN_API.approve.input,
     // A person's call; request_key is only for agents.
     writes: true,
     tier: () => 3,
@@ -73,7 +72,7 @@ function approveOperation(
 const rejectOperation: OperationDefinition<Input, never> = {
   name: "reject",
   actors: ["user"],
-  input: Input,
+  input: SCREEN_API.reject.input,
   writes: true,
   tier: () => 3,
   inScope: (ctx, input) => findApproval(ctx.db, input.approval_id) !== null,
