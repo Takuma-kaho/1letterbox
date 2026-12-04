@@ -1,0 +1,38 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-lg);
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.strong {
+  border-left: 4px solid var(--warning-icon);
+  color: var(--warning-strong);
+  font-weight: 500;
+}
+
+.body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.icon {
+  color: var(--warning-icon);
+  flex-shrink: 0;
+}
+
+.message {
+  line-height: 1.45;
+}
+
+.action {
+  flex-shrink: 0;
+}
