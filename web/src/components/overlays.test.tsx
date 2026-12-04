@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmPopup } from "./ConfirmPopup";
 import { DropdownMenu } from "./DropdownMenu";
 import { Popup } from "./Popup";
+import { Select } from "./Select";
 import { Toast } from "./Toast";
 
 afterEach(cleanup);
@@ -67,5 +68,38 @@ describe("Overlay primitives", () => {
     expect(screen.getByRole("status").textContent).toContain("Discarded");
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes only an open portaled Select or DropdownMenu on Escape inside Popup", () => {
+    const onClose = vi.fn();
+    render(
+      <Popup open title="Details" onClose={onClose}>
+        <Select
+          label="Mode"
+          value="a"
+          options={[
+            { value: "a", label: "A" },
+            { value: "b", label: "B" },
+          ]}
+          onChange={vi.fn()}
+        />
+        <DropdownMenu
+          triggerLabel="Row actions"
+          items={[{ id: "x", label: "Action", onSelect: vi.fn() }]}
+        />
+      </Popup>,
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Mode" }));
+    expect(screen.getByRole("listbox")).toBeDefined();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Row actions" }));
+    expect(screen.getByRole("menu")).toBeDefined();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
