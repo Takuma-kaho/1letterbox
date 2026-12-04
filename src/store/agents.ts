@@ -8,7 +8,7 @@ import {
   SEND_ATTACHMENT_MODES,
   SUSPENDED_REASONS,
 } from "../shared/codes";
-import type { SuspendedReason } from "../shared/codes";
+import type { AuthMailMode, LinkMode, SuspendedReason } from "../shared/codes";
 import { AgentId } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -47,6 +47,50 @@ export function insertAgent(db: Db, row: AgentRow): void {
 
 export function findAgent(db: Db, id: AgentId): AgentRow | null {
   return db.first(AgentRow, "SELECT * FROM agents WHERE id = ?", id);
+}
+
+export function listAgents(db: Db): AgentRow[] {
+  return db.all(
+    AgentRow,
+    "SELECT * FROM agents ORDER BY created_at DESC, id DESC",
+  );
+}
+
+export function renameAgent(db: Db, id: AgentId, name: string): boolean {
+  return db.run("UPDATE agents SET name = ? WHERE id = ?", name, id) > 0;
+}
+
+/** Resume a suspended agent. Active and revoked agents are unchanged. */
+export function resumeAgent(db: Db, id: AgentId): boolean {
+  return (
+    db.run(
+      "UPDATE agents SET status = 'active', suspended_reason = NULL WHERE id = ? AND status = 'suspended'",
+      id,
+    ) > 0
+  );
+}
+
+/** Revoke an agent permanently. Returns whether it changed. */
+export function revokeAgent(db: Db, id: AgentId, at: number): boolean {
+  return (
+    db.run(
+      "UPDATE agents SET status = 'revoked', suspended_reason = NULL, revoked_at = ? WHERE id = ? AND status != 'revoked'",
+      at,
+      id,
+    ) > 0
+  );
+}
+
+export function setAgentAuthMails(
+  db: Db,
+  id: AgentId,
+  mode: AuthMailMode,
+): void {
+  db.run("UPDATE agents SET auth_mails = ? WHERE id = ?", mode, id);
+}
+
+export function setAgentLinks(db: Db, id: AgentId, mode: LinkMode): void {
+  db.run("UPDATE agents SET links = ? WHERE id = ?", mode, id);
 }
 
 /** Suspend an active agent. A revoked agent stays revoked. Returns whether it changed. */

@@ -3,10 +3,19 @@
 import { decisionOperations } from "./approve";
 import { createAddress } from "./create-address";
 import { getCode } from "./get-code";
+import { getHomeSummary } from "./home-summary";
 import { listApprovals } from "./list-approvals";
 import { listLedger } from "./list-ledger";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
+import {
+  changeAgentPermission,
+  getAgent,
+  registerAgent,
+  renameAgentOp,
+  resumeAgentOp,
+  revokeAgentOp,
+} from "./manage-agents";
 import { pauseAddress, resumeAddress } from "./pause-address";
 import { readMail } from "./read-mail";
 import { registerService } from "./register-service";
@@ -32,6 +41,13 @@ export const OPERATIONS: OperationRegistry = new Map(
   [
     ...DEFINITIONS,
     listApprovals,
+    getHomeSummary,
+    registerAgent,
+    getAgent,
+    renameAgentOp,
+    revokeAgentOp,
+    resumeAgentOp,
+    changeAgentPermission,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

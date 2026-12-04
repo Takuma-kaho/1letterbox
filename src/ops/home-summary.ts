@@ -1,0 +1,67 @@
+// get_home_summary: everything the Home screen (S10) shows at once: pending
+// approvals, quarantined mail count, stage 5 warnings (W05 suspended agents),
+// and agent cards.
+// See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
+import {
+  SCREEN_API,
+  type ParsedScreenInput,
+  type ScreenOutput,
+} from "../shared/screen-api";
+import { toIso } from "../shared/time";
+import { countOwnedAddresses } from "../store/addresses";
+import { credentialMethodOf } from "../store/agent-credentials";
+import { listAgents } from "../store/agents";
+import {
+  countPendingApprovalsByAgent,
+  listPendingApprovals,
+} from "../store/approval-requests";
+import { countQuarantinedMails } from "../store/mails";
+import { approvalItemOf } from "./list-approvals";
+import type { OperationDefinition } from "./operation";
+
+type Input = ParsedScreenInput<"get_home_summary">;
+type Output = ScreenOutput<"get_home_summary">;
+
+export const getHomeSummary: OperationDefinition<Input, Output> = {
+  name: "get_home_summary",
+  actors: ["user"],
+  input: SCREEN_API.get_home_summary.input,
+  writes: false,
+  tier: () => 3,
+  inScope: () => true,
+  run(ctx) {
+    const pending = listPendingApprovals(ctx.db, ctx.now);
+    const agents = listAgents(ctx.db);
+    return {
+      status: "ok",
+      data: {
+        pending_approval_count: pending.length,
+        quarantined_count: countQuarantinedMails(ctx.db),
+        warnings: agents
+          .filter((a) => a.status === "suspended")
+          .map((a) => ({
+            id: "W05" as const,
+            agent_id: a.id,
+            agent_name: a.name,
+          })),
+        approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
+        agents: agents.map((a) => ({
+          agent_id: a.id,
+          name: a.name,
+          status: a.status,
+          suspended_reason: a.suspended_reason,
+          credential_method: credentialMethodOf(ctx.db, a.id),
+          address_count: countOwnedAddresses(ctx.db, a.id),
+          pending_approval_count: countPendingApprovalsByAgent(
+            ctx.db,
+            a.id,
+            ctx.now,
+          ),
+          last_used_at: a.last_used_at === null ? null : toIso(a.last_used_at),
+          created_at: toIso(a.created_at),
+        })),
+      },
+      message_id: "A23",
+    };
+  },
+};

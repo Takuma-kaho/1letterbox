@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { CONFIRM_MODES } from "../shared/codes";
 import type { ConfirmMode } from "../shared/codes";
-import type { AgentId, ServiceId } from "../shared/ids";
+import { ServiceId, type AgentId } from "../shared/ids";
 import type { Db } from "./db";
 
 export function insertConfirmSetting(
@@ -44,5 +44,46 @@ export function deleteConfirmSetting(
     "DELETE FROM confirm_settings WHERE agent_id = ? AND service_id = ?",
     agentId,
     serviceId,
+  );
+}
+
+export function upsertConfirmSetting(
+  db: Db,
+  row: { agent_id: AgentId; service_id: ServiceId; mode: ConfirmMode },
+): void {
+  db.run(
+    `INSERT INTO confirm_settings (agent_id, service_id, mode) VALUES (?, ?, ?)
+      ON CONFLICT(agent_id, service_id) DO UPDATE SET mode = excluded.mode`,
+    row.agent_id,
+    row.service_id,
+    row.mode,
+  );
+}
+
+/**
+ * Every service this agent uses (on non-deleted addresses) or already has a
+ * confirm setting for, with "always" as the default when no row exists.
+ */
+export function listConfirmSettingsForAgent(
+  db: Db,
+  agentId: AgentId,
+): { service_id: ServiceId; service: string; mode: ConfirmMode }[] {
+  return db.all(
+    z.object({
+      service_id: ServiceId,
+      service: z.string(),
+      mode: z.enum(CONFIRM_MODES),
+    }),
+    `SELECT s.id AS service_id, s.name AS service, COALESCE(cs.mode, 'always') AS mode
+      FROM services s
+      LEFT JOIN confirm_settings cs ON cs.service_id = s.id AND cs.agent_id = ?
+      WHERE cs.service_id IS NOT NULL OR s.id IN (
+        SELECT DISTINCT l.service_id FROM ledger_entries l
+        JOIN addresses a ON a.id = l.address_id
+        WHERE l.agent_id = ? AND l.service_id IS NOT NULL AND a.status != 'deleted'
+      )
+      ORDER BY s.name, s.id`,
+    agentId,
+    agentId,
   );
 }
