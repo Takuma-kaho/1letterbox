@@ -7,22 +7,16 @@
 // agent cannot take over a pause the user made and then resume it.
 // See docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」
-import { z } from "zod";
-import { AddressId } from "../shared/ids";
+import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
 import {
   findAddress,
   isAddressOwner,
   pauseAddress as pauseRow,
   resumeAddress as resumeRow,
 } from "../store/addresses";
-import { RequestKey } from "./inputs";
 import type { OperationContext, OperationDefinition } from "./operation";
 
-const Input = z.strictObject({
-  address_id: AddressId,
-  request_key: RequestKey,
-});
-type Input = z.infer<typeof Input>;
+type Input = ParsedScreenInput<"pause_address">;
 
 /**
  * A dedicated address that is not deleted and, for an agent, is its own.
@@ -45,7 +39,7 @@ function isInScope(ctx: OperationContext, input: Input): boolean {
 export const pauseAddress: OperationDefinition<Input, never> = {
   name: "pause_address",
   actors: ["agent", "user"],
-  input: Input,
+  input: SCREEN_API.pause_address.input,
   writes: true,
   tier: () => 1,
   inScope: isInScope,
@@ -59,7 +53,7 @@ export const pauseAddress: OperationDefinition<Input, never> = {
 export const resumeAddress: OperationDefinition<Input, never> = {
   name: "resume_address",
   actors: ["agent", "user"],
-  input: Input,
+  input: SCREEN_API.resume_address.input,
   writes: true,
   // Tier 2 only for an address in scope, so the answer for another agent's
   // address is not_found, not not_available.

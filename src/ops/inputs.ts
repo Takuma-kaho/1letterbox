@@ -1,7 +1,7 @@
 // Input shapes shared by several operations.
 // See docs/04_design/02_internal/02_external_interface.md「3-2. ツールの共通の決まり」
 import { z } from "zod";
-import { RequestKey } from "../shared/screen-api";
+import { RequestKey } from "../shared/inputs";
 
 export { RequestKey };
 
