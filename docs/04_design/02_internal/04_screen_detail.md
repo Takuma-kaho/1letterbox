@@ -73,7 +73,8 @@
 | 記録を見る | `list_logs` |
 | 書き出す、すべて消す | `export_data`、`delete_all_data` |
 
-- エージェントと同じ操作（`delete_address` など）は、ツールと同じ名前で呼ぶ
+- エージェントと同じ操作（`pause_address` など）は、ツールと同じ名前で呼ぶ
+- `delete_address`、`transfer_address`、`share_address`、`set_sender_kind` は最初の版では画面からだけ呼ぶ。次の版（v2）でエージェントのツールにもするときは、入力の形をツール側と揃えるか、人間専用の名前に分ける
 
 ## 3. 画面ごと
 
@@ -130,10 +131,12 @@
 
 | 項目 | 動き |
 |---|---|
-| 開いたとき | `list_addresses`（S03内では `agent_id` でそのエージェント分、横断検索ポップアップでは全エージェント分） |
+| 開いたとき | `list_addresses`（S03内では `agent_id` を渡してそのエージェントが持つアドレスと共有を受けているアドレス、横断検索ポップアップでは全エージェント分） |
 | 検索 | サービス名・アドレス・エージェント名の一部 |
-| 行のメニュー（`⋯`） | メールを見る：`/mail?address={ID}` へ移動<br>止める：`pause_address` → I01（「元に戻す」で `resume_address`）<br>再開する：`resume_address`<br>消す：C01 → `delete_address`<br>引き継ぐ、共有する：相手のエージェントを選ぶ → `transfer_address`、`share_address`<br>共有をやめる：`unshare_agent_address`<br>登録を外す：`unregister_service`<br>送信元の種類を直す：種類を選ぶ → `set_sender_kind` |
+| 行のメニュー（`⋯`） | メールを見る：`/mail?address={ID}` へ移動<br>止める：`pause_address` → I01（「元に戻す」で `resume_address`）<br>再開する：`resume_address`<br>消す：C01 → `delete_address`<br>引き継ぐ、共有する：相手のエージェントを選ぶ → `transfer_address`、`share_address`<br>共有をやめる：`unshare_agent_address`（`agent_id` を指定するとそのエージェントの共有だけを外し、省くとそのアドレスの共有をすべてやめる）<br>登録を外す：`unregister_service`<br>送信元の種類を直す：種類を選ぶ → `set_sender_kind` |
 | 出す項目 | そのアドレスでできるものだけ |
+
+- `pause_address`、`resume_address`、`unregister_service` はエージェントのツールと入力の形を共有しているため、画面から呼ぶときも使い捨ての `request_key` を付ける（人間の呼び出しでは重複判定に使わない）
 
 ### 3-7. S03 エージェント（大きめポップアップ）
 

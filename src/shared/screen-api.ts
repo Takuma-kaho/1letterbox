@@ -12,6 +12,7 @@
 import { z } from "zod";
 import {
   ADDRESS_KINDS,
+  ADDRESS_STATUSES,
   AGENT_STATUSES,
   APPROVAL_KINDS,
   AUTH_MAIL_MODES,
@@ -40,14 +41,12 @@ import {
   ViewRuleId,
   WaitId,
 } from "./ids";
+import { RequestKey } from "./inputs";
 import {
   isAgentMessageId,
   SCREEN_MESSAGE_IDS,
   type AgentMessageId,
 } from "./messages";
-
-/** The key an agent sets on each write call, so a repeated call runs once. */
-export const RequestKey = z.string().min(8).max(100);
 
 /** Agent display name (1 to 50 characters after trimming). */
 export const AgentNameInput = z.string().trim().min(1).max(50);
@@ -156,7 +155,7 @@ export const ScreenAddressSchema = z.strictObject({
   address_id: AddressId,
   address: z.string(),
   kind: z.enum(ADDRESS_KINDS),
-  status: z.enum(["active", "paused"]),
+  status: z.enum(ADDRESS_STATUSES).exclude(["deleted"]),
   paused_by: z.enum(PAUSED_BY).nullable(),
   owner_agent_id: AgentId.nullable(),
   owner_agent_name: z.string().nullable(),

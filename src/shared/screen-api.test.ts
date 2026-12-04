@@ -8,7 +8,12 @@ import {
   ViewRuleId,
   newId,
 } from "./ids";
-import { RequestKey, SCREEN_API, screenResultSchema } from "./screen-api";
+import { RequestKey } from "./inputs";
+import {
+  SCREEN_API,
+  ScreenAddressSchema,
+  screenResultSchema,
+} from "./screen-api";
 
 describe("SCREEN_API inputs (home, approvals, agents)", () => {
   it("validates RequestKey length bounds", () => {
@@ -178,7 +183,7 @@ describe("SCREEN_API inputs and results (addresses and mail)", () => {
     ).toBeNull();
   });
 
-  it("rejects request_key on human-only unshare_agent_address", () => {
+  it("validates unshare_agent_address with or without agent_id and rejects request_key", () => {
     const addressId = newId(AddressId);
     const agentId = newId(AgentId);
     expect(
@@ -190,9 +195,17 @@ describe("SCREEN_API inputs and results (addresses and mail)", () => {
     expect(
       SCREEN_API.unshare_agent_address.input.safeParse({
         address_id: addressId,
+      }).success,
+    ).toBe(true);
+    expect(
+      SCREEN_API.unshare_agent_address.input.safeParse({
+        address_id: addressId,
         request_key: "key-not-allowed",
       }).success,
     ).toBe(false);
+    expect(ScreenAddressSchema.shape.status.safeParse("deleted").success).toBe(
+      false,
+    );
   });
 
   it("applies default limit and rejects stage 6 sent tab on list_all_mails", () => {
