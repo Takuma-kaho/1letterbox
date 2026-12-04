@@ -1,7 +1,7 @@
 # 操作一覧
 
 状態：たたき台
-最終更新：2026-11-30
+最終更新：2026-12-04
 
 ## 1. 目的・方針
 
@@ -70,6 +70,8 @@
 | 通知の設定（足す、外す、試す） | `add_notification_target`、`remove_notification_target`、`test_notification` | 3 |
 | 言語を変える | `change_locale` | 3 |
 | エージェントの登録と取り消し | `register_agent`、`revoke_agent` | 3 |
+| エージェントの1体ごとの設定を見る | `get_agent` | 3 |
+| 画面からエージェントの権限を変える | `change_agent_permission` | 3 |
 | エージェントの名前を変える | `rename_agent` | 3 |
 | 止められたエージェントを再開する | `resume_agent` | 3 |
 | サーバーでの処理を許す（ホスティング版） | なし | 3 |

@@ -7,8 +7,13 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認」 and
 // docs/04_design/01_external/04_crud.md「2-3. 権限と設定」
 import { z } from "zod";
-import type { ApprovalKind, ToolName } from "../shared/codes";
-import { ApprovalId, CodeId } from "../shared/ids";
+import { AddressId, CodeId } from "../shared/ids";
+import {
+  SCREEN_API,
+  type ApprovalItem,
+  type ParsedScreenInput,
+  type ScreenOutput,
+} from "../shared/screen-api";
 import { toIso } from "../shared/time";
 import { findAddress } from "../store/addresses";
 import { findAgent } from "../store/agents";
@@ -20,33 +25,17 @@ import {
 import { findGivableCode } from "../store/codes";
 import type { Db } from "../store/db";
 import { findService } from "../store/services";
-import { AddressId } from "../shared/ids";
 import type { OperationDefinition } from "./operation";
 
-const Input = z.strictObject({ about: ApprovalId.optional() });
-type Input = z.infer<typeof Input>;
+export type { ApprovalItem };
 
-export type ApprovalItem = {
-  approval_id: ApprovalId;
-  agent_name: string;
-  kind: ApprovalKind;
-  /** The service, or the sender's domain when the service is not known. */
-  service: string | null;
-  address: string | null;
-  /** For a code: whether its sender was verified. */
-  sender_verified: boolean | null;
-  operation: ToolName | null;
-  /** What the operation would do: its input, without request_key. */
-  details: { name: string; value: string }[];
-  expires_at: string;
-};
-
-type Output = { approvals: ApprovalItem[]; about_agent: string | null };
+type Input = ParsedScreenInput<"list_approvals">;
+type Output = ScreenOutput<"list_approvals">;
 
 export const listApprovals: OperationDefinition<Input, Output> = {
   name: "list_approvals",
   actors: ["user"],
-  input: Input,
+  input: SCREEN_API.list_approvals.input,
   writes: false,
   tier: () => 3,
   inScope: () => true,
