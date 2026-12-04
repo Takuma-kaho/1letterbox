@@ -8,7 +8,7 @@
 // See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
 // 「8-3. 承認したときに、もう一度確かめること」
 import { CODE_AFTER_APPROVAL_MS } from "../shared/config";
-import { AuditLogId, CodeId, newId } from "../shared/ids";
+import { AuditLogId, CodeId, OutgoingMailId, newId } from "../shared/ids";
 import type { ScreenMessageId } from "../shared/messages";
 import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
 import type { OpResult } from "../shared/types";
@@ -22,6 +22,11 @@ import {
   findGivableCode,
   setCodeExpiry,
 } from "../store/codes";
+import {
+  findOutgoingMail,
+  markOutgoingMailSent,
+  updateOutgoingMailStatus,
+} from "../store/outgoing-mails";
 import { listWaitsByApproval } from "../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
 import { canStillGetCode } from "./get-code";
@@ -31,8 +36,16 @@ import {
   type OperationDefinition,
 } from "./operation";
 import type { AnyOperation } from "./run-operation";
+import { canSendFromAddress, deliverOutgoingMail } from "./send-mail";
 
 type Input = ParsedScreenInput<"approve">;
+
+type ApproveCarrier = {
+  send?: {
+    approval: ApprovalRow;
+    outgoing_id: OutgoingMailId;
+  };
+};
 
 /** Finds an operation by name, to run an approved one. */
 export type OperationLookup = (name: string) => AnyOperation | undefined;
@@ -44,7 +57,7 @@ export function decisionOperations(lookup: OperationLookup): AnyOperation[] {
 
 function approveOperation(
   lookup: OperationLookup,
-): OperationDefinition<Input, never> {
+): OperationDefinition<Input, never, ApproveCarrier> {
   return {
     name: "approve",
     actors: ["user"],
@@ -53,7 +66,8 @@ function approveOperation(
     writes: true,
     tier: () => 3,
     inScope: (ctx, input) => findApproval(ctx.db, input.approval_id) !== null,
-    run(ctx, input) {
+    prepare: () => Promise.resolve({}),
+    run(ctx, input, carrier) {
       const approval = pendingApproval(ctx, input);
       if (!("id" in approval)) return approval;
       switch (approval.kind) {
@@ -62,8 +76,37 @@ function approveOperation(
         case "code":
           return approveCode(ctx, approval);
         case "send":
-          throw new Error("Send approvals are not built yet.");
+          return approveSend(ctx, approval, carrier);
       }
+    },
+    async afterCommit(env, step, carrier) {
+      if (carrier.send === undefined) return step;
+      const { approval, outgoing_id } = carrier.send;
+      const outcome = await deliverOutgoingMail(env, outgoing_id);
+      env.commit((ctx) => {
+        if (outcome.kind === "sent") {
+          markOutgoingMailSent(
+            ctx.db,
+            outgoing_id,
+            outcome.message_id,
+            ctx.now,
+          );
+          endWaits(ctx, approval, "done", {
+            status: "ok",
+            data: { outgoing_id },
+            message_id: "A23",
+          });
+          logDecision(ctx, approval, "approved", "ok");
+        } else {
+          updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
+          endWaits(ctx, approval, "done", {
+            status: "send_failed",
+            message_id: "A15",
+          });
+          logDecision(ctx, approval, "approved", "send_failed");
+        }
+      });
+      return step;
     },
     storedResult: (result) => result,
   };
@@ -89,6 +132,12 @@ const rejectOperation: OperationDefinition<Input, never> = {
         ? findCode(ctx.db, codeId.data)
         : null;
     if (code !== null) deleteCodesOfMail(ctx.db, code.mail_id);
+    if (approval.kind === "send") {
+      const outgoingId = OutgoingMailId.safeParse(approval.target_id);
+      if (outgoingId.success) {
+        updateOutgoingMailStatus(ctx.db, outgoingId.data, "rejected");
+      }
+    }
     logDecision(ctx, approval, "rejected", "rejected");
     return decided("rejected");
   },
@@ -180,6 +229,34 @@ function approveCode(
   return decided("approved");
 }
 
+/**
+ * Approve an outgoing mail: re-check agent and sender address (8-3), mark the
+ * approval decided atomically to prevent double-sends (SEC11), and schedule
+ * delivery in afterCommit before waking waiting calls.
+ */
+function approveSend(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+  carrier: ApproveCarrier,
+): OpResult<never> {
+  if (findAgent(ctx.db, approval.agent_id)?.status !== "active")
+    return cancel(ctx, approval, "I13");
+  const outgoingId = OutgoingMailId.safeParse(approval.target_id);
+  const outgoing = outgoingId.success
+    ? findOutgoingMail(ctx.db, outgoingId.data)
+    : null;
+  if (
+    outgoing === null ||
+    outgoing.status !== "waiting" ||
+    !canSendFromAddress(ctx.db, approval.agent_id, outgoing.from_address_id)
+  ) {
+    return cancel(ctx, approval, "I14");
+  }
+  decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  carrier.send = { approval, outgoing_id: outgoing.id };
+  return decided("approved");
+}
+
 /** Do not run: cancel the request and its waits, and say why on the screen. */
 function cancel(
   ctx: OperationContext,
@@ -187,6 +264,12 @@ function cancel(
   why: Extract<ScreenMessageId, "I13" | "I14">,
 ): OpResult<never> {
   decideApproval(ctx.db, approval.id, "cancelled", ctx.now);
+  if (approval.kind === "send") {
+    const outgoingId = OutgoingMailId.safeParse(approval.target_id);
+    if (outgoingId.success) {
+      updateOutgoingMailStatus(ctx.db, outgoingId.data, "cancelled");
+    }
+  }
   endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
   logDecision(ctx, approval, "approved", "cancelled");
   return { status: "not_found", message_id: why };

@@ -183,18 +183,48 @@ export async function executeOperation(
     }
 
     const actor = auth.actor;
-    const prepared =
-      operation !== undefined && operation.actors.includes(actor.type)
-        ? await operation.prepare?.(deps.config, call.input, deps.db)
-        : undefined;
-    const first = inTransaction(deps, actor, opName, (ctx) =>
-      runChecked(ctx, operation, call.input, prepared),
+    const allowed =
+      operation !== undefined && operation.actors.includes(actor.type);
+    const prepared = allowed
+      ? await operation.prepare?.(deps.config, call.input, deps.db)
+      : undefined;
+    const hasAfterCommit = allowed && operation.afterCommit !== undefined;
+    const first = inTransaction(
+      deps,
+      actor,
+      opName,
+      (ctx) => runChecked(ctx, operation, call.input, prepared),
+      hasAfterCommit,
     );
-    const result = isWaiting(first)
-      ? await waitForResult(deps, actor, opName, operation, first, startedAt)
-      : first;
+    const afterFirst =
+      !allowed || operation.afterCommit === undefined
+        ? first
+        : await operation.afterCommit(
+            {
+              config: deps.config,
+              clock: deps.clock,
+              commit: (fn) => commitOnly(deps, actor, fn),
+            },
+            first,
+            prepared,
+          );
+    if (hasAfterCommit && !isWaiting(afterFirst)) {
+      commitOnly(deps, actor, (ctx) => {
+        record(ctx, opName, afterFirst);
+      });
+    }
+    const result = isWaiting(afterFirst)
+      ? await waitForResult(
+          deps,
+          actor,
+          opName,
+          operation,
+          afterFirst,
+          startedAt,
+        )
+      : afterFirst;
     return respond(
-      operation?.finish === undefined
+      !allowed || operation.finish === undefined
         ? result
         : await operation.finish(deps.config, result, prepared),
     );
@@ -227,7 +257,21 @@ function inTransaction(
   actor: AgentActor | UserActor,
   opName: OperationName | undefined,
   fn: (ctx: OperationContext) => Step<unknown>,
+  deferRecord = false,
 ): Step<unknown> {
+  return commitOnly(deps, actor, (ctx) => {
+    const outcome = fn(ctx);
+    if (!isWaiting(outcome) && !deferRecord) record(ctx, opName, outcome);
+    return outcome;
+  });
+}
+
+/** Run a synchronous SQLite transaction and flush queued wakes after commit. */
+function commitOnly<T>(
+  deps: ExecutorDeps,
+  actor: AgentActor | UserActor,
+  fn: (ctx: OperationContext) => T,
+): T {
   const wakes: WakeKey[] = [];
   const now = deps.clock.now();
   const ctx: OperationContext = {
@@ -236,13 +280,9 @@ function inTransaction(
     now,
     wake: (key) => wakes.push(key),
   };
-  const step = deps.db.transaction(() => {
-    const outcome = fn(ctx);
-    if (!isWaiting(outcome)) record(ctx, opName, outcome);
-    return outcome;
-  });
+  const out = deps.db.transaction(() => fn(ctx));
   for (const key of wakes) deps.waiter.wake(key);
-  return step;
+  return out;
 }
 
 /** 8. Record the call, and when the caller was last seen. */

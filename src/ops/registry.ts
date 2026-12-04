@@ -36,6 +36,7 @@ import { pauseAddress, resumeAddress } from "./pause-address";
 import { readMail } from "./read-mail";
 import { registerService } from "./register-service";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
+import { sendMail } from "./send-mail";
 import { suspendSelf } from "./suspend-self";
 import { unregisterService } from "./unregister-service";
 
@@ -47,6 +48,7 @@ const DEFINITIONS: readonly AnyOperation[] = [
   listMails,
   readMail,
   getCode,
+  sendMail,
   pauseAddress,
   resumeAddress,
   suspendSelf,

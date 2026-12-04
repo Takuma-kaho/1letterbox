@@ -51,6 +51,21 @@ export function insertRequestKey(
   );
 }
 
+/** Update the stored result of a request_key after post-transaction delivery completes. */
+export function updateRequestKeyResult(
+  db: Db,
+  agentId: AgentId,
+  requestKey: string,
+  result: unknown,
+): void {
+  db.run(
+    "UPDATE request_keys SET result = ? WHERE agent_id = ? AND request_key = ?",
+    JSON.stringify(result),
+    agentId,
+    requestKey,
+  );
+}
+
 /** Delete results made before the given time. Returns how many were deleted. */
 export function deleteRequestKeysBefore(db: Db, before: number): number {
   return db.run("DELETE FROM request_keys WHERE created_at < ?", before);
