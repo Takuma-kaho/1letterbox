@@ -8,6 +8,7 @@ interface Env {
   GITHUB_CLIENT_SECRET: string;
   ENCRYPTION_KEY: string;
   OAUTH_PROVIDER: OAuthHelpers;
+  EMAIL?: SendEmail;
 }
 
 declare namespace Cloudflare {
@@ -15,5 +16,6 @@ declare namespace Cloudflare {
     GITHUB_CLIENT_SECRET: string;
     ENCRYPTION_KEY: string;
     OAUTH_PROVIDER: OAuthHelpers;
+    EMAIL?: SendEmail;
   }
 }

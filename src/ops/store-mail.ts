@@ -26,6 +26,7 @@ import { findServiceIdByDomain } from "../store/services";
 import { getUser } from "../store/users";
 import { findCode, findLoginLinks, hideValues } from "./extract-codes";
 import { parseMailContent } from "./mail-content";
+import { findReplyTarget } from "./reply-match";
 import { riskOf } from "./risk";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -137,6 +138,14 @@ export function storeReceivedMailInStore(
     const address = findAddress(db, job.address_id);
     const quarantine = quarantineReason(address?.status === "paused");
     const retentionDays = getUser(db)?.retention_days ?? null;
+    const replyToOutgoingId = findReplyTarget(db, {
+      from: record.from,
+      subject: record.subject,
+      sender_verified: job.sender_verified,
+      in_reply_to: record.in_reply_to,
+      references: record.references,
+      received_at: job.received_at,
+    });
     insertMail(db, {
       id: job.mail_id,
       address_id: job.address_id,
@@ -151,8 +160,7 @@ export function storeReceivedMailInStore(
         record.references.length === 0
           ? null
           : JSON.stringify(record.references),
-      // TODO(#25): find the sent mail this replies to (processing logic 5), with sending (stage 6).
-      reply_to_outgoing_id: null,
+      reply_to_outgoing_id: replyToOutgoingId,
       kind: decideKind(
         record.from === "" ? null : findSenderKind(db, record.from),
         record.hints,

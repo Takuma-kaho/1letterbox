@@ -8,7 +8,12 @@ import {
   SEND_ATTACHMENT_MODES,
   SUSPENDED_REASONS,
 } from "../shared/codes";
-import type { AuthMailMode, LinkMode, SuspendedReason } from "../shared/codes";
+import type {
+  AuthMailMode,
+  LinkMode,
+  SendAttachmentMode,
+  SuspendedReason,
+} from "../shared/codes";
 import { AgentId } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -91,6 +96,22 @@ export function setAgentAuthMails(
 
 export function setAgentLinks(db: Db, id: AgentId, mode: LinkMode): void {
   db.run("UPDATE agents SET links = ? WHERE id = ?", mode, id);
+}
+
+export function setAgentDailySendLimit(
+  db: Db,
+  id: AgentId,
+  limit: number,
+): void {
+  db.run("UPDATE agents SET daily_send_limit = ? WHERE id = ?", limit, id);
+}
+
+export function setAgentSendAttachment(
+  db: Db,
+  id: AgentId,
+  mode: SendAttachmentMode,
+): void {
+  db.run("UPDATE agents SET send_attachment = ? WHERE id = ?", mode, id);
 }
 
 /** Suspend an active agent. A revoked agent stays revoked. Returns whether it changed. */

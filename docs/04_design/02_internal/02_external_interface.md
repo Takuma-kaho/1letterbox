@@ -203,5 +203,5 @@
 
 ## 11. 確かめること
 
-- [ ] Email Serviceの送信の部品に、Message-IDなどのヘッダを自分で付けられるか
+- [x] Email Serviceの送信の部品に、Message-IDなどのヘッダを自分で付けられるか：`Message-ID` は Cloudflare Email Service が自動生成して `EmailSendResult.messageId` で返す（手動指定すると `E_HEADER_NOT_ALLOWED` になるため送信後の戻り値を `outgoing_mails.message_id` に保存する）。返信用の `In-Reply-To` と `References`（最大100件）は `headers` に渡せる
 - [x] Museが、構造化された結果と「読むだけ」の印を読むか：構造化された結果は読む。印を読むかは分からない（読むだけのツールは、確認なしで呼ぶ）
