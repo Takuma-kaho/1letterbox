@@ -11,6 +11,7 @@ import { ApprovalPopup } from "./popups/ApprovalPopup";
 import { RegisterAgentPopup } from "./popups/RegisterAgentPopup";
 import { SearchPopup } from "./popups/SearchPopup";
 import { HomeScreen } from "./screens/HomeScreen";
+import { MailScreen } from "./screens/MailScreen";
 import { AppProvider, useApp } from "./shell/AppContext";
 import { AppShell } from "./shell/AppShell";
 
@@ -67,7 +68,17 @@ export function App() {
         {activeNav === "home" && (
           <HomeScreen onOpenRegister={() => setRegisterOpen(true)} />
         )}
-        {activeNav === "mail" && <PlaceholderBody titleKey="nav.mail" />}
+        {activeNav === "mail" && route.screen === "mail" && (
+          <MailScreen
+            {...(route.tab !== undefined ? { initialTab: route.tab } : {})}
+            {...(route.mailId !== undefined
+              ? { initialMailId: route.mailId }
+              : {})}
+            {...(route.addressId !== undefined
+              ? { initialAddressId: route.addressId }
+              : {})}
+          />
+        )}
         {activeNav === "settings" && (
           <PlaceholderBody
             titleKey="settings.title"
