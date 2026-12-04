@@ -260,7 +260,7 @@ export function MailScreen({
               },
               ...agents.map((a) => ({ value: a.agent_id, label: a.name })),
             ]}
-            onChange={(e) => setAgentFilter(e.target.value)}
+            onChange={setAgentFilter}
           />
           <Select
             ariaLabel={t(locale, "mail.filterAddress")}
@@ -275,7 +275,7 @@ export function MailScreen({
                 label: a.address,
               })),
             ]}
-            onChange={(e) => setAddressFilter(e.target.value)}
+            onChange={setAddressFilter}
           />
           <Select
             ariaLabel={t(locale, "mail.filterKind")}
@@ -290,7 +290,7 @@ export function MailScreen({
                 label: codeLabel(locale, "mail_kind", k),
               })),
             ]}
-            onChange={(e) => setKindFilter(e.target.value)}
+            onChange={setKindFilter}
           />
         </div>
       </div>
@@ -410,7 +410,7 @@ export function MailScreen({
                       value: s.service_id,
                       label: s.name,
                     }))}
-                    onChange={(e) => setDomainServiceId(e.target.value)}
+                    onChange={setDomainServiceId}
                   />
                   <Button
                     variant="secondary"

@@ -25,7 +25,7 @@ describe("Form control primitives", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it("renders Select options and fires onChange", () => {
+  it("renders custom downward Select listbox and fires onChange", () => {
     const onChange = vi.fn();
     render(
       <Select
@@ -38,9 +38,13 @@ describe("Form control primitives", () => {
         onChange={onChange}
       />,
     );
-    const select = screen.getByLabelText("Kind");
-    fireEvent.change(select, { target: { value: "promo" } });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    const trigger = screen.getByRole("combobox", { name: "Kind" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "Promo" }));
+    expect(onChange).toHaveBeenCalledWith("promo");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("toggles Switch with aria-checked", () => {

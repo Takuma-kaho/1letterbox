@@ -63,7 +63,7 @@
   "codes": {
     "agent_status.active": "稼働中",
     "agent_status.suspended": "停止中",
-    "agent_status.revoked": "取り消し済み",
+    "agent_status.revoked": "接続解除済み",
     "suspended_reason.anomaly": "いつもと違う動きをした",
     "suspended_reason.inactive": "90日使っていない",
     "suspended_reason.self": "自分で止めた",
@@ -133,7 +133,7 @@
     "home.registerAgent": "エージェントを登録",
     "home.addressesCount": "アドレス {count}",
     "home.pendingCount": "承認待ち {count}",
-    "home.revokedAgents": "取り消し済み（{count}）",
+    "home.revokedAgents": "接続解除済み（{count}）",
     "register.title": "エージェントを登録",
     "register.methodOauth": "ログイン連携",
     "register.methodKey": "鍵で接続",
