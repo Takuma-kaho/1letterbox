@@ -112,11 +112,11 @@ export type OperationDefinition<I, O, P = undefined> = {
    */
   inScope(ctx: OperationContext, input: I): boolean;
   /**
-   * Work that must wait, such as hashing, done before the transaction. It
-   * reads nothing from the tables, because the tables may change before the
-   * transaction starts. Its result is passed to run.
+   * Work that must wait, such as hashing or R2 reads, done before the
+   * transaction. Any value read from db here must be re-checked inside run()
+   * because the tables may change before the transaction starts.
    */
-  prepare?(config: OperationConfig): Promise<P>;
+  prepare?(config: OperationConfig, rawInput?: unknown, db?: Db): Promise<P>;
   /**
    * Do the work. Runs inside a transaction, so it cannot wait. It may return
    * Waiting instead of a result; then it must define resume.

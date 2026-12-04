@@ -182,8 +182,11 @@ export async function executeOperation(
       });
     }
 
-    const prepared = await operation?.prepare?.(deps.config);
     const actor = auth.actor;
+    const prepared =
+      operation !== undefined && operation.actors.includes(actor.type)
+        ? await operation.prepare?.(deps.config, call.input, deps.db)
+        : undefined;
     const first = inTransaction(deps, actor, opName, (ctx) =>
       runChecked(ctx, operation, call.input, prepared),
     );

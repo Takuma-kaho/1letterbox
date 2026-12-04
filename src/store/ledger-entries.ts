@@ -74,6 +74,21 @@ export function deleteLedgerEntry(db: Db, id: LedgerEntryId): void {
   db.run("DELETE FROM ledger_entries WHERE id = ?", id);
 }
 
+export function deleteLedgerEntriesByAddress(
+  db: Db,
+  addressId: AddressId,
+): void {
+  db.run("DELETE FROM ledger_entries WHERE address_id = ?", addressId);
+}
+
+export function updateLedgerEntryAgent(
+  db: Db,
+  id: LedgerEntryId,
+  agentId: AgentId,
+): void {
+  db.run("UPDATE ledger_entries SET agent_id = ? WHERE id = ?", agentId, id);
+}
+
 /** Whether the agent still has the service in its ledger, at any address. */
 export function agentUsesService(
   db: Db,

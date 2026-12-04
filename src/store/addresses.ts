@@ -140,3 +140,62 @@ export function listPersonalAddressIds(db: Db): AddressId[] {
     )
     .map((row) => row.id);
 }
+
+/** Every non-deleted address, newest first. */
+export function listNonDeletedAddresses(db: Db): AddressRow[] {
+  return db.all(
+    AddressRow,
+    "SELECT * FROM addresses WHERE status != 'deleted' ORDER BY created_at DESC, id DESC",
+  );
+}
+
+/** Non-deleted addresses owned by or shared with one agent, newest first. */
+export function listAddressesForAgent(db: Db, agentId: AgentId): AddressRow[] {
+  return db.all(
+    AddressRow,
+    `SELECT * FROM addresses
+      WHERE status != 'deleted' AND (
+        id IN (SELECT address_id FROM ledger_entries WHERE agent_id = ? AND source = 'issued')
+        OR id IN (
+          SELECT address_id FROM view_rules
+          WHERE agent_id = ? AND origin = 'shared' AND address_id IS NOT NULL
+        )
+      )
+      ORDER BY created_at DESC, id DESC`,
+    agentId,
+    agentId,
+  );
+}
+
+/** The owner agent of a dedicated address (the agent on its issued ledger row), or null. */
+export function findAddressOwner(db: Db, addressId: AddressId): AgentId | null {
+  return (
+    db.first(
+      z.object({ agent_id: AgentId }),
+      "SELECT agent_id FROM ledger_entries WHERE address_id = ? AND source = 'issued'",
+      addressId,
+    )?.agent_id ?? null
+  );
+}
+
+export function insertRetiredAddress(
+  db: Db,
+  addressHash: string,
+  at: number,
+): void {
+  db.run(
+    "INSERT OR IGNORE INTO retired_addresses (address_hash, retired_at) VALUES (?, ?)",
+    addressHash,
+    at,
+  );
+}
+
+export function markAddressDeleted(db: Db, id: AddressId, at: number): boolean {
+  return (
+    db.run(
+      "UPDATE addresses SET status = 'deleted', deleted_at = ? WHERE id = ? AND status != 'deleted'",
+      at,
+      id,
+    ) > 0
+  );
+}

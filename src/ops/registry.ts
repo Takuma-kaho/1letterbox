@@ -9,6 +9,14 @@ import { listLedger } from "./list-ledger";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
 import {
+  deleteAddress,
+  listAddresses,
+  setSenderKind,
+  shareAddress,
+  transferAddress,
+  unshareAgentAddress,
+} from "./manage-addresses";
+import {
   changeAgentPermission,
   getAgent,
   registerAgent,
@@ -48,6 +56,12 @@ export const OPERATIONS: OperationRegistry = new Map(
     revokeAgentOp,
     resumeAgentOp,
     changeAgentPermission,
+    listAddresses,
+    deleteAddress,
+    transferAddress,
+    shareAddress,
+    unshareAgentAddress,
+    setSenderKind,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),
