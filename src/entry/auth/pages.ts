@@ -1,22 +1,31 @@
-// The minimal pages served before the screen app exists: login, the page
-// after login, allowing an agent to connect, and approvals. Black and white, with as little text as possible, so
-// they are easy to replace when the screens are built.
+// Standalone zero-JS SSR pages for login, OAuth agent consent, errors, and
+// the fallback approvals view. Styled to match the SPA popup cards and design
+// tokens in docs/04_design/01_external/11_ui_design.md.
 // Text comes from the locale files. Every value is escaped.
 import { messageBody, screenText, type Locale } from "../../shared/i18n";
 
 const STYLE = `
 *{box-sizing:border-box;margin:0}
-html,body{height:100%}
-body{display:flex;align-items:center;justify-content:center;background:#fff;color:#000;
-font:16px/1.5 system-ui,sans-serif}
-main{display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px;max-width:360px;text-align:center}
-.button{display:inline-block;padding:12px 24px;border:1px solid #000;background:#000;color:#fff;
-font:inherit;text-decoration:none;cursor:pointer}
-.button.secondary{background:#fff;color:#000}
-.row{display:flex;gap:12px}
-.note{font-size:14px}
-h1{font-size:20px}
-.item{display:flex;flex-direction:column;gap:4px;width:100%;padding:16px 0;border-top:1px solid #000;text-align:left}
+html,body{min-height:100%}
+body{display:flex;align-items:center;justify-content:center;padding:20px;background:#fafafa;color:#000;
+font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:400px;
+padding:28px 24px;border:1px solid #d4d4d8;border-radius:16px;background:#fff;text-align:center}
+.brand{font-size:13px;font-weight:600;color:#71717a;letter-spacing:-0.01em}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 18px;
+border:1px solid #000;border-radius:8px;background:#000;color:#fff;font-family:inherit;font-size:14px;font-weight:500;line-height:1.4;
+text-decoration:none;cursor:pointer;transition:background-color 120ms cubic-bezier(.2,0,0,1)}
+.button:hover{background:#27272a;border-color:#27272a}
+.button.secondary{background:#fff;color:#000;border-color:#e4e4e7}
+.button.secondary:hover{background:#ececef;border-color:#e4e4e7}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%;margin-top:4px}
+.note{font-size:13px;color:#52525b}
+.note[role="alert"]{width:100%;padding:10px 12px;border:1px solid #fcd34d;border-radius:8px;
+background:#fffbeb;color:#b45309;text-align:left}
+.note[role="status"]{width:100%;padding:10px 12px;border:1px solid #e4e4e7;border-radius:8px;
+background:#f4f4f5;color:#000;text-align:left}
+h1{font-size:18px;font-weight:600;letter-spacing:-0.01em}
+.item{display:flex;flex-direction:column;gap:6px;width:100%;padding:14px 0;border-top:1px solid #e4e4e7;text-align:left}
 `;
 
 /**
@@ -62,7 +71,7 @@ export function loginPage(
       : `<p class="note" role="alert">${escapeHtml(messageBody(locale, errorId))}</p>`;
   return page(
     locale,
-    `${error}<a class="button" href="${escapeHtml(loginHref)}">${escapeHtml(screenText(locale, "login.github"))}</a>`,
+    `<p class="brand">1LetterBox</p>${error}<a class="button" href="${escapeHtml(loginHref)}">${escapeHtml(screenText(locale, "login.github"))}</a>`,
   );
 }
 
@@ -86,7 +95,8 @@ export function consentPage(
     : "";
   return page(
     locale,
-    `<p><strong>${escapeHtml(consent.client_name)}</strong></p>
+    `<p class="brand">1LetterBox</p>
+<p><strong>${escapeHtml(consent.client_name)}</strong></p>
 <p class="note">${escapeHtml(consent.redirect_host)}</p>${loopback}
 <form method="post" action="/oauth/authorize" class="row">
 <input type="hidden" name="handle" value="${escapeHtml(consent.handle)}">
