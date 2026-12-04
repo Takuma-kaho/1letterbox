@@ -215,5 +215,5 @@
 
 ## 5. 確かめること
 
-- [ ] HTMLのメールの危ない部分を、Workerの中で除けるか（使える部品があるか）
+- [x] HTMLのメールの危ない部分を、Workerの中で除けるか（使える部品があるか） → 依存なしのHTMLサニタイザ（`src/shared/sanitize-html.ts`）と `<iframe sandbox="" referrerPolicy="no-referrer" srcDoc>` で対応・検証済み
 - [ ] iPhoneで、ホーム画面に足した画面に、通知が届くか

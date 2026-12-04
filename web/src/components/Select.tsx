@@ -1,9 +1,17 @@
 // Shared custom dropdown select opening below the trigger with matching width.
 // Replaces native <select> so menus never overlap the trigger on macOS and
-// share the shadowless surface/border tokens of DropdownMenu.
+// portals the listbox to document.body so scrolling modals never clip options.
 // See docs/04_design/01_external/11_ui_design.md「5-1. 共通部品一覧」
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { cx } from "./cx";
 import styles from "./Select.module.css";
 
@@ -24,6 +32,13 @@ export type SelectProps = {
   className?: string;
 };
 
+type MenuCoords = {
+  top: number;
+  left: number;
+  minWidth: number;
+  maxHeight: number;
+};
+
 export function Select({
   id,
   label,
@@ -42,29 +57,55 @@ export function Select({
   const hasError = error !== undefined && error !== "";
 
   const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<MenuCoords | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const updateCoords = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (trigger === null) return;
+    const rect = trigger.getBoundingClientRect();
+    const top = rect.bottom + 4;
+    const available = Math.max(120, window.innerHeight - top - 12);
+    setCoords({
+      top,
+      left: rect.left,
+      minWidth: rect.width,
+      maxHeight: Math.min(240, available),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updateCoords();
+  }, [isOpen, updateCoords]);
 
   useEffect(() => {
     if (!isOpen) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (
-        containerRef.current !== null &&
-        event.target instanceof Node &&
-        !containerRef.current.contains(event.target)
-      ) {
+      if (!(event.target instanceof Node)) return;
+      if (containerRef.current?.contains(event.target)) return;
+      if (menuRef.current?.contains(event.target)) return;
+      setIsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
         setIsOpen(false);
       }
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
-    };
     document.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", updateCoords);
+    window.addEventListener("scroll", updateCoords, true);
     return () => {
       document.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", updateCoords);
+      window.removeEventListener("scroll", updateCoords, true);
     };
-  }, [isOpen]);
+  }, [isOpen, updateCoords]);
 
   const selected = options.find((o) => o.value === value) ?? options[0];
 
@@ -86,6 +127,7 @@ export function Select({
       )}
       <div className={styles.control}>
         <button
+          ref={triggerRef}
           id={selectId}
           type="button"
           role="combobox"
@@ -123,44 +165,57 @@ export function Select({
           />
         </button>
 
-        {isOpen && (
-          <div
-            id={listboxId}
-            role="listbox"
-            aria-label={ariaLabel ?? label}
-            className={styles.menu}
-          >
-            {options.map((option) => {
-              const isSelected = option.value === value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    onChange(option.value);
-                    setIsOpen(false);
-                  }}
-                  className={cx(
-                    styles.option,
-                    isSelected && styles.optionSelected,
-                  )}
-                >
-                  <span className={styles.optionLabel}>{option.label}</span>
-                  {isSelected && (
-                    <Check
-                      size={14}
-                      strokeWidth={1.75}
-                      className={styles.check}
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {isOpen &&
+          createPortal(
+            <div
+              ref={menuRef}
+              id={listboxId}
+              role="listbox"
+              aria-label={ariaLabel ?? label}
+              className={styles.menu}
+              style={
+                coords === null
+                  ? undefined
+                  : {
+                      top: `${coords.top}px`,
+                      left: `${coords.left}px`,
+                      minWidth: `${coords.minWidth}px`,
+                      maxHeight: `${coords.maxHeight}px`,
+                    }
+              }
+            >
+              {options.map((option) => {
+                const isSelected = option.value === value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      onChange(option.value);
+                      setIsOpen(false);
+                    }}
+                    className={cx(
+                      styles.option,
+                      isSelected && styles.optionSelected,
+                    )}
+                  >
+                    <span className={styles.optionLabel}>{option.label}</span>
+                    {isSelected && (
+                      <Check
+                        size={14}
+                        strokeWidth={1.75}
+                        className={styles.check}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )}
       </div>
       {hasError && (
         <p id={errorId} role="alert" className={styles.error}>
