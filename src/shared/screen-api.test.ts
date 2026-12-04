@@ -4,6 +4,8 @@ import {
   AgentId,
   ApprovalId,
   MailId,
+  OutgoingMailId,
+  SendRuleId,
   ServiceId,
   ViewRuleId,
   newId,
@@ -208,24 +210,70 @@ describe("SCREEN_API inputs and results (addresses and mail)", () => {
     );
   });
 
-  it("applies default limit and rejects stage 6 sent tab on list_all_mails", () => {
+  it("applies default limit and accepts stage 6 sent tab and send permission inputs", () => {
+    const agentId = newId(AgentId);
+    const sendRuleId = newId(SendRuleId);
     expect(SCREEN_API.list_all_mails.input.parse({}).limit).toBe(20);
     expect(
       SCREEN_API.list_all_mails.input.safeParse({ tab: "sent" }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       SCREEN_API.list_all_mails.input.safeParse({ tab: "quarantine" }).success,
     ).toBe(true);
+    expect(
+      SCREEN_API.change_agent_permission.input.safeParse({
+        agent_id: agentId,
+        item: "send_rule",
+        action: "add",
+        value: { scope: "dedicated", recipient: "  @Example.COM " },
+      }).success,
+    ).toBe(true);
+    expect(
+      SCREEN_API.change_agent_permission.input.safeParse({
+        agent_id: agentId,
+        item: "send_rule",
+        action: "add",
+        value: { scope: "dedicated", recipient: "not-an-email" },
+      }).success,
+    ).toBe(false);
+    expect(
+      SCREEN_API.change_agent_permission.input.safeParse({
+        agent_id: agentId,
+        item: "send_rule",
+        action: "remove",
+        value: { rule_id: sendRuleId },
+      }).success,
+    ).toBe(true);
+    expect(
+      SCREEN_API.change_agent_permission.input.safeParse({
+        agent_id: agentId,
+        item: "daily_send_limit",
+        action: "set",
+        value: { limit: 50 },
+      }).success,
+    ).toBe(true);
+    expect(
+      SCREEN_API.change_agent_permission.input.safeParse({
+        agent_id: agentId,
+        item: "send_attachment",
+        action: "set",
+        value: { mode: "within_range" },
+      }).success,
+    ).toBe(true);
   });
 
-  it("validates read_any_mail input IDs and full OpResult shape", () => {
+  it("validates read_any_mail input IDs (received and outgoing) and full OpResult shape", () => {
     const addressId = newId(AddressId);
     const mailId = newId(MailId);
+    const outgoingId = newId(OutgoingMailId);
     expect(
       SCREEN_API.read_any_mail.input.safeParse({ mail_id: addressId }).success,
     ).toBe(false);
     expect(
       SCREEN_API.read_any_mail.input.safeParse({ mail_id: mailId }).success,
+    ).toBe(true);
+    expect(
+      SCREEN_API.read_any_mail.input.safeParse({ mail_id: outgoingId }).success,
     ).toBe(true);
 
     const schema = screenResultSchema("read_any_mail");
@@ -234,8 +282,10 @@ describe("SCREEN_API inputs and results (addresses and mail)", () => {
         status: "ok",
         data: {
           mail_id: mailId,
+          direction: "received",
           address_id: addressId,
           to: "bot@agent.example.com",
+          cc: [],
           from: "noreply@example.com",
           sender_domain: "example.com",
           subject: "Hello",
@@ -243,6 +293,8 @@ describe("SCREEN_API inputs and results (addresses and mail)", () => {
           delete_at: null,
           kind: "notice",
           status: "normal",
+          outgoing_status: null,
+          sender_agent: null,
           sender_verified: true,
           risk: [],
           readable_agents: [],

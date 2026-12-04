@@ -9,17 +9,28 @@ import {
 import { mailRow, userRow } from "../../test/helpers/rows";
 import { FakeWaiter } from "../../test/helpers/waiter";
 import { sha256Hex } from "../shared/crypto";
-import { CodeId, SessionId, newId } from "../shared/ids";
+import {
+  CodeId,
+  OutgoingAttachmentId,
+  OutgoingMailId,
+  SessionId,
+  newId,
+} from "../shared/ids";
 import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
 import { listCodesByMail } from "../store/codes";
-import { putFile } from "../store/files";
+import { outgoingAttachmentKey, putFile } from "../store/files";
 import { findMail, insertMail } from "../store/mails";
+import {
+  insertOutgoingAttachment,
+  insertOutgoingMail,
+} from "../store/outgoing-mails";
 import { listServiceDomains } from "../store/services";
 import { insertSession } from "../store/sessions";
 import { insertUser } from "../store/users";
 import { RateLimiter } from "./rate-limiter";
 import { OPERATIONS } from "./registry";
 import { executeOperation } from "./run-operation";
+import { findAttachmentForSessionInStore } from "./manage-mails";
 
 const RAW_HTML_MAIL = [
   "From: billing@new-billing.example",
@@ -256,6 +267,135 @@ describe("mail and quarantine management operations", () => {
       expect(codes).toHaveLength(1);
       expect(CodeId.safeParse(codes[0]?.id).success).toBe(true);
       expect(codes[0]?.service_id).toBe(t.serviceId);
+    });
+  });
+
+  it("lists and reads outgoing mails on Sent and All tabs and authorizes oa_ attachment downloads", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const token = "user-sent-mail-session";
+      insertSession(db, {
+        id: newId(SessionId),
+        token_hash: await sha256Hex(token),
+        device_name: "Test browser",
+        last_used_at: t.clock.now(),
+        expires_at: t.clock.now() + 60_000,
+      });
+
+      const incoming = mailRow({
+        address_id: t.addressId,
+        from_address: "alice@example.com",
+        subject: "Incoming hello",
+        received_at: 4_000,
+      });
+      insertMail(db, incoming);
+
+      const outId = newId(OutgoingMailId);
+      const oaId = newId(OutgoingAttachmentId);
+      const oaKey = outgoingAttachmentKey(outId, oaId);
+      insertOutgoingMail(db, {
+        id: outId,
+        agent_id: t.agent.id,
+        from_address_id: t.addressId,
+        to: ["alice@example.com"],
+        cc: ["bob@example.com"],
+        recipient_count: 2,
+        subject: "Re: Incoming hello",
+        body: "Sent reply body.",
+        message_id: "<out-1@agent.example.com>",
+        reply_to_mail_id: incoming.id,
+        status: "sent",
+        created_at: 5_000,
+        sent_at: 5_500,
+        delete_at: null,
+      });
+      insertOutgoingAttachment(db, {
+        id: oaId,
+        outgoing_mail_id: outId,
+        name: "summary.txt",
+        type: "text/plain",
+        size: 12,
+        content_key: oaKey,
+      });
+
+      const deps = {
+        db,
+        clock: t.clock,
+        rateLimiter: new RateLimiter(t.clock),
+        operations: OPERATIONS,
+        config: {
+          address_domain: TEST_ADDRESS_DOMAIN,
+          encryption_key: TEST_ENCRYPTION_KEY,
+          files: env.FILES,
+        },
+        waiter: new FakeWaiter(t.clock),
+      };
+      const call = (operation: string, input: unknown) =>
+        executeOperation(deps, {
+          channel: "api",
+          session_token: token,
+          origin: "https://app.example",
+          host_origin: "https://app.example",
+          operation,
+          input,
+        });
+
+      const sentList = await call("list_all_mails", { tab: "sent" });
+      if (sentList.kind !== "result") throw new Error("expected sent list");
+      screenResultSchema("list_all_mails").parse(sentList.result);
+      const sentData = SCREEN_API.list_all_mails.output.parse(
+        sentList.result.data,
+      );
+      expect(sentData.mails).toHaveLength(1);
+      expect(sentData.mails[0]).toMatchObject({
+        mail_id: outId,
+        direction: "sent",
+        to: "alice@example.com",
+        cc: ["bob@example.com"],
+        outgoing_status: "sent",
+        has_attachments: true,
+      });
+
+      // All tab merges outgoing and received chronologically (newest first).
+      const allList = await call("list_all_mails", { tab: "all" });
+      if (allList.kind !== "result") throw new Error("expected all list");
+      const allIds = SCREEN_API.list_all_mails.output
+        .parse(allList.result.data)
+        .mails.map((m) => m.mail_id);
+      expect(allIds).toEqual([outId, incoming.id]);
+
+      // read_any_mail reads OutgoingMailId and returns oa_ download path.
+      const readSent = await call("read_any_mail", { mail_id: outId });
+      if (readSent.kind !== "result") throw new Error("expected read sent");
+      screenResultSchema("read_any_mail").parse(readSent.result);
+      const readData = SCREEN_API.read_any_mail.output.parse(
+        readSent.result.data,
+      );
+      expect(readData.direction).toBe("sent");
+      expect(readData.text).toBe("Sent reply body.");
+      expect(readData.attachments).toEqual([
+        {
+          attachment_id: oaId,
+          name: "summary.txt",
+          type: "text/plain",
+          size: 12,
+          download_path: `/api/attachments/${oaId}`,
+        },
+      ]);
+
+      // Outgoing attachment lookup succeeds with a valid session cookie.
+      const lookup = await findAttachmentForSessionInStore(
+        { db, clock: t.clock },
+        { session_token: token, attachment_id: oaId },
+      );
+      expect(lookup).toEqual({
+        kind: "ok",
+        attachment: {
+          name: "summary.txt",
+          type: "text/plain",
+          content_key: oaKey,
+        },
+      });
     });
   });
 

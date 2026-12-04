@@ -1,4 +1,4 @@
-// Stateful in-memory stage 5 mock implementing ScreenApiClient.
+// Stateful in-memory stages 5-6 mock implementing ScreenApiClient.
 // Every input and output is validated against SCREEN_API / screenResultSchema
 // so mock behavior stays strictly aligned with the shared contract.
 import type { Clock } from "../../../src/shared/clock";
@@ -9,9 +9,12 @@ import type {
   LinkMode,
   MailKind,
   MailStatus,
+  OutgoingStatus,
   RiskReason,
+  SendAttachmentMode,
   SuspendedReason,
 } from "../../../src/shared/codes";
+import { DEFAULT_DAILY_SEND_LIMIT } from "../../../src/shared/config";
 import {
   AddressId,
   AgentId,
@@ -19,6 +22,9 @@ import {
   AttachmentId,
   LedgerEntryId,
   MailId,
+  OutgoingAttachmentId,
+  OutgoingMailId,
+  SendRuleId,
   ServiceId,
   ViewRuleId,
   newId,
@@ -31,6 +37,8 @@ import {
   type ScreenAddress,
   type ScreenAttachment,
   type ScreenConfirmSetting,
+  type ScreenMailItem,
+  type ScreenSendRule,
   type ScreenViewRule,
 } from "../../../src/shared/screen-api";
 import { toIso } from "../../../src/shared/time";
@@ -48,6 +56,24 @@ type MockAgent = {
   links: LinkMode;
   view_rules: ScreenViewRule[];
   confirm_settings: ScreenConfirmSetting[];
+  send_rules: ScreenSendRule[];
+  daily_send_limit: number;
+  send_attachment: SendAttachmentMode;
+};
+
+type MockOutgoingMail = {
+  mail_id: OutgoingMailId;
+  agent_id: AgentId;
+  address_id: AddressId;
+  from: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  status: OutgoingStatus;
+  sent_at: string;
+  delete_at: string | null;
+  attachments: ScreenAttachment[];
 };
 
 type MockMail = {
@@ -113,6 +139,16 @@ export function createMockScreenApiClient(
         { service_id: sv1, service: "GitHub", mode: "none" },
         { service_id: sv2, service: "Acme Shop", mode: "always" },
       ],
+      send_rules: [
+        {
+          rule_id: id((v) => SendRuleId.parse(v), "sr_", 1),
+          scope: "dedicated",
+          address_id: null,
+          recipient: "@example.com",
+        },
+      ],
+      daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
+      send_attachment: "always",
     },
     {
       agent_id: ag2,
@@ -128,6 +164,9 @@ export function createMockScreenApiClient(
       confirm_settings: [
         { service_id: sv3, service: "CloudHost", mode: "always" },
       ],
+      send_rules: [],
+      daily_send_limit: 10,
+      send_attachment: "always",
     },
     {
       agent_id: ag3,
@@ -141,6 +180,9 @@ export function createMockScreenApiClient(
       links: "verified_only",
       view_rules: [],
       confirm_settings: [],
+      send_rules: [],
+      daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
+      send_attachment: "always",
     },
   ];
 
@@ -166,6 +208,27 @@ export function createMockScreenApiClient(
       operation: "get_code",
       details: [{ name: "sender", value: "noreply@unknown-shop.example" }],
       expires_at: toIso(now + 4 * 60_000),
+    },
+    {
+      approval_id: id((v) => ApprovalId.parse(v), "req_", 3),
+      agent_name: "Muse-Main",
+      kind: "send",
+      service: null,
+      address: "github-a8f2@agent.example.com",
+      sender_verified: null,
+      operation: null,
+      details: [
+        { name: "to", value: "partner@outside.example" },
+        { name: "cc", value: "ops@example.com" },
+        { name: "subject", value: "Schedule confirmation for Friday" },
+        {
+          name: "body",
+          value:
+            "Hi team,\n\nConfirming our Friday 14:00 JST sync.\nPlease find the agenda attached.\n\nBest,\nMuse-Main",
+        },
+        { name: "attachments", value: "agenda.pdf (42.0 KB)" },
+      ],
+      expires_at: toIso(now + 6 * 60_000),
     },
   ];
 
@@ -295,6 +358,45 @@ export function createMockScreenApiClient(
     },
   ];
 
+  const outgoingMails: MockOutgoingMail[] = [
+    {
+      mail_id: id((v) => OutgoingMailId.parse(v), "out_", 1),
+      agent_id: ag1,
+      address_id: ad1,
+      from: "github-a8f2@agent.example.com",
+      to: ["alice@example.com"],
+      cc: ["team@example.com"],
+      subject: "Re: Weekly release checklist",
+      body: "Hi Alice,\n\nAll stage 6 checks passed and the summary is attached.\n\nThanks,\nMuse-Main",
+      status: "sent",
+      sent_at: toIso(now - 40 * 60_000),
+      delete_at: toIso(now + 90 * 86_400_000),
+      attachments: [
+        {
+          attachment_id: id((v) => OutgoingAttachmentId.parse(v), "oa_", 1),
+          name: "release-notes.txt",
+          type: "text/plain",
+          size: 512,
+          download_path: `/api/attachments/${id((v) => OutgoingAttachmentId.parse(v), "oa_", 1)}`,
+        },
+      ],
+    },
+    {
+      mail_id: id((v) => OutgoingMailId.parse(v), "out_", 2),
+      agent_id: ag1,
+      address_id: ad1,
+      from: "github-a8f2@agent.example.com",
+      to: ["partner@outside.example"],
+      cc: ["ops@example.com"],
+      subject: "Schedule confirmation for Friday",
+      body: "Hi team,\n\nConfirming our Friday 14:00 JST sync.\nPlease find the agenda attached.\n\nBest,\nMuse-Main",
+      status: "waiting",
+      sent_at: toIso(now - 10 * 60_000),
+      delete_at: toIso(now + 90 * 86_400_000),
+      attachments: [],
+    },
+  ];
+
   const readableFor = (addressId: AddressId) => {
     const addr = addresses.find((a) => a.address_id === addressId);
     if (addr === undefined) return [];
@@ -387,6 +489,9 @@ export function createMockScreenApiClient(
           links: "verified_only",
           view_rules: [],
           confirm_settings: [],
+          send_rules: [],
+          daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
+          send_attachment: "always",
         });
         return {
           status: "ok",
@@ -406,6 +511,7 @@ export function createMockScreenApiClient(
             ...agent,
             view_rules: [...agent.view_rules],
             confirm_settings: [...agent.confirm_settings],
+            send_rules: [...agent.send_rules],
           },
         };
       }
@@ -442,12 +548,33 @@ export function createMockScreenApiClient(
           return { status: "not_found", message_id: "A07" };
         if (input.item === "auth_mails") agent.auth_mails = input.value.mode;
         else if (input.item === "links") agent.links = input.value.mode;
-        else if (input.item === "confirm") {
+        else if (input.item === "daily_send_limit") {
+          agent.daily_send_limit = input.value.limit;
+        } else if (input.item === "send_attachment") {
+          agent.send_attachment = input.value.mode;
+        } else if (input.item === "confirm") {
           const row = agent.confirm_settings.find(
             (c) => c.service_id === input.value.service_id,
           );
           if (row !== undefined) row.mode = input.value.mode;
-        } else if (input.action === "remove") {
+        } else if (input.item === "send_rule" && input.action === "remove") {
+          agent.send_rules = agent.send_rules.filter(
+            (r) => r.rule_id !== input.value.rule_id,
+          );
+        } else if (input.item === "send_rule" && input.action === "add") {
+          const ruleId = newId(SendRuleId);
+          agent.send_rules.push({
+            rule_id: ruleId,
+            scope: input.value.scope,
+            address_id: null,
+            recipient: input.value.recipient,
+          });
+          return {
+            status: "ok",
+            message_id: "I05",
+            data: { rule_id: ruleId },
+          };
+        } else if (input.item === "view_rule" && input.action === "remove") {
           agent.view_rules = agent.view_rules.filter(
             (r) => r.rule_id !== input.value.rule_id,
           );
@@ -568,65 +695,159 @@ export function createMockScreenApiClient(
       }
       case "list_all_mails": {
         const input = SCREEN_API.list_all_mails.input.parse(rawInput);
+        const tab = input.tab ?? "inbox";
         const q = input.query?.toLowerCase();
-        const filtered = mails.filter((m) => {
-          if (input.tab === "quarantine" && m.status !== "quarantined")
-            return false;
-          if (input.tab === "inbox" && m.status !== "normal") return false;
-          if (
-            input.address_id !== undefined &&
-            m.address_id !== input.address_id
-          )
-            return false;
-          if (
-            input.agent_id !== undefined &&
-            !readableFor(m.address_id).some(
-              (a) => a.agent_id === input.agent_id,
+        const items: ScreenMailItem[] = [];
+
+        if (tab !== "sent") {
+          for (const m of mails) {
+            if (tab === "quarantine" && m.status !== "quarantined") continue;
+            if (tab === "inbox" && m.status !== "normal") continue;
+            if (
+              input.address_id !== undefined &&
+              m.address_id !== input.address_id
             )
-          )
-            return false;
-          if (input.kind !== undefined && m.kind !== input.kind) return false;
-          if (
-            q !== undefined &&
-            q !== "" &&
-            !m.from.toLowerCase().includes(q) &&
-            !m.subject.toLowerCase().includes(q)
-          )
-            return false;
-          return true;
-        });
-        const offset =
-          input.cursor !== undefined && /^offset:\d+$/.test(input.cursor)
-            ? Number(input.cursor.slice("offset:".length))
-            : 0;
-        const page = filtered.slice(offset, offset + input.limit);
-        const nextOffset = offset + page.length;
-        return {
-          status: "ok",
-          message_id: "A23",
-          data: {
-            mails: page.map((m) => ({
+              continue;
+            if (
+              input.agent_id !== undefined &&
+              !readableFor(m.address_id).some(
+                (a) => a.agent_id === input.agent_id,
+              )
+            )
+              continue;
+            if (input.kind !== undefined && m.kind !== input.kind) continue;
+            if (
+              q !== undefined &&
+              q !== "" &&
+              !m.from.toLowerCase().includes(q) &&
+              !m.subject.toLowerCase().includes(q)
+            )
+              continue;
+            items.push({
               mail_id: m.mail_id,
+              direction: "received",
               address_id: m.address_id,
               to: m.to,
+              cc: [],
               from: m.from,
               subject: m.subject,
               received_at: m.received_at,
               delete_at: m.delete_at,
               kind: m.kind,
               status: m.status,
+              outgoing_status: null,
+              sender_agent: null,
               sender_verified: m.sender_verified,
               risk: [...m.risk],
               has_attachments: m.attachments.length > 0,
               readable_agents: readableFor(m.address_id),
-            })),
+            });
+          }
+        }
+
+        if (tab === "sent" || (tab === "all" && input.kind === undefined)) {
+          for (const o of outgoingMails) {
+            if (input.agent_id !== undefined && o.agent_id !== input.agent_id)
+              continue;
+            if (
+              input.address_id !== undefined &&
+              o.address_id !== input.address_id
+            )
+              continue;
+            if (
+              q !== undefined &&
+              q !== "" &&
+              !o.to.join(", ").toLowerCase().includes(q) &&
+              !o.cc.join(", ").toLowerCase().includes(q) &&
+              !o.from.toLowerCase().includes(q) &&
+              !o.subject.toLowerCase().includes(q)
+            )
+              continue;
+            const ag = agents.find((a) => a.agent_id === o.agent_id);
+            const senderAgent =
+              ag === undefined
+                ? null
+                : { agent_id: ag.agent_id, name: ag.name };
+            items.push({
+              mail_id: o.mail_id,
+              direction: "sent",
+              address_id: o.address_id,
+              to: o.to.join(", "),
+              cc: [...o.cc],
+              from: o.from,
+              subject: o.subject,
+              received_at: o.sent_at,
+              delete_at: o.delete_at,
+              kind: "personal",
+              status: "normal",
+              outgoing_status: o.status,
+              sender_agent: senderAgent,
+              sender_verified: true,
+              risk: [],
+              has_attachments: o.attachments.length > 0,
+              readable_agents: senderAgent === null ? [] : [senderAgent],
+            });
+          }
+        }
+
+        items.sort(
+          (a, b) => Date.parse(b.received_at) - Date.parse(a.received_at),
+        );
+        const offset =
+          input.cursor !== undefined && /^offset:\d+$/.test(input.cursor)
+            ? Number(input.cursor.slice("offset:".length))
+            : 0;
+        const page = items.slice(offset, offset + input.limit);
+        const nextOffset = offset + page.length;
+        return {
+          status: "ok",
+          message_id: "A23",
+          data: {
+            mails: page,
             next_cursor:
-              nextOffset < filtered.length ? `offset:${nextOffset}` : null,
+              nextOffset < items.length ? `offset:${nextOffset}` : null,
           },
         };
       }
       case "read_any_mail": {
         const input = SCREEN_API.read_any_mail.input.parse(rawInput);
+        const out = outgoingMails.find(
+          (item) => item.mail_id === input.mail_id,
+        );
+        if (out !== undefined) {
+          const ag = agents.find((a) => a.agent_id === out.agent_id);
+          const senderAgent =
+            ag === undefined ? null : { agent_id: ag.agent_id, name: ag.name };
+          const atIdx = out.from.lastIndexOf("@");
+          return {
+            status: "ok",
+            message_id: "A23",
+            data: {
+              mail_id: out.mail_id,
+              direction: "sent",
+              address_id: out.address_id,
+              to: out.to.join(", "),
+              cc: [...out.cc],
+              from: out.from,
+              sender_domain: atIdx === -1 ? "" : out.from.slice(atIdx + 1),
+              subject: out.subject,
+              received_at: out.sent_at,
+              delete_at: out.delete_at,
+              kind: "personal",
+              status: "normal",
+              outgoing_status: out.status,
+              sender_agent: senderAgent,
+              sender_verified: true,
+              risk: [],
+              readable_agents: senderAgent === null ? [] : [senderAgent],
+              text: out.body,
+              sanitized_html: null,
+              has_blocked_images: false,
+              attachments: [...out.attachments],
+              candidate_services: [],
+            },
+          };
+        }
         const m = mails.find((item) => item.mail_id === input.mail_id);
         if (m === undefined) return { status: "not_found", message_id: "A07" };
         const addr = addresses.find((a) => a.address_id === m.address_id);
@@ -653,8 +874,10 @@ export function createMockScreenApiClient(
           message_id: "A23",
           data: {
             mail_id: m.mail_id,
+            direction: "received",
             address_id: m.address_id,
             to: m.to,
+            cc: [],
             from: m.from,
             sender_domain: m.sender_domain,
             subject: m.subject,
@@ -662,6 +885,8 @@ export function createMockScreenApiClient(
             delete_at: m.delete_at,
             kind: m.kind,
             status: m.status,
+            outgoing_status: null,
+            sender_agent: null,
             sender_verified: m.sender_verified,
             risk: [...m.risk],
             readable_agents: readableFor(m.address_id),

@@ -114,7 +114,16 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
                   <Text variant="body">{item.agent_name}</Text>
                   <Text variant="secondary" tone="secondary">
                     {t(locale, `approvals.kind.${item.kind}`)}
-                    {item.service !== null ? ` · ${item.service}` : ""}
+                    {item.service !== null
+                      ? ` · ${item.service}`
+                      : item.kind === "send"
+                        ? (() => {
+                            const to = item.details.find(
+                              (d) => d.name === "to",
+                            )?.value;
+                            return to !== undefined ? ` · ${to}` : "";
+                          })()
+                        : ""}
                   </Text>
                 </div>
                 <div className={styles.rowMeta}>

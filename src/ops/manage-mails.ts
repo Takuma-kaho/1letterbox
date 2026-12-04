@@ -12,13 +12,17 @@ import {
   AuditLogId,
   CodeId,
   MailId,
+  OutgoingAttachmentId,
+  OutgoingMailId,
   newId,
   type ServiceId,
 } from "../shared/ids";
 import { sanitizeMailHtml } from "../shared/sanitize-html";
 import {
+  AnyMailId,
   SCREEN_API,
   type ParsedScreenInput,
+  type ScreenMailItem,
   type ScreenOutput,
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
@@ -37,8 +41,15 @@ import {
   listReadableAgentsForMail,
   listScreenMails,
   updateMailStatus,
-  type AttachmentRow,
+  type ScreenMailRow,
 } from "../store/mails";
+import {
+  findOutgoingAttachment,
+  findOutgoingMail,
+  listOutgoingAttachments,
+  listScreenOutgoingMails,
+  type ScreenOutgoingRow,
+} from "../store/outgoing-mails";
 import {
   findService,
   findServiceIdByDomain,
@@ -58,7 +69,9 @@ import type {
 } from "./operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MailCursor = Cursor.pipe(z.object({ at: z.number().int(), id: MailId }));
+const MailCursor = Cursor.pipe(
+  z.object({ at: z.number().int(), id: AnyMailId }),
+);
 
 function senderDomainOf(fromAddress: string): string {
   const at = fromAddress.lastIndexOf("@");
@@ -88,22 +101,30 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return copy.buffer;
 }
 
-/** Same-origin download path for a mail attachment shown in S11. */
-export function attachmentDownloadPath(id: AttachmentId): string {
+/** Same-origin download path for a received or outgoing mail attachment in S11. */
+export function attachmentDownloadPath(
+  id: AttachmentId | OutgoingAttachmentId,
+): string {
   return `/api/attachments/${id}`;
 }
+
+export type StoredAttachmentRef = {
+  name: string;
+  type: string;
+  content_key: string;
+};
 
 export type AttachmentLookupOutcome =
   | { kind: "unauthorized" }
   | { kind: "not_found" }
-  | { kind: "ok"; attachment: AttachmentRow };
+  | { kind: "ok"; attachment: StoredAttachmentRef };
 
 export type AttachmentDownloadOutcome =
   | { kind: "unauthorized" }
   | { kind: "not_found" }
   | { kind: "ok"; name: string; type: string; bytes: Uint8Array };
 
-/** Authorize the login session and locate an attachment row inside DataStore. */
+/** Authorize the login session and locate a received or outgoing attachment row inside DataStore. */
 export async function findAttachmentForSessionInStore(
   deps: { db: Db; clock: Clock },
   input: { session_token: string; attachment_id: string },
@@ -111,13 +132,40 @@ export async function findAttachmentForSessionInStore(
   if (!(await checkSessionInStore(deps, input.session_token))) {
     return { kind: "unauthorized" };
   }
-  const parsed = AttachmentId.safeParse(input.attachment_id);
-  if (!parsed.success) return { kind: "not_found" };
-  const attachment = findAttachment(deps.db, parsed.data);
-  if (attachment === null || findMail(deps.db, attachment.mail_id) === null) {
-    return { kind: "not_found" };
+  const incomingId = AttachmentId.safeParse(input.attachment_id);
+  if (incomingId.success) {
+    const attachment = findAttachment(deps.db, incomingId.data);
+    if (attachment === null || findMail(deps.db, attachment.mail_id) === null) {
+      return { kind: "not_found" };
+    }
+    return {
+      kind: "ok",
+      attachment: {
+        name: attachment.name,
+        type: attachment.type,
+        content_key: attachment.content_key,
+      },
+    };
   }
-  return { kind: "ok", attachment };
+  const outgoingId = OutgoingAttachmentId.safeParse(input.attachment_id);
+  if (outgoingId.success) {
+    const attachment = findOutgoingAttachment(deps.db, outgoingId.data);
+    if (
+      attachment === null ||
+      findOutgoingMail(deps.db, attachment.outgoing_mail_id) === null
+    ) {
+      return { kind: "not_found" };
+    }
+    return {
+      kind: "ok",
+      attachment: {
+        name: attachment.name,
+        type: attachment.type,
+        content_key: attachment.content_key,
+      },
+    };
+  }
+  return { kind: "not_found" };
 }
 
 /** Download a stored mail attachment for a logged-in screen user. */
@@ -166,7 +214,7 @@ export const listAllMails: OperationDefinition<
     return true;
   },
   run(ctx, input) {
-    let before: { at: number; id: MailId } | null = null;
+    let before: { at: number; id: string } | null = null;
     if (input.cursor !== undefined) {
       const parsedCursor = MailCursor.safeParse(input.cursor);
       if (!parsedCursor.success) {
@@ -179,44 +227,107 @@ export const listAllMails: OperationDefinition<
       before = parsedCursor.data;
     }
 
+    const tab = input.tab ?? "inbox";
     const queryText =
       input.query !== undefined && input.query !== "" ? input.query : null;
-    const rows = listScreenMails(ctx.db, {
-      tab: input.tab ?? "inbox",
-      agent_id: input.agent_id ?? null,
-      address_id: input.address_id ?? null,
-      kind: input.kind ?? null,
-      query: queryText,
-      before,
-      limit: input.limit + 1,
+
+    const toReceivedItem = (
+      row: ScreenMailRow,
+    ): { at: number; item: ScreenMailItem } => ({
+      at: row.received_at,
+      item: {
+        mail_id: row.id,
+        direction: "received",
+        address_id: row.address_id,
+        to: row.address,
+        cc: [],
+        from: row.from_address,
+        subject: row.subject,
+        received_at: toIso(row.received_at),
+        delete_at: row.delete_at === null ? null : toIso(row.delete_at),
+        kind: row.kind,
+        status: row.status,
+        outgoing_status: null,
+        sender_agent: null,
+        sender_verified: row.sender_verified,
+        risk: row.risk,
+        has_attachments: row.has_attachments,
+        readable_agents: listReadableAgentsForMail(ctx.db, {
+          id: row.id,
+          address_id: row.address_id,
+          status: row.status,
+        }),
+      },
     });
-    const page = rows.slice(0, input.limit);
+
+    const toSentItem = (
+      row: ScreenOutgoingRow,
+    ): { at: number; item: ScreenMailItem } => {
+      const at = row.sent_at ?? row.created_at;
+      const agent = { agent_id: row.agent_id, name: row.agent_name };
+      return {
+        at,
+        item: {
+          mail_id: row.id,
+          direction: "sent",
+          address_id: row.from_address_id,
+          to: row.to.join(", "),
+          cc: row.cc,
+          from: row.from_address,
+          subject: row.subject,
+          received_at: toIso(at),
+          delete_at: row.delete_at === null ? null : toIso(row.delete_at),
+          kind: "personal",
+          status: "normal",
+          outgoing_status: row.status,
+          sender_agent: agent,
+          sender_verified: true,
+          risk: [],
+          has_attachments: row.has_attachments,
+          readable_agents: [agent],
+        },
+      };
+    };
+
+    const combined: { at: number; item: ScreenMailItem }[] = [];
+    if (tab !== "sent") {
+      const rows = listScreenMails(ctx.db, {
+        tab,
+        agent_id: input.agent_id ?? null,
+        address_id: input.address_id ?? null,
+        kind: input.kind ?? null,
+        query: queryText,
+        before,
+        limit: input.limit + 1,
+      });
+      for (const row of rows) combined.push(toReceivedItem(row));
+    }
+    if (tab === "sent" || (tab === "all" && input.kind === undefined)) {
+      const rows = listScreenOutgoingMails(ctx.db, {
+        agent_id: input.agent_id ?? null,
+        address_id: input.address_id ?? null,
+        query: queryText,
+        before,
+        limit: input.limit + 1,
+      });
+      for (const row of rows) combined.push(toSentItem(row));
+    }
+    combined.sort((a, b) => {
+      if (b.at !== a.at) return b.at - a.at;
+      if (b.item.mail_id > a.item.mail_id) return 1;
+      if (b.item.mail_id < a.item.mail_id) return -1;
+      return 0;
+    });
+
+    const page = combined.slice(0, input.limit);
     const last = page.at(-1);
-    const hasMore = rows.length > input.limit && last !== undefined;
+    const hasMore = combined.length > input.limit && last !== undefined;
 
     return {
       status: "ok",
       data: {
-        mails: page.map((row) => ({
-          mail_id: row.id,
-          address_id: row.address_id,
-          to: row.address,
-          from: row.from_address,
-          subject: row.subject,
-          received_at: toIso(row.received_at),
-          delete_at: row.delete_at === null ? null : toIso(row.delete_at),
-          kind: row.kind,
-          status: row.status,
-          sender_verified: row.sender_verified,
-          risk: row.risk,
-          has_attachments: row.has_attachments,
-          readable_agents: listReadableAgentsForMail(ctx.db, {
-            id: row.id,
-            address_id: row.address_id,
-            status: row.status,
-          }),
-        })),
-        next_cursor: hasMore ? encodeCursor(last.received_at, last.id) : null,
+        mails: page.map((entry) => entry.item),
+        next_cursor: hasMore ? encodeCursor(last.at, last.item.mail_id) : null,
       },
       message_id: "A23",
     };
@@ -240,7 +351,12 @@ export const readAnyMail: OperationDefinition<
   input: SCREEN_API.read_any_mail.input,
   writes: false,
   tier: () => 3,
-  inScope: (ctx, input) => findMail(ctx.db, input.mail_id) !== null,
+  inScope(ctx, input) {
+    const incoming = MailId.safeParse(input.mail_id);
+    if (incoming.success) return findMail(ctx.db, incoming.data) !== null;
+    const outgoing = OutgoingMailId.safeParse(input.mail_id);
+    return outgoing.success && findOutgoingMail(ctx.db, outgoing.data) !== null;
+  },
   async prepare(
     config: OperationConfig,
     rawInput?: unknown,
@@ -249,7 +365,9 @@ export const readAnyMail: OperationDefinition<
     if (db === undefined || config.files === undefined) return null;
     const parsed = SCREEN_API.read_any_mail.input.safeParse(rawInput);
     if (!parsed.success) return null;
-    const mail = findMail(db, parsed.data.mail_id);
+    const incoming = MailId.safeParse(parsed.data.mail_id);
+    if (!incoming.success) return null;
+    const mail = findMail(db, incoming.data);
     if (mail === null) return null;
     const raw = await getFile(config.files, mail.raw_key);
     if (raw === null) return null;
@@ -268,7 +386,57 @@ export const readAnyMail: OperationDefinition<
     };
   },
   run(ctx, input, prepared) {
-    const mail = findMail(ctx.db, input.mail_id);
+    const outgoingId = OutgoingMailId.safeParse(input.mail_id);
+    if (outgoingId.success) {
+      const outgoing = findOutgoingMail(ctx.db, outgoingId.data);
+      if (outgoing === null) return { status: "not_found", message_id: "A07" };
+      const senderAddr = findAddress(ctx.db, outgoing.from_address_id);
+      const agent = findAgent(ctx.db, outgoing.agent_id);
+      const senderAgent =
+        agent === null ? null : { agent_id: agent.id, name: agent.name };
+      const at = outgoing.sent_at ?? outgoing.created_at;
+      const fromAddress = senderAddr?.address ?? "";
+      return {
+        status: "ok",
+        data: {
+          mail_id: outgoing.id,
+          direction: "sent",
+          address_id: outgoing.from_address_id,
+          to: outgoing.to.join(", "),
+          cc: outgoing.cc,
+          from: fromAddress,
+          sender_domain: senderDomainOf(fromAddress),
+          subject: outgoing.subject,
+          received_at: toIso(at),
+          delete_at:
+            outgoing.delete_at === null ? null : toIso(outgoing.delete_at),
+          kind: "personal",
+          status: "normal",
+          outgoing_status: outgoing.status,
+          sender_agent: senderAgent,
+          sender_verified: true,
+          risk: [],
+          readable_agents: senderAgent === null ? [] : [senderAgent],
+          text: outgoing.body,
+          sanitized_html: null,
+          has_blocked_images: false,
+          attachments: listOutgoingAttachments(ctx.db, outgoing.id).map(
+            (att) => ({
+              attachment_id: att.id,
+              name: att.name,
+              type: att.type,
+              size: att.size,
+              download_path: attachmentDownloadPath(att.id),
+            }),
+          ),
+          candidate_services: [],
+        },
+        message_id: "A23",
+      };
+    }
+
+    const incomingId = MailId.safeParse(input.mail_id);
+    const mail = incomingId.success ? findMail(ctx.db, incomingId.data) : null;
     if (mail === null) return { status: "not_found", message_id: "A07" };
     const address = findAddress(ctx.db, mail.address_id);
     const senderDomain = senderDomainOf(mail.from_address);
@@ -310,8 +478,10 @@ export const readAnyMail: OperationDefinition<
       status: "ok",
       data: {
         mail_id: mail.id,
+        direction: "received",
         address_id: mail.address_id,
         to: address?.address ?? "",
+        cc: [],
         from: mail.from_address,
         sender_domain: senderDomain,
         subject: mail.subject,
@@ -319,6 +489,8 @@ export const readAnyMail: OperationDefinition<
         delete_at: mail.delete_at === null ? null : toIso(mail.delete_at),
         kind: mail.kind,
         status: mail.status,
+        outgoing_status: null,
+        sender_agent: null,
         sender_verified: mail.sender_verified,
         risk: mail.risk,
         readable_agents: listReadableAgentsForMail(ctx.db, mail),

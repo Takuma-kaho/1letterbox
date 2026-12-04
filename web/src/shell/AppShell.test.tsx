@@ -38,6 +38,11 @@ describe("router and AppShell", () => {
     });
     expect(parseRoute("/mail", "?tab=sent&address=adr_1")).toEqual({
       screen: "mail",
+      tab: "sent",
+      addressId: "adr_1",
+    });
+    expect(parseRoute("/mail", "?tab=unknown&address=adr_1")).toEqual({
+      screen: "mail",
       addressId: "adr_1",
     });
     expect(parseRoute("/logs", "")).toEqual({

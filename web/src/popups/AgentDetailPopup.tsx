@@ -1,5 +1,5 @@
-// S03 Agent Detail popup (stage 5 scope: Addresses, Read scope, Auth codes,
-// Other). Stage 6 sending and stage 8 activity tabs are intentionally omitted.
+// S03 Agent Detail popup (stages 5-6 scope: Addresses, Read scope, Sending,
+// Auth codes, Other). Stage 7 personal sending & stage 8 activity come later.
 // See docs/04_design/02_internal/04_screen_detail.md「3-7. S03 エージェント」
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -7,14 +7,21 @@ import {
   CONFIRM_MODES,
   LINK_MODES,
   MAIL_KINDS,
+  SEND_ATTACHMENT_MODES,
   type ConfirmMode,
   type LinkMode,
   type MailKind,
+  type SendAttachmentMode,
 } from "../../../src/shared/codes";
+import {
+  DAILY_SEND_LIMIT_MAX,
+  DAILY_SEND_LIMIT_MIN,
+} from "../../../src/shared/config";
 import { AgentId } from "../../../src/shared/ids";
-import type {
-  ScreenAddress,
-  ScreenOutput,
+import {
+  SendRuleRecipient,
+  type ScreenAddress,
+  type ScreenOutput,
 } from "../../../src/shared/screen-api";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
@@ -23,6 +30,7 @@ import {
   type DropdownMenuItem,
 } from "../components/DropdownMenu";
 import { EmptyState } from "../components/EmptyState";
+import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
 import { Popup } from "../components/Popup";
 import { Select } from "../components/Select";
@@ -44,17 +52,18 @@ export type AgentDetailPopupProps = {
 };
 
 type AgentDetail = ScreenOutput<"get_agent">;
-type Stage5AgentTab = "addresses" | "view_rules" | "codes" | "other";
+type AgentTab = "addresses" | "view_rules" | "sending" | "codes" | "other";
 type ConfirmKind =
   | { kind: "revoke" }
   | { kind: "resume" }
   | { kind: "show_auth" }
   | { kind: "delete_address"; address: ScreenAddress };
 
-function normalizeAgentTab(value: string | undefined): Stage5AgentTab {
+function normalizeAgentTab(value: string | undefined): AgentTab {
   if (
     value === "addresses" ||
     value === "view_rules" ||
+    value === "sending" ||
     value === "codes" ||
     value === "other"
   ) {
@@ -71,6 +80,10 @@ function parseLinkMode(value: string): LinkMode | null {
   return LINK_MODES.find((m) => m === value) ?? null;
 }
 
+function parseSendAttachmentMode(value: string): SendAttachmentMode | null {
+  return SEND_ATTACHMENT_MODES.find((m) => m === value) ?? null;
+}
+
 function parseMailKind(value: string): MailKind | null {
   return MAIL_KINDS.find((k) => k === value) ?? null;
 }
@@ -85,12 +98,13 @@ export function AgentDetailPopup({
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [addresses, setAddresses] = useState<readonly ScreenAddress[]>([]);
   const [nameInput, setNameInput] = useState("");
-  const [tab, setTab] = useState<Stage5AgentTab>(() =>
-    normalizeAgentTab(initialTab),
-  );
+  const [tab, setTab] = useState<AgentTab>(() => normalizeAgentTab(initialTab));
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [newSender, setNewSender] = useState("");
   const [newKind, setNewKind] = useState("");
+  const [newSendRecipient, setNewSendRecipient] = useState("");
+  const [sendRuleError, setSendRuleError] = useState<string | null>(null);
+  const [dailyLimitInput, setDailyLimitInput] = useState("");
 
   const parsedId = agentId === undefined ? null : AgentId.safeParse(agentId);
   const validId = parsedId !== null && parsedId.success ? parsedId.data : null;
@@ -108,6 +122,7 @@ export function AgentDetailPopup({
     ) {
       setAgent(agentRes.result.data);
       setNameInput(agentRes.result.data.name);
+      setDailyLimitInput(String(agentRes.result.data.daily_send_limit));
     }
     if (
       addrRes.kind === "result" &&
@@ -204,6 +219,51 @@ export function AgentDetailPopup({
     if (res.kind === "result" && res.result.status === "ok") {
       setNewSender("");
       setNewKind("");
+      showToast({ message: msg(locale, res.result.message_id) });
+      await load();
+    }
+  }
+
+  async function addSendRule() {
+    if (validId === null) return;
+    const parsed = SendRuleRecipient.safeParse(newSendRecipient);
+    if (!parsed.success) {
+      setSendRuleError(t(locale, "agent.sending.recipientInvalid"));
+      return;
+    }
+    setSendRuleError(null);
+    const res = await api.call("change_agent_permission", {
+      agent_id: validId,
+      item: "send_rule",
+      action: "add",
+      value: { scope: "dedicated", recipient: parsed.data },
+    });
+    if (res.kind === "result" && res.result.status === "ok") {
+      setNewSendRecipient("");
+      showToast({ message: msg(locale, res.result.message_id) });
+      await load();
+    }
+  }
+
+  async function saveDailyLimit() {
+    if (validId === null || agent === null) return;
+    const parsed = Number.parseInt(dailyLimitInput.trim(), 10);
+    if (
+      !Number.isInteger(parsed) ||
+      parsed < DAILY_SEND_LIMIT_MIN ||
+      parsed > DAILY_SEND_LIMIT_MAX
+    ) {
+      setDailyLimitInput(String(agent.daily_send_limit));
+      return;
+    }
+    if (parsed === agent.daily_send_limit) return;
+    const res = await api.call("change_agent_permission", {
+      agent_id: validId,
+      item: "daily_send_limit",
+      action: "set",
+      value: { limit: parsed },
+    });
+    if (res.kind === "result" && res.result.status === "ok") {
       showToast({ message: msg(locale, res.result.message_id) });
       await load();
     }
@@ -409,6 +469,7 @@ export function AgentDetailPopup({
             items={[
               { id: "addresses", label: t(locale, "agent.tab.addresses") },
               { id: "view_rules", label: t(locale, "agent.tab.viewRules") },
+              { id: "sending", label: t(locale, "agent.tab.sending") },
               { id: "codes", label: t(locale, "agent.tab.codes") },
               { id: "other", label: t(locale, "agent.tab.other") },
             ]}
@@ -577,6 +638,119 @@ export function AgentDetailPopup({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === "sending" && (
+            <div className={styles.stack}>
+              <Text variant="sectionTitle" as="h3">
+                {t(locale, "agent.sending.rulesTitle")}
+              </Text>
+              <div className={styles.inlineForm}>
+                <Input
+                  label={t(locale, "agent.sending.recipient")}
+                  value={newSendRecipient}
+                  placeholder={t(locale, "agent.sending.recipientPlaceholder")}
+                  onChange={(e) => {
+                    setNewSendRecipient(e.target.value);
+                    if (sendRuleError !== null) setSendRuleError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void addSendRule();
+                    }
+                  }}
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={newSendRecipient.trim() === ""}
+                  onClick={() => void addSendRule()}
+                >
+                  {t(locale, "common.add")}
+                </Button>
+              </div>
+              {sendRuleError !== null && (
+                <ErrorMessage message={sendRuleError} />
+              )}
+
+              {agent.send_rules.filter((r) => r.scope === "dedicated")
+                .length === 0 ? (
+                <EmptyState title={t(locale, "agent.sending.rulesEmpty")} />
+              ) : (
+                <div className={styles.ruleList}>
+                  {agent.send_rules
+                    .filter((r) => r.scope === "dedicated")
+                    .map((rule) => (
+                      <div key={rule.rule_id} className={styles.ruleRow}>
+                        <Text variant="secondary" mono>
+                          {rule.recipient}
+                        </Text>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            if (validId === null) return;
+                            void api
+                              .call("change_agent_permission", {
+                                agent_id: validId,
+                                item: "send_rule",
+                                action: "remove",
+                                value: { rule_id: rule.rule_id },
+                              })
+                              .then(async () => {
+                                showToast({ message: msg(locale, "I05") });
+                                await load();
+                              });
+                          }}
+                        >
+                          {t(locale, "common.remove")}
+                        </Button>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              <Input
+                type="number"
+                min={DAILY_SEND_LIMIT_MIN}
+                max={DAILY_SEND_LIMIT_MAX}
+                label={t(locale, "agent.sending.dailyLimit")}
+                value={dailyLimitInput}
+                onChange={(e) => setDailyLimitInput(e.target.value)}
+                onBlur={() => void saveDailyLimit()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void saveDailyLimit();
+                  }
+                }}
+              />
+
+              <Select
+                label={t(locale, "agent.sending.attachmentMode")}
+                value={agent.send_attachment}
+                options={SEND_ATTACHMENT_MODES.map((m) => ({
+                  value: m,
+                  label: codeLabel(locale, "send_attachment_mode", m),
+                }))}
+                onChange={(nextValue) => {
+                  const mode = parseSendAttachmentMode(nextValue);
+                  if (validId === null || mode === null) return;
+                  void api
+                    .call("change_agent_permission", {
+                      agent_id: validId,
+                      item: "send_attachment",
+                      action: "set",
+                      value: { mode },
+                    })
+                    .then(async () => {
+                      showToast({ message: msg(locale, "I05") });
+                      await load();
+                    });
+                }}
+              />
             </div>
           )}
 

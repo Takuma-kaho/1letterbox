@@ -1,15 +1,16 @@
-// S11 Mail screen (stage 5: Inbox, All, and conditional Quarantine tab; no Sent
-// tab until stage 6). Renders HTML bodies inside a strict empty-sandbox iframe.
+// S11 Mail screen (stage 6: Inbox, Sent, All, and conditional Quarantine tab).
+// Renders HTML bodies inside a strict empty-sandbox iframe.
 // See docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」「3-5. S05 隔離」
-import { AlertTriangle, Paperclip, Search } from "lucide-react";
+import { AlertTriangle, Paperclip, Search, Send } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { MAIL_KINDS, type MailKind } from "../../../src/shared/codes";
 import { AddressId, AgentId, MailId } from "../../../src/shared/ids";
-import type {
-  MailScreenTab,
-  ScreenAddress,
-  ScreenMailItem,
-  ScreenOutput,
+import {
+  AnyMailId,
+  type MailScreenTab,
+  type ScreenAddress,
+  type ScreenMailItem,
+  type ScreenOutput,
 } from "../../../src/shared/screen-api";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
@@ -36,7 +37,9 @@ const SEARCH_DEBOUNCE_MS = 500;
 type MailDetail = ScreenOutput<"read_any_mail">;
 
 function parseTab(value: string): MailScreenTab {
-  return value === "all" || value === "quarantine" ? value : "inbox";
+  return value === "sent" || value === "all" || value === "quarantine"
+    ? value
+    : "inbox";
 }
 
 function parseMailKind(value: string): MailKind | undefined {
@@ -109,7 +112,7 @@ export function MailScreen({
     (cursor?: string) => {
       const parsedAgent = AgentId.safeParse(agentFilter);
       const parsedAddress = AddressId.safeParse(addressFilter);
-      const kind = parseMailKind(kindFilter);
+      const kind = tab === "sent" ? undefined : parseMailKind(kindFilter);
       const trimmedQuery = debouncedQuery.trim();
       return {
         tab,
@@ -174,7 +177,7 @@ export function MailScreen({
 
   const loadDetail = useCallback(
     async (mailIdText: string, allowExternalImages = false) => {
-      const parsed = MailId.safeParse(mailIdText);
+      const parsed = AnyMailId.safeParse(mailIdText);
       if (!parsed.success) {
         setDetail(null);
         return;
@@ -210,6 +213,7 @@ export function MailScreen({
   const quarantinedCount = summary?.quarantined_count ?? 0;
   const tabItems: TabItem[] = [
     { id: "inbox", label: t(locale, "mail.tab.inbox") },
+    { id: "sent", label: t(locale, "mail.tab.sent") },
     { id: "all", label: t(locale, "mail.tab.all") },
     ...(quarantinedCount > 0 || tab === "quarantine"
       ? [
@@ -224,7 +228,9 @@ export function MailScreen({
 
   async function handleDiscard() {
     if (detail === null) return;
-    const mailId = detail.mail_id;
+    const parsedMailId = MailId.safeParse(detail.mail_id);
+    if (!parsedMailId.success) return;
+    const mailId = parsedMailId.data;
     const res = await api.call("discard_quarantined", { mail_id: mailId });
     if (res.kind === "result" && res.result.status === "ok") {
       showToast({
@@ -245,9 +251,11 @@ export function MailScreen({
 
   async function handleRelease() {
     if (detail === null) return;
+    const parsedMailId = MailId.safeParse(detail.mail_id);
+    if (!parsedMailId.success) return;
     setConfirmRelease(false);
     const res = await api.call("release_quarantined", {
-      mail_id: detail.mail_id,
+      mail_id: parsedMailId.data,
     });
     if (res.kind === "result" && res.result.status === "ok") {
       showToast({ message: msg(locale, "I05") });
@@ -261,12 +269,14 @@ export function MailScreen({
 
   async function handleAddDomain() {
     if (detail === null) return;
+    const parsedMailId = MailId.safeParse(detail.mail_id);
+    if (!parsedMailId.success) return;
     const svc = detail.candidate_services.find(
       (s) => s.service_id === domainServiceId,
     );
     if (svc === undefined) return;
     const res = await api.call("add_service_domain", {
-      mail_id: detail.mail_id,
+      mail_id: parsedMailId.data,
       service_id: svc.service_id,
     });
     if (res.kind === "result" && res.result.status === "ok") {
@@ -295,6 +305,7 @@ export function MailScreen({
           onChange={(next) => {
             const nextTab = parseTab(next);
             setTab(nextTab);
+            if (nextTab === "sent") setKindFilter("");
             setSelectedId(null);
             navigate(
               nextTab === "quarantine" ? "/quarantine" : `/mail?tab=${nextTab}`,
@@ -338,21 +349,23 @@ export function MailScreen({
             ]}
             onChange={setAddressFilter}
           />
-          <Select
-            ariaLabel={t(locale, "mail.filterKind")}
-            value={kindFilter}
-            options={[
-              {
-                value: "",
-                label: `${t(locale, "mail.filterKind")}: ${t(locale, "common.all")}`,
-              },
-              ...MAIL_KINDS.map((k) => ({
-                value: k,
-                label: codeLabel(locale, "mail_kind", k),
-              })),
-            ]}
-            onChange={setKindFilter}
-          />
+          {tab !== "sent" && (
+            <Select
+              ariaLabel={t(locale, "mail.filterKind")}
+              value={kindFilter}
+              options={[
+                {
+                  value: "",
+                  label: `${t(locale, "mail.filterKind")}: ${t(locale, "common.all")}`,
+                },
+                ...MAIL_KINDS.map((k) => ({
+                  value: k,
+                  label: codeLabel(locale, "mail_kind", k),
+                })),
+              ]}
+              onChange={setKindFilter}
+            />
+          )}
         </div>
       </div>
 
@@ -378,7 +391,9 @@ export function MailScreen({
               >
                 <div className={styles.rowTop}>
                   <Text variant="secondary" as="span">
-                    {item.from}
+                    {item.direction === "sent"
+                      ? `${t(locale, "mail.to")}: ${item.to}`
+                      : item.from}
                   </Text>
                   <Text variant="caption" mono tone="muted">
                     {item.received_at.slice(0, 16).replace("T", " ")}
@@ -389,11 +404,37 @@ export function MailScreen({
                 </Text>
                 <div className={styles.rowTags}>
                   <Text variant="caption" mono tone="muted">
-                    {item.to}
+                    {item.direction === "sent" ? item.from : item.to}
                   </Text>
-                  <Text variant="caption" tone="muted">
-                    {codeLabel(locale, "mail_kind", item.kind)}
-                  </Text>
+                  {item.direction === "sent" ? (
+                    <>
+                      {item.sender_agent !== null && (
+                        <Text variant="caption" tone="muted">
+                          {item.sender_agent.name}
+                        </Text>
+                      )}
+                      {item.outgoing_status !== null && (
+                        <StatusTag
+                          tone={
+                            item.outgoing_status === "waiting" ||
+                            item.outgoing_status === "failed"
+                              ? "warning"
+                              : "neutral"
+                          }
+                          icon={<Send size={11} strokeWidth={1.75} />}
+                          label={codeLabel(
+                            locale,
+                            "outgoing_status",
+                            item.outgoing_status,
+                          )}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <Text variant="caption" tone="muted">
+                      {codeLabel(locale, "mail_kind", item.kind)}
+                    </Text>
+                  )}
                   {item.has_attachments && (
                     <Paperclip
                       size={12}
@@ -446,19 +487,54 @@ export function MailScreen({
                 {detail.subject}
               </Text>
               <div className={styles.meta}>
-                <Text variant="secondary" tone="secondary">
+                <Text
+                  variant="secondary"
+                  mono={detail.direction === "sent"}
+                  tone="secondary"
+                >
                   {t(locale, "mail.from")}: {detail.from}
                 </Text>
                 <Text variant="secondary" mono tone="secondary">
                   {t(locale, "mail.to")}: {detail.to}
                 </Text>
-                <Text variant="caption" tone="muted">
-                  {t(locale, "mail.readableAgents")}:{" "}
-                  {detail.readable_agents.map((a) => a.name).join(", ") || "—"}
-                </Text>
+                {detail.cc.length > 0 && (
+                  <Text variant="secondary" mono tone="secondary">
+                    {t(locale, "mail.cc")}: {detail.cc.join(", ")}
+                  </Text>
+                )}
+                {detail.direction === "sent" ? (
+                  <div className={styles.rowTags}>
+                    <Text variant="caption" tone="muted">
+                      {t(locale, "mail.sentBy")}:{" "}
+                      {detail.sender_agent?.name ?? "—"}
+                    </Text>
+                    {detail.outgoing_status !== null && (
+                      <StatusTag
+                        tone={
+                          detail.outgoing_status === "waiting" ||
+                          detail.outgoing_status === "failed"
+                            ? "warning"
+                            : "neutral"
+                        }
+                        icon={<Send size={11} strokeWidth={1.75} />}
+                        label={codeLabel(
+                          locale,
+                          "outgoing_status",
+                          detail.outgoing_status,
+                        )}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <Text variant="caption" tone="muted">
+                    {t(locale, "mail.readableAgents")}:{" "}
+                    {detail.readable_agents.map((a) => a.name).join(", ") ||
+                      "—"}
+                  </Text>
+                )}
               </div>
 
-              {!detail.sender_verified && (
+              {detail.direction === "received" && !detail.sender_verified && (
                 <WarningBanner message={msg(locale, "W03")} />
               )}
               {detail.risk.length > 0 && (

@@ -9,6 +9,7 @@ import {
   AgentId,
   AuditLogId,
   CredentialId,
+  SendRuleId,
   ViewRuleId,
   newId,
   randomPart,
@@ -32,7 +33,9 @@ import {
   resumeAgent as resumeAgentRow,
   revokeAgent as revokeAgentRow,
   setAgentAuthMails,
+  setAgentDailySendLimit,
   setAgentLinks,
+  setAgentSendAttachment,
 } from "../store/agents";
 import {
   decideApproval,
@@ -43,6 +46,12 @@ import {
   listConfirmSettingsForAgent,
   upsertConfirmSetting,
 } from "../store/confirm-settings";
+import {
+  deleteSendRule,
+  findSendRule,
+  insertSendRule,
+  listSendRules,
+} from "../store/send-rules";
 import { findService } from "../store/services";
 import {
   deleteViewRule,
@@ -184,6 +193,14 @@ export const getAgent: OperationDefinition<
         links: agent.links,
         view_rules: viewRules,
         confirm_settings: listConfirmSettingsForAgent(ctx.db, agent.id),
+        send_rules: listSendRules(ctx.db, agent.id).map((rule) => ({
+          rule_id: rule.id,
+          scope: rule.scope,
+          address_id: rule.address_id,
+          recipient: rule.recipient,
+        })),
+        daily_send_limit: agent.daily_send_limit,
+        send_attachment: agent.send_attachment,
       },
       message_id: "A23",
     };
@@ -297,6 +314,10 @@ export const changeAgentPermission: OperationDefinition<
     if (input.item === "confirm") {
       return findService(ctx.db, input.value.service_id) !== null;
     }
+    if (input.item === "send_rule" && input.action === "remove") {
+      const rule = findSendRule(ctx.db, input.value.rule_id);
+      return rule !== null && rule.agent_id === input.agent_id;
+    }
     return true;
   },
   run(ctx, input) {
@@ -321,6 +342,36 @@ export const changeAgentPermission: OperationDefinition<
         return { status: "not_found", message_id: "A07" };
       }
       recordUserSetting(ctx, input.agent_id, "view_rule_removed");
+      return { status: "ok", message_id: "I05" };
+    }
+    if (input.item === "send_rule" && input.action === "add") {
+      const ruleId = newId(SendRuleId);
+      insertSendRule(ctx.db, {
+        id: ruleId,
+        agent_id: input.agent_id,
+        scope: input.value.scope,
+        address_id: null,
+        recipient: input.value.recipient,
+        created_at: ctx.now,
+      });
+      recordUserSetting(ctx, input.agent_id, "send_rule_added");
+      return { status: "ok", data: { rule_id: ruleId }, message_id: "I05" };
+    }
+    if (input.item === "send_rule" && input.action === "remove") {
+      if (!deleteSendRule(ctx.db, input.agent_id, input.value.rule_id)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordUserSetting(ctx, input.agent_id, "send_rule_removed");
+      return { status: "ok", message_id: "I05" };
+    }
+    if (input.item === "daily_send_limit") {
+      setAgentDailySendLimit(ctx.db, input.agent_id, input.value.limit);
+      recordUserSetting(ctx, input.agent_id, "daily_send_limit_changed");
+      return { status: "ok", message_id: "I05" };
+    }
+    if (input.item === "send_attachment") {
+      setAgentSendAttachment(ctx.db, input.agent_id, input.value.mode);
+      recordUserSetting(ctx, input.agent_id, "send_attachment_changed");
       return { status: "ok", message_id: "I05" };
     }
     if (input.item === "auth_mails") {

@@ -23,13 +23,17 @@ import {
   LINK_MODES,
   MAIL_KINDS,
   MAIL_STATUSES,
+  OUTGOING_STATUSES,
   PAUSED_BY,
   RESULT_STATUSES,
   RISK_REASONS,
+  SEND_ATTACHMENT_MODES,
+  SEND_RULE_SCOPES,
   SUSPENDED_REASONS,
   TOOL_NAMES,
   VIEW_RULE_ORIGINS,
 } from "./codes";
+import { DAILY_SEND_LIMIT_MAX, DAILY_SEND_LIMIT_MIN } from "./config";
 import {
   AddressId,
   AgentId,
@@ -37,6 +41,9 @@ import {
   AttachmentId,
   LedgerEntryId,
   MailId,
+  OutgoingAttachmentId,
+  OutgoingMailId,
+  SendRuleId,
   ServiceId,
   ViewRuleId,
   WaitId,
@@ -58,6 +65,34 @@ export const NormalisedSender = z
   .min(1)
   .max(320)
   .transform((text) => text.toLowerCase());
+
+const SEND_RULE_EMAIL_RE =
+  /^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/;
+const SEND_RULE_DOMAIN_RE =
+  /^@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+
+/** Exact email address or @domain rule for send_rules. */
+export const SendRuleRecipient = z
+  .string()
+  .trim()
+  .min(3)
+  .max(320)
+  .transform((text) => text.toLowerCase())
+  .refine(
+    (v) =>
+      !v.includes("\r") &&
+      !v.includes("\n") &&
+      (SEND_RULE_DOMAIN_RE.test(v) || SEND_RULE_EMAIL_RE.test(v)),
+    { message: "Must be an email address or @domain." },
+  );
+
+/** Either a received mail ID (m_) or an outgoing mail ID (out_). */
+export const AnyMailId = z.union([MailId, OutgoingMailId]);
+export type AnyMailId = z.infer<typeof AnyMailId>;
+
+/** Either a received attachment ID (a_) or an outgoing attachment ID (oa_). */
+export const AnyAttachmentId = z.union([AttachmentId, OutgoingAttachmentId]);
+export type AnyAttachmentId = z.infer<typeof AnyAttachmentId>;
 
 /** ISO 8601 UTC timestamp string returned in operation outputs. */
 export const IsoDateTime = z.iso.datetime();
@@ -135,6 +170,15 @@ export const ScreenConfirmSettingSchema = z.strictObject({
 });
 export type ScreenConfirmSetting = z.infer<typeof ScreenConfirmSettingSchema>;
 
+/** One send rule row shown in the Agent Detail popup Sending tab (S03). */
+export const ScreenSendRuleSchema = z.strictObject({
+  rule_id: SendRuleId,
+  scope: z.enum(SEND_RULE_SCOPES),
+  address_id: AddressId.nullable(),
+  recipient: z.string(),
+});
+export type ScreenSendRule = z.infer<typeof ScreenSendRuleSchema>;
+
 const AgentRefSchema = z.strictObject({
   agent_id: AgentId,
   name: z.string(),
@@ -167,15 +211,19 @@ export type ScreenAddress = z.infer<typeof ScreenAddressSchema>;
 
 /** Summary row in the Mail screen list pane (S11 / S05). */
 export const ScreenMailItemSchema = z.strictObject({
-  mail_id: MailId,
+  mail_id: AnyMailId,
+  direction: z.enum(["received", "sent"]),
   address_id: AddressId,
   to: z.string(),
+  cc: z.array(z.string()),
   from: z.string(),
   subject: z.string(),
   received_at: IsoDateTime,
   delete_at: IsoDateTime.nullable(),
   kind: z.enum(MAIL_KINDS),
   status: z.enum(MAIL_STATUSES),
+  outgoing_status: z.enum(OUTGOING_STATUSES).nullable(),
+  sender_agent: AgentRefSchema.nullable(),
   sender_verified: z.boolean(),
   risk: z.array(z.enum(RISK_REASONS)),
   has_attachments: z.boolean(),
@@ -185,7 +233,7 @@ export type ScreenMailItem = z.infer<typeof ScreenMailItemSchema>;
 
 /** Attachment metadata shown when reading a mail on the screen (S11). */
 export const ScreenAttachmentSchema = z.strictObject({
-  attachment_id: AttachmentId,
+  attachment_id: AnyAttachmentId,
   name: z.string(),
   type: z.string(),
   size: z.number().int().nonnegative(),
@@ -247,14 +295,47 @@ export const ChangeAgentPermissionInput = z.union([
       mode: z.enum(CONFIRM_MODES),
     }),
   }),
+  z.strictObject({
+    agent_id: AgentId,
+    item: z.literal("send_rule"),
+    action: z.literal("add"),
+    value: z.strictObject({
+      scope: z.literal("dedicated"),
+      recipient: SendRuleRecipient,
+    }),
+  }),
+  z.strictObject({
+    agent_id: AgentId,
+    item: z.literal("send_rule"),
+    action: z.literal("remove"),
+    value: z.strictObject({ rule_id: SendRuleId }),
+  }),
+  z.strictObject({
+    agent_id: AgentId,
+    item: z.literal("daily_send_limit"),
+    action: z.literal("set"),
+    value: z.strictObject({
+      limit: z
+        .number()
+        .int()
+        .min(DAILY_SEND_LIMIT_MIN)
+        .max(DAILY_SEND_LIMIT_MAX),
+    }),
+  }),
+  z.strictObject({
+    agent_id: AgentId,
+    item: z.literal("send_attachment"),
+    action: z.literal("set"),
+    value: z.strictObject({ mode: z.enum(SEND_ATTACHMENT_MODES) }),
+  }),
 ]);
 
 // ---------------------------------------------------------------------------
-// Screen operation contracts (stage 5)
+// Screen operation contracts (stages 5-6)
 // ---------------------------------------------------------------------------
 
-/** Mail screen tabs available in stage 5 ("sent" comes in stage 6). */
-export const MAIL_SCREEN_TABS = ["inbox", "all", "quarantine"] as const;
+/** Mail screen tabs available from stage 6 onward. */
+export const MAIL_SCREEN_TABS = ["inbox", "sent", "all", "quarantine"] as const;
 export type MailScreenTab = (typeof MAIL_SCREEN_TABS)[number];
 
 const ApprovalDecisionInput = z.strictObject({ approval_id: ApprovalId });
@@ -311,6 +392,9 @@ export const SCREEN_API = {
       links: z.enum(LINK_MODES),
       view_rules: z.array(ScreenViewRuleSchema),
       confirm_settings: z.array(ScreenConfirmSettingSchema),
+      send_rules: z.array(ScreenSendRuleSchema),
+      daily_send_limit: z.number().int(),
+      send_attachment: z.enum(SEND_ATTACHMENT_MODES),
     }),
   },
   rename_agent: {
@@ -327,7 +411,11 @@ export const SCREEN_API = {
   },
   change_agent_permission: {
     input: ChangeAgentPermissionInput,
-    output: z.strictObject({ rule_id: ViewRuleId.optional() }).optional(),
+    output: z
+      .strictObject({
+        rule_id: z.union([ViewRuleId, SendRuleId]).optional(),
+      })
+      .optional(),
   },
 
   // Addresses & cross-agent search (S02 in S03 / search popup)
@@ -395,13 +483,15 @@ export const SCREEN_API = {
   },
   read_any_mail: {
     input: z.strictObject({
-      mail_id: MailId,
+      mail_id: AnyMailId,
       allow_external_images: z.boolean().optional(),
     }),
     output: z.strictObject({
-      mail_id: MailId,
+      mail_id: AnyMailId,
+      direction: z.enum(["received", "sent"]),
       address_id: AddressId,
       to: z.string(),
+      cc: z.array(z.string()),
       from: z.string(),
       sender_domain: z.string(),
       subject: z.string(),
@@ -409,6 +499,8 @@ export const SCREEN_API = {
       delete_at: IsoDateTime.nullable(),
       kind: z.enum(MAIL_KINDS),
       status: z.enum(MAIL_STATUSES),
+      outgoing_status: z.enum(OUTGOING_STATUSES).nullable(),
+      sender_agent: AgentRefSchema.nullable(),
       sender_verified: z.boolean(),
       risk: z.array(z.enum(RISK_REASONS)),
       readable_agents: z.array(AgentRefSchema),
