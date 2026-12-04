@@ -5,8 +5,10 @@ import { App } from "./App";
 afterEach(cleanup);
 
 describe("App", () => {
-  it("renders the application heading", () => {
+  it("renders the 1LetterBox application shell", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { name: "1LetterBox" })).toBeDefined();
+    expect(
+      await screen.findByRole("button", { name: "1LetterBox" }),
+    ).toBeDefined();
   });
 });
