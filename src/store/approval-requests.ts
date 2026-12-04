@@ -80,3 +80,30 @@ export function listPendingApprovals(db: Db, now: number): ApprovalRow[] {
     now,
   );
 }
+
+/** Pending approval rows for one agent (including any not yet cleaned up). */
+export function listPendingApprovalsByAgent(
+  db: Db,
+  agentId: AgentId,
+): ApprovalRow[] {
+  return db.all(
+    ApprovalRow,
+    "SELECT * FROM approval_requests WHERE agent_id = ? AND status = 'pending' ORDER BY created_at, id",
+    agentId,
+  );
+}
+
+export function countPendingApprovalsByAgent(
+  db: Db,
+  agentId: AgentId,
+  now: number,
+): number {
+  return (
+    db.first(
+      z.object({ n: z.number().int() }),
+      "SELECT COUNT(*) AS n FROM approval_requests WHERE agent_id = ? AND status = 'pending' AND expires_at > ?",
+      agentId,
+      now,
+    )?.n ?? 0
+  );
+}

@@ -240,3 +240,12 @@ export function listAttachmentsByMail(db: Db, mailId: MailId): AttachmentRow[] {
     mailId,
   );
 }
+
+export function countQuarantinedMails(db: Db): number {
+  return (
+    db.first(
+      z.object({ n: z.number().int() }),
+      "SELECT COUNT(*) AS n FROM mails WHERE status = 'quarantined'",
+    )?.n ?? 0
+  );
+}

@@ -43,6 +43,33 @@ export function listViewRulesByAgent(db: Db, agentId: AgentId): ViewRuleRow[] {
   );
 }
 
+export function findViewRule(
+  db: Db,
+  agentId: AgentId,
+  ruleId: ViewRuleId,
+): ViewRuleRow | null {
+  return db.first(
+    ViewRuleRow,
+    "SELECT * FROM view_rules WHERE id = ? AND agent_id = ?",
+    ruleId,
+    agentId,
+  );
+}
+
+export function deleteViewRule(
+  db: Db,
+  agentId: AgentId,
+  ruleId: ViewRuleId,
+): boolean {
+  return (
+    db.run(
+      "DELETE FROM view_rules WHERE id = ? AND agent_id = ?",
+      ruleId,
+      agentId,
+    ) > 0
+  );
+}
+
 /**
  * Whether an address is within the agent's reach: a view rule names it, or
  * the agent has it in the ledger. Other addresses look as if they do not exist.

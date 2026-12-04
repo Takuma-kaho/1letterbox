@@ -1,0 +1,233 @@
+import { describe, expect, it } from "vitest";
+import { onlyApprovalId } from "../../test/helpers/approvals";
+import { codeSetup } from "../../test/helpers/codes";
+import { withDb } from "../../test/helpers/db";
+import {
+  TEST_ADDRESS_DOMAIN,
+  TEST_ENCRYPTION_KEY,
+} from "../../test/helpers/executor";
+import { addressRow, mailRow } from "../../test/helpers/rows";
+import { FakeWaiter } from "../../test/helpers/waiter";
+import { ServiceId, newId } from "../shared/ids";
+import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
+import { insertAddress } from "../store/addresses";
+import { suspendAgent } from "../store/agents";
+import { findApproval } from "../store/approval-requests";
+import { insertMail } from "../store/mails";
+import { insertService } from "../store/services";
+import { RateLimiter } from "./rate-limiter";
+import { OPERATIONS } from "./registry";
+import { executeOperation } from "./run-operation";
+
+describe("home and agent management operations", () => {
+  it("registers a key agent that can call MCP tools, summarizes Home, and revokes cleanly", async () => {
+    const out = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const personal = addressRow({
+        address: "me@gmail.example",
+        kind: "personal",
+      });
+      insertAddress(db, personal);
+      insertMail(
+        db,
+        mailRow({
+          address_id: t.addressId,
+          status: "quarantined",
+          quarantine_reason: "paused_address",
+        }),
+      );
+
+      // Register a new key-based agent.
+      const reg = await t.userCall("register_agent", { name: "  Muse-Key  " });
+      if (reg.kind !== "result") throw new Error("expected result");
+      screenResultSchema("register_agent").parse(reg.result);
+      expect(reg.result.message_id).toBe("I06");
+      const data = SCREEN_API.register_agent.output.parse(reg.result.data);
+
+      // The issued key authenticates over MCP immediately.
+      const mcpDeps = {
+        db,
+        clock: t.clock,
+        rateLimiter: new RateLimiter(t.clock),
+        operations: OPERATIONS,
+        config: {
+          address_domain: TEST_ADDRESS_DOMAIN,
+          encryption_key: TEST_ENCRYPTION_KEY,
+        },
+        waiter: new FakeWaiter(t.clock),
+      };
+      const mcpOk = await executeOperation(mcpDeps, {
+        channel: "mcp",
+        credential: { method: "key", key: data.key },
+        operation: "list_my_logs",
+        input: {},
+      });
+      expect(mcpOk).toMatchObject({ kind: "result", result: { status: "ok" } });
+
+      // Connected personal address view rule was created automatically.
+      const detail = await t.userCall("get_agent", { agent_id: data.agent_id });
+      if (detail.kind !== "result") throw new Error("expected detail");
+      screenResultSchema("get_agent").parse(detail.result);
+      const detailData = SCREEN_API.get_agent.output.parse(detail.result.data);
+      expect(detailData.name).toBe("Muse-Key");
+      expect(detailData.view_rules).toHaveLength(1);
+      expect(detailData.view_rules[0]?.origin).toBe("connected");
+
+      // Suspend the original agent so W05 appears on Home summary, and resume it.
+      suspendAgent(db, t.agent.id, "anomaly");
+      const summary = await t.userCall("get_home_summary", {});
+      if (summary.kind !== "result") throw new Error("expected summary");
+      screenResultSchema("get_home_summary").parse(summary.result);
+      const summaryData = SCREEN_API.get_home_summary.output.parse(
+        summary.result.data,
+      );
+      expect(summaryData.quarantined_count).toBe(1);
+      expect(summaryData.warnings).toEqual([
+        { id: "W05", agent_id: t.agent.id, agent_name: t.agent.name },
+      ]);
+
+      const resumed = await t.userCall("resume_agent", {
+        agent_id: t.agent.id,
+      });
+      expect(resumed).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I05" },
+      });
+
+      // Create a pending approval for t.agent, then revoke it and verify cancellation.
+      await t.agentCall("register_service", {
+        service: "Example",
+        address_id: t.addressId,
+        sender_domains: ["example.com", "extra.example.net"],
+        request_key: "key-pending-revoke",
+      });
+      const approvalId = onlyApprovalId(db);
+      const revoked = await t.userCall("revoke_agent", {
+        agent_id: t.agent.id,
+      });
+      expect(revoked).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I05" },
+      });
+      const approvalAfter = findApproval(db, approvalId);
+
+      // Revoking the key agent invalidates its key immediately.
+      await t.userCall("revoke_agent", { agent_id: data.agent_id });
+      const mcpRevoked = await executeOperation(mcpDeps, {
+        channel: "mcp",
+        credential: { method: "key", key: data.key },
+        operation: "list_my_logs",
+        input: {},
+      });
+
+      return { approvalAfter, mcpRevoked };
+    });
+
+    expect(out.approvalAfter?.status).toBe("cancelled");
+    expect(out.mcpRevoked).toEqual({ kind: "unauthorized" });
+  });
+
+  it("renames an agent and updates stage 5 permissions", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const svcId = newId(ServiceId);
+      insertService(db, {
+        id: svcId,
+        name: "GitHub",
+        created_at: t.clock.now(),
+      });
+
+      const renamed = await t.userCall("rename_agent", {
+        agent_id: t.agent.id,
+        name: "Muse-Main",
+      });
+      expect(renamed).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I05" },
+      });
+
+      const added = await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "view_rule",
+        action: "add",
+        value: { sender: "News@Example.COM", mail_kind: "notice" },
+      });
+      if (added.kind !== "result") throw new Error("expected add result");
+      screenResultSchema("change_agent_permission").parse(added.result);
+      const addData = SCREEN_API.change_agent_permission.output.parse(
+        added.result.data,
+      );
+      const ruleId = addData?.rule_id;
+      expect(ruleId).toBeDefined();
+
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "auth_mails",
+        action: "set",
+        value: { mode: "shown" },
+      });
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "links",
+        action: "set",
+        value: { mode: "all" },
+      });
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "confirm",
+        action: "set",
+        value: { service_id: svcId, mode: "none" },
+      });
+
+      const detail = await t.userCall("get_agent", { agent_id: t.agent.id });
+      if (detail.kind !== "result") throw new Error("expected detail");
+      screenResultSchema("get_agent").parse(detail.result);
+      const detailData = SCREEN_API.get_agent.output.parse(detail.result.data);
+      expect(detailData.name).toBe("Muse-Main");
+      expect(detailData.auth_mails).toBe("shown");
+      expect(detailData.links).toBe("all");
+      expect(detailData.confirm_settings).toContainEqual({
+        service_id: svcId,
+        service: "GitHub",
+        mode: "none",
+      });
+      expect(
+        detailData.view_rules.some(
+          (r) => r.rule_id === ruleId && r.sender === "news@example.com",
+        ),
+      ).toBe(true);
+
+      if (ruleId !== undefined) {
+        const removed = await t.userCall("change_agent_permission", {
+          agent_id: t.agent.id,
+          item: "view_rule",
+          action: "remove",
+          value: { rule_id: ruleId },
+        });
+        expect(removed).toMatchObject({
+          kind: "result",
+          result: { status: "ok", message_id: "I05" },
+        });
+      }
+    });
+  });
+
+  it("refuses agent callers on all human-only home and agent operations", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const ops = [
+        "get_home_summary",
+        "register_agent",
+        "get_agent",
+        "rename_agent",
+        "revoke_agent",
+        "resume_agent",
+        "change_agent_permission",
+      ] as const;
+      for (const op of ops) {
+        const res = await t.agentCall(op, {});
+        expect(res).toMatchObject({ result: { status: "not_available" } });
+      }
+    });
+  });
+});

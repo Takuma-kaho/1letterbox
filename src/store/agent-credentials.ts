@@ -3,7 +3,7 @@
 // Keys are kept only as hashes.
 // See docs/04_design/02_internal/01_data_structure.md「3-5. `agent_credentials`」
 import { z } from "zod";
-import { CREDENTIAL_METHODS } from "../shared/codes";
+import { CREDENTIAL_METHODS, type CredentialMethod } from "../shared/codes";
 import { AgentId, CredentialId } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -53,4 +53,19 @@ export function findCredentialByOauthClientId(
     "SELECT * FROM agent_credentials WHERE method = 'oauth' AND oauth_client_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
     clientId,
   );
+}
+
+/** The agent's credential method (falls back to "key" after revocation clears credentials). */
+export function credentialMethodOf(db: Db, agentId: AgentId): CredentialMethod {
+  return (
+    db.first(
+      z.object({ method: z.enum(CREDENTIAL_METHODS) }),
+      "SELECT method FROM agent_credentials WHERE agent_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+      agentId,
+    )?.method ?? "key"
+  );
+}
+
+export function deleteCredentialsByAgent(db: Db, agentId: AgentId): void {
+  db.run("DELETE FROM agent_credentials WHERE agent_id = ?", agentId);
 }

@@ -41,7 +41,7 @@ export const listApprovals: OperationDefinition<Input, Output> = {
   inScope: () => true,
   run(ctx, input) {
     const approvals = listPendingApprovals(ctx.db, ctx.now).map((row) =>
-      itemOf(ctx.db, row),
+      approvalItemOf(ctx.db, row),
     );
     const about =
       input.about === undefined ? null : findApproval(ctx.db, input.about);
@@ -59,7 +59,8 @@ export const listApprovals: OperationDefinition<Input, Output> = {
   },
 };
 
-function itemOf(db: Db, row: ApprovalRow): ApprovalItem {
+/** Format a waiting approval row for the screen without ever reading secret code values. */
+export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
   const base = {
     approval_id: row.id,
     agent_name: findAgent(db, row.agent_id)?.name ?? "",
