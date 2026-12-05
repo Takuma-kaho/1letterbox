@@ -5,7 +5,12 @@ import { withDb } from "../../test/helpers/db";
 import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
 import { agentRow } from "../../test/helpers/rows";
 import { encryptSecret, importSecretKey } from "../shared/crypto";
-import type { AddressId } from "../shared/ids";
+import {
+  PersonalSenderId,
+  SendRuleId,
+  newId,
+  type AddressId,
+} from "../shared/ids";
 import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
 import { findAddress } from "../store/addresses";
 import { insertAgent, revokeAgent } from "../store/agents";
@@ -14,6 +19,11 @@ import {
   findMailConnectionByAddress,
   type MailConnectionRow,
 } from "../store/mail-connections";
+import {
+  hasPersonalSender,
+  insertPersonalSender,
+} from "../store/personal-senders";
+import { insertSendRule, listSendRules } from "../store/send-rules";
 import { deleteViewRule, listViewRulesByAgent } from "../store/view-rules";
 import type { OperationOutcome } from "./run-operation";
 import { CONFIRM_CODE_CONTEXT } from "./mail-connections";
@@ -161,6 +171,84 @@ describe("mail connections", () => {
     });
   });
 
+  it("gives a new forward address and waits for the mail service to confirm it again", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const first = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      db.run(
+        "UPDATE mail_connections SET status = 'connected', confirm_code = ? WHERE id = ?",
+        new ArrayBuffer(4),
+        first.connection_id,
+      );
+
+      const next = forwardData(
+        await t.userCall("regenerate_forward_address", {
+          address_id: first.address_id,
+        }),
+      );
+
+      expect(next.forward_address).not.toBe(first.forward_address);
+      expect(next.status).toBe("waiting_confirm");
+      expect(connectionOf(db, first.address_id)).toMatchObject({
+        forward_address: next.forward_address,
+        status: "waiting_confirm",
+        confirm_code: null,
+      });
+    });
+  });
+
+  it("disconnects, forgets how to send and who may send, and keeps the view rules", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const data = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      db.run(
+        `UPDATE mail_connections SET status = 'connected', send_method = 'gmail_api',
+          send_secret = ?, send_account = ?, send_status = 'connected' WHERE id = ?`,
+        new ArrayBuffer(8),
+        PERSONAL,
+        data.connection_id,
+      );
+      insertPersonalSender(db, {
+        id: newId(PersonalSenderId),
+        agent_id: t.agent.id,
+        address_id: data.address_id,
+        allowed_at: 1,
+      });
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: t.agent.id,
+        scope: "personal",
+        address_id: data.address_id,
+        recipient: "friend@example.net",
+        created_at: 1,
+      });
+
+      expect(
+        await t.userCall("disconnect_mail", { address_id: data.address_id }),
+      ).toMatchObject({ kind: "result", result: { status: "ok" } });
+
+      expect(connectionOf(db, data.address_id)).toMatchObject({
+        status: "disconnected",
+        send_method: null,
+        send_secret: null,
+        send_account: null,
+        send_status: "not_connected",
+      });
+      expect(hasPersonalSender(db, t.agent.id, data.address_id)).toBe(false);
+      expect(listSendRules(db, t.agent.id)).toEqual([]);
+      expect(connectedRules(db, t.agent.id)).toHaveLength(1);
+      expect(
+        await t.userCall("regenerate_forward_address", {
+          address_id: data.address_id,
+        }),
+      ).toMatchObject({ kind: "result", result: { status: "not_found" } });
+    });
+  });
+
   it("reconnects with a new forward address and does not bring back a removed view rule", async () => {
     await withDb(async (db) => {
       const t = await approvalHarness(db, AGENT_OPERATIONS);
@@ -170,10 +258,7 @@ describe("mail connections", () => {
       const rule = connectedRules(db, t.agent.id)[0];
       if (rule === undefined) throw new Error("No rule.");
       deleteViewRule(db, t.agent.id, rule.id);
-      db.run(
-        "UPDATE mail_connections SET status = 'disconnected' WHERE id = ?",
-        first.connection_id,
-      );
+      await t.userCall("disconnect_mail", { address_id: first.address_id });
 
       const again = forwardData(
         await t.userCall("connect_mail", { address: PERSONAL }),

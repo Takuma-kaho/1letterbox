@@ -112,3 +112,14 @@ export function allRecipientsAllowed(
     rules.some((rule) => matchesSendRule(recipient, rule.recipient)),
   );
 }
+
+/** Remove the send rules of every agent for a personal address. */
+export function deletePersonalSendRulesByAddress(
+  db: Db,
+  addressId: AddressId,
+): void {
+  db.run(
+    "DELETE FROM send_rules WHERE scope = 'personal' AND address_id = ?",
+    addressId,
+  );
+}

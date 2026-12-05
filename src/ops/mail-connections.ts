@@ -1,5 +1,5 @@
-// Personal mail connections from the screen: list them, and connect a
-// personal mailbox by forwarding.
+// Personal mail connections from the screen: list them, connect a personal
+// mailbox by forwarding, give it a new forward address, and disconnect it.
 // Connecting gives an unguessable forward address on the address domain. The
 // mail service sends a confirmation code there first, then the mail itself.
 // When a personal address is connected for the first time, every agent that
@@ -17,6 +17,7 @@ import {
   ViewRuleId,
   newId,
   randomPart,
+  type AddressId as AddressIdType,
   type MailConnectionId as MailConnectionIdType,
 } from "../shared/ids";
 import {
@@ -26,11 +27,16 @@ import {
   type ScreenOutput,
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
-import { findAddressByAddress, insertAddress } from "../store/addresses";
+import {
+  findAddress,
+  findAddressByAddress,
+  insertAddress,
+} from "../store/addresses";
 import { listAgents } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
 import type { Db } from "../store/db";
 import {
+  disconnectMailConnection,
   findMailConnectionByAddress,
   findMailConnectionByForwardAddress,
   insertMailConnection,
@@ -38,6 +44,8 @@ import {
   restartMailConnection,
   type MailConnectionRow,
 } from "../store/mail-connections";
+import { deletePersonalSendersByAddress } from "../store/personal-senders";
+import { deletePersonalSendRulesByAddress } from "../store/send-rules";
 import { insertViewRule } from "../store/view-rules";
 import type {
   OperationConfig,
@@ -82,6 +90,21 @@ function pickForwardAddress(db: Db, { candidates }: ForwardCandidates): string {
   if (free === undefined)
     throw new Error("Every forward address candidate was taken.");
   return free;
+}
+
+/** The connection of a personal address that is not deleted. */
+function findPersonalConnection(
+  db: Db,
+  addressId: AddressIdType,
+): MailConnectionRow | null {
+  const address = findAddress(db, addressId);
+  if (
+    address === null ||
+    address.kind !== "personal" ||
+    address.status === "deleted"
+  )
+    return null;
+  return findMailConnectionByAddress(db, addressId);
 }
 
 function recordConnectionChange(
@@ -287,6 +310,67 @@ export const connectMail: OperationDefinition<
     }
     recordConnectionChange(ctx, connectionId, "mail_connected");
     return forwardResult(row);
+  },
+  storedResult: (result) => result,
+};
+
+export const regenerateForwardAddress: OperationDefinition<
+  ParsedScreenInput<"regenerate_forward_address">,
+  ForwardOutput,
+  ForwardCandidates
+> = {
+  name: "regenerate_forward_address",
+  actors: ["user"],
+  input: SCREEN_API.regenerate_forward_address.input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) => {
+    const connection = findPersonalConnection(ctx.db, input.address_id);
+    return connection !== null && connection.status !== "disconnected";
+  },
+  prepare: makeForwardCandidates,
+  run(ctx, input, candidates) {
+    const connection = findPersonalConnection(ctx.db, input.address_id);
+    if (connection === null || connection.status === "disconnected")
+      return { status: "not_found", message_id: "A07" };
+    // The mail service confirms a new forward address again, so the
+    // connection waits for the code. Mail to the old address is refused.
+    const forward = pickForwardAddress(ctx.db, candidates);
+    restartMailConnection(ctx.db, connection.id, forward);
+    recordConnectionChange(ctx, connection.id, "forward_address_regenerated");
+    return forwardResult({
+      ...connection,
+      forward_address: forward,
+      status: "waiting_confirm",
+      confirm_code: null,
+    });
+  },
+  storedResult: (result) => result,
+};
+
+export const disconnectMail: OperationDefinition<
+  ParsedScreenInput<"disconnect_mail">,
+  never
+> = {
+  name: "disconnect_mail",
+  actors: ["user"],
+  input: SCREEN_API.disconnect_mail.input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) =>
+    findPersonalConnection(ctx.db, input.address_id) !== null,
+  run(ctx, input) {
+    const connection = findPersonalConnection(ctx.db, input.address_id);
+    if (connection === null) return { status: "not_found", message_id: "A07" };
+    if (connection.status === "disconnected")
+      return { status: "ok", message_id: "I05" };
+    // Mail to the forward address is refused from now on. The view rules
+    // stay, so the agents can read the mail again when it is reconnected.
+    disconnectMailConnection(ctx.db, connection.id);
+    deletePersonalSendersByAddress(ctx.db, input.address_id);
+    deletePersonalSendRulesByAddress(ctx.db, input.address_id);
+    recordConnectionChange(ctx, connection.id, "mail_disconnected");
+    return { status: "ok", message_id: "I05" };
   },
   storedResult: (result) => result,
 };
