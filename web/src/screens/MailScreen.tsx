@@ -23,6 +23,7 @@ import { Tabs, type TabItem } from "../components/Tabs";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
 import { codeLabel, msg, t } from "../lib/i18n";
+import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import styles from "./MailScreen.module.css";
 
@@ -400,7 +401,7 @@ export function MailScreen({
                       : item.from}
                   </Text>
                   <Text variant="caption" mono tone="muted">
-                    {item.received_at.slice(0, 16).replace("T", " ")}
+                    {formatDateTime(item.received_at)}
                   </Text>
                 </div>
                 <Text variant="body" as="span">

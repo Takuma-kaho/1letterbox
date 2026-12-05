@@ -26,6 +26,7 @@ import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
 import { codeLabel, msg, t, type Locale } from "../lib/i18n";
+import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import styles from "./MailConnectionsSection.module.css";
 
@@ -400,7 +401,7 @@ function ConnectionCard({
         <dd>
           {c.last_received_at === null
             ? t(locale, "common.none")
-            : c.last_received_at.slice(0, 16).replace("T", " ")}
+            : formatDateTime(c.last_received_at)}
         </dd>
         <dt>{t(locale, "connections.sending")}</dt>
         <dd>
