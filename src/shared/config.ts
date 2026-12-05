@@ -87,6 +87,11 @@ export const DNS_TIMEOUT_MS = 5 * SECOND;
 export const DKIM_MAX_SIGNATURES = 5;
 /** ARC sets checked per mail. A longer chain counts as not checked, so it cannot cost many lookups. */
 export const ARC_MAX_SETS = 5;
+/**
+ * Domains whose ARC seal may sit on top of the mail service's: Cloudflare
+ * Email Routing seals every mail once before handing it to the Worker.
+ */
+export const ARC_RECEIVER_SEALERS: readonly string[] = ["cloudflare-email.net"];
 
 /** Retries for a stage of the mail pipeline. */
 export const PIPELINE_RETRIES = 3;

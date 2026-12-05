@@ -1,11 +1,13 @@
 // Checking forwarded personal mail with ARC (RFC 8617). A mail service that
 // forwards a mail seals what it saw. When the chain of seals is valid and the
 // newest seal is the connected mail service's, the result that service
-// recorded for the original sender can be used.
+// recorded for the original sender can be used. The service that receives
+// mail for the Worker seals it once more on top; that one seal is checked
+// too, and the mail service's seal is then the one just under it.
 // Anything that cannot be checked counts as not checked.
 // See docs/04_design/02_internal/03_processing_logic.md「3-2. 送信元の確認（verify）」
 import type { ArcFailure } from "../shared/codes";
-import { ARC_MAX_SETS } from "../shared/config";
+import { ARC_MAX_SETS, ARC_RECEIVER_SEALERS } from "../shared/config";
 import {
   canonicalHeader,
   fromDomainOf,
@@ -76,11 +78,18 @@ export async function inspectArc(
   }
 
   const last = sets.length - 1;
-  const signer = await verifySignature(mail, newest.signature, deps, {
+  // One seal of the receiving service on top: the mail service's is under it.
+  const receiverOnTop =
+    sets.length >= 2 && ARC_RECEIVER_SEALERS.includes(sealDomainOf(newest));
+  const serviceIndex = receiverOnTop ? last - 1 : last;
+  const service = sets[serviceIndex];
+  if (service === undefined) return fail("no_sets", last);
+  const signer = await verifySignature(mail, service.signature, deps, {
     arc: true,
   });
-  if (signer === null) return fail("signature_invalid", last);
-  if (signer !== sealerDomain) return fail("signature_other_domain", last);
+  if (signer === null) return fail("signature_invalid", serviceIndex);
+  if (signer !== sealerDomain)
+    return fail("signature_other_domain", serviceIndex);
 
   for (const [index, set] of sets.entries()) {
     const sealer = await verifyDataSignature(
@@ -89,7 +98,9 @@ export async function inspectArc(
       deps,
     );
     if (sealer === null) return fail("seal_invalid", index);
-    if (index === last && sealer !== sealerDomain)
+    if (index === serviceIndex && sealer !== sealerDomain)
+      return fail("sealer_other_domain", index);
+    if (index > serviceIndex && !ARC_RECEIVER_SEALERS.includes(sealer))
       return fail("sealer_other_domain", index);
   }
 
@@ -99,9 +110,15 @@ export async function inspectArc(
     check: {
       sealer: sealerDomain,
       sender_verified:
-        fromDomain !== null && dmarcPassed(valueOf(newest.results), fromDomain),
+        fromDomain !== null &&
+        dmarcPassed(valueOf(service.results), fromDomain),
     },
   };
+}
+
+/** The d= of a set's seal, in lower case; "" if it has none. */
+function sealDomainOf(set: ArcSet): string {
+  return (parseTags(valueOf(set.seal))?.get("d") ?? "").toLowerCase();
 }
 
 /**

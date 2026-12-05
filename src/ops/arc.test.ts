@@ -199,3 +199,50 @@ describe("inspectArc", () => {
     ).toMatchObject({ failure: "seal_invalid", sets: 2, instance: 1 });
   });
 });
+
+describe("ARC with the receiving service's seal on top", () => {
+  const CF = "cloudflare-email.net";
+  const CF_RESULTS = "mx.cloudflare.net; arc=pass";
+
+  it("uses Gmail's seal just under one seal of the receiving service, as with a real Gmail forward", async () => {
+    // Gmail seals more than once with the same key.
+    const first = await sealer("google.com");
+    const google = [
+      first,
+      { ...first, cv: "pass" as const },
+      { ...first, cv: "pass" as const },
+    ];
+    const receiver = await sealer(CF, { cv: "pass", results: CF_RESULTS });
+    expect(await check([...google, receiver])).toEqual({
+      sealer: "google.com",
+      sender_verified: true,
+    });
+  });
+
+  it("refuses two seals of the receiving service, or one with no Gmail seal under it", async () => {
+    const google = await sealer("google.com");
+    const receiver = await sealer(CF, { cv: "pass", results: CF_RESULTS });
+    const again = await sealer(CF, { cv: "pass", results: CF_RESULTS });
+    expect(await check([google, receiver, again])).toBeNull();
+    expect(await check([await sealer(CF, { results: CF_RESULTS })])).toBeNull();
+    expect(
+      await check([
+        await sealer("relay.example"),
+        await sealer(CF, { cv: "pass", results: CF_RESULTS }),
+      ]),
+    ).toBeNull();
+  });
+
+  it("refuses when the receiving service's seal is not valid", async () => {
+    const google = await sealer("google.com");
+    const receiver = await sealer(CF, { cv: "pass", results: CF_RESULTS });
+    expect(
+      await check([google, receiver], {
+        lookup: lookupFrom({
+          "arc._domainkey.google.com": google.key.record,
+          [`arc._domainkey.${CF}`]: (await newSigningKey()).record,
+        }),
+      }),
+    ).toBeNull();
+  });
+});
