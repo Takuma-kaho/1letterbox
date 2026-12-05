@@ -53,6 +53,10 @@ import {
   insertSendRule,
   listSendRules,
 } from "../store/send-rules";
+import {
+  listPersonalSendersForAgent,
+  stopPersonalSender,
+} from "../store/personal-senders";
 import { findService } from "../store/services";
 import {
   deleteViewRule,
@@ -68,7 +72,7 @@ const AGENT_KEY_RANDOM_LENGTH = 40;
 
 type PreparedKey = { key: string; keyHash: string };
 
-function recordUserSetting(
+export function recordUserSetting(
   ctx: OperationContext,
   agentId: AgentId,
   result: string,
@@ -188,6 +192,7 @@ export const getAgent: OperationDefinition<
           address_id: rule.address_id,
           recipient: rule.recipient,
         })),
+        personal_senders: listPersonalSendersForAgent(ctx.db, agent.id),
         daily_send_limit: agent.daily_send_limit,
         send_attachment: agent.send_attachment,
       },
@@ -351,6 +356,13 @@ export const changeAgentPermission: OperationDefinition<
         return { status: "not_found", message_id: "A07" };
       }
       recordUserSetting(ctx, input.agent_id, "send_rule_removed");
+      return { status: "ok", message_id: "I05" };
+    }
+    if (input.item === "personal_sender") {
+      if (!stopPersonalSender(ctx.db, input.agent_id, input.value.address_id)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordUserSetting(ctx, input.agent_id, "personal_sender_removed");
       return { status: "ok", message_id: "I05" };
     }
     if (input.item === "daily_send_limit") {

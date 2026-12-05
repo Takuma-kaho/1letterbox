@@ -42,6 +42,7 @@ import {
   regenerateForwardAddress,
 } from "./mail-connections";
 import { pauseAddress, resumeAddress } from "./pause-address";
+import { addPersonalSendRule, allowPersonalSender } from "./personal-senders";
 import { readMail } from "./read-mail";
 import { registerService } from "./register-service";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
@@ -96,6 +97,8 @@ export const OPERATIONS: OperationRegistry = new Map(
     regenerateForwardAddress,
     disconnectMail,
     disconnectSending,
+    allowPersonalSender,
+    addPersonalSendRule,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

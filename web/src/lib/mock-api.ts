@@ -59,6 +59,7 @@ type MockAgent = {
   view_rules: ScreenViewRule[];
   confirm_settings: ScreenConfirmSetting[];
   send_rules: ScreenSendRule[];
+  personal_senders: { address_id: AddressId; address: string }[];
   daily_send_limit: number;
   send_attachment: SendAttachmentMode;
 };
@@ -149,6 +150,7 @@ export function createMockScreenApiClient(
           recipient: "@example.com",
         },
       ],
+      personal_senders: [],
       daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
       send_attachment: "always",
     },
@@ -167,6 +169,7 @@ export function createMockScreenApiClient(
         { service_id: sv3, service: "CloudHost", mode: "always" },
       ],
       send_rules: [],
+      personal_senders: [],
       daily_send_limit: 10,
       send_attachment: "always",
     },
@@ -183,6 +186,7 @@ export function createMockScreenApiClient(
       view_rules: [],
       confirm_settings: [],
       send_rules: [],
+      personal_senders: [],
       daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
       send_attachment: "always",
     },
@@ -495,6 +499,7 @@ export function createMockScreenApiClient(
           view_rules: [],
           confirm_settings: [],
           send_rules: [],
+          personal_senders: [],
           daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
           send_attachment: "always",
         });
@@ -517,6 +522,7 @@ export function createMockScreenApiClient(
             view_rules: [...agent.view_rules],
             confirm_settings: [...agent.confirm_settings],
             send_rules: [...agent.send_rules],
+            personal_senders: [...agent.personal_senders],
           },
         };
       }
@@ -562,6 +568,13 @@ export function createMockScreenApiClient(
             (c) => c.service_id === input.value.service_id,
           );
           if (row !== undefined) row.mode = input.value.mode;
+        } else if (input.item === "personal_sender") {
+          agent.personal_senders = agent.personal_senders.filter(
+            (p) => p.address_id !== input.value.address_id,
+          );
+          agent.send_rules = agent.send_rules.filter(
+            (r) => r.address_id !== input.value.address_id,
+          );
         } else if (input.item === "send_rule" && input.action === "remove") {
           agent.send_rules = agent.send_rules.filter(
             (r) => r.rule_id !== input.value.rule_id,
@@ -980,6 +993,38 @@ export function createMockScreenApiClient(
         c.status = "waiting_confirm";
         c.confirm_code = null;
         return forwardResult(c);
+      }
+      case "allow_personal_sender": {
+        const input = SCREEN_API.allow_personal_sender.input.parse(rawInput);
+        const agent = agents.find((a) => a.agent_id === input.agent_id);
+        const c = connections.find(
+          (item) => item.address_id === input.address_id,
+        );
+        if (agent === undefined || c === undefined)
+          return { status: "not_found", message_id: "A07" };
+        if (!agent.personal_senders.some((p) => p.address_id === c.address_id))
+          agent.personal_senders.push({
+            address_id: c.address_id,
+            address: c.address,
+          });
+        return { status: "ok", message_id: "I05" };
+      }
+      case "add_personal_send_rule": {
+        const input = SCREEN_API.add_personal_send_rule.input.parse(rawInput);
+        const agent = agents.find((a) => a.agent_id === input.agent_id);
+        if (
+          agent === undefined ||
+          !agent.personal_senders.some((p) => p.address_id === input.address_id)
+        )
+          return { status: "not_found", message_id: "A07" };
+        const ruleId = newId(SendRuleId);
+        agent.send_rules.push({
+          rule_id: ruleId,
+          scope: "personal",
+          address_id: input.address_id,
+          recipient: input.recipient,
+        });
+        return { status: "ok", message_id: "I05", data: { rule_id: ruleId } };
       }
       case "disconnect_sending": {
         const input = SCREEN_API.disconnect_sending.input.parse(rawInput);

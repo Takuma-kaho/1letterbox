@@ -87,6 +87,14 @@
     "W08": {
       "body": "{address}から送れない状態です。つなぎ直してください",
       "action": "つなぎ直す"
+    },
+    "C11": {
+      "body": "{agent}が、{address}から、あなたの名前でメールを送れるようになります。初期値では、送るたびに承認が要ります。許しますか？",
+      "confirm": "許す"
+    },
+    "C12": {
+      "body": "{agent}が、この宛先へ{address}から、承認なしで送れるようになります。広げますか？",
+      "confirm": "広げる"
     }
   },
   "codes": {
@@ -281,6 +289,11 @@
     "connections.disconnect": "接続を外す",
     "connections.reconnect": "つなぎ直す",
     "connections.connectSending": "送信をつなぐ",
-    "connections.disconnectSending": "送信を外す"
+    "connections.disconnectSending": "送信を外す",
+    "agent.sending.personalTitle": "普段使いのアドレスから送る",
+    "agent.sending.personalAllow": "普段使いのアドレスから送れるようにする",
+    "agent.sending.personalWiden": "普段使いのアドレスの送れる範囲を広げる",
+    "agent.sending.personalRange": "承認なしで送れる宛先",
+    "agent.sending.personalRangeEmpty": "送れる範囲はありません（送るたびに承認が要ります）"
   }
 }
