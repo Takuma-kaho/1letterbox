@@ -8,6 +8,10 @@
       "body": "{agent}は、つながらなくなります。取り消しますか？",
       "confirm": "取り消す"
     },
+    "C04": {
+      "body": "このメールを使っているエージェントが、メールを受け取れなくなり、このアドレスから送れなくなります。外した後は、{mail_service}の転送も止めてください。外しますか？",
+      "confirm": "外す"
+    },
     "C08": {
       "body": "アドレスを止めていた間に届いたメールです。{agent}に渡しますか？",
       "confirm": "渡す"
@@ -25,6 +29,9 @@
     },
     "E02": {
       "body": "つながりません。少し待ってから、もう一度試してください"
+    },
+    "E03": {
+      "body": "{mail_service}からの確認のメールが届きません。転送先のアドレスを確かめてください"
     },
     "I01": {
       "body": "止めました"
@@ -44,6 +51,12 @@
     "I06": {
       "body": "この鍵は、今しか表示しません。エージェントに渡してください"
     },
+    "I10": {
+      "body": "{mail_service}の転送先に、このアドレスを足してください"
+    },
+    "I11": {
+      "body": "{mail_service}の確認コードです：{code}。{mail_service}の画面に入れてください"
+    },
     "I12": {
       "body": "捨てました"
     },
@@ -53,11 +66,17 @@
     "I14": {
       "body": "承認を待っている間に状況が変わったため、実行しませんでした"
     },
+    "W02": {
+      "body": "{address}からの転送が届いていません。{mail_service}の転送の設定を確かめてください"
+    },
     "W03": {
       "body": "送信元を確かめられませんでした"
     },
     "W05": {
       "body": "{agent}は止まっています"
+    },
+    "W07": {
+      "body": "{mail_service}が迷惑メールと判断したメールは、転送されません"
     }
   },
   "codes": {
@@ -95,7 +114,14 @@
     "outgoing_status.rejected": "拒否された",
     "outgoing_status.expired": "期限切れ",
     "outgoing_status.failed": "失敗",
-    "outgoing_status.cancelled": "取り消した"
+    "outgoing_status.cancelled": "取り消した",
+    "mail_service.gmail": "Gmail",
+    "mail_connection_status.waiting_confirm": "確認待ち",
+    "mail_connection_status.connected": "つながっている",
+    "mail_connection_status.disconnected": "外した",
+    "send_status.not_connected": "つないでいない",
+    "send_status.connected": "つながっている",
+    "send_status.expired": "切れた"
   },
   "screens": {
     "login.github": "GitHubでログイン",
@@ -223,6 +249,26 @@
     "mail.quarantine.release": "エージェントに渡す",
     "mail.htmlFrameTitle": "HTMLメール本文",
     "settings.title": "設定",
-    "settings.stageNote": "一般・メール連携・通知・履歴・データ管理の設定は段階7〜8で追加します。"
+    "settings.stageNote": "この設定は段階8で追加します。",
+    "settings.section.general": "一般",
+    "settings.section.connections": "メール連携",
+    "settings.section.notifications": "通知",
+    "settings.section.activity": "履歴",
+    "settings.section.data": "データ管理",
+    "connections.connectTitle": "普段使いのメールをつなぐ",
+    "connections.connectHelp": "普段使いのアドレスを入れると、転送用のアドレスが出ます。今つなげるのはGmailです。",
+    "connections.addressLabel": "普段使いのアドレス",
+    "connections.connect": "つなぐ",
+    "connections.invalidAddress": "このアドレスはつなげません。普段使いのアドレスを入れてください",
+    "connections.listTitle": "つないだメール",
+    "connections.empty": "まだつないだメールはありません",
+    "connections.service": "サービス",
+    "connections.lastReceived": "最後に受け取った日時",
+    "connections.sending": "送信",
+    "connections.waitingCode": "{mail_service}で転送先に足すと、確認コードがここに出ます",
+    "connections.waitingForward": "転送が届くと「つながっている」に変わります",
+    "connections.regenerate": "転送用のアドレスを作り直す",
+    "connections.disconnect": "接続を外す",
+    "connections.reconnect": "つなぎ直す"
   }
 }
