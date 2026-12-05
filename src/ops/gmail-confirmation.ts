@@ -11,8 +11,11 @@ import { parseMailContent } from "./mail-content";
 /** The sender of Gmail's forwarding confirmation mail. */
 const GMAIL_FORWARDING_SENDER = "forwarding-noreply@google.com";
 
-/** "(#123456789)" at the start of the subject, in every language Gmail uses. */
-const CODE_IN_SUBJECT = /\(#(\d{6,12})\)/;
+/**
+ * "(#123456789)" at the start of the subject, in every language Gmail uses.
+ * Some languages write the brackets full-width: "（#123456789）".
+ */
+const CODE_IN_SUBJECT = /[(（]#(\d{6,12})[)）]/;
 /** The code in the body, after a word for "code", when the subject has none. */
 const CODE_IN_TEXT = /(?:code|コード)\D{0,20}(\d{6,12})\b/i;
 
