@@ -77,6 +77,16 @@
     },
     "W07": {
       "body": "Mail that {mail_service} marks as spam is not forwarded."
+    },
+    "E04": {
+      "body": "The connected account is not {address}. Connect with the {address} account."
+    },
+    "E05": {
+      "body": "Permission to send mail was not given. Connect again and tick the permission to send."
+    },
+    "W08": {
+      "body": "Mail cannot be sent from {address}. Reconnect it.",
+      "action": "Reconnect"
     }
   },
   "codes": {
@@ -269,6 +279,8 @@
     "connections.waitingForward": "It changes to “Connected” when forwarded mail arrives.",
     "connections.regenerate": "Re-issue forwarding address",
     "connections.disconnect": "Disconnect",
-    "connections.reconnect": "Reconnect"
+    "connections.reconnect": "Reconnect",
+    "connections.connectSending": "Connect sending",
+    "connections.disconnectSending": "Disconnect sending"
   }
 }

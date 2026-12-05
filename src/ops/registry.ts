@@ -37,6 +37,7 @@ import {
 import {
   connectMail,
   disconnectMail,
+  disconnectSending,
   listMailConnections,
   regenerateForwardAddress,
 } from "./mail-connections";
@@ -94,6 +95,7 @@ export const OPERATIONS: OperationRegistry = new Map(
     connectMail,
     regenerateForwardAddress,
     disconnectMail,
+    disconnectSending,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),
