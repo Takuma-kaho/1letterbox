@@ -1,5 +1,5 @@
-// The file store (R2): raw mails and attachments. Keys start with the user
-// ID, then the mail ID.
+// The file store (R2): raw mails and attachments, received and to send. Keys
+// start with the user ID, so all of a user's files share one prefix.
 // See docs/04_design/01_external/05_file_spec.md「7. FL5 保存したメールと添付ファイル」
 import type {
   MailId,
@@ -13,12 +13,13 @@ export function rawMailKey(userId: UserId, mailId: MailId): string {
   return `${userId}/${mailId}/raw`;
 }
 
-/** Where an outgoing mail attachment is kept in R2. */
+/** Where an attachment of a mail to send is kept. */
 export function outgoingAttachmentKey(
+  userId: UserId,
   outgoingMailId: OutgoingMailId,
   attachmentId: OutgoingAttachmentId,
 ): string {
-  return `outgoing/${outgoingMailId}/${attachmentId}`;
+  return `${userId}/out/${outgoingMailId}/${attachmentId}`;
 }
 
 export async function putFile(

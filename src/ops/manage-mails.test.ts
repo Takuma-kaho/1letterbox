@@ -12,6 +12,7 @@ import { sha256Hex } from "../shared/crypto";
 import {
   CodeId,
   OutgoingAttachmentId,
+  UserId,
   OutgoingMailId,
   SessionId,
   newId,
@@ -292,7 +293,7 @@ describe("mail and quarantine management operations", () => {
 
       const outId = newId(OutgoingMailId);
       const oaId = newId(OutgoingAttachmentId);
-      const oaKey = outgoingAttachmentKey(outId, oaId);
+      const oaKey = outgoingAttachmentKey(newId(UserId), outId, oaId);
       insertOutgoingMail(db, {
         id: outId,
         agent_id: t.agent.id,

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { withDb } from "../../test/helpers/db";
 import { addressRow, agentRow } from "../../test/helpers/rows";
-import { OutgoingAttachmentId, OutgoingMailId, newId } from "../shared/ids";
+import {
+  OutgoingAttachmentId,
+  OutgoingMailId,
+  UserId,
+  newId,
+} from "../shared/ids";
+import { outgoingAttachmentKey } from "./files";
 import { insertAddress } from "./addresses";
 import { insertAgent } from "./agents";
 import {
@@ -105,7 +111,7 @@ describe("outgoing_mails and outgoing_attachments store", () => {
         name: "notes.txt",
         type: "text/plain",
         size: 12,
-        content_key: `outgoing/${todayMailId}/${attId}`,
+        content_key: outgoingAttachmentKey(newId(UserId), todayMailId, attId),
       });
       expect(findOutgoingAttachment(db, attId)?.name).toBe("notes.txt");
       expect(listOutgoingAttachments(db, todayMailId)).toHaveLength(1);
