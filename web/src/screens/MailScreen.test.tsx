@@ -71,6 +71,29 @@ describe("MailScreen", () => {
     expect(attachmentLink.getAttribute("download")).toBe("diff-summary.txt");
   });
 
+  it("tells the user when a mail cannot be opened instead of showing an empty pane", async () => {
+    const base = createMockScreenApiClient(FIXED_CLOCK);
+    const api: ScreenApiClient = {
+      call: (operation, input) =>
+        operation === "read_any_mail"
+          ? Promise.resolve({ kind: "network_error", message_id: "E02" })
+          : base.call(operation, input),
+    };
+
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <MailScreen />
+      </AppProvider>,
+    );
+
+    fireEvent.click(
+      await screen.findByText("[1LetterBox] Pull request #56 merged"),
+    );
+    expect(
+      await screen.findByText("Cannot connect. Wait a moment, then try again."),
+    ).toBeDefined();
+  });
+
   it("debounces search by 500ms and loads additional pages with next_cursor", async () => {
     vi.useFakeTimers();
     const base = createMockScreenApiClient(FIXED_CLOCK);
