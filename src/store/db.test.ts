@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { withDb } from "../../test/helpers/db";
+import { AddressId, MailId, newId } from "../shared/ids";
+import { findMail } from "./mails";
 import { MIGRATIONS } from "./schema";
 
 const Name = z.object({ name: z.string() });
@@ -48,6 +50,40 @@ describe("Db.migrate", () => {
     await withDb((db) => {
       expect(MIGRATIONS.length).toBeGreaterThan(0);
       expect(() => db.migrate()).not.toThrow();
+    });
+  });
+
+  it("keeps mail quarantined with an old reason quarantined and readable", async () => {
+    await withDb((db) => {
+      const addressId = newId(AddressId);
+      db.run(
+        "INSERT INTO addresses (id, address, kind, status, created_at) VALUES (?, 'q@agent.example.com', 'dedicated', 'active', 1)",
+        addressId,
+      );
+      const put = (reason: string) => {
+        const id = newId(MailId);
+        db.run(
+          "INSERT INTO mails (id, address_id, from_address, sender_verified, subject, agent_text, raw_key, kind, status, quarantine_reason, hidden_from_agents, received_at) VALUES (?, ?, 'a@example.com', 1, 's', 't', 'k', 'other', 'quarantined', ?, 0, 1)",
+          id,
+          addressId,
+          reason,
+        );
+        return id;
+      };
+      const oldIds = [put("prompt_injection"), put("phishing")];
+      const pausedId = put("paused_address");
+      expect(() => findMail(db, oldIds[0] ?? newId(MailId))).toThrow();
+
+      // The migration that clears the old reasons.
+      for (const statement of MIGRATIONS[4] ?? []) db.run(statement);
+
+      for (const id of oldIds)
+        expect(findMail(db, id)).toMatchObject({
+          status: "quarantined",
+          quarantine_reason: null,
+          risk: [],
+        });
+      expect(findMail(db, pausedId)?.quarantine_reason).toBe("paused_address");
     });
   });
 

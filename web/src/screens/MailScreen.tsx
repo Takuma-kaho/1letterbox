@@ -197,9 +197,13 @@ export function MailScreen({
         );
       } else {
         setDetail(null);
+        // Say so, instead of leaving an empty pane that looks like nothing
+        // was selected.
+        if (res.kind === "network_error")
+          showToast({ message: msg(locale, res.message_id) });
       }
     },
-    [api],
+    [api, locale, showToast],
   );
 
   useEffect(() => {

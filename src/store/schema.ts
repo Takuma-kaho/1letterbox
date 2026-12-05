@@ -291,5 +291,13 @@ const V3 = [
 // quarantined. Null means no label.
 const V4 = [`ALTER TABLE mails ADD COLUMN risk TEXT`];
 
+// Mail quarantined by the old check stage kept its reason (phishing or
+// prompt_injection), which is no longer a known value, so the mail could not
+// be read. Most of it was quarantined only because the model failed, so it
+// gets no risk label. It stays quarantined for the user to release or discard.
+const V5 = [
+  `UPDATE mails SET quarantine_reason = NULL WHERE quarantine_reason IN ('phishing', 'prompt_injection')`,
+];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
-export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2, V3, V4];
+export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2, V3, V4, V5];
