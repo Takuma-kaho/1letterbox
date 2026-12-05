@@ -56,6 +56,8 @@ export const ADDRESS_LOCAL_PART_LENGTH = 10;
  * that looks forwarded.
  */
 export const FORWARD_ADDRESS_LOCAL_PART_LENGTH = 24;
+/** No forwarded mail for this long on a connected personal mail counts as not arriving (W02). */
+export const FORWARD_SILENT_MS = 7 * DAY;
 /** Addresses one agent can have. */
 export const ADDRESSES_PER_AGENT = 50;
 /** Default number of recipients an agent can send to per day. */

@@ -6,7 +6,9 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ScreenApiClient } from "../lib/api";
+import { z } from "zod";
+import { AddressId, newId } from "../../../src/shared/ids";
+import { parseScreenResult, type ScreenApiClient } from "../lib/api";
 import { createMockScreenApiClient } from "../lib/mock-api";
 import { parseRoute } from "../lib/router";
 import { AppProvider, SUMMARY_POLL_MS } from "./AppContext";
@@ -69,6 +71,59 @@ describe("router and AppShell", () => {
 
     fireEvent.keyDown(window, { key: "k", metaKey: true });
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows W02 and W08 with buttons to the mail connections settings", async () => {
+    const navigate = vi.fn();
+    const mock = createMockScreenApiClient(FIXED_CLOCK);
+    const addressId = newId(AddressId);
+    // The mock's summary, with connection warnings in place of its own.
+    const api: ScreenApiClient = {
+      async call(operation, input) {
+        const outcome = await mock.call(operation, input);
+        if (operation !== "get_home_summary" || outcome.kind !== "result")
+          return outcome;
+        const raw = z
+          .looseObject({ data: z.looseObject({}) })
+          .parse(JSON.parse(JSON.stringify(outcome.result)));
+        raw.data.warnings = [
+          {
+            id: "W02",
+            address_id: addressId,
+            address: "someone@personal.example",
+            mail_service: "gmail",
+          },
+          {
+            id: "W08",
+            address_id: addressId,
+            address: "someone@personal.example",
+          },
+        ];
+        const result = parseScreenResult(operation, raw);
+        if (result === null) throw new Error("Invalid summary.");
+        return { kind: "result", result };
+      },
+    };
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <AppShell activeNav="home" onOpenSearch={vi.fn()}>
+          <p>Content</p>
+        </AppShell>
+      </AppProvider>,
+    );
+
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.map((a) => a.textContent)).toEqual([
+      expect.stringContaining(
+        "Forwarded mail from someone@personal.example is not arriving. Check the forwarding settings in Gmail.",
+      ),
+      expect.stringContaining(
+        "Mail cannot be sent from someone@personal.example. Reconnect it.",
+      ),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    expect(navigate).toHaveBeenCalledWith("/settings?tab=connections");
   });
 
   it("polls get_home_summary every 30 seconds while visible", async () => {
