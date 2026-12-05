@@ -195,3 +195,15 @@ export function disconnectSending(db: Db, id: MailConnectionId): void {
     id,
   );
 }
+
+/**
+ * Mark sending as cut off, when the mail service no longer takes the key. The
+ * key is kept: the user reconnects, which replaces it.
+ */
+export function expireSending(db: Db, id: MailConnectionId): void {
+  db.run(
+    `UPDATE mail_connections SET send_status = 'expired'
+      WHERE id = ? AND send_status = 'connected'`,
+    id,
+  );
+}

@@ -125,11 +125,13 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
           ]
         : []),
     ];
+    const from = findAddress(db, outgoing.from_address_id);
     return {
       ...base,
       service: null,
-      address: findAddress(db, outgoing.from_address_id)?.address ?? null,
+      address: from?.address ?? null,
       sender_verified: null,
+      from_personal: from?.kind === "personal",
       details,
     };
   }

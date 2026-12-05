@@ -179,6 +179,12 @@ export function ApprovalPopup({
           <Text variant="sectionTitle" as="p">
             {current.agent_name} · {t(locale, `approvals.kind.${current.kind}`)}
           </Text>
+          {current.from_personal === true && (
+            <WarningBanner
+              emphasis="strong"
+              message={msg(locale, "W09", { address: current.address ?? "" })}
+            />
+          )}
           {current.sender_verified === false && (
             <WarningBanner message={msg(locale, "W03")} />
           )}
