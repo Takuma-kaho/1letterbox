@@ -41,14 +41,14 @@ function stubSender(answer: GmailSendOutcome = { kind: "sent" }) {
 }
 
 /** A user, an agent, and a connected personal address with sending connected. */
-async function setup(db: Db, sender: PersonalSender) {
+async function setup(db: Db, sender: PersonalSender | undefined) {
   insertUser(db, userRow());
   const t = await approvalHarness(
     db,
     AGENT_OPERATIONS,
     undefined,
     TEST_ENCRYPTION_KEY,
-    { personalSender: sender },
+    sender === undefined ? {} : { personalSender: sender },
   );
   const connected = await t.userCall("connect_mail", { address: PERSONAL });
   if (connected.kind !== "result") throw new Error("Expected a result.");
@@ -185,6 +185,37 @@ describe("send_mail from a personal address", () => {
         ),
       ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
       expect(sent).toEqual([]);
+    });
+  });
+
+  it("fails the send, and keeps sending connected, when Gmail fails or is not set up", async () => {
+    await withDb(async (db) => {
+      const { sender } = stubSender({ kind: "failed" });
+      const t = await setup(db, sender);
+      await t.allow();
+      await t.userCall("add_personal_send_rule", {
+        agent_id: t.agent.id,
+        address_id: t.address_id,
+        recipient: "@example.com",
+      });
+      expect(
+        resultOf(await t.send("friend@example.com", "request-1")),
+      ).toMatchObject({ status: "send_failed", message_id: "A15" });
+      expect(findMailConnectionByAddress(db, t.address_id)?.send_status).toBe(
+        "connected",
+      );
+    });
+    await withDb(async (db) => {
+      const t = await setup(db, undefined);
+      await t.allow();
+      await t.userCall("add_personal_send_rule", {
+        agent_id: t.agent.id,
+        address_id: t.address_id,
+        recipient: "@example.com",
+      });
+      expect(
+        resultOf(await t.send("friend@example.com", "request-1")),
+      ).toMatchObject({ status: "send_failed", message_id: "A15" });
     });
   });
 });
