@@ -6,11 +6,10 @@ import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
 } from "../../test/helpers/executor";
-import { addressRow, mailRow } from "../../test/helpers/rows";
+import { mailRow } from "../../test/helpers/rows";
 import { FakeWaiter } from "../../test/helpers/waiter";
 import { ServiceId, newId } from "../shared/ids";
 import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
-import { insertAddress } from "../store/addresses";
 import { suspendAgent } from "../store/agents";
 import { findApproval } from "../store/approval-requests";
 import { insertMail } from "../store/mails";
@@ -23,11 +22,7 @@ describe("home and agent management operations", () => {
   it("registers a key agent that can call MCP tools, summarizes Home, and revokes cleanly", async () => {
     const out = await withDb(async (db) => {
       const t = await codeSetup(db);
-      const personal = addressRow({
-        address: "me@gmail.example",
-        kind: "personal",
-      });
-      insertAddress(db, personal);
+      await t.userCall("connect_mail", { address: "me@gmail.example" });
       insertMail(
         db,
         mailRow({

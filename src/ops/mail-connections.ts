@@ -14,7 +14,6 @@ import {
   AddressId,
   AuditLogId,
   MailConnectionId,
-  ViewRuleId,
   newId,
   randomPart,
   type AddressId as AddressIdType,
@@ -32,7 +31,6 @@ import {
   findAddressByAddress,
   insertAddress,
 } from "../store/addresses";
-import { listAgents } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
 import type { Db } from "../store/db";
 import {
@@ -46,7 +44,7 @@ import {
 } from "../store/mail-connections";
 import { deletePersonalSendersByAddress } from "../store/personal-senders";
 import { deletePersonalSendRulesByAddress } from "../store/send-rules";
-import { insertViewRule } from "../store/view-rules";
+import { grantNewPersonalAddress } from "./connected-view-rules";
 import type {
   OperationConfig,
   OperationContext,
@@ -294,20 +292,7 @@ export const connectMail: OperationDefinition<
       addressId,
     );
     // Personal mail is shown to agents by default (F14).
-    for (const agent of listAgents(ctx.db)) {
-      if (agent.status === "revoked") continue;
-      insertViewRule(ctx.db, {
-        id: newId(ViewRuleId),
-        agent_id: agent.id,
-        address_id: addressId,
-        sender: null,
-        service_id: null,
-        mail_kind: null,
-        origin: "connected",
-        origin_id: connectionId,
-        created_at: ctx.now,
-      });
-    }
+    grantNewPersonalAddress(ctx.db, addressId, connectionId, ctx.now);
     recordConnectionChange(ctx, connectionId, "mail_connected");
     return forwardResult(row);
   },

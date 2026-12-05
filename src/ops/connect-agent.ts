@@ -4,11 +4,11 @@
 // the user saw on the consent page. A client that is allowed again keeps its
 // agent, unless that agent was revoked.
 // New agents start with the narrowest settings, except that they may read
-// personal mail. No personal mail can be connected yet, so there is nothing to
-// add here. TODO(#20): add the connected view rules when Gmail comes.
+// personal mail.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
 // docs/04_design/02_internal/02_external_interface.md「3-1. つなぎ方」
 import type { Clock } from "../shared/clock";
+import { grantPersonalAddressesToNewAgent } from "./connected-view-rules";
 import { DEFAULT_DAILY_SEND_LIMIT } from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import {
@@ -89,6 +89,7 @@ export async function connectAgentInStore(
       oauth_client_id: input.client_id,
       created_at: now,
     });
+    grantPersonalAddressesToNewAgent(deps.db, agentId, now);
     insertAuditLog(deps.db, {
       id: newId(AuditLogId),
       at: now,

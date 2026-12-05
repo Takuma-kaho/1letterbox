@@ -131,16 +131,6 @@ export function resumeAddress(db: Db, id: AddressId): boolean {
   );
 }
 
-/** Non-deleted personal addresses, so newly registered agents receive connected read rules. */
-export function listPersonalAddressIds(db: Db): AddressId[] {
-  return db
-    .all(
-      z.object({ id: AddressId }),
-      "SELECT id FROM addresses WHERE kind = 'personal' AND status != 'deleted' ORDER BY id",
-    )
-    .map((row) => row.id);
-}
-
 /** Every non-deleted address, newest first. */
 export function listNonDeletedAddresses(db: Db): AddressRow[] {
   return db.all(
