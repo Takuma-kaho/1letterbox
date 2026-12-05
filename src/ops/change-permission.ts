@@ -30,7 +30,7 @@ import {
 } from "../store/confirm-settings";
 import { agentUsesService } from "../store/ledger-entries";
 import {
-  deletePersonalSender,
+  stopPersonalSender,
   hasPersonalSender,
 } from "../store/personal-senders";
 import { deleteSendRule, findSendRule } from "../store/send-rules";
@@ -390,7 +390,7 @@ export const changePermission: OperationDefinition<
         return { status: "not_available", message_id: "A18" };
       case "personal_sender":
         if (input.action === "remove") {
-          deletePersonalSender(ctx.db, agentId, input.value.address_id);
+          stopPersonalSender(ctx.db, agentId, input.value.address_id);
           return { status: "ok", message_id: "A23" };
         }
         return { status: "not_available", message_id: "A18" };

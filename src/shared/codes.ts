@@ -223,6 +223,8 @@ export const USER_OPERATION_NAMES = [
   "regenerate_forward_address",
   "disconnect_mail",
   "disconnect_sending",
+  "allow_personal_sender",
+  "add_personal_send_rule",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

@@ -78,6 +78,24 @@ export function listPersonalSendersForAgent(
   );
 }
 
+/**
+ * Stop one agent from sending from a personal address, and drop its send
+ * rules for that address, so allowing it again starts with no range.
+ */
+export function stopPersonalSender(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): boolean {
+  db.run(
+    `DELETE FROM send_rules
+      WHERE agent_id = ? AND scope = 'personal' AND address_id = ?`,
+    agentId,
+    addressId,
+  );
+  return deletePersonalSender(db, agentId, addressId);
+}
+
 /** Stop every agent from sending from a personal address. */
 export function deletePersonalSendersByAddress(
   db: Db,

@@ -87,6 +87,14 @@
     "W08": {
       "body": "Mail cannot be sent from {address}. Reconnect it.",
       "action": "Reconnect"
+    },
+    "C11": {
+      "body": "{agent} will be able to send mail from {address} in your name. By default, every send needs your approval. Allow it?",
+      "confirm": "Allow"
+    },
+    "C12": {
+      "body": "{agent} will be able to send to this recipient from {address} without approval. Widen it?",
+      "confirm": "Widen"
     }
   },
   "codes": {
@@ -281,6 +289,11 @@
     "connections.disconnect": "Disconnect",
     "connections.reconnect": "Reconnect",
     "connections.connectSending": "Connect sending",
-    "connections.disconnectSending": "Disconnect sending"
+    "connections.disconnectSending": "Disconnect sending",
+    "agent.sending.personalTitle": "Send from personal addresses",
+    "agent.sending.personalAllow": "Allow sending from a personal address",
+    "agent.sending.personalWiden": "Widen the range of a personal address",
+    "agent.sending.personalRange": "Recipients allowed without approval",
+    "agent.sending.personalRangeEmpty": "No range yet (every send needs approval)."
   }
 }

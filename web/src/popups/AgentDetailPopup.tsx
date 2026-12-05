@@ -44,6 +44,7 @@ import { makeRequestKey } from "../lib/api";
 import { codeLabel, msg, t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import styles from "./AgentDetailPopup.module.css";
+import { PersonalSendingSection } from "./PersonalSendingSection";
 
 export type AgentDetailPopupProps = {
   agentId: string | undefined;
@@ -643,6 +644,13 @@ export function AgentDetailPopup({
 
           {tab === "sending" && (
             <div className={styles.stack}>
+              {validId !== null && (
+                <PersonalSendingSection
+                  agentId={validId}
+                  agent={agent}
+                  onChanged={load}
+                />
+              )}
               <Text variant="sectionTitle" as="h3">
                 {t(locale, "agent.sending.rulesTitle")}
               </Text>

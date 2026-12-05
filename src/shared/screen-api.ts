@@ -369,6 +369,12 @@ export const ChangeAgentPermissionInput = z.union([
   }),
   z.strictObject({
     agent_id: AgentId,
+    item: z.literal("personal_sender"),
+    action: z.literal("remove"),
+    value: z.strictObject({ address_id: AddressId }),
+  }),
+  z.strictObject({
+    agent_id: AgentId,
     item: z.literal("daily_send_limit"),
     action: z.literal("set"),
     value: z.strictObject({
@@ -450,6 +456,10 @@ export const SCREEN_API = {
       view_rules: z.array(ScreenViewRuleSchema),
       confirm_settings: z.array(ScreenConfirmSettingSchema),
       send_rules: z.array(ScreenSendRuleSchema),
+      /** The personal addresses this agent may send from. */
+      personal_senders: z.array(
+        z.strictObject({ address_id: AddressId, address: z.string() }),
+      ),
       daily_send_limit: z.number().int(),
       send_attachment: z.enum(SEND_ATTACHMENT_MODES),
     }),
@@ -612,6 +622,18 @@ export const SCREEN_API = {
   disconnect_sending: {
     input: z.strictObject({ address_id: AddressId }),
     output: EmptyData,
+  },
+  allow_personal_sender: {
+    input: z.strictObject({ agent_id: AgentId, address_id: AddressId }),
+    output: EmptyData,
+  },
+  add_personal_send_rule: {
+    input: z.strictObject({
+      agent_id: AgentId,
+      address_id: AddressId,
+      recipient: SendRuleRecipient,
+    }),
+    output: z.strictObject({ rule_id: SendRuleId }),
   },
 } as const;
 
