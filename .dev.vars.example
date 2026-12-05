@@ -1,5 +1,7 @@
 # Copy to .dev.vars for local runs. Never commit .dev.vars.
 GITHUB_CLIENT_SECRET=
+# Only to send from a personal Gmail address (stage 7).
+GOOGLE_CLIENT_SECRET=
 # 32 random bytes in base64, for encrypting codes and keys. Make one with:
 #   openssl rand -base64 32
 ENCRYPTION_KEY=

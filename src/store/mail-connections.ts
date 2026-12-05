@@ -171,3 +171,18 @@ export function listPersonalConnections(
       ORDER BY a.id`,
   );
 }
+
+/** Send from the connection through the Gmail API with this refresh token. */
+export function connectSending(
+  db: Db,
+  id: MailConnectionId,
+  sending: { account: string; secret: ArrayBuffer },
+): void {
+  db.run(
+    `UPDATE mail_connections SET send_method = 'gmail_api', send_secret = ?,
+      send_account = ?, send_status = 'connected' WHERE id = ?`,
+    sending.secret,
+    sending.account,
+    id,
+  );
+}

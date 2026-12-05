@@ -17,6 +17,7 @@ import {
   setCookie,
 } from "./cookies";
 import { PAGE_HEADERS, loginPage } from "./pages";
+import { pkceChallenge } from "./pkce";
 
 /** How long a login started at GitHub may take. */
 const LOGIN_STATE_MAX_AGE_SECONDS = 600;
@@ -115,16 +116,6 @@ async function finishLogin(
 
 function callbackUrl(url: URL): string {
   return `${url.origin}/auth/github/callback`;
-}
-
-async function pkceChallenge(verifier: string): Promise<string> {
-  const digest = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
-  );
-  return btoa(String.fromCharCode(...digest))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
 }
 
 function html(body: string): Response {

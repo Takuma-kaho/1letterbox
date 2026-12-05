@@ -6,6 +6,7 @@ type OAuthHelpers = import("@cloudflare/workers-oauth-provider").OAuthHelpers;
 
 interface Env {
   GITHUB_CLIENT_SECRET: string;
+  GOOGLE_CLIENT_SECRET: string;
   ENCRYPTION_KEY: string;
   OAUTH_PROVIDER: OAuthHelpers;
   EMAIL?: SendEmail;
@@ -14,6 +15,7 @@ interface Env {
 declare namespace Cloudflare {
   interface Env {
     GITHUB_CLIENT_SECRET: string;
+    GOOGLE_CLIENT_SECRET: string;
     ENCRYPTION_KEY: string;
     OAUTH_PROVIDER: OAuthHelpers;
     EMAIL?: SendEmail;

@@ -35,6 +35,8 @@ export default defineConfig({
         bindings: {
           GITHUB_CLIENT_ID: "test-client-id",
           GITHUB_CLIENT_SECRET: "test-client-secret",
+          GOOGLE_CLIENT_ID: "test-google-client-id",
+          GOOGLE_CLIENT_SECRET: "test-google-client-secret",
           ALLOWED_GITHUB_LOGIN: "Test-Owner",
           ADDRESS_DOMAIN: "agent.example.com",
           // 32 zero bytes. A test value only.
