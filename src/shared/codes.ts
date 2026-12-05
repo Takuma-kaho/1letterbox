@@ -220,6 +220,8 @@ export const USER_OPERATION_NAMES = [
   "restore_quarantined",
   "list_mail_connections",
   "connect_mail",
+  "regenerate_forward_address",
+  "disconnect_mail",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

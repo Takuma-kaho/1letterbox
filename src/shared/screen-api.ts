@@ -241,7 +241,7 @@ export const ScreenMailConnectionSchema = z.strictObject({
 });
 export type ScreenMailConnection = z.infer<typeof ScreenMailConnectionSchema>;
 
-/** The result of connect_mail (I10). */
+/** The result of connect_mail and regenerate_forward_address (I10). */
 const ForwardAddressOutput = z.strictObject({
   connection_id: MailConnectionId,
   address_id: AddressId,
@@ -583,6 +583,14 @@ export const SCREEN_API = {
       mail_service: z.enum(MAIL_SERVICES).default("gmail"),
     }),
     output: ForwardAddressOutput,
+  },
+  regenerate_forward_address: {
+    input: z.strictObject({ address_id: AddressId }),
+    output: ForwardAddressOutput,
+  },
+  disconnect_mail: {
+    input: z.strictObject({ address_id: AddressId }),
+    output: EmptyData,
   },
 } as const;
 

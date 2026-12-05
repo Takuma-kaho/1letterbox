@@ -967,6 +967,32 @@ export function createMockScreenApiClient(
         }
         return forwardResult(c);
       }
+      case "regenerate_forward_address": {
+        const input =
+          SCREEN_API.regenerate_forward_address.input.parse(rawInput);
+        const c = connections.find(
+          (item) =>
+            item.address_id === input.address_id &&
+            item.status !== "disconnected",
+        );
+        if (c === undefined) return { status: "not_found", message_id: "A07" };
+        c.forward_address = forwardAddress();
+        c.status = "waiting_confirm";
+        c.confirm_code = null;
+        return forwardResult(c);
+      }
+      case "disconnect_mail": {
+        const input = SCREEN_API.disconnect_mail.input.parse(rawInput);
+        const c = connections.find(
+          (item) => item.address_id === input.address_id,
+        );
+        if (c === undefined) return { status: "not_found", message_id: "A07" };
+        c.status = "disconnected";
+        c.confirm_code = null;
+        c.send_status = "not_connected";
+        c.send_account = null;
+        return { status: "ok", message_id: "I05" };
+      }
     }
   }
 

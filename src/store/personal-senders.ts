@@ -77,3 +77,11 @@ export function listPersonalSendersForAgent(
     agentId,
   );
 }
+
+/** Stop every agent from sending from a personal address. */
+export function deletePersonalSendersByAddress(
+  db: Db,
+  addressId: AddressId,
+): void {
+  db.run("DELETE FROM personal_senders WHERE address_id = ?", addressId);
+}

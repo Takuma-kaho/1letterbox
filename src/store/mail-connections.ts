@@ -117,3 +117,13 @@ export function restartMailConnection(
     id,
   );
 }
+
+/** Stop taking mail from the connection and forget how to send from it. */
+export function disconnectMailConnection(db: Db, id: MailConnectionId): void {
+  db.run(
+    `UPDATE mail_connections SET status = 'disconnected', confirm_code = NULL,
+      send_method = NULL, send_secret = NULL, send_account = NULL,
+      send_status = 'not_connected' WHERE id = ?`,
+    id,
+  );
+}

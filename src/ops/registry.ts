@@ -34,7 +34,12 @@ import {
   resumeAgentOp,
   revokeAgentOp,
 } from "./manage-agents";
-import { connectMail, listMailConnections } from "./mail-connections";
+import {
+  connectMail,
+  disconnectMail,
+  listMailConnections,
+  regenerateForwardAddress,
+} from "./mail-connections";
 import { pauseAddress, resumeAddress } from "./pause-address";
 import { readMail } from "./read-mail";
 import { registerService } from "./register-service";
@@ -87,6 +92,8 @@ export const OPERATIONS: OperationRegistry = new Map(
     restoreQuarantined,
     listMailConnections,
     connectMail,
+    regenerateForwardAddress,
+    disconnectMail,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),
