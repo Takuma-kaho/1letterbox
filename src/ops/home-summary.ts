@@ -1,9 +1,11 @@
 // get_home_summary: everything the Home screen (S10) shows at once: pending
-// approvals, quarantined mail count, stage 5 warnings (W05 suspended agents),
-// and agent cards.
+// approvals, quarantined mail count, warnings (W02 forwarding not arriving,
+// W05 suspended agents, W08 sending cut off), and agent cards.
 // See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
+import { FORWARD_SILENT_MS } from "../shared/config";
 import {
   SCREEN_API,
+  type HomeWarning,
   type ParsedScreenInput,
   type ScreenOutput,
 } from "../shared/screen-api";
@@ -15,12 +17,39 @@ import {
   countPendingApprovalsByAgent,
   listPendingApprovals,
 } from "../store/approval-requests";
+import type { Db } from "../store/db";
+import { listMailConnections } from "../store/mail-connections";
 import { countQuarantinedMails } from "../store/mails";
 import { approvalItemOf } from "./list-approvals";
 import type { OperationDefinition } from "./operation";
 
 type Input = ParsedScreenInput<"get_home_summary">;
 type Output = ScreenOutput<"get_home_summary">;
+
+/** W02 and W08 for each connected personal mail, decided now. */
+function connectionWarnings(db: Db, now: number): HomeWarning[] {
+  const warnings: HomeWarning[] = [];
+  for (const c of listMailConnections(db)) {
+    if (c.status !== "connected") continue;
+    if (
+      c.last_received_at !== null &&
+      now - c.last_received_at > FORWARD_SILENT_MS
+    )
+      warnings.push({
+        id: "W02",
+        address_id: c.address_id,
+        address: c.address,
+        mail_service: c.mail_service,
+      });
+    if (c.send_status === "expired")
+      warnings.push({
+        id: "W08",
+        address_id: c.address_id,
+        address: c.address,
+      });
+  }
+  return warnings;
+}
 
 export const getHomeSummary: OperationDefinition<Input, Output> = {
   name: "get_home_summary",
@@ -37,13 +66,16 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
       data: {
         pending_approval_count: pending.length,
         quarantined_count: countQuarantinedMails(ctx.db),
-        warnings: agents
-          .filter((a) => a.status === "suspended")
-          .map((a) => ({
-            id: "W05" as const,
-            agent_id: a.id,
-            agent_name: a.name,
-          })),
+        warnings: [
+          ...connectionWarnings(ctx.db, ctx.now),
+          ...agents
+            .filter((a) => a.status === "suspended")
+            .map((a) => ({
+              id: "W05" as const,
+              agent_id: a.id,
+              agent_name: a.name,
+            })),
+        ],
         approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
         agents: agents.map((a) => ({
           agent_id: a.id,

@@ -15,6 +15,7 @@ import {
   type FormEvent,
 } from "react";
 import { systemClock } from "../../../src/shared/clock";
+import { FORWARD_SILENT_MS } from "../../../src/shared/config";
 import type { ScreenMailConnection } from "../../../src/shared/screen-api";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
@@ -32,8 +33,6 @@ import styles from "./MailConnectionsSection.module.css";
 export const CONFIRM_POLL_MS = 10_000;
 /** How long to wait for the confirmation mail before E03 (screen detail 3-8). */
 export const CONFIRM_TIMEOUT_MS = 15 * 60_000;
-/** No forwarded mail for this long counts as not arriving, W02 (internal design 9). */
-export const FORWARD_SILENT_MS = 7 * 86_400_000;
 
 function serviceName(locale: Locale, c: ScreenMailConnection): string {
   return codeLabel(locale, "mail_service", c.mail_service);

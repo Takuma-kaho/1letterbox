@@ -142,12 +142,29 @@ export const ApprovalItemSchema = z.strictObject({
 });
 export type ApprovalItem = z.infer<typeof ApprovalItemSchema>;
 
-/** Warnings evaluated live in stage 5 (W05: a suspended agent exists). */
-export const HomeWarningSchema = z.strictObject({
-  id: z.literal("W05"),
-  agent_id: AgentId,
-  agent_name: z.string(),
-});
+/**
+ * Warnings decided each time the summary is read. W02: forwarded mail has not
+ * arrived for a while. W05: a suspended agent exists. W08: a personal address
+ * can no longer send.
+ */
+export const HomeWarningSchema = z.discriminatedUnion("id", [
+  z.strictObject({
+    id: z.literal("W02"),
+    address_id: AddressId,
+    address: z.string(),
+    mail_service: z.enum(MAIL_SERVICES),
+  }),
+  z.strictObject({
+    id: z.literal("W05"),
+    agent_id: AgentId,
+    agent_name: z.string(),
+  }),
+  z.strictObject({
+    id: z.literal("W08"),
+    address_id: AddressId,
+    address: z.string(),
+  }),
+]);
 export type HomeWarning = z.infer<typeof HomeWarningSchema>;
 
 /** One agent card on the Home screen (S10). */

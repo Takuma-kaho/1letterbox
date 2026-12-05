@@ -4,6 +4,7 @@ import { AGENT_OPERATIONS } from "../../test/helpers/codes";
 import { withDb } from "../../test/helpers/db";
 import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
 import { agentRow } from "../../test/helpers/rows";
+import { FORWARD_SILENT_MS } from "../shared/config";
 import { encryptSecret, importSecretKey } from "../shared/crypto";
 import {
   PersonalSenderId,
@@ -17,6 +18,7 @@ import { insertAgent, revokeAgent } from "../store/agents";
 import type { Db } from "../store/db";
 import {
   findMailConnectionByAddress,
+  markConnectionReceived,
   type MailConnectionRow,
 } from "../store/mail-connections";
 import {
@@ -319,6 +321,50 @@ describe("mail connections", () => {
           result: { status: "not_available" },
         });
       }
+    });
+  });
+
+  it("warns on Home when forwarding stops arriving (W02) and when sending is cut off (W08)", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const data = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      const warnings = async () => {
+        const summary = await t.userCall("get_home_summary", {});
+        if (summary.kind !== "result") throw new Error("Expected a result.");
+        screenResultSchema("get_home_summary").parse(summary.result);
+        return SCREEN_API.get_home_summary.output.parse(summary.result.data)
+          .warnings;
+      };
+
+      // Waiting for the confirmation is not "not arriving".
+      expect(await warnings()).toEqual([]);
+
+      markConnectionReceived(db, data.connection_id, t.clock.now());
+      t.clock.advance(FORWARD_SILENT_MS);
+      expect(await warnings()).toEqual([]);
+
+      t.clock.advance(1);
+      db.run(
+        "UPDATE mail_connections SET send_status = 'expired' WHERE id = ?",
+        data.connection_id,
+      );
+      expect(await warnings()).toEqual([
+        {
+          id: "W02",
+          address_id: data.address_id,
+          address: PERSONAL,
+          mail_service: "gmail",
+        },
+        { id: "W08", address_id: data.address_id, address: PERSONAL },
+      ]);
+
+      // One forwarded mail clears W02 the next time the summary is read.
+      markConnectionReceived(db, data.connection_id, t.clock.now());
+      expect(await warnings()).toEqual([
+        { id: "W08", address_id: data.address_id, address: PERSONAL },
+      ]);
     });
   });
 });

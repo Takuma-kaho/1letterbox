@@ -1,5 +1,5 @@
 // Top-level application frame: PC slim top bar, mobile compact header + 3-tab
-// bottom bar, global W05 warning strip, and Cmd/Ctrl+K search trigger.
+// bottom bar, global warning strip (W02, W05, W08), and Cmd/Ctrl+K search trigger.
 // See docs/04_design/01_external/11_ui_design.md「3. ナビゲーションと共通の枠」
 import { Home, Mail, Search, Settings } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
@@ -7,7 +7,8 @@ import { Button } from "../components/Button";
 import { CountBadge } from "../components/CountBadge";
 import { cx } from "../components/cx";
 import { WarningBanner } from "../components/WarningBanner";
-import { msg, t } from "../lib/i18n";
+import type { HomeWarning } from "../../../src/shared/screen-api";
+import { codeLabel, msg, t, type Locale } from "../lib/i18n";
 import { useApp } from "./AppContext";
 import styles from "./AppShell.module.css";
 
@@ -18,6 +19,37 @@ export type AppShellProps = {
   onOpenSearch: () => void;
   children: ReactNode;
 };
+
+/** The text of a Home warning and the screen its button opens (screen layout 2). */
+function warningBanner(
+  locale: Locale,
+  w: HomeWarning,
+): { message: string; action: string; to: string } {
+  const connections = "/settings?tab=connections";
+  switch (w.id) {
+    case "W02":
+      return {
+        message: msg(locale, "W02", {
+          address: w.address,
+          mail_service: codeLabel(locale, "mail_service", w.mail_service),
+        }),
+        action: t(locale, "common.review"),
+        to: connections,
+      };
+    case "W05":
+      return {
+        message: msg(locale, "W05", { agent: w.agent_name }),
+        action: t(locale, "common.review"),
+        to: `/agents/${w.agent_id}`,
+      };
+    case "W08":
+      return {
+        message: msg(locale, "W08", { address: w.address }),
+        action: msg(locale, "W08", {}, "action"),
+        to: connections,
+      };
+  }
+}
 
 export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
   const { locale, navigate, summary } = useApp();
@@ -102,21 +134,24 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
 
       {warnings.length > 0 && (
         <div className={styles.warnings}>
-          {warnings.map((w) => (
-            <WarningBanner
-              key={w.agent_id}
-              message={msg(locale, w.id, { agent: w.agent_name })}
-              action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => navigate(`/agents/${w.agent_id}`)}
-                >
-                  {t(locale, "common.review")}
-                </Button>
-              }
-            />
-          ))}
+          {warnings.map((w) => {
+            const banner = warningBanner(locale, w);
+            return (
+              <WarningBanner
+                key={`${w.id}-${w.id === "W05" ? w.agent_id : w.address_id}`}
+                message={banner.message}
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => navigate(banner.to)}
+                  >
+                    {banner.action}
+                  </Button>
+                }
+              />
+            );
+          })}
         </div>
       )}
 
