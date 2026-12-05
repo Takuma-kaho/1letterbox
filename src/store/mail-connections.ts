@@ -1,0 +1,119 @@
+// The mail_connections table: personal mailboxes connected by forwarding, and
+// how mail is sent from them.
+// See docs/04_design/02_internal/01_data_structure.md「3-13. `mail_connections`」
+import { z } from "zod";
+import {
+  MAIL_CONNECTION_STATUSES,
+  MAIL_SERVICES,
+  SEND_STATUSES,
+} from "../shared/codes";
+import { AddressId, MailConnectionId } from "../shared/ids";
+import type { Db } from "./db";
+
+const Blob = z.instanceof(ArrayBuffer);
+
+export const MailConnectionRow = z.object({
+  id: MailConnectionId,
+  address_id: AddressId,
+  mail_service: z.enum(MAIL_SERVICES),
+  forward_address: z.string(),
+  confirm_code: Blob.nullable(),
+  status: z.enum(MAIL_CONNECTION_STATUSES),
+  last_received_at: z.number().int().nullable(),
+  send_method: z.literal("gmail_api").nullable(),
+  send_secret: Blob.nullable(),
+  send_account: z.string().nullable(),
+  send_status: z.enum(SEND_STATUSES),
+  created_at: z.number().int(),
+});
+export type MailConnectionRow = z.infer<typeof MailConnectionRow>;
+
+/** A connection with its personal address, for the screen. */
+export const MailConnectionWithAddress = MailConnectionRow.extend({
+  address: z.string(),
+});
+export type MailConnectionWithAddress = z.infer<
+  typeof MailConnectionWithAddress
+>;
+
+export function insertMailConnection(db: Db, row: MailConnectionRow): void {
+  db.run(
+    `INSERT INTO mail_connections (id, address_id, mail_service, forward_address, confirm_code,
+      status, last_received_at, send_method, send_secret, send_account, send_status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    row.id,
+    row.address_id,
+    row.mail_service,
+    row.forward_address,
+    row.confirm_code,
+    row.status,
+    row.last_received_at,
+    row.send_method,
+    row.send_secret,
+    row.send_account,
+    row.send_status,
+    row.created_at,
+  );
+}
+
+export function findMailConnection(
+  db: Db,
+  id: MailConnectionId,
+): MailConnectionRow | null {
+  return db.first(
+    MailConnectionRow,
+    "SELECT * FROM mail_connections WHERE id = ?",
+    id,
+  );
+}
+
+/** The connection of a personal address. Each personal address has at most one. */
+export function findMailConnectionByAddress(
+  db: Db,
+  addressId: AddressId,
+): MailConnectionRow | null {
+  return db.first(
+    MailConnectionRow,
+    "SELECT * FROM mail_connections WHERE address_id = ?",
+    addressId,
+  );
+}
+
+/** The connection a forward address belongs to. Forward addresses are stored in lower case. */
+export function findMailConnectionByForwardAddress(
+  db: Db,
+  forwardAddress: string,
+): MailConnectionRow | null {
+  return db.first(
+    MailConnectionRow,
+    "SELECT * FROM mail_connections WHERE forward_address = ?",
+    forwardAddress,
+  );
+}
+
+/** Every connection with its personal address, oldest first. */
+export function listMailConnections(db: Db): MailConnectionWithAddress[] {
+  return db.all(
+    MailConnectionWithAddress,
+    `SELECT c.*, a.address FROM mail_connections c
+      JOIN addresses a ON a.id = c.address_id
+      ORDER BY c.created_at, c.id`,
+  );
+}
+
+/**
+ * Give the connection a new forward address and wait for the mail service to
+ * confirm it again. A code from before is dropped.
+ */
+export function restartMailConnection(
+  db: Db,
+  id: MailConnectionId,
+  forwardAddress: string,
+): void {
+  db.run(
+    `UPDATE mail_connections SET forward_address = ?, status = 'waiting_confirm',
+      confirm_code = NULL WHERE id = ?`,
+    forwardAddress,
+    id,
+  );
+}

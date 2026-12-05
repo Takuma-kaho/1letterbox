@@ -192,7 +192,7 @@ export type ToolName = (typeof TOOL_NAMES)[number];
 // listed as tools in v1. Note: delete_address, transfer_address, share_address,
 // and set_sender_kind also become tier-2 agent tools in v2; at that point their
 // input shapes will be aligned with the tool schemas or split into user-only
-// names. Only operations up to stage 5 are listed so far.
+// names. Only operations up to stage 7 are listed so far.
 // See docs/04_design/01_external/10_operation_list.md「2. 操作の一覧」 and
 // docs/04_design/02_internal/04_screen_detail.md「2-3. 人間だけの操作の名前」
 export const USER_OPERATION_NAMES = [
@@ -218,6 +218,8 @@ export const USER_OPERATION_NAMES = [
   "release_quarantined",
   "discard_quarantined",
   "restore_quarantined",
+  "list_mail_connections",
+  "connect_mail",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

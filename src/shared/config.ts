@@ -50,6 +50,12 @@ export const LOGIN_CALLS_PER_MINUTE = 10;
 
 /** Length of the random local part of a dedicated address (before the @). */
 export const ADDRESS_LOCAL_PART_LENGTH = 10;
+/**
+ * Length of the random local part of a forward address for personal mail.
+ * Longer than a dedicated address, because anyone who knows it can send mail
+ * that looks forwarded.
+ */
+export const FORWARD_ADDRESS_LOCAL_PART_LENGTH = 24;
 /** Addresses one agent can have. */
 export const ADDRESSES_PER_AGENT = 50;
 /** Default number of recipients an agent can send to per day. */

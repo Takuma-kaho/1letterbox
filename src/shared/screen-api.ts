@@ -20,6 +20,8 @@ import {
   CREDENTIAL_METHODS,
   ERROR_STATUSES,
   LEDGER_SOURCES,
+  MAIL_CONNECTION_STATUSES,
+  MAIL_SERVICES,
   LINK_MODES,
   MAIL_KINDS,
   MAIL_STATUSES,
@@ -28,6 +30,7 @@ import {
   RESULT_STATUSES,
   RISK_REASONS,
   SEND_ATTACHMENT_MODES,
+  SEND_STATUSES,
   SEND_RULE_SCOPES,
   SUSPENDED_REASONS,
   TOOL_NAMES,
@@ -40,6 +43,7 @@ import {
   ApprovalId,
   AttachmentId,
   LedgerEntryId,
+  MailConnectionId,
   MailId,
   OutgoingAttachmentId,
   OutgoingMailId,
@@ -85,6 +89,17 @@ export const SendRuleRecipient = z
       (SEND_RULE_DOMAIN_RE.test(v) || SEND_RULE_EMAIL_RE.test(v)),
     { message: "Must be an email address or @domain." },
   );
+
+/** One email address, in lower case. */
+export const EmailAddressInput = z
+  .string()
+  .trim()
+  .min(3)
+  .max(320)
+  .transform((text) => text.toLowerCase())
+  .refine((v) => SEND_RULE_EMAIL_RE.test(v), {
+    message: "Must be an email address.",
+  });
 
 /** Either a received mail ID (m_) or an outgoing mail ID (out_). */
 export const AnyMailId = z.union([MailId, OutgoingMailId]);
@@ -208,6 +223,31 @@ export const ScreenAddressSchema = z.strictObject({
   created_at: IsoDateTime,
 });
 export type ScreenAddress = z.infer<typeof ScreenAddressSchema>;
+
+/** A personal mailbox connection on the Mail connections tab (S06). */
+export const ScreenMailConnectionSchema = z.strictObject({
+  connection_id: MailConnectionId,
+  address_id: AddressId,
+  address: z.string(),
+  mail_service: z.enum(MAIL_SERVICES),
+  forward_address: z.string(),
+  status: z.enum(MAIL_CONNECTION_STATUSES),
+  /** The mail service's confirmation code, only while waiting for it (I11). */
+  confirm_code: z.string().nullable(),
+  last_received_at: IsoDateTime.nullable(),
+  send_status: z.enum(SEND_STATUSES),
+  send_account: z.string().nullable(),
+  created_at: IsoDateTime,
+});
+export type ScreenMailConnection = z.infer<typeof ScreenMailConnectionSchema>;
+
+/** The result of connect_mail (I10). */
+const ForwardAddressOutput = z.strictObject({
+  connection_id: MailConnectionId,
+  address_id: AddressId,
+  forward_address: z.string(),
+  status: z.enum(MAIL_CONNECTION_STATUSES),
+});
 
 /** Summary row in the Mail screen list pane (S11 / S05). */
 export const ScreenMailItemSchema = z.strictObject({
@@ -528,6 +568,21 @@ export const SCREEN_API = {
   restore_quarantined: {
     input: MailIdInput,
     output: EmptyData,
+  },
+
+  // Personal mail connections (S06 in S07)
+  list_mail_connections: {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      connections: z.array(ScreenMailConnectionSchema),
+    }),
+  },
+  connect_mail: {
+    input: z.strictObject({
+      address: EmailAddressInput,
+      mail_service: z.enum(MAIL_SERVICES).default("gmail"),
+    }),
+    output: ForwardAddressOutput,
   },
 } as const;
 

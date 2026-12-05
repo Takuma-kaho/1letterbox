@@ -21,6 +21,7 @@ import {
   ApprovalId,
   AttachmentId,
   LedgerEntryId,
+  MailConnectionId,
   MailId,
   OutgoingAttachmentId,
   OutgoingMailId,
@@ -37,6 +38,7 @@ import {
   type ScreenAddress,
   type ScreenAttachment,
   type ScreenConfirmSetting,
+  type ScreenMailConnection,
   type ScreenMailItem,
   type ScreenSendRule,
   type ScreenViewRule,
@@ -294,6 +296,9 @@ export function createMockScreenApiClient(
       created_at: toIso(now - 7 * 86_400_000),
     },
   ];
+
+  const connections: ScreenMailConnection[] = [];
+  const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
 
   const mails: MockMail[] = [
     {
@@ -935,7 +940,47 @@ export function createMockScreenApiClient(
         m.status = "quarantined";
         return { status: "ok", message_id: "I05" };
       }
+      case "list_mail_connections": {
+        return { status: "ok", message_id: "I05", data: { connections } };
+      }
+      case "connect_mail": {
+        const input = SCREEN_API.connect_mail.input.parse(rawInput);
+        let c = connections.find((item) => item.address === input.address);
+        if (c === undefined) {
+          c = {
+            connection_id: newId(MailConnectionId),
+            address_id: newId(AddressId),
+            address: input.address,
+            mail_service: input.mail_service,
+            forward_address: forwardAddress(),
+            status: "waiting_confirm",
+            confirm_code: null,
+            last_received_at: null,
+            send_status: "not_connected",
+            send_account: null,
+            created_at: toIso(now),
+          };
+          connections.push(c);
+        } else if (c.status === "disconnected") {
+          c.forward_address = forwardAddress();
+          c.status = "waiting_confirm";
+        }
+        return forwardResult(c);
+      }
     }
+  }
+
+  function forwardResult(c: ScreenMailConnection) {
+    return {
+      status: "ok",
+      message_id: "I10",
+      data: {
+        connection_id: c.connection_id,
+        address_id: c.address_id,
+        forward_address: c.forward_address,
+        status: c.status,
+      },
+    };
   }
 
   return {
