@@ -10,6 +10,7 @@ import {
   AddressId,
   MailId,
   OutgoingAttachmentId,
+  UserId,
   OutgoingMailId,
   newId,
 } from "../../src/shared/ids";
@@ -181,7 +182,7 @@ describe("Stage 6 end-to-end (sending permissions, sent mails, oa_ download, rep
     const now = systemClock.now();
     const outId = newId(OutgoingMailId);
     const oaId = newId(OutgoingAttachmentId);
-    const oaKey = outgoingAttachmentKey(outId, oaId);
+    const oaKey = outgoingAttachmentKey(newId(UserId), outId, oaId);
     await putFile(env.FILES, oaKey, toBuffer("stage 6 attachment bytes"));
     await withAppDb((db) => {
       insertOutgoingMail(db, {

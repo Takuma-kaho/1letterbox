@@ -7,7 +7,12 @@ import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
 } from "../../test/helpers/executor";
-import { addressRow, agentRow, mailRow } from "../../test/helpers/rows";
+import {
+  addressRow,
+  agentRow,
+  mailRow,
+  userRow,
+} from "../../test/helpers/rows";
 import { FakeWaiter } from "../../test/helpers/waiter";
 import type {
   EmailSender,
@@ -26,7 +31,6 @@ import {
   OutgoingMailId,
   SendRuleId,
   SessionId,
-  UserId,
   ViewRuleId,
   newId,
 } from "../shared/ids";
@@ -65,8 +69,11 @@ import {
 async function setupSendHarness(
   db: Db,
   sendHandler?: (mail: OutgoingEmailPayload) => Promise<SendMailOutcome>,
+  retentionDays: number | null = null,
 ) {
   const clock = new FakeClock(1_796_400_000_000);
+  const user = userRow({ retention_days: retentionDays });
+  insertUser(db, user);
   const waiter = new FakeWaiter(clock);
   const sent: OutgoingEmailPayload[] = [];
   let seq = 0;
@@ -172,6 +179,7 @@ async function setupSendHarness(
     clock,
     waiter,
     sent,
+    user,
     agent,
     otherAgent,
     address,
@@ -311,6 +319,10 @@ describe("send_mail operation and send approvals", () => {
 
       const attRows = listOutgoingAttachments(db, outgoingId);
       expect(attRows).toHaveLength(1);
+      // Kept under the user, so all of the user's files share one prefix.
+      expect(attRows[0]?.content_key).toBe(
+        `${h.user.id}/out/${outgoingId}/${attRows[0]?.id ?? ""}`,
+      );
       const storedBytes = await getFile(
         env.FILES,
         attRows[0]?.content_key ?? "",
@@ -321,6 +333,38 @@ describe("send_mail operation and send approvals", () => {
       const replay = await h.callAgent("send_mail", input);
       expect(replay).toEqual(first);
       expect(h.sent).toHaveLength(1);
+    });
+  });
+
+  it("does not send or keep files when there is no user", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      db.run("DELETE FROM users");
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@example.com",
+        created_at: h.clock.now(),
+      });
+      setAgentSendAttachment(db, h.agent.id, "within_range");
+
+      const outcome = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["alice@example.com"],
+        subject: "No user",
+        body: "Body",
+        attachments: [
+          { name: "a.txt", type: "text/plain", content_base64: btoa("a") },
+        ],
+        request_key: "send-no-user-0001",
+      });
+      expect(outcome.kind).toBe("failed");
+      expect(h.sent).toHaveLength(0);
+      expect(
+        db.all(z.object({ id: z.string() }), "SELECT id FROM outgoing_mails"),
+      ).toHaveLength(0);
     });
   });
 
@@ -747,14 +791,7 @@ describe("send_mail operation and send approvals", () => {
 
   it("sets delete_at from retention_days, tolerates malformed reply references, and fails cleanly when emailSender or R2 blob is missing", async () => {
     await withDb(async (db) => {
-      const h = await setupSendHarness(db);
-      insertUser(db, {
-        id: newId(UserId),
-        github_login: "owner",
-        locale: "ja",
-        retention_days: 30,
-        created_at: h.clock.now(),
-      });
+      const h = await setupSendHarness(db, undefined, 30);
       insertSendRule(db, {
         id: newId(SendRuleId),
         agent_id: h.agent.id,

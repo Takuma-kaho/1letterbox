@@ -392,6 +392,11 @@ export const sendMail: OperationDefinition<
       return { status: "not_found", message_id: "A07" };
     }
 
+    // Files are kept under the user, so all of a user's files can be found
+    // by one prefix. Agents are registered only after the user exists.
+    const user = getUser(ctx.db);
+    if (user === null) throw new Error("No user.");
+
     // 2. Validate attachments (executable blocklist + total size cap).
     const outgoingId = newId(OutgoingMailId);
     const decodedAttachments: DecodedAttachment[] = [];
@@ -421,7 +426,7 @@ export const sendMail: OperationDefinition<
         id: attId,
         name: file.name,
         type: file.type,
-        content_key: outgoingAttachmentKey(outgoingId, attId),
+        content_key: outgoingAttachmentKey(user.id, outgoingId, attId),
         bytes,
       });
     }
@@ -430,7 +435,7 @@ export const sendMail: OperationDefinition<
     const senderDomain = sender.address.slice(
       sender.address.lastIndexOf("@") + 1,
     );
-    const retentionDays = getUser(ctx.db)?.retention_days ?? null;
+    const retentionDays = user.retention_days;
 
     // 3. Create outgoing_mails row in "waiting" status.
     insertOutgoingMail(ctx.db, {
