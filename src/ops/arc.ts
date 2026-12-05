@@ -4,6 +4,7 @@
 // recorded for the original sender can be used.
 // Anything that cannot be checked counts as not checked.
 // See docs/04_design/02_internal/03_processing_logic.md「3-2. 送信元の確認（verify）」
+import type { ArcFailure } from "../shared/codes";
 import { ARC_MAX_SETS } from "../shared/config";
 import {
   canonicalHeader,
@@ -31,6 +32,11 @@ export type ArcCheck = {
   sender_verified: boolean;
 };
 
+export type ArcInspection =
+  | { ok: true; check: ArcCheck }
+  /** `sets` is how many ARC sets the mail has; `instance`, the one that failed. */
+  | { ok: false; failure: ArcFailure; sets: number; instance?: number };
+
 /**
  * Check the ARC chain of a mail. Returns null if the chain is broken, missing,
  * or longer than allowed, or if the newest seal is not by `sealerDomain`.
@@ -40,22 +46,41 @@ export async function checkArc(
   sealerDomain: string,
   deps: { lookupTxt: KeyLookup; now: number },
 ): Promise<ArcCheck | null> {
+  const inspection = await inspectArc(mail, sealerDomain, deps);
+  return inspection.ok ? inspection.check : null;
+}
+
+/** checkArc, saying which check failed when the chain does not pass. */
+export async function inspectArc(
+  mail: ParsedMail,
+  sealerDomain: string,
+  deps: { lookupTxt: KeyLookup; now: number },
+): Promise<ArcInspection> {
   const sets = arcSets(mail.headers);
-  if (sets === null) return null;
+  if (typeof sets === "string") return { ok: false, failure: sets, sets: 0 };
   const newest = sets.at(-1);
-  if (newest === undefined) return null;
+  if (newest === undefined) return { ok: false, failure: "no_sets", sets: 0 };
+  const fail = (failure: ArcFailure, index: number): ArcInspection => ({
+    ok: false,
+    failure,
+    sets: sets.length,
+    instance: index + 1,
+  });
 
   // Each seal says what it found of the chain before it. The first has none
   // before it; any later one must have found a valid chain.
   for (const [index, set] of sets.entries()) {
     const cv = parseTags(valueOf(set.seal))?.get("cv");
-    if (cv !== (index === 0 ? "none" : "pass")) return null;
+    if (cv !== (index === 0 ? "none" : "pass"))
+      return fail("chain_failed", index);
   }
 
+  const last = sets.length - 1;
   const signer = await verifySignature(mail, newest.signature, deps, {
     arc: true,
   });
-  if (signer !== sealerDomain) return null;
+  if (signer === null) return fail("signature_invalid", last);
+  if (signer !== sealerDomain) return fail("signature_other_domain", last);
 
   for (const [index, set] of sets.entries()) {
     const sealer = await verifyDataSignature(
@@ -63,23 +88,29 @@ export async function checkArc(
       sealedData(sets.slice(0, index + 1)),
       deps,
     );
-    if (sealer === null) return null;
-    if (index === sets.length - 1 && sealer !== sealerDomain) return null;
+    if (sealer === null) return fail("seal_invalid", index);
+    if (index === last && sealer !== sealerDomain)
+      return fail("sealer_other_domain", index);
   }
 
   const fromDomain = fromDomainOf(mail.headers);
   return {
-    sealer: sealerDomain,
-    sender_verified:
-      fromDomain !== null && dmarcPassed(valueOf(newest.results), fromDomain),
+    ok: true,
+    check: {
+      sealer: sealerDomain,
+      sender_verified:
+        fromDomain !== null && dmarcPassed(valueOf(newest.results), fromDomain),
+    },
   };
 }
 
 /**
- * The ARC sets in order of instance, 1 to N. Null if an instance is missing
- * or has more or less than one field of each kind.
+ * The ARC sets in order of instance, 1 to N, or why they cannot be used: an
+ * instance is missing or has more or less than one field of each kind.
  */
-function arcSets(headers: readonly HeaderField[]): ArcSet[] | null {
+function arcSets(
+  headers: readonly HeaderField[],
+): ArcSet[] | "no_sets" | "malformed" | "too_long" {
   const byInstance = new Map<
     number,
     Partial<Record<keyof ArcSet, HeaderField[]>>
@@ -93,13 +124,14 @@ function arcSets(headers: readonly HeaderField[]): ArcSet[] | null {
     const kind = kinds[field.name.toLowerCase()];
     if (kind === undefined) continue;
     const instance = instanceOf(field, kind);
-    if (instance === null) return null;
+    if (instance === null) return "malformed";
     const set = byInstance.get(instance) ?? {};
     set[kind] = [...(set[kind] ?? []), field];
     byInstance.set(instance, set);
   }
   const count = byInstance.size;
-  if (count === 0 || count > ARC_MAX_SETS) return null;
+  if (count === 0) return "no_sets";
+  if (count > ARC_MAX_SETS) return "too_long";
   const sets: ArcSet[] = [];
   for (let i = 1; i <= count; i += 1) {
     const set = byInstance.get(i);
@@ -114,7 +146,7 @@ function arcSets(headers: readonly HeaderField[]): ArcSet[] | null {
       signature[0] === undefined ||
       results[0] === undefined
     )
-      return null;
+      return "malformed";
     sets.push({ seal: seal[0], signature: signature[0], results: results[0] });
   }
   return sets;

@@ -6,10 +6,11 @@
 // See docs/04_design/02_internal/03_processing_logic.md「3-2. 送信元の確認（verify）」
 import { lookupTxt } from "../external/dns";
 import { systemClock, type Clock } from "../shared/clock";
+import { logEvent } from "../shared/logger";
 import type { MailJob } from "../shared/mail-job";
 import { getDataStore } from "../store/data-store";
 import { getFile } from "../store/files";
-import { checkArc } from "./arc";
+import { inspectArc } from "./arc";
 import type { KeyLookup } from "./dkim";
 import { isSenderVerified, parseMail } from "./dkim";
 
@@ -32,13 +33,21 @@ export async function verifyMail(
   if (raw === null) throw new Error("The raw mail is missing.");
   const now = deps.clock.now();
   if (job.connection_id !== undefined) {
-    const arc = await checkArc(parseMail(raw), SEALER_OF_GMAIL, {
+    const arc = await inspectArc(parseMail(raw), SEALER_OF_GMAIL, {
       lookupTxt: deps.lookupTxt,
       now,
     });
-    if (arc === null) return { ...next, sender_verified: false };
+    if (!arc.ok) {
+      // Which check failed, so a forward that never connects can be traced.
+      logEvent("arc_failed", {
+        arc_failure: arc.failure,
+        count: arc.sets,
+        ...(arc.instance === undefined ? {} : { instance: arc.instance }),
+      });
+      return { ...next, sender_verified: false };
+    }
     await getDataStore(env).markConnectionReceived(job.connection_id, now);
-    return { ...next, sender_verified: arc.sender_verified };
+    return { ...next, sender_verified: arc.check.sender_verified };
   }
   const verified = await isSenderVerified(raw, {
     lookupTxt: deps.lookupTxt,

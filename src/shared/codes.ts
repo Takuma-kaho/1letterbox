@@ -232,3 +232,16 @@ export type OperationName = ToolName | UserOperationName;
 export function isToolName(name: string): name is ToolName {
   return TOOL_NAMES.some((tool) => tool === name);
 }
+
+/** Why a forwarded mail's ARC chain did not pass, for the log. Only which check, never content. */
+export const ARC_FAILURES = [
+  "no_sets",
+  "malformed",
+  "too_long",
+  "chain_failed",
+  "signature_invalid",
+  "signature_other_domain",
+  "seal_invalid",
+  "sealer_other_domain",
+] as const;
+export type ArcFailure = (typeof ARC_FAILURES)[number];
