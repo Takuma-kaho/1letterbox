@@ -1,0 +1,182 @@
+// send_mail from a personal address: allowed by the user, sent with the mail
+// service of that address, approval for every recipient outside its range,
+// and send_disconnected when sending is cut off.
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  approvalHarness,
+  onlyApprovalId,
+  requestIdOf,
+} from "../../test/helpers/approvals";
+import { AGENT_OPERATIONS } from "../../test/helpers/codes";
+import { withDb } from "../../test/helpers/db";
+import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
+import { userRow } from "../../test/helpers/rows";
+import type { GmailSendOutcome, PersonalSender } from "../external/google";
+import { encryptSecret, importSecretKey } from "../shared/crypto";
+import { OutgoingMailId } from "../shared/ids";
+import { SCREEN_API } from "../shared/screen-api";
+import type { Db } from "../store/db";
+import {
+  connectSending,
+  findMailConnectionByAddress,
+} from "../store/mail-connections";
+import { findOutgoingMail } from "../store/outgoing-mails";
+import { insertUser } from "../store/users";
+import { SEND_SECRET_CONTEXT } from "./connect-sending";
+import type { OperationOutcome } from "./run-operation";
+
+const PERSONAL = "someone@personal.example";
+
+/** A personal sender stub that records each mail and answers as told. */
+function stubSender(answer: GmailSendOutcome = { kind: "sent" }) {
+  const sent: { refresh_token: string; raw: string; large: boolean }[] = [];
+  const sender: PersonalSender = {
+    send(input) {
+      sent.push(input);
+      return Promise.resolve(answer);
+    },
+  };
+  return { sender, sent };
+}
+
+/** A user, an agent, and a connected personal address with sending connected. */
+async function setup(db: Db, sender: PersonalSender) {
+  insertUser(db, userRow());
+  const t = await approvalHarness(
+    db,
+    AGENT_OPERATIONS,
+    undefined,
+    TEST_ENCRYPTION_KEY,
+    { personalSender: sender },
+  );
+  const connected = await t.userCall("connect_mail", { address: PERSONAL });
+  if (connected.kind !== "result") throw new Error("Expected a result.");
+  const { address_id, connection_id } = SCREEN_API.connect_mail.output.parse(
+    connected.result.data,
+  );
+  const key = await importSecretKey(TEST_ENCRYPTION_KEY);
+  const sealed = await encryptSecret(key, "refresh-1", SEND_SECRET_CONTEXT);
+  connectSending(db, connection_id, {
+    account: PERSONAL,
+    secret: new Uint8Array(sealed).buffer,
+  });
+  const send = (to: string, request_key: string) =>
+    t.agentCall("send_mail", {
+      from_address_id: address_id,
+      to: [to],
+      subject: "こんにちは",
+      body: "Hello from the agent.",
+      request_key,
+    });
+  const allow = () =>
+    t.userCall("allow_personal_sender", {
+      agent_id: t.agent.id,
+      address_id,
+    });
+  return { ...t, address_id, send, allow };
+}
+
+function resultOf(outcome: OperationOutcome) {
+  if (outcome.kind !== "result") throw new Error("Expected a result.");
+  return outcome.result;
+}
+
+describe("send_mail from a personal address", () => {
+  it("is not found until the user allows the agent to send from it", async () => {
+    await withDb(async (db) => {
+      const { sender, sent } = stubSender();
+      const t = await setup(db, sender);
+      expect(
+        resultOf(await t.send("friend@example.com", "request-1")),
+      ).toMatchObject({ status: "not_found" });
+      expect(sent).toEqual([]);
+    });
+  });
+
+  it("asks approval for a recipient outside the range, then sends the built mail with Gmail", async () => {
+    await withDb(async (db) => {
+      const { sender, sent } = stubSender();
+      const t = await setup(db, sender);
+      await t.allow();
+
+      const first = await t.send("friend@example.com", "request-1");
+      expect(resultOf(first).status).toBe("waiting_approval");
+      expect(sent).toEqual([]);
+
+      await t.userCall("approve", { approval_id: onlyApprovalId(db) });
+      const again = resultOf(
+        await t.agentCall("send_mail", { request_id: requestIdOf(first) }),
+      );
+      expect(again).toMatchObject({ status: "ok", message_id: "A23" });
+
+      const outgoingId = z
+        .object({ outgoing_id: OutgoingMailId })
+        .parse(again.data).outgoing_id;
+      const outgoing = findOutgoingMail(db, outgoingId);
+      expect(outgoing).toMatchObject({
+        status: "sent",
+        message_id: `<${outgoingId}@agent.example.com>`,
+      });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        refresh_token: "refresh-1",
+        large: false,
+      });
+      expect(sent[0]?.raw).toContain(`From: ${PERSONAL}\r\n`);
+      expect(sent[0]?.raw).toContain("To: friend@example.com\r\n");
+      expect(sent[0]?.raw).toContain(
+        `Message-ID: <${outgoingId}@agent.example.com>\r\n`,
+      );
+    });
+  });
+
+  it("sends at once inside the range, and marks sending cut off when Gmail no longer takes the key", async () => {
+    await withDb(async (db) => {
+      const { sender, sent } = stubSender({ kind: "disconnected" });
+      const t = await setup(db, sender);
+      await t.allow();
+      await t.userCall("add_personal_send_rule", {
+        agent_id: t.agent.id,
+        address_id: t.address_id,
+        recipient: "@example.com",
+      });
+
+      expect(
+        resultOf(await t.send("friend@example.com", "request-1")),
+      ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
+      expect(sent).toHaveLength(1);
+      expect(findMailConnectionByAddress(db, t.address_id)?.send_status).toBe(
+        "expired",
+      );
+
+      // While it is cut off, nothing is tried.
+      expect(
+        resultOf(await t.send("friend@example.com", "request-2")),
+      ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  it("cancels an approval with send_disconnected when sending was cut off while waiting", async () => {
+    await withDb(async (db) => {
+      const { sender, sent } = stubSender();
+      const t = await setup(db, sender);
+      await t.allow();
+      const first = await t.send("friend@example.com", "request-1");
+      db.run("UPDATE mail_connections SET send_status = 'expired'");
+
+      expect(
+        resultOf(
+          await t.userCall("approve", { approval_id: onlyApprovalId(db) }),
+        ),
+      ).toMatchObject({ status: "not_found", message_id: "I14" });
+      expect(
+        resultOf(
+          await t.agentCall("send_mail", { request_id: requestIdOf(first) }),
+        ),
+      ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
+      expect(sent).toEqual([]);
+    });
+  });
+});

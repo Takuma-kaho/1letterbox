@@ -4,7 +4,10 @@ import { z } from "zod";
 import { TEST_ENCRYPTION_KEY } from "./executor";
 import { decisionOperations } from "../../src/ops/approve";
 import { RequestKey } from "../../src/ops/inputs";
-import type { OperationDefinition } from "../../src/ops/operation";
+import type {
+  OperationConfig,
+  OperationDefinition,
+} from "../../src/ops/operation";
 import { RateLimiter } from "../../src/ops/rate-limiter";
 import {
   executeOperation,
@@ -43,6 +46,8 @@ export async function approvalHarness(
   operations: AnyOperation[],
   agent: AgentRow = agentRow(),
   encryptionKey: string = TEST_ENCRYPTION_KEY,
+  /** More settings, such as a sender stub. */
+  config: Partial<OperationConfig> = {},
 ) {
   const clock = new FakeClock();
   const waiter = new FakeWaiter(clock);
@@ -71,6 +76,7 @@ export async function approvalHarness(
     config: {
       address_domain: "agent.example.com",
       encryption_key: encryptionKey,
+      ...config,
     },
     waiter,
   };

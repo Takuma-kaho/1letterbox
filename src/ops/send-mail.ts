@@ -1,13 +1,15 @@
 // send_mail: send a plain-text email from one of the agent's active dedicated
-// addresses (stage 6; personal addresses arrive in stage 7). Checks scope,
-// attachment rules, send rules, daily recipient limit, and attachment approval
-// mode. External R2 uploads and Email Service calls run outside SQLite
-// transactions via afterCommit.
+// addresses (Email Service), or from a personal address it is allowed to send
+// from (the mail service of that address, Gmail). Checks scope, attachment
+// rules, send rules, daily recipient limit, and attachment approval mode.
+// External R2 uploads and sending run outside SQLite transactions via
+// afterCommit.
 // See docs/04_design/02_internal/03_processing_logic.md「7. メールを送る（`send_mail`）」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」「3-7. 送るメールの添付ファイル」
 import { z } from "zod";
 import type {
   OutgoingEmailAttachment,
+  OutgoingEmailPayload,
   SendMailOutcome,
 } from "../external/email-service";
 import type { SendAttachmentMode } from "../shared/codes";
@@ -24,13 +26,19 @@ import {
   OutgoingMailId,
   WaitId,
   newId,
+  randomPart,
 } from "../shared/ids";
+import { decryptSecret, importSecretKey } from "../shared/crypto";
 import { RequestKey } from "../shared/inputs";
 import { findAddress, isAddressOwner } from "../store/addresses";
 import { findAgent } from "../store/agents";
 import { insertApproval } from "../store/approval-requests";
 import type { Db } from "../store/db";
 import { getFile, outgoingAttachmentKey, putFile } from "../store/files";
+import {
+  expireSending,
+  findMailConnectionByAddress,
+} from "../store/mail-connections";
 import { findMail, findVisibleMail } from "../store/mails";
 import {
   countSentRecipientsSince,
@@ -41,14 +49,18 @@ import {
   markOutgoingMailSent,
   updateOutgoingMailStatus,
 } from "../store/outgoing-mails";
+import { hasPersonalSender } from "../store/personal-senders";
 import { updateRequestKeyResult } from "../store/request-keys";
 import {
   allRecipientsAllowed,
   listSendRules,
+  listSendRulesForPersonalAddress,
   type SendRuleRow,
 } from "../store/send-rules";
 import { getUser } from "../store/users";
 import { insertWait } from "../store/waits";
+import { buildMime } from "./build-mime";
+import { SEND_SECRET_CONTEXT } from "./connect-sending";
 import type { AfterCommitEnv, OperationDefinition } from "./operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -214,8 +226,10 @@ export function decodeBase64Strict(input: string): Uint8Array | null {
 }
 
 /**
- * Whether an agent may send from the given address (stage 6: active dedicated
- * address owned by the agent; stage 7 adds personal_senders).
+ * Whether an agent may send from the given address: an active dedicated
+ * address it owns, or a personal address whose mail is still connected and
+ * that the user allowed it to send from. Whether sending is connected is
+ * checked apart (isSendingCut), because that has its own answer.
  */
 export function canSendFromAddress(
   db: Db,
@@ -229,8 +243,25 @@ export function canSendFromAddress(
       address.status === "active" && isAddressOwner(db, agentId, addressId)
     );
   }
-  return false;
+  if (address.status !== "active") return false;
+  const connection = findMailConnectionByAddress(db, addressId);
+  return (
+    connection !== null &&
+    connection.status !== "disconnected" &&
+    hasPersonalSender(db, agentId, addressId)
+  );
 }
+
+/** Whether sending from a personal address is cut off (send_disconnected). */
+export function isSendingCut(db: Db, addressId: AddressId): boolean {
+  if (findAddress(db, addressId)?.kind !== "personal") return false;
+  return (
+    findMailConnectionByAddress(db, addressId)?.send_status !== "connected"
+  );
+}
+
+/** How sending went. A personal address can also be cut off. */
+export type DeliveryOutcome = SendMailOutcome | { kind: "disconnected" };
 
 /**
  * Decide whether an outgoing mail requires user approval (processing logic 7):
@@ -300,9 +331,7 @@ export async function deliverOutgoingMail(
   env: AfterCommitEnv,
   outgoingId: OutgoingMailId,
   inMemoryAttachments?: readonly DecodedAttachment[],
-): Promise<SendMailOutcome> {
-  if (env.config.emailSender === undefined) return { kind: "failed" };
-
+): Promise<DeliveryOutcome> {
   const details = env.commit((ctx) => {
     const outgoing = findOutgoingMail(ctx.db, outgoingId);
     if (outgoing === null) return null;
@@ -345,7 +374,7 @@ export async function deliverOutgoingMail(
             : [details.replyMail.message_id]),
         ];
 
-  return env.config.emailSender.send({
+  const payload: OutgoingEmailPayload = {
     from: details.sender.address,
     to: details.outgoing.to,
     cc: details.outgoing.cc,
@@ -354,7 +383,63 @@ export async function deliverOutgoingMail(
     in_reply_to: details.replyMail?.message_id ?? null,
     ...(replyReferences === undefined ? {} : { references: replyReferences }),
     ...(attachments.length === 0 ? {} : { attachments }),
+  };
+  if (details.sender.kind === "personal")
+    return deliverPersonal(
+      env,
+      details.outgoing.id,
+      details.sender.id,
+      payload,
+    );
+  if (env.config.emailSender === undefined) return { kind: "failed" };
+  return env.config.emailSender.send(payload);
+}
+
+/**
+ * Send from a personal address with its mail service. A key the service no
+ * longer takes marks sending as cut off.
+ */
+async function deliverPersonal(
+  env: AfterCommitEnv,
+  outgoingId: OutgoingMailId,
+  addressId: AddressId,
+  payload: OutgoingEmailPayload,
+): Promise<DeliveryOutcome> {
+  const sender = env.config.personalSender;
+  if (sender === undefined) return { kind: "failed" };
+  const connection = env.commit((ctx) =>
+    findMailConnectionByAddress(ctx.db, addressId),
+  );
+  if (
+    connection === null ||
+    connection.send_status !== "connected" ||
+    connection.send_secret === null
+  )
+    return { kind: "disconnected" };
+  const key = await importSecretKey(env.config.encryption_key);
+  const refreshToken = await decryptSecret(
+    key,
+    new Uint8Array(connection.send_secret),
+    SEND_SECRET_CONTEXT,
+  );
+  // The mail service takes the Message-ID given, on the user's domain.
+  const messageId = `<${outgoingId}@${env.config.address_domain}>`;
+  const outcome = await sender.send({
+    refresh_token: refreshToken,
+    raw: buildMime({
+      ...payload,
+      message_id: messageId,
+      date: env.clock.now(),
+      boundary: randomPart(32),
+    }),
+    large: (payload.attachments ?? []).length > 0,
   });
+  if (outcome.kind === "sent") return { kind: "sent", message_id: messageId };
+  if (outcome.kind === "disconnected") {
+    env.commit((ctx) => expireSending(ctx.db, connection.id));
+    // TODO(#51): tell the user sending was cut off (N10).
+  }
+  return outcome;
 }
 
 export const sendMail: OperationDefinition<
@@ -390,6 +475,9 @@ export const sendMail: OperationDefinition<
     const sender = findAddress(ctx.db, input.from_address_id);
     if (agent === null || sender === null) {
       return { status: "not_found", message_id: "A07" };
+    }
+    if (isSendingCut(ctx.db, sender.id)) {
+      return { status: "send_disconnected", message_id: "A19" };
     }
 
     // Files are kept under the user, so all of a user's files can be found
@@ -470,7 +558,11 @@ export const sendMail: OperationDefinition<
     }
 
     // 4. Decide whether approval is required.
-    const rules = listSendRules(ctx.db, agent.id, "dedicated");
+    // A personal address with no range needs approval for every recipient.
+    const rules =
+      sender.kind === "personal"
+        ? listSendRulesForPersonalAddress(ctx.db, agent.id, sender.id)
+        : listSendRules(ctx.db, agent.id, "dedicated");
     const utcDayStart = ctx.now - (ctx.now % DAY_MS);
     const sentToday = countSentRecipientsSince(ctx.db, agent.id, utcDayStart);
     const requireApproval = needsSendApproval({
@@ -509,7 +601,7 @@ export const sendMail: OperationDefinition<
         started_at: ctx.now,
         expires_at: expiresAt,
       });
-      // TODO(#51): send the approval notice (N03).
+      // TODO(#51): send the approval notice (N03, or N09 from a personal address).
       return {
         waiting: {
           wait_id: waitId,
@@ -557,10 +649,9 @@ export const sendMail: OperationDefinition<
             data: { outgoing_id },
             message_id: "A23",
           } as const)
-        : ({
-            status: "send_failed",
-            message_id: "A15",
-          } as const);
+        : outcome.kind === "disconnected"
+          ? ({ status: "send_disconnected", message_id: "A19" } as const)
+          : ({ status: "send_failed", message_id: "A15" } as const);
 
     env.commit((ctx) => {
       if (outcome.kind === "sent") {

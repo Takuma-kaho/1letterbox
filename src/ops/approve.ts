@@ -3,7 +3,8 @@
 // Before running an approved operation, what the agent asked for is checked
 // again, because things may have changed while it waited (8-3). If the check
 // fails, nothing runs: the request and its waits are cancelled, and the agent
-// gets not_found. The approved operation runs in the agent's name; the log
+// gets not_found (send_disconnected when sending from a personal address was
+// cut off). The approved operation runs in the agent's name; the log
 // keeps that the user approved it.
 // See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
 // 「8-3. 承認したときに、もう一度確かめること」
@@ -36,9 +37,18 @@ import {
   type OperationDefinition,
 } from "./operation";
 import type { AnyOperation } from "./run-operation";
-import { canSendFromAddress, deliverOutgoingMail } from "./send-mail";
+import {
+  canSendFromAddress,
+  deliverOutgoingMail,
+  isSendingCut,
+} from "./send-mail";
 
 type Input = ParsedScreenInput<"approve">;
+
+const SEND_DISCONNECTED = {
+  status: "send_disconnected",
+  message_id: "A19",
+} as const satisfies OpResult<never>;
 
 type ApproveCarrier = {
   send?: {
@@ -97,6 +107,10 @@ function approveOperation(
             message_id: "A23",
           });
           logDecision(ctx, approval, "approved", "ok");
+        } else if (outcome.kind === "disconnected") {
+          updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
+          endWaits(ctx, approval, "done", SEND_DISCONNECTED);
+          logDecision(ctx, approval, "approved", "send_disconnected");
         } else {
           updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
           endWaits(ctx, approval, "done", {
@@ -252,6 +266,8 @@ function approveSend(
   ) {
     return cancel(ctx, approval, "I14");
   }
+  if (isSendingCut(ctx.db, outgoing.from_address_id))
+    return cancel(ctx, approval, "I14", SEND_DISCONNECTED);
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
   carrier.send = { approval, outgoing_id: outgoing.id };
   return decided("approved");
@@ -262,6 +278,7 @@ function cancel(
   ctx: OperationContext,
   approval: ApprovalRow,
   why: Extract<ScreenMessageId, "I13" | "I14">,
+  forAgent: OpResult<never> = ENDED_RESULTS.cancelled,
 ): OpResult<never> {
   decideApproval(ctx.db, approval.id, "cancelled", ctx.now);
   if (approval.kind === "send") {
@@ -270,7 +287,7 @@ function cancel(
       updateOutgoingMailStatus(ctx.db, outgoingId.data, "cancelled");
     }
   }
-  endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
+  endWaits(ctx, approval, "cancelled", forAgent);
   logDecision(ctx, approval, "approved", "cancelled");
   return { status: "not_found", message_id: why };
 }

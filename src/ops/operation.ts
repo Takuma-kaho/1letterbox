@@ -2,6 +2,7 @@
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
 import type { z } from "zod";
+import type { PersonalSender } from "../external/google";
 import type { EmailSender } from "../external/email-service";
 import type { Clock } from "../shared/clock";
 import type { OperationName } from "../shared/codes";
@@ -85,6 +86,8 @@ export type OperationConfig = {
   files?: R2Bucket;
   /** Optional dedicated-address email sender (Cloudflare Email Service). */
   emailSender?: EmailSender;
+  /** Optional personal-address sender (Gmail API), when Google is set up. */
+  personalSender?: PersonalSender;
 };
 
 /** Context for async work that runs outside SQLite transactions after commit. */

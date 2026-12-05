@@ -8,6 +8,7 @@ import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
 import {
   connectSendingInStore,
+  isGoogleSet,
   sendingTargetInStore,
   type ConnectSendingOutcome,
   type SendingTarget,
@@ -17,6 +18,7 @@ import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import { cloudflareEmailSender } from "./external/email-service";
+import { gmailSender } from "./external/google";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
@@ -152,6 +154,14 @@ export class DataStore extends StoreBase {
           ...(this.env.EMAIL === undefined
             ? {}
             : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
+          ...(isGoogleSet(this.env)
+            ? {
+                personalSender: gmailSender({
+                  client_id: this.env.GOOGLE_CLIENT_ID,
+                  client_secret: this.env.GOOGLE_CLIENT_SECRET,
+                }),
+              }
+            : {}),
         },
         waiter: this.#waiters,
       },

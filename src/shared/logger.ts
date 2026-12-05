@@ -13,7 +13,8 @@ export type LogEvent =
   | "mail_rejected"
   | "mail_stage_failed"
   | "mail_job_invalid"
-  | "email_send_failed";
+  | "email_send_failed"
+  | "gmail_send_failed";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =
@@ -28,6 +29,8 @@ export type LogFields = {
   count?: number;
   elapsed_ms?: number;
   error_name?: ErrorName;
+  /** The HTTP status an outside service answered with. */
+  http_status?: number;
 };
 
 /** The kind of an error, without its message or stack, which may hold mail content or secrets. */
