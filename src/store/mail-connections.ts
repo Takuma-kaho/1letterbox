@@ -140,3 +140,21 @@ export function saveConfirmCode(
     id,
   );
 }
+
+/**
+ * Note that forwarded mail came through. A connection that waited for
+ * confirmation is connected from now on and its code is dropped. A
+ * disconnected connection is left as it is.
+ */
+export function markConnectionReceived(
+  db: Db,
+  id: MailConnectionId,
+  at: number,
+): void {
+  db.run(
+    `UPDATE mail_connections SET last_received_at = ?, status = 'connected', confirm_code = NULL
+      WHERE id = ? AND status != 'disconnected'`,
+    at,
+    id,
+  );
+}

@@ -85,12 +85,19 @@ export function isAligned(
   return d === from || from.endsWith(`.${d}`) || d.endsWith(`.${from}`);
 }
 
-/** Check one DKIM-Signature field. Returns its d= domain if it is valid, otherwise null. */
+/**
+ * Check one DKIM-Signature field, or with `arc`, one ARC-Message-Signature
+ * field (RFC 8617, 4.1.2): the same check, but with no v= tag, and i= is the
+ * instance of the ARC set, not an identity. Returns its d= domain if it is
+ * valid, otherwise null.
+ */
 export async function verifySignature(
   mail: ParsedMail,
   signature: HeaderField,
   deps: { lookupTxt: KeyLookup; now: number },
+  options: { arc?: boolean } = {},
 ): Promise<string | null> {
+  const arc = options.arc === true;
   const tags = parseTags(valueOf(signature));
   if (tags === null) return null;
   const algorithm = tags.get("a");
@@ -100,7 +107,7 @@ export async function verifySignature(
   const bodyHash = tags.get("bh");
   const value = tags.get("b");
   if (
-    tags.get("v") !== "1" ||
+    (!arc && tags.get("v") !== "1") ||
     (algorithm !== "rsa-sha256" && algorithm !== "ed25519-sha256") ||
     domain === undefined ||
     selector === undefined ||
@@ -116,9 +123,11 @@ export async function verifySignature(
     .split(":")
     .map((name) => name.trim().toLowerCase());
   if (!signedNames.includes("from")) return null;
+  // An ARC-Message-Signature must not sign ARC-Seal fields (RFC 8617, 4.1.2).
+  if (arc && signedNames.includes("arc-seal")) return null;
   const expires = tags.get("x");
   if (expires !== undefined && Number(expires) * 1000 < deps.now) return null;
-  const identity = tags.get("i");
+  const identity = arc ? undefined : tags.get("i");
   const identityDomain =
     identity === undefined
       ? null
@@ -165,6 +174,47 @@ export async function verifySignature(
   const signatureBytes = fromBase64(removeWhitespace(value));
   if (signatureBytes === null) return null;
   const valid = await verifyBytes(algorithm, key.bytes, signatureBytes, data);
+  return valid ? normalizeDomain(domain) : null;
+}
+
+/**
+ * Check a signature made over `data` that is not tied to the body, such as an
+ * ARC-Seal (RFC 8617, 4.1.3). Returns its d= domain if it is valid, otherwise null.
+ */
+export async function verifyDataSignature(
+  signature: HeaderField,
+  data: string,
+  deps: { lookupTxt: KeyLookup },
+): Promise<string | null> {
+  const tags = parseTags(valueOf(signature));
+  if (tags === null) return null;
+  const algorithm = tags.get("a");
+  const domain = tags.get("d");
+  const selector = tags.get("s");
+  const value = tags.get("b");
+  if (
+    (algorithm !== "rsa-sha256" && algorithm !== "ed25519-sha256") ||
+    domain === undefined ||
+    selector === undefined ||
+    value === undefined ||
+    !isHostName(domain) ||
+    !isHostName(selector)
+  )
+    return null;
+  const key = await findKey(
+    deps.lookupTxt,
+    `${selector}._domainkey.${domain}`,
+    algorithm,
+  );
+  if (key === null) return null;
+  const signatureBytes = fromBase64(removeWhitespace(value));
+  if (signatureBytes === null) return null;
+  const valid = await verifyBytes(
+    algorithm,
+    key.bytes,
+    signatureBytes,
+    bytesOf(data),
+  );
   return valid ? normalizeDomain(domain) : null;
 }
 
@@ -228,7 +278,7 @@ function signedHeaders(
 }
 
 /** The signature field with the value of its b= tag removed, as it is signed. */
-function signatureWithoutValue(signature: HeaderField): HeaderField {
+export function signatureWithoutValue(signature: HeaderField): HeaderField {
   const colon = signature.raw.indexOf(":");
   const parts = signature.raw.slice(colon + 1).split(";");
   const emptied = parts.map((part) => {
@@ -348,7 +398,8 @@ function isLargeEnough(key: CryptoKey): boolean {
   );
 }
 
-function valueOf(field: HeaderField): string {
+/** The value of a header field: everything after the first colon, still folded. */
+export function valueOf(field: HeaderField): string {
   return field.raw.slice(field.raw.indexOf(":") + 1);
 }
 

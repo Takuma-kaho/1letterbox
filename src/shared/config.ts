@@ -83,6 +83,8 @@ export const DNS_CACHE_MS = HOUR;
 export const DNS_TIMEOUT_MS = 5 * SECOND;
 /** DKIM signatures checked per mail, so a mail with many cannot cost many lookups. */
 export const DKIM_MAX_SIGNATURES = 5;
+/** ARC sets checked per mail. A longer chain counts as not checked, so it cannot cost many lookups. */
+export const ARC_MAX_SETS = 5;
 
 /** Retries for a stage of the mail pipeline. */
 export const PIPELINE_RETRIES = 3;

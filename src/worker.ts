@@ -48,6 +48,7 @@ import { systemClock } from "./shared/clock";
 import type { AddressId, MailConnectionId, MailId } from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
+import { markConnectionReceived } from "./store/mail-connections";
 import { mailExists } from "./store/mails";
 
 const MCP_PATH = "/mcp";
@@ -193,6 +194,11 @@ export class DataStore extends StoreBase {
 
   saveConfirmCode(connectionId: MailConnectionId, sealed: ArrayBuffer): void {
     saveConfirmCodeInStore({ db: this.db }, connectionId, sealed);
+  }
+
+  /** Forwarded mail with a valid ARC chain came through this connection. */
+  markConnectionReceived(connectionId: MailConnectionId, at: number): void {
+    markConnectionReceived(this.db, connectionId, at);
   }
 
   isMailStored(mailId: MailId): boolean {

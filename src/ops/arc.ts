@@ -1,0 +1,177 @@
+// Checking forwarded personal mail with ARC (RFC 8617). A mail service that
+// forwards a mail seals what it saw. When the chain of seals is valid and the
+// newest seal is the connected mail service's, the result that service
+// recorded for the original sender can be used.
+// Anything that cannot be checked counts as not checked.
+// See docs/04_design/02_internal/03_processing_logic.md「3-2. 送信元の確認（verify）」
+import { ARC_MAX_SETS } from "../shared/config";
+import {
+  canonicalHeader,
+  fromDomainOf,
+  parseTags,
+  signatureWithoutValue,
+  valueOf,
+  verifyDataSignature,
+  verifySignature,
+  type HeaderField,
+  type KeyLookup,
+  type ParsedMail,
+} from "./dkim";
+
+type ArcSet = {
+  seal: HeaderField;
+  signature: HeaderField;
+  results: HeaderField;
+};
+
+export type ArcCheck = {
+  /** The domain of the newest seal. */
+  sealer: string;
+  /** Whether the sealer recorded that the original sender passed DMARC for the From domain. */
+  sender_verified: boolean;
+};
+
+/**
+ * Check the ARC chain of a mail. Returns null if the chain is broken, missing,
+ * or longer than allowed, or if the newest seal is not by `sealerDomain`.
+ */
+export async function checkArc(
+  mail: ParsedMail,
+  sealerDomain: string,
+  deps: { lookupTxt: KeyLookup; now: number },
+): Promise<ArcCheck | null> {
+  const sets = arcSets(mail.headers);
+  if (sets === null) return null;
+  const newest = sets.at(-1);
+  if (newest === undefined) return null;
+
+  // Each seal says what it found of the chain before it. The first has none
+  // before it; any later one must have found a valid chain.
+  for (const [index, set] of sets.entries()) {
+    const cv = parseTags(valueOf(set.seal))?.get("cv");
+    if (cv !== (index === 0 ? "none" : "pass")) return null;
+  }
+
+  const signer = await verifySignature(mail, newest.signature, deps, {
+    arc: true,
+  });
+  if (signer !== sealerDomain) return null;
+
+  for (const [index, set] of sets.entries()) {
+    const sealer = await verifyDataSignature(
+      set.seal,
+      sealedData(sets.slice(0, index + 1)),
+      deps,
+    );
+    if (sealer === null) return null;
+    if (index === sets.length - 1 && sealer !== sealerDomain) return null;
+  }
+
+  const fromDomain = fromDomainOf(mail.headers);
+  return {
+    sealer: sealerDomain,
+    sender_verified:
+      fromDomain !== null && dmarcPassed(valueOf(newest.results), fromDomain),
+  };
+}
+
+/**
+ * The ARC sets in order of instance, 1 to N. Null if an instance is missing
+ * or has more or less than one field of each kind.
+ */
+function arcSets(headers: readonly HeaderField[]): ArcSet[] | null {
+  const byInstance = new Map<
+    number,
+    Partial<Record<keyof ArcSet, HeaderField[]>>
+  >();
+  const kinds: Record<string, keyof ArcSet> = {
+    "arc-seal": "seal",
+    "arc-message-signature": "signature",
+    "arc-authentication-results": "results",
+  };
+  for (const field of headers) {
+    const kind = kinds[field.name.toLowerCase()];
+    if (kind === undefined) continue;
+    const instance = instanceOf(field, kind);
+    if (instance === null) return null;
+    const set = byInstance.get(instance) ?? {};
+    set[kind] = [...(set[kind] ?? []), field];
+    byInstance.set(instance, set);
+  }
+  const count = byInstance.size;
+  if (count === 0 || count > ARC_MAX_SETS) return null;
+  const sets: ArcSet[] = [];
+  for (let i = 1; i <= count; i += 1) {
+    const set = byInstance.get(i);
+    const seal = set?.seal;
+    const signature = set?.signature;
+    const results = set?.results;
+    if (
+      seal?.length !== 1 ||
+      signature?.length !== 1 ||
+      results?.length !== 1 ||
+      seal[0] === undefined ||
+      signature[0] === undefined ||
+      results[0] === undefined
+    )
+      return null;
+    sets.push({ seal: seal[0], signature: signature[0], results: results[0] });
+  }
+  return sets;
+}
+
+function instanceOf(field: HeaderField, kind: keyof ArcSet): number | null {
+  const value = valueOf(field);
+  // ARC-Authentication-Results starts with "i=N;" and goes on as
+  // Authentication-Results, which is not a tag list.
+  const text =
+    kind === "results"
+      ? (/^\s*(i\s*=\s*\d+)\s*;/.exec(value)?.[1] ?? "")
+      : value;
+  const i = parseTags(text)?.get("i");
+  if (i === undefined || !/^\d{1,2}$/.test(i)) return null;
+  return Number(i);
+}
+
+/**
+ * What the seal of the last set signs: the fields of every set up to it, in
+ * order of instance, results then signature then seal, with relaxed
+ * canonicalization. The last seal is signed without its b= value.
+ * See RFC 8617, 5.1.1.
+ */
+function sealedData(sets: readonly ArcSet[]): string {
+  const parts: string[] = [];
+  for (const [index, set] of sets.entries()) {
+    const last = index === sets.length - 1;
+    parts.push(canonicalHeader(set.results, "relaxed"));
+    parts.push(canonicalHeader(set.signature, "relaxed"));
+    parts.push(
+      canonicalHeader(
+        last ? signatureWithoutValue(set.seal) : set.seal,
+        "relaxed",
+      ),
+    );
+  }
+  return parts.join("\r\n");
+}
+
+/**
+ * Whether Authentication-Results say DMARC passed for the From domain.
+ * Comments in parentheses are dropped first, so text in them cannot count.
+ */
+export function dmarcPassed(results: string, fromDomain: string): boolean {
+  const text = results
+    .replace(/\r\n(?=[ \t])/g, "")
+    .replace(/\([^()]*\)/g, " ");
+  for (const part of text.split(";")) {
+    const words = part.trim().split(/\s+/);
+    if (words[0]?.toLowerCase() !== "dmarc=pass") continue;
+    const from = words
+      .find((word) => word.toLowerCase().startsWith("header.from="))
+      ?.slice("header.from=".length)
+      .toLowerCase()
+      .replace(/\.$/, "");
+    if (from === fromDomain) return true;
+  }
+  return false;
+}
