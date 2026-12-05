@@ -4,9 +4,7 @@
 // in-memory stage 5 mock so screens can be previewed without GitHub OAuth;
 // Vite tree-shakes both the dev catalog and mock client out of production builds.
 import { lazy, Suspense, useMemo, useState } from "react";
-import { Text } from "./components/Text";
 import { createHttpScreenApiClient, type ScreenApiClient } from "./lib/api";
-import { t } from "./lib/i18n";
 import { useRouter } from "./lib/router";
 import { AgentDetailPopup } from "./popups/AgentDetailPopup";
 import { ApprovalPopup } from "./popups/ApprovalPopup";
@@ -14,7 +12,8 @@ import { RegisterAgentPopup } from "./popups/RegisterAgentPopup";
 import { SearchPopup } from "./popups/SearchPopup";
 import { HomeScreen } from "./screens/HomeScreen";
 import { MailScreen } from "./screens/MailScreen";
-import { AppProvider, useApp } from "./shell/AppContext";
+import { SettingsScreen } from "./screens/SettingsScreen";
+import { AppProvider } from "./shell/AppContext";
 import { AppShell } from "./shell/AppShell";
 
 const DevComponentCatalog = import.meta.env.DEV
@@ -43,26 +42,6 @@ function redirectToLogin(): void {
       ? "/login"
       : `/login?return=${encodeURIComponent(returnPath)}`;
   window.location.assign(target);
-}
-
-function PlaceholderBody({
-  titleKey,
-  noteKey,
-}: {
-  titleKey: string;
-  noteKey?: string;
-}) {
-  const { locale } = useApp();
-  return (
-    <section>
-      <Text variant="pageTitle">{t(locale, titleKey)}</Text>
-      {noteKey !== undefined && (
-        <Text variant="secondary" tone="secondary">
-          {t(locale, noteKey)}
-        </Text>
-      )}
-    </section>
-  );
 }
 
 export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
@@ -121,11 +100,8 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
               : {})}
           />
         )}
-        {activeNav === "settings" && (
-          <PlaceholderBody
-            titleKey="settings.title"
-            noteKey="settings.stageNote"
-          />
+        {activeNav === "settings" && route.screen === "settings" && (
+          <SettingsScreen tab={route.tab} />
         )}
       </AppShell>
 

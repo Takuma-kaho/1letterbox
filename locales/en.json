@@ -8,6 +8,10 @@
       "body": "{agent} will no longer be able to connect. Revoke it?",
       "confirm": "Revoke"
     },
+    "C04": {
+      "body": "Agents using this mail will stop receiving it and can no longer send from this address. After disconnecting, also stop forwarding in {mail_service}. Disconnect?",
+      "confirm": "Disconnect"
+    },
     "C08": {
       "body": "This mail arrived while the address was paused. Release it to {agent}?",
       "confirm": "Release"
@@ -25,6 +29,9 @@
     },
     "E02": {
       "body": "Cannot connect. Wait a moment, then try again."
+    },
+    "E03": {
+      "body": "No confirmation mail has arrived from {mail_service}. Check the forwarding address."
     },
     "I01": {
       "body": "Paused"
@@ -44,6 +51,12 @@
     "I06": {
       "body": "This key is shown only once. Give it to your agent now."
     },
+    "I10": {
+      "body": "Add this address as a forwarding address in {mail_service}."
+    },
+    "I11": {
+      "body": "Your {mail_service} confirmation code is {code}. Enter it in {mail_service}."
+    },
     "I12": {
       "body": "Discarded"
     },
@@ -53,11 +66,17 @@
     "I14": {
       "body": "Not done, because things changed while it was waiting."
     },
+    "W02": {
+      "body": "Forwarded mail from {address} is not arriving. Check the forwarding settings in {mail_service}."
+    },
     "W03": {
       "body": "The sender could not be verified."
     },
     "W05": {
       "body": "{agent} is suspended."
+    },
+    "W07": {
+      "body": "Mail that {mail_service} marks as spam is not forwarded."
     }
   },
   "codes": {
@@ -95,7 +114,14 @@
     "outgoing_status.rejected": "Rejected",
     "outgoing_status.expired": "Expired",
     "outgoing_status.failed": "Failed",
-    "outgoing_status.cancelled": "Cancelled"
+    "outgoing_status.cancelled": "Cancelled",
+    "mail_service.gmail": "Gmail",
+    "mail_connection_status.waiting_confirm": "Waiting for confirmation",
+    "mail_connection_status.connected": "Connected",
+    "mail_connection_status.disconnected": "Disconnected",
+    "send_status.not_connected": "Not connected",
+    "send_status.connected": "Connected",
+    "send_status.expired": "Expired"
   },
   "screens": {
     "login.github": "Log in with GitHub",
@@ -223,6 +249,26 @@
     "mail.quarantine.release": "Release to agent",
     "mail.htmlFrameTitle": "HTML mail body",
     "settings.title": "Settings",
-    "settings.stageNote": "General, mail connections, notifications, activity, and data settings arrive in stages 7-8."
+    "settings.stageNote": "These settings come in stage 8.",
+    "settings.section.general": "General",
+    "settings.section.connections": "Mail connections",
+    "settings.section.notifications": "Notifications",
+    "settings.section.activity": "Activity",
+    "settings.section.data": "Data",
+    "connections.connectTitle": "Connect your personal mail",
+    "connections.connectHelp": "Enter your personal address to get a forwarding address. Gmail can be connected now.",
+    "connections.addressLabel": "Personal address",
+    "connections.connect": "Connect",
+    "connections.invalidAddress": "This address cannot be connected. Enter your personal address.",
+    "connections.listTitle": "Connected mail",
+    "connections.empty": "No mail is connected yet",
+    "connections.service": "Service",
+    "connections.lastReceived": "Last received",
+    "connections.sending": "Sending",
+    "connections.waitingCode": "Once you add the forwarding address in {mail_service}, the confirmation code shows up here.",
+    "connections.waitingForward": "It changes to “Connected” when forwarded mail arrives.",
+    "connections.regenerate": "Re-issue forwarding address",
+    "connections.disconnect": "Disconnect",
+    "connections.reconnect": "Reconnect"
   }
 }
