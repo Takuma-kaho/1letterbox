@@ -29,6 +29,7 @@ import {
 import { RateLimiter } from "./ops/rate-limiter";
 import {
   decideRecipientInStore,
+  saveConfirmCodeInStore,
   type RecipientDecision,
 } from "./ops/receive-mail";
 import { OPERATIONS } from "./ops/registry";
@@ -44,7 +45,7 @@ import {
 import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
-import type { AddressId, MailId } from "./shared/ids";
+import type { AddressId, MailConnectionId, MailId } from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
 import { mailExists } from "./store/mails";
@@ -188,6 +189,10 @@ export class DataStore extends StoreBase {
 
   decideRecipient(to: string): RecipientDecision {
     return decideRecipientInStore({ db: this.db, clock: systemClock }, to);
+  }
+
+  saveConfirmCode(connectionId: MailConnectionId, sealed: ArrayBuffer): void {
+    saveConfirmCodeInStore({ db: this.db }, connectionId, sealed);
   }
 
   isMailStored(mailId: MailId): boolean {

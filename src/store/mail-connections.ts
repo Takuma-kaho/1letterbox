@@ -127,3 +127,16 @@ export function disconnectMailConnection(db: Db, id: MailConnectionId): void {
     id,
   );
 }
+
+/** Keep the encrypted confirmation code, only while the connection waits for it. */
+export function saveConfirmCode(
+  db: Db,
+  id: MailConnectionId,
+  sealed: ArrayBuffer,
+): void {
+  db.run(
+    "UPDATE mail_connections SET confirm_code = ? WHERE id = ? AND status = 'waiting_confirm'",
+    sealed,
+    id,
+  );
+}
