@@ -62,7 +62,7 @@
 | 承認する、拒否する | `approve`、`reject` |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | `add_service_domain` |
 | 隔離したメールを渡す、捨てる、捨てたものを隔離に戻す | `release_quarantined`、`discard_quarantined`、`restore_quarantined` |
-| 普段使いのメールをつなぐ、転送用のアドレスを作り直す | `connect_mail`、`regenerate_forward_address` |
+| つないだ普段使いのメールを見る、つなぐ、転送用のアドレスを作り直す | `list_mail_connections`、`connect_mail`、`regenerate_forward_address` |
 | 送信をつなぐ、外す | `connect_sending`、`disconnect_sending` |
 | 普段使いのアドレスから送れるようにする | `allow_personal_sender` |
 | 普段使いのアドレスの送れる範囲を足す | `add_personal_send_rule` |
@@ -156,11 +156,12 @@
 
 | 項目 | 動き |
 |---|---|
-| 開いたとき | つないだ普段使いのメール |
-| つなぐ | 4つの手順を順に進める<br>① 普段使いのアドレスを入れる → `connect_mail` → I10で転送用のアドレスを出す<br>② メールのサービスで、転送先に足してもらう。確認コードが届いたらI11で出す（開いている間、10秒ごと（案）に確かめる）<br>③ 転送が届いたら「つながっている」に変わる。15分たっても確認のメールが届かなければE03<br>④ W07を出して終わり |
+| 開いたとき | `list_mail_connections` で、つないだ普段使いのメール |
+| つなぐ | 4つの手順を順に進める<br>① 普段使いのアドレスを入れる → `connect_mail` → I10で転送用のアドレスを出す<br>② メールのサービスで、転送先に足してもらう。確認コードが届いたらI11で出す（開いている間、10秒ごと（案）に `list_mail_connections` で確かめる）<br>③ 転送が届いたら「つながっている」に変わる。15分たっても確認のメールが届かなければE03<br>④ W07を出して終わり |
 | 送信をつなぐ | `/auth/google/start` へ。戻ってきたら結果を出す。別のアカウントならE04 |
 | 送信を外す | `disconnect_sending` |
 | 接続を外す | C04 → `disconnect_mail` |
+| 外した接続をつなぎ直す | 同じアドレスで `connect_mail`。前の転送用のアドレスは漏れているかもしれないので、新しいアドレスを出し、②から進める |
 | 転送用のアドレスを作り直す | `regenerate_forward_address` → I10 |
 | 出し分け | 転送が届いていない：W02。送信が切れた：W08 |
 

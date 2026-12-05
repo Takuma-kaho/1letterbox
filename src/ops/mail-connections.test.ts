@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import { approvalHarness } from "../../test/helpers/approvals";
+import { AGENT_OPERATIONS } from "../../test/helpers/codes";
+import { withDb } from "../../test/helpers/db";
+import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
+import { agentRow } from "../../test/helpers/rows";
+import { encryptSecret, importSecretKey } from "../shared/crypto";
+import type { AddressId } from "../shared/ids";
+import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
+import { findAddress } from "../store/addresses";
+import { insertAgent, revokeAgent } from "../store/agents";
+import type { Db } from "../store/db";
+import {
+  findMailConnectionByAddress,
+  type MailConnectionRow,
+} from "../store/mail-connections";
+import { deleteViewRule, listViewRulesByAgent } from "../store/view-rules";
+import type { OperationOutcome } from "./run-operation";
+import { CONFIRM_CODE_CONTEXT } from "./mail-connections";
+
+const PERSONAL = "someone@personal.example";
+
+function forwardData(outcome: OperationOutcome) {
+  if (outcome.kind !== "result") throw new Error("Expected a result.");
+  screenResultSchema("connect_mail").parse(outcome.result);
+  return SCREEN_API.connect_mail.output.parse(outcome.result.data);
+}
+
+function connectionOf(db: Db, addressId: AddressId): MailConnectionRow {
+  const row = findMailConnectionByAddress(db, addressId);
+  if (row === null) throw new Error("No connection.");
+  return row;
+}
+
+function connectedRules(
+  db: Db,
+  agentId: Parameters<typeof listViewRulesByAgent>[1],
+) {
+  return listViewRulesByAgent(db, agentId).filter(
+    (r) => r.origin === "connected",
+  );
+}
+
+describe("mail connections", () => {
+  it("gives an unguessable forward address and lets every agent that is not revoked read the personal address", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const revoked = agentRow({ name: "Gone" });
+      insertAgent(db, revoked);
+      revokeAgent(db, revoked.id, 1);
+
+      const data = forwardData(
+        await t.userCall("connect_mail", {
+          address: " Someone@Personal.Example ",
+        }),
+      );
+
+      expect(data.status).toBe("waiting_confirm");
+      expect(data.forward_address).toMatch(
+        /^[a-z0-9]{24}@agent\.example\.com$/,
+      );
+      const address = findAddress(db, data.address_id);
+      expect(address).toMatchObject({
+        address: PERSONAL,
+        kind: "personal",
+        status: "active",
+        mail_connection_id: data.connection_id,
+      });
+      expect(connectionOf(db, data.address_id)).toMatchObject({
+        id: data.connection_id,
+        mail_service: "gmail",
+        forward_address: data.forward_address,
+        status: "waiting_confirm",
+        send_status: "not_connected",
+      });
+      expect(connectedRules(db, t.agent.id)).toMatchObject([
+        { address_id: data.address_id, origin_id: data.connection_id },
+      ]);
+      expect(connectedRules(db, revoked.id)).toEqual([]);
+    });
+  });
+
+  it("shows the same forward address when connecting again while it waits", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const first = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      const second = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      expect(second).toEqual(first);
+      expect(connectedRules(db, t.agent.id)).toHaveLength(1);
+    });
+  });
+
+  it("refuses an address on the address domain, where dedicated addresses are", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      for (const address of ["x@agent.example.com", "x@Agent.Example.com"]) {
+        expect(await t.userCall("connect_mail", { address })).toMatchObject({
+          kind: "result",
+          result: {
+            status: "invalid_input",
+            message_params: { field: "address" },
+          },
+        });
+      }
+      expect(
+        await t.userCall("connect_mail", { address: "not-an-address" }),
+      ).toMatchObject({ kind: "result", result: { status: "invalid_input" } });
+    });
+  });
+
+  it("lists connections and shows the confirmation code only while waiting for it", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const data = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      const key = await importSecretKey(TEST_ENCRYPTION_KEY);
+      const sealed = await encryptSecret(
+        key,
+        "123456789",
+        CONFIRM_CODE_CONTEXT,
+      );
+      db.run(
+        "UPDATE mail_connections SET confirm_code = ? WHERE id = ?",
+        new Uint8Array(sealed).buffer,
+        data.connection_id,
+      );
+
+      const listed = await t.userCall("list_mail_connections", {});
+      if (listed.kind !== "result") throw new Error("Expected a result.");
+      screenResultSchema("list_mail_connections").parse(listed.result);
+      expect(
+        SCREEN_API.list_mail_connections.output.parse(listed.result.data),
+      ).toEqual({
+        connections: [
+          expect.objectContaining({
+            connection_id: data.connection_id,
+            address: PERSONAL,
+            forward_address: data.forward_address,
+            status: "waiting_confirm",
+            confirm_code: "123456789",
+            last_received_at: null,
+          }),
+        ],
+      });
+
+      db.run(
+        "UPDATE mail_connections SET status = 'connected' WHERE id = ?",
+        data.connection_id,
+      );
+      const after = await t.userCall("list_mail_connections", {});
+      if (after.kind !== "result") throw new Error("Expected a result.");
+      expect(
+        SCREEN_API.list_mail_connections.output.parse(after.result.data)
+          .connections[0]?.confirm_code,
+      ).toBeNull();
+    });
+  });
+
+  it("reconnects with a new forward address and does not bring back a removed view rule", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const first = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      const rule = connectedRules(db, t.agent.id)[0];
+      if (rule === undefined) throw new Error("No rule.");
+      deleteViewRule(db, t.agent.id, rule.id);
+      db.run(
+        "UPDATE mail_connections SET status = 'disconnected' WHERE id = ?",
+        first.connection_id,
+      );
+
+      const again = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+
+      expect(again.connection_id).toBe(first.connection_id);
+      expect(again.address_id).toBe(first.address_id);
+      expect(again.forward_address).not.toBe(first.forward_address);
+      expect(again.status).toBe("waiting_confirm");
+      expect(connectedRules(db, t.agent.id)).toEqual([]);
+    });
+  });
+
+  it("does not let an agent connect or disconnect personal mail", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      for (const [operation, input] of [
+        ["connect_mail", { address: PERSONAL }],
+        ["list_mail_connections", {}],
+      ] as const) {
+        expect(await t.agentCall(operation, input)).toMatchObject({
+          kind: "result",
+          result: { status: "not_available" },
+        });
+      }
+    });
+  });
+});
