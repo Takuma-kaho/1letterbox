@@ -23,6 +23,9 @@ const HUMAN_ONLY = [
   "reject",
   "rename_agent",
   "allow_personal_sender",
+  "add_personal_send_rule",
+  "connect_mail",
+  "disconnect_sending",
   "resume_agent",
   "list_all_mails",
 ];
