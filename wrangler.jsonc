@@ -19,11 +19,13 @@
     "producers": [{ "binding": "MAIL_QUEUE", "queue": "1letterbox-mail" }],
     "consumers": [{ "queue": "1letterbox-mail", "max_retries": 3 }],
   },
-  // Settings for the screen login and the domain of dedicated addresses. The
-  // client secret is a secret, set with `wrangler secret put
-  // GITHUB_CLIENT_SECRET` (or in .dev.vars locally).
+  // Settings for the screen login, the domain of dedicated addresses, and
+  // sending from a personal Gmail address. The client secrets are secrets,
+  // set with `wrangler secret put GITHUB_CLIENT_SECRET` and
+  // `GOOGLE_CLIENT_SECRET` (or in .dev.vars locally).
   "vars": {
     "GITHUB_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "",
     "ALLOWED_GITHUB_LOGIN": "",
     "ADDRESS_DOMAIN": "",
   },

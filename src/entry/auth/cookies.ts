@@ -5,6 +5,7 @@
 
 export const SESSION_COOKIE = "__Host-session";
 export const LOGIN_STATE_COOKIE = "__Host-login";
+export const GOOGLE_STATE_COOKIE = "__Host-google";
 
 export function setCookie(
   name: string,

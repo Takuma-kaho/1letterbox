@@ -6,6 +6,13 @@ import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
+import {
+  connectSendingInStore,
+  sendingTargetInStore,
+  type ConnectSendingOutcome,
+  type SendingTarget,
+} from "./ops/connect-sending";
+import { handleGoogle } from "./entry/auth/handle-google";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
@@ -79,6 +86,7 @@ function providerFor(origin: string): OAuthProvider<Env> {
         return (
           (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
           (await handleAuth(request, env)) ??
+          (await handleGoogle(request, env)) ??
           (await handleWeb(request, env)) ??
           new Response(null, { status: 404 })
         );
@@ -186,6 +194,22 @@ export class DataStore extends StoreBase {
 
   connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
     return connectAgentInStore({ db: this.db, clock: systemClock }, input);
+  }
+
+  sendingTarget(input: {
+    session_token: string;
+    address_id: AddressId;
+  }): Promise<SendingTarget> {
+    return sendingTargetInStore({ db: this.db, clock: systemClock }, input);
+  }
+
+  connectSending(input: {
+    session_token: string;
+    address_id: AddressId;
+    account: string;
+    secret: ArrayBuffer;
+  }): Promise<ConnectSendingOutcome> {
+    return connectSendingInStore({ db: this.db, clock: systemClock }, input);
   }
 
   decideRecipient(to: string): RecipientDecision {
