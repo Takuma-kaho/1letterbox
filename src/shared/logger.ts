@@ -2,7 +2,7 @@
 // counts, and result values. There is no field for free text, so bodies,
 // subjects, codes, links, and secrets cannot be passed by mistake.
 // See docs/05_development/01_coding_rules.md「6. ログ」
-import type { MailStage, OpStatus, OperationName } from "./codes";
+import type { ArcFailure, MailStage, OpStatus, OperationName } from "./codes";
 import type { AgentId, CredentialId } from "./ids";
 
 export type LogEvent =
@@ -14,7 +14,8 @@ export type LogEvent =
   | "mail_stage_failed"
   | "mail_job_invalid"
   | "email_send_failed"
-  | "gmail_send_failed";
+  | "gmail_send_failed"
+  | "arc_failed";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =
@@ -31,6 +32,10 @@ export type LogFields = {
   error_name?: ErrorName;
   /** The HTTP status an outside service answered with. */
   http_status?: number;
+  /** Which ARC check a forwarded mail failed. */
+  arc_failure?: ArcFailure;
+  /** Which ARC set (instance) failed. */
+  instance?: number;
 };
 
 /** The kind of an error, without its message or stack, which may hold mail content or secrets. */

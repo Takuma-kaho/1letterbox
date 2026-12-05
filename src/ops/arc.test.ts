@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { arcSealedMail, type ArcSealer } from "../../test/helpers/arc";
 import { newSigningKey } from "../../test/helpers/dkim";
 import { GMAIL_NOW, lookupFrom } from "../../test/helpers/gmail";
-import { checkArc, dmarcPassed } from "./arc";
+import { checkArc, dmarcPassed, inspectArc } from "./arc";
 import { parseMail, type KeyLookup } from "./dkim";
 
 const HEADERS = [
@@ -147,5 +147,55 @@ describe("dmarcPassed", () => {
         "shop.example",
       ),
     ).toBe(true);
+  });
+});
+
+describe("inspectArc", () => {
+  async function inspect(
+    sealers: ArcSealer[],
+    options: { body?: string; lookup?: KeyLookup } = {},
+  ) {
+    const mail = parseMail(
+      await arcSealedMail({ headers: HEADERS, body: BODY, sealers }),
+    );
+    if (options.body !== undefined) mail.body = options.body;
+    return inspectArc(mail, "google.com", {
+      lookupTxt: options.lookup ?? lookupFor(sealers),
+      now: GMAIL_NOW,
+    });
+  }
+
+  it("says which check failed, and in which set", async () => {
+    expect(await inspect([])).toEqual({
+      ok: false,
+      failure: "no_sets",
+      sets: 0,
+    });
+    expect(await inspect([await sealer("mail.example")])).toEqual({
+      ok: false,
+      failure: "signature_other_domain",
+      sets: 1,
+      instance: 1,
+    });
+    expect(
+      await inspect([
+        await sealer("relay.example"),
+        await sealer("google.com", { cv: "fail" }),
+      ]),
+    ).toMatchObject({ failure: "chain_failed", sets: 2, instance: 2 });
+    expect(
+      await inspect([await sealer("google.com")], { body: "Pay here.\r\n" }),
+    ).toMatchObject({ failure: "signature_invalid", instance: 1 });
+
+    const first = await sealer("relay.example");
+    const last = await sealer("google.com", { cv: "pass" });
+    expect(
+      await inspect([first, last], {
+        lookup: lookupFrom({
+          "arc._domainkey.relay.example": (await newSigningKey()).record,
+          "arc._domainkey.google.com": last.key.record,
+        }),
+      }),
+    ).toMatchObject({ failure: "seal_invalid", sets: 2, instance: 1 });
   });
 });
