@@ -22,6 +22,8 @@ text-decoration:none;cursor:pointer;transition:background-color 120ms cubic-bezi
 .note{font-size:13px;color:#52525b}
 .note[role="alert"]{width:100%;padding:10px 12px;border:1px solid #fcd34d;border-radius:8px;
 background:#fffbeb;color:#b45309;text-align:left}
+main.doc{max-width:640px;align-items:stretch;text-align:left}
+h1{font-size:18px;font-weight:600}
 `;
 
 /**
@@ -48,11 +50,19 @@ export function escapeHtml(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
-/** A whole page around the given body, which must already be escaped. */
-export function page(locale: Locale, body: string): string {
+/**
+ * A whole page around the given body, which must already be escaped. A
+ * "doc" page is wider and left-aligned, for reading text.
+ */
+export function page(
+  locale: Locale,
+  body: string,
+  kind: "card" | "doc" = "card",
+): string {
+  const main = kind === "doc" ? '<main class="doc">' : "<main>";
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>1LetterBox</title>
-<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+<style>${STYLE}</style></head><body>${main}${body}</main></body></html>`;
 }
 
 /** S01: one button to log in with GitHub, and the error when there is one. */
@@ -107,5 +117,29 @@ export function errorPage(locale: Locale): string {
   return page(
     locale,
     `<p class="note" role="alert">${escapeHtml(messageBody(locale, "E02"))}</p>`,
+  );
+}
+
+const PRIVACY_PARAGRAPHS = [
+  "privacy.owner",
+  "privacy.data",
+  "privacy.google",
+  "privacy.stop",
+] as const;
+
+/**
+ * The privacy policy, open without logging in. Google asks for its URL
+ * before the sign-in settings used for sending can be published.
+ */
+export function privacyPage(locale: Locale): string {
+  const paragraphs = PRIVACY_PARAGRAPHS.map(
+    (key) => `<p>${escapeHtml(screenText(locale, key))}</p>`,
+  ).join("\n");
+  return page(
+    locale,
+    `<p class="brand">1LetterBox</p>
+<h1>${escapeHtml(screenText(locale, "privacy.title"))}</h1>
+${paragraphs}`,
+    "doc",
   );
 }

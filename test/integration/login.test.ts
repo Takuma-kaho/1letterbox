@@ -55,6 +55,23 @@ describe("GET /login", () => {
   });
 });
 
+describe("GET /privacy", () => {
+  it("shows the privacy policy without logging in, in the browser's language, with strict page headers", async () => {
+    const ja = await get("/privacy", { "Accept-Language": "ja" });
+    expect(ja.status).toBe(200);
+    const body = await ja.text();
+    expect(body).toContain("プライバシーポリシー");
+    expect(body).toContain("Gmailのメールを読むことはありません。");
+    expect(ja.headers.get("Content-Security-Policy")).toContain(
+      "frame-ancestors 'none'",
+    );
+    expect(ja.headers.get("Content-Security-Policy")).not.toContain("script");
+    expect(
+      await (await get("/privacy", { "Accept-Language": "en" })).text(),
+    ).toContain("Privacy policy");
+  });
+});
+
 describe("GET /auth/github/login", () => {
   it("sends the browser to GitHub with a state and a PKCE challenge, and keeps them in a cookie", async () => {
     const { response, location, cookie, state } = await startLogin(
