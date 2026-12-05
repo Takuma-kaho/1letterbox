@@ -62,8 +62,8 @@
 | 承認する、拒否する | `approve`、`reject` |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | `add_service_domain` |
 | 隔離したメールを渡す、捨てる、捨てたものを隔離に戻す | `release_quarantined`、`discard_quarantined`、`restore_quarantined` |
-| つないだ普段使いのメールを見る、つなぐ、転送用のアドレスを作り直す | `list_mail_connections`、`connect_mail`、`regenerate_forward_address` |
-| 送信をつなぐ、外す | `connect_sending`、`disconnect_sending` |
+| つないだ普段使いのメールを見る、つなぐ、転送用のアドレスを作り直す、外す | `list_mail_connections`、`connect_mail`、`regenerate_forward_address`、`disconnect_mail` |
+| 送信をつなぐ、外す | `connect_sending`（Googleのログイン連携の中で行う。`/auth/google/start` から）、`disconnect_sending` |
 | 普段使いのアドレスから送れるようにする | `allow_personal_sender` |
 | 普段使いのアドレスの送れる範囲を足す | `add_personal_send_rule` |
 | エージェントを登録する（鍵）、1体ごとの設定を見る、権限を変える、取り消す、名前を変える、再開する | `register_agent`、`get_agent`、`change_agent_permission`、`revoke_agent`、`rename_agent`、`resume_agent` |
