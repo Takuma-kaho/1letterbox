@@ -224,8 +224,7 @@ export function MailConnectionsSection({
   }
 
   useEffect(() => {
-    if (sendResult?.id === "ok")
-      showToast({ message: msg(locale, "I05") });
+    if (sendResult?.id === "ok") showToast({ message: msg(locale, "I05") });
   }, [sendResult, locale, showToast]);
 
   async function disconnectSending(c: ScreenMailConnection) {
