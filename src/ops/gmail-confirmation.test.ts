@@ -23,6 +23,18 @@ describe("readGmailConfirmation", () => {
     });
   });
 
+  it("takes the code from a subject in full-width brackets when the body has no code", async () => {
+    // "（#555666777）Gmail の転送の確認 - someone@personal.example からメールを受信"
+    const subject =
+      "=?UTF-8?B?77yIIzU1NTY2Njc3N++8iUdtYWlsIOOBrui7oumAgeOBrueiuuiqjSAtIHNvbWVvbmVAcGVyc29uYWwuZXhhbXBsZSDjgYvjgonjg6Hjg7zjg6vjgpLlj5fkv6E=?=";
+    expect(
+      await read({
+        subject,
+        body: "someone@personal.example から転送の依頼が届きました。\r\n",
+      }),
+    ).toEqual({ kind: "code", code: "555666777" });
+  });
+
   it("matches the account whatever its case", async () => {
     expect(await read({}, "Someone@Personal.Example")).toMatchObject({
       kind: "code",

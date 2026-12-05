@@ -15,7 +15,8 @@ export function lookupFrom(records: Record<string, string>): KeyLookup {
 
 /**
  * A confirmation mail for `account` with `code`, and the lookup that finds
- * its key. `domain` is the signing domain; `from` the sender.
+ * its key. `domain` is the signing domain; `from` the sender. `subject` and
+ * `body` replace Gmail's English ones.
  */
 export async function gmailConfirmation(
   options: {
@@ -23,6 +24,8 @@ export async function gmailConfirmation(
     code?: string;
     from?: string;
     domain?: string;
+    subject?: string;
+    body?: string;
   } = {},
 ): Promise<{ raw: Uint8Array; lookupTxt: KeyLookup }> {
   const account = options.account ?? "someone@personal.example";
@@ -34,9 +37,11 @@ export async function gmailConfirmation(
     headers: [
       `From: Gmail Team <${options.from ?? "forwarding-noreply@google.com"}>`,
       "To: fwd@agent.example.com",
-      `Subject: (#${code}) Gmail Forwarding Confirmation - Receive Mail from ${account}`,
+      `Subject: ${options.subject ?? `(#${code}) Gmail Forwarding Confirmation - Receive Mail from ${account}`}`,
     ],
-    body: `${account} has requested to automatically forward mail to your email address.\r\nConfirmation code: ${code}\r\n`,
+    body:
+      options.body ??
+      `${account} has requested to automatically forward mail to your email address.\r\nConfirmation code: ${code}\r\n`,
     tags: `v=1; a=ed25519-sha256; c=relaxed/relaxed; d=${domain}; s=sel; h=from:to:subject;`,
   });
   return {
