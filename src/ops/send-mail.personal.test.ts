@@ -104,6 +104,14 @@ describe("send_mail from a personal address", () => {
       expect(resultOf(first).status).toBe("waiting_approval");
       expect(sent).toEqual([]);
 
+      // The approval says it goes out from the personal address (W09).
+      const listed = resultOf(await t.userCall("list_approvals", {}));
+      expect(
+        SCREEN_API.list_approvals.output.parse(listed.data).approvals,
+      ).toEqual([
+        expect.objectContaining({ address: PERSONAL, from_personal: true }),
+      ]);
+
       await t.userCall("approve", { approval_id: onlyApprovalId(db) });
       const again = resultOf(
         await t.agentCall("send_mail", { request_id: requestIdOf(first) }),

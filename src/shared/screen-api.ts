@@ -135,6 +135,8 @@ export const ApprovalItemSchema = z.strictObject({
   address: z.string().nullable(),
   /** For a code: whether its sender was verified. */
   sender_verified: z.boolean().nullable(),
+  /** For a send: it goes out from a personal address, in the user's name (W09). */
+  from_personal: z.boolean().optional(),
   operation: z.enum(TOOL_NAMES).nullable(),
   /** What the operation would do: its input, without request_key. */
   details: z.array(z.strictObject({ name: z.string(), value: z.string() })),

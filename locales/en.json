@@ -95,6 +95,9 @@
     "C12": {
       "body": "{agent} will be able to send to this recipient from {address} without approval. Widen it?",
       "confirm": "Widen"
+    },
+    "W09": {
+      "body": "This mail goes out from your personal address ({address}), in your name."
     }
   },
   "codes": {
