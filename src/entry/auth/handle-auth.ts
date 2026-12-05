@@ -1,7 +1,8 @@
-// The screen login with GitHub.
+// The screen login with GitHub, and the privacy policy.
 //   GET /login                 the login page (S01)
 //   GET /auth/github/login     goes to GitHub, with a state and a PKCE challenge kept in a cookie
 //   GET /auth/github/callback  back from GitHub: checks the state, logs in, sets the login cookie
+//   GET /privacy               the privacy policy, open without logging in
 // See docs/04_design/02_internal/04_screen_detail.md「3-1. S01 ログイン」 and
 // docs/04_design/02_internal/02_external_interface.md「9. GitHub」
 import { SESSION_TTL_MS } from "../../shared/config";
@@ -16,13 +17,13 @@ import {
   safeReturnPath,
   setCookie,
 } from "./cookies";
-import { PAGE_HEADERS, loginPage } from "./pages";
+import { PAGE_HEADERS, loginPage, privacyPage } from "./pages";
 import { pkceChallenge } from "./pkce";
 
 /** How long a login started at GitHub may take. */
 const LOGIN_STATE_MAX_AGE_SECONDS = 600;
 
-/** Serve the login paths. Returns null for other paths. */
+/** Serve the login paths and the privacy policy. Returns null for other paths. */
 export async function handleAuth(
   request: Request,
   env: Env,
@@ -43,6 +44,8 @@ export async function handleAuth(
         ),
       );
     }
+    case "/privacy":
+      return html(privacyPage(locale));
     case "/auth/github/login":
       return startLogin(url, env);
     case "/auth/github/callback":
