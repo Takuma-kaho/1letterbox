@@ -981,6 +981,16 @@ export function createMockScreenApiClient(
         c.confirm_code = null;
         return forwardResult(c);
       }
+      case "disconnect_sending": {
+        const input = SCREEN_API.disconnect_sending.input.parse(rawInput);
+        const c = connections.find(
+          (item) => item.address_id === input.address_id,
+        );
+        if (c === undefined) return { status: "not_found", message_id: "A07" };
+        c.send_status = "not_connected";
+        c.send_account = null;
+        return { status: "ok", message_id: "I05" };
+      }
       case "disconnect_mail": {
         const input = SCREEN_API.disconnect_mail.input.parse(rawInput);
         const c = connections.find(

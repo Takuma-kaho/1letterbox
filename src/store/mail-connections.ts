@@ -186,3 +186,12 @@ export function connectSending(
     id,
   );
 }
+
+/** Forget how to send from the connection. */
+export function disconnectSending(db: Db, id: MailConnectionId): void {
+  db.run(
+    `UPDATE mail_connections SET send_method = NULL, send_secret = NULL,
+      send_account = NULL, send_status = 'not_connected' WHERE id = ?`,
+    id,
+  );
+}

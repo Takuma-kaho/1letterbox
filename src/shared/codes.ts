@@ -222,6 +222,7 @@ export const USER_OPERATION_NAMES = [
   "connect_mail",
   "regenerate_forward_address",
   "disconnect_mail",
+  "disconnect_sending",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

@@ -77,6 +77,16 @@
     },
     "W07": {
       "body": "{mail_service}が迷惑メールと判断したメールは、転送されません"
+    },
+    "E04": {
+      "body": "つないだアカウントが、{address}と違います。{address}のアカウントでつないでください"
+    },
+    "E05": {
+      "body": "メールを送る権限が許されていません。もう一度つなぎ、送る権限にチェックを入れて許してください"
+    },
+    "W08": {
+      "body": "{address}から送れない状態です。つなぎ直してください",
+      "action": "つなぎ直す"
     }
   },
   "codes": {
@@ -269,6 +279,8 @@
     "connections.waitingForward": "転送が届くと「つながっている」に変わります",
     "connections.regenerate": "転送用のアドレスを作り直す",
     "connections.disconnect": "接続を外す",
-    "connections.reconnect": "つなぎ直す"
+    "connections.reconnect": "つなぎ直す",
+    "connections.connectSending": "送信をつなぐ",
+    "connections.disconnectSending": "送信を外す"
   }
 }

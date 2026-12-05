@@ -249,6 +249,41 @@ describe("mail connections", () => {
     });
   });
 
+  it("disconnects sending and forgets who may send, but keeps taking mail", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const data = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      db.run(
+        `UPDATE mail_connections SET status = 'connected', send_method = 'gmail_api',
+          send_secret = ?, send_account = ?, send_status = 'connected' WHERE id = ?`,
+        new ArrayBuffer(8),
+        PERSONAL,
+        data.connection_id,
+      );
+      insertPersonalSender(db, {
+        id: newId(PersonalSenderId),
+        agent_id: t.agent.id,
+        address_id: data.address_id,
+        allowed_at: 1,
+      });
+
+      expect(
+        await t.userCall("disconnect_sending", { address_id: data.address_id }),
+      ).toMatchObject({ kind: "result", result: { status: "ok" } });
+
+      expect(connectionOf(db, data.address_id)).toMatchObject({
+        status: "connected",
+        send_method: null,
+        send_secret: null,
+        send_account: null,
+        send_status: "not_connected",
+      });
+      expect(hasPersonalSender(db, t.agent.id, data.address_id)).toBe(false);
+    });
+  });
+
   it("reconnects with a new forward address and does not bring back a removed view rule", async () => {
     await withDb(async (db) => {
       const t = await approvalHarness(db, AGENT_OPERATIONS);

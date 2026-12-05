@@ -2,6 +2,8 @@
 // personal mailbox by forwarding in four steps, and see, re-issue, or
 // disconnect each connection. While a connection waits for the mail service's
 // confirmation, the list is fetched again every 10 seconds to show the code.
+// Sending is connected by signing in with Google (`/auth/google/start`), which
+// comes back here with `?send=ok` or `?send={message ID}`.
 // See docs/04_design/02_internal/04_screen_detail.md「3-8. S06 メールの接続（S07 設定の「メール連携」タブ）」 and
 // docs/04_design/01_external/01_screen_layout.md「S07 設定（S06 メール連携・S08 通知・S09 履歴を統合）」
 import { CheckCircle2, Clock, Copy, Link2Off, RefreshCw } from "lucide-react";
@@ -60,8 +62,39 @@ function statusTag(locale: Locale, c: ScreenMailConnection) {
   );
 }
 
-export function MailConnectionsSection() {
+/** What the Google sign-in came back with, read once from the address bar. */
+type SendResult = { id: string; address_id: string | null } | null;
+
+function readSendResult(): SendResult {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("send");
+  if (id === null) return null;
+  const addressId = params.get("address_id");
+  // Drop it from the address bar, so a reload does not show it again.
+  params.delete("send");
+  params.delete("address_id");
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}?${params.toString()}`,
+  );
+  return { id, address_id: addressId };
+}
+
+/** Go to Google's sign-in to connect sending. A full page load, not the app router. */
+function startSending(addressId: string): void {
+  window.location.assign(
+    `/auth/google/start?address_id=${encodeURIComponent(addressId)}`,
+  );
+}
+
+export function MailConnectionsSection({
+  onStartSending = startSending,
+}: {
+  onStartSending?: (addressId: string) => void;
+} = {}) {
   const { locale, api, showToast } = useApp();
+  const [sendResult] = useState<SendResult>(readSendResult);
   const [connections, setConnections] = useState<ScreenMailConnection[] | null>(
     null,
   );
@@ -190,6 +223,35 @@ export function MailConnectionsSection() {
     }
   }
 
+  useEffect(() => {
+    if (sendResult?.id === "ok") showToast({ message: msg(locale, "I05") });
+  }, [sendResult, locale, showToast]);
+
+  async function disconnectSending(c: ScreenMailConnection) {
+    const outcome = await api.call("disconnect_sending", {
+      address_id: c.address_id,
+    });
+    if (outcome.kind === "result" && outcome.result.status === "ok") {
+      showToast({ message: msg(locale, outcome.result.message_id) });
+      await load();
+    } else {
+      showToast({ message: msg(locale, "E02") });
+    }
+  }
+
+  const sendError =
+    sendResult === null || sendResult.id === "ok"
+      ? null
+      : sendResult.id === "E04"
+        ? msg(locale, "E04", {
+            address:
+              connections?.find((c) => c.address_id === sendResult.address_id)
+                ?.address ?? "",
+          })
+        : sendResult.id === "E05"
+          ? msg(locale, "E05")
+          : msg(locale, "E02");
+
   async function copy(text: string) {
     await navigator.clipboard?.writeText(text);
     showToast({ message: t(locale, "common.copied") });
@@ -225,6 +287,7 @@ export function MailConnectionsSection() {
 
       <section className={styles.block}>
         <Text variant="sectionTitle">{t(locale, "connections.listTitle")}</Text>
+        {sendError !== null && <ErrorMessage message={sendError} />}
         {connections === null ? (
           loadError ? (
             <ErrorMessage
@@ -259,6 +322,8 @@ export function MailConnectionsSection() {
               onRegenerate={() => void regenerate(c)}
               onDisconnect={() => setDisconnectTarget(c)}
               onReconnect={() => void connect(c.address)}
+              onConnectSending={() => onStartSending(c.address_id)}
+              onDisconnectSending={() => void disconnectSending(c)}
             />
           ))
         )}
@@ -295,6 +360,8 @@ function ConnectionCard({
   onRegenerate,
   onDisconnect,
   onReconnect,
+  onConnectSending,
+  onDisconnectSending,
 }: {
   connection: ScreenMailConnection;
   locale: Locale;
@@ -305,6 +372,8 @@ function ConnectionCard({
   onRegenerate: () => void;
   onDisconnect: () => void;
   onReconnect: () => void;
+  onConnectSending: () => void;
+  onDisconnectSending: () => void;
 }) {
   const service = serviceName(locale, c);
   const silent =
@@ -335,8 +404,22 @@ function ConnectionCard({
             : c.last_received_at.slice(0, 16).replace("T", " ")}
         </dd>
         <dt>{t(locale, "connections.sending")}</dt>
-        <dd>{codeLabel(locale, "send_status", c.send_status)}</dd>
+        <dd>
+          {codeLabel(locale, "send_status", c.send_status)}
+          {c.send_account !== null ? ` · ${c.send_account}` : ""}
+        </dd>
       </dl>
+
+      {c.send_status === "expired" && (
+        <WarningBanner
+          message={msg(locale, "W08", { address: c.address })}
+          action={
+            <Button variant="secondary" size="sm" onClick={onConnectSending}>
+              {msg(locale, "W08", {}, "action")}
+            </Button>
+          }
+        />
+      )}
 
       {silent && (
         <WarningBanner
@@ -428,6 +511,15 @@ function ConnectionCard({
             >
               {t(locale, "connections.regenerate")}
             </Button>
+            {c.send_status === "not_connected" ? (
+              <Button variant="secondary" size="sm" onClick={onConnectSending}>
+                {t(locale, "connections.connectSending")}
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={onDisconnectSending}>
+                {t(locale, "connections.disconnectSending")}
+              </Button>
+            )}
             <Button variant="danger-ghost" size="sm" onClick={onDisconnect}>
               {t(locale, "connections.disconnect")}
             </Button>

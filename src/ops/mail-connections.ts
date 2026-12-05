@@ -35,6 +35,7 @@ import { insertAuditLog } from "../store/audit-logs";
 import type { Db } from "../store/db";
 import {
   disconnectMailConnection,
+  disconnectSending as disconnectSendingRow,
   findMailConnectionByAddress,
   findMailConnectionByForwardAddress,
   insertMailConnection,
@@ -355,6 +356,33 @@ export const disconnectMail: OperationDefinition<
     deletePersonalSendersByAddress(ctx.db, input.address_id);
     deletePersonalSendRulesByAddress(ctx.db, input.address_id);
     recordConnectionChange(ctx, connection.id, "mail_disconnected");
+    return { status: "ok", message_id: "I05" };
+  },
+  storedResult: (result) => result,
+};
+
+export const disconnectSending: OperationDefinition<
+  ParsedScreenInput<"disconnect_sending">,
+  never
+> = {
+  name: "disconnect_sending",
+  actors: ["user"],
+  input: SCREEN_API.disconnect_sending.input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) =>
+    findPersonalConnection(ctx.db, input.address_id) !== null,
+  run(ctx, input) {
+    const connection = findPersonalConnection(ctx.db, input.address_id);
+    if (connection === null) return { status: "not_found", message_id: "A07" };
+    if (connection.send_status === "not_connected")
+      return { status: "ok", message_id: "I05" };
+    // Nobody may send from the address any more, so the permissions to send
+    // from it go too, as when the connection is disconnected.
+    disconnectSendingRow(ctx.db, connection.id);
+    deletePersonalSendersByAddress(ctx.db, input.address_id);
+    deletePersonalSendRulesByAddress(ctx.db, input.address_id);
+    recordConnectionChange(ctx, connection.id, "sending_disconnected");
     return { status: "ok", message_id: "I05" };
   },
   storedResult: (result) => result,

@@ -592,6 +592,10 @@ export const SCREEN_API = {
     input: z.strictObject({ address_id: AddressId }),
     output: EmptyData,
   },
+  disconnect_sending: {
+    input: z.strictObject({ address_id: AddressId }),
+    output: EmptyData,
+  },
 } as const;
 
 export type ScreenOperationName = keyof typeof SCREEN_API;
