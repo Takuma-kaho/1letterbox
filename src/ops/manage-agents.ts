@@ -20,7 +20,8 @@ import {
   type ScreenOutput,
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
-import { findAddress, listPersonalAddressIds } from "../store/addresses";
+import { findAddress } from "../store/addresses";
+import { grantPersonalAddressesToNewAgent } from "./connected-view-rules";
 import {
   credentialMethodOf,
   deleteCredentialsByAgent,
@@ -122,19 +123,7 @@ export const registerAgent: OperationDefinition<
       oauth_client_id: null,
       created_at: ctx.now,
     });
-    for (const addressId of listPersonalAddressIds(ctx.db)) {
-      insertViewRule(ctx.db, {
-        id: newId(ViewRuleId),
-        agent_id: agentId,
-        address_id: addressId,
-        sender: null,
-        service_id: null,
-        mail_kind: null,
-        origin: "connected",
-        origin_id: null,
-        created_at: ctx.now,
-      });
-    }
+    grantPersonalAddressesToNewAgent(ctx.db, agentId, ctx.now);
     recordUserSetting(ctx, agentId, "agent_registered");
     return {
       status: "ok",

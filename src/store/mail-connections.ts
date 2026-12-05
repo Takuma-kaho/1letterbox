@@ -158,3 +158,16 @@ export function markConnectionReceived(
     id,
   );
 }
+
+/** The connection of every personal address that is not deleted. */
+export function listPersonalConnections(
+  db: Db,
+): { address_id: AddressId; connection_id: MailConnectionId }[] {
+  return db.all(
+    z.object({ address_id: AddressId, connection_id: MailConnectionId }),
+    `SELECT a.id AS address_id, c.id AS connection_id FROM addresses a
+      JOIN mail_connections c ON c.address_id = a.id
+      WHERE a.kind = 'personal' AND a.status != 'deleted'
+      ORDER BY a.id`,
+  );
+}
