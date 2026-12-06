@@ -11,6 +11,8 @@ export type ButtonProps = {
   variant?: ButtonVariant;
   size?: "sm" | "md";
   type?: "button" | "submit" | "reset";
+  /** The form a submit button outside it sends, such as one in a popup's footer. */
+  form?: string;
   disabled?: boolean;
   isLoading?: boolean;
   icon?: ReactNode;
@@ -24,6 +26,7 @@ export function Button({
   variant = "secondary",
   size = "md",
   type = "button",
+  form,
   disabled = false,
   isLoading = false,
   icon,
@@ -35,6 +38,7 @@ export function Button({
   return (
     <button
       type={type}
+      form={form}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       aria-label={ariaLabel}

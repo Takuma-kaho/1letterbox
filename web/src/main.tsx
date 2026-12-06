@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import { App } from "./App";
+import { registerServiceWorker } from "./lib/push";
 
 const rootElement = document.getElementById("root");
 if (rootElement !== null) {
@@ -13,3 +14,5 @@ if (rootElement !== null) {
     </StrictMode>,
   );
 }
+
+registerServiceWorker();

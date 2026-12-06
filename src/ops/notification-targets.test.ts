@@ -17,6 +17,7 @@ import {
   removeNotificationTarget,
   testNotification,
 } from "./notification-targets";
+import { getHomeSummary } from "./home-summary";
 import type { OperationOutcome } from "./run-operation";
 
 const OPS = [
@@ -24,6 +25,7 @@ const OPS = [
   addNotificationTarget,
   removeNotificationTarget,
   testNotification,
+  getHomeSummary,
 ];
 const WEBHOOK = "https://discord.com/api/webhooks/123/secret-part";
 const BOT_TOKEN = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ_abc";
@@ -206,6 +208,29 @@ describe("add_notification_target and list_notification_targets", () => {
       "notification_target_added",
       "notification_target_removed",
     ]);
+  });
+});
+
+describe("W01 on Home", () => {
+  it("warns until a target is added, and again when the last one is removed", async () => {
+    await withDb(async (db) => {
+      const t = await setup(db);
+      const warnings = async () =>
+        SCREEN_API.get_home_summary.output
+          .parse(resultOf(await t.userCall("get_home_summary", {})).data)
+          .warnings.map((w) => w.id);
+      expect(await warnings()).toContain("W01");
+      const id = targetIdOf(
+        await t.userCall("add_notification_target", {
+          kind: "discord",
+          label: "Discord",
+          webhook_url: WEBHOOK,
+        }),
+      );
+      expect(await warnings()).not.toContain("W01");
+      await t.userCall("remove_notification_target", { target_id: id });
+      expect(await warnings()).toContain("W01");
+    });
   });
 });
 

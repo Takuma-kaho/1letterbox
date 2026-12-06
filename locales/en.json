@@ -135,6 +135,10 @@
     "N10": {
       "title": "Cannot send",
       "body": "Sending from your personal address was cut off"
+    },
+    "W01": {
+      "body": "Notices cannot reach you. You would miss approval requests.",
+      "action": "Open settings"
     }
   },
   "codes": {
@@ -244,7 +248,10 @@
     "log_result.retention_changed": "Keep period changed",
     "log_result.session_revoked": "Signed a device out",
     "log_result.notification_target_added": "Notification target added",
-    "log_result.notification_target_removed": "Notification target removed"
+    "log_result.notification_target_removed": "Notification target removed",
+    "notification_target_kind.web_push": "Browser",
+    "notification_target_kind.discord": "Discord",
+    "notification_target_kind.telegram": "Telegram"
   },
   "screens": {
     "login.github": "Log in with GitHub",
@@ -377,7 +384,6 @@
     "mail.quarantine.release": "Release to agent",
     "mail.htmlFrameTitle": "HTML mail body",
     "settings.title": "Settings",
-    "settings.stageNote": "These settings come in stage 8.",
     "settings.section.general": "General",
     "settings.section.connections": "Mail connections",
     "settings.section.notifications": "Notifications",
@@ -445,6 +451,34 @@
     "data.deleteAllNote": "Deletes every agent, address, mail, file and setting on this server. You will be signed out.",
     "data.deleteAll": "Delete all data",
     "notice.test.title": "Test notice",
-    "notice.test.body": "Notices will arrive here."
+    "notice.test.body": "Notices will arrive here.",
+    "notifications.listTitle": "Where notices go",
+    "notifications.help": "Approval requests and stopped agents are told here.",
+    "notifications.empty": "No notification targets yet",
+    "notifications.test": "Try",
+    "notifications.testSent": "A test notice was sent",
+    "notifications.testFailed": "It did not arrive. Check the target's settings",
+    "notifications.remove": "Remove",
+    "notifications.addTitle": "Add a target",
+    "notifications.addBrowser": "Add this browser",
+    "notifications.addDiscord": "Add Discord",
+    "notifications.addTelegram": "Add Telegram",
+    "notifications.add": "Add",
+    "notifications.noKey": "Browser notices need the app's notification keys. See the setup guide.",
+    "notifications.homeScreen": "On iPhone and iPad, add this page to the Home Screen and open it from there to get notices.",
+    "notifications.unsupported": "This browser cannot get notices.",
+    "notifications.denied": "Notices were not allowed. Allow them in the browser's settings, then try again.",
+    "notifications.browserFailed": "This browser could not be added. Try again.",
+    "notifications.tooMany": "You can have up to {max} targets.",
+    "notifications.invalid": "The input is not in the right form",
+    "notifications.privacyNote": "Discord and Telegram are never told which service a notice is about.",
+    "notifications.label": "Name",
+    "notifications.webhookUrl": "Webhook URL",
+    "notifications.discordHelp": "Paste the URL made in the Discord channel's settings → Integrations → Webhooks.",
+    "notifications.invalidWebhook": "This is not a Discord webhook URL",
+    "notifications.botToken": "Bot token",
+    "notifications.chatId": "Chat ID",
+    "notifications.telegramHelp": "Enter the token of a bot made with @BotFather and the ID of the chat to send to. Message the bot in that chat once first.",
+    "notifications.invalidTelegram": "The token or the chat ID is not in the right form"
   }
 }

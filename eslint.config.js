@@ -78,6 +78,8 @@ export default defineConfig(
       "memo/",
       // Setup scripts run once by Node, outside the Worker's types.
       "scripts/",
+      // Files served as they are: the service worker runs outside the app's types.
+      "web/public/",
       "worker-configuration.d.ts",
     ],
   },
