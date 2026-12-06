@@ -3,8 +3,10 @@
 // reaches an agent without the checks of that tool.
 // The rules are proposals (internal design 9) to be tuned with real mail:
 // - A code is 4 to 8 letters and digits with at least one digit, near a word
-//   such as "code" or 認証. Hyphens and spaces between digit groups are
-//   dropped (123-456 is 123456). Years such as 2026 are not codes.
+//   such as "code", 認証, 验证码, 인증번호, código or Bestätigungscode (the
+//   nine languages of the screens). Hyphens and spaces between digit groups
+//   are dropped (123-456 is 123456). Full-width digits are read as digits.
+//   Years such as 2026 are not codes.
 // - A login link is a link whose target looks like signing in or confirming,
 //   in a mail that has such words. Only mails whose sender is verified give
 //   login links, so a spoofed mail cannot hand an agent a link to follow.
@@ -14,8 +16,46 @@ import type { MailLink } from "./mail-content";
 
 export const HIDDEN = AGENT_MESSAGES.A16;
 
-const AUTH_WORDS =
-  /verification|verify|passcode|one[- ]time|\botp\b|\bpin\b|security code|\bcode\b|sign[- ]?in|log[- ]?in|コード|認証|確認番号|ワンタイム|パスコード|暗証|ログイン/gi;
+const AUTH_WORDS = new RegExp(
+  [
+    // English, and the start of verify / verificación / vérification / Verifizierung
+    "v[eé]rifi",
+    "passcode",
+    "one[- ]time",
+    "\\botp\\b",
+    "\\bpin\\b",
+    "security code",
+    "\\bcode\\b",
+    "sign[- ]?in",
+    "log[- ]?in",
+    // Spanish, Portuguese, French
+    "c[oó]digo",
+    "confirma[cç][aã]o",
+    "connexion",
+    // German compounds, where "code" is not a word of its own. Listed, so
+    // "Postcode" or "Barcode" are not auth words.
+    "(?:bestätigungs|sicherheits|verifizierungs|anmelde|zugangs|einmal|aktivierungs|freigabe)code",
+    "anmeld",
+    // Japanese
+    "コード",
+    "認証",
+    "確認番号",
+    "ワンタイム",
+    "パスコード",
+    "暗証",
+    "ログイン",
+    // Chinese (Simplified, Traditional) and Korean
+    "验证",
+    "驗證",
+    "校验码",
+    "動態碼",
+    "动态码",
+    "인증",
+    "보안 ?코드",
+    "코드",
+  ].join("|"),
+  "gi",
+);
 const LOGIN_TARGET =
   /log-?in|sign-?in|\bauth|verif|confirm|magic|token|otp|passwordless|activate|reset/i;
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'\])]+/gi;
@@ -32,18 +72,37 @@ export function hasAuthWords(text: string): boolean {
   return new RegExp(AUTH_WORDS.source, "i").test(text);
 }
 
-/** The first code near an auth word, or null. */
+/**
+ * Full-width letters and digits (１２３, used in Japanese mail) as ASCII.
+ * Each is one character either way, so positions stay the same.
+ */
+function halfWidth(text: string): string {
+  return text.replace(/[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
+  );
+}
+
+/**
+ * The first code near an auth word, or null. `value` is the code in ASCII;
+ * `written` is as it stands in the text, so it can be hidden there.
+ */
 export function findCode(text: string): FoundCode | null {
   // Blank out URLs, keeping positions, so parts of a link are never a code.
-  const plain = text.replace(URL_IN_TEXT, (url) => " ".repeat(url.length));
+  const plain = halfWidth(text).replace(URL_IN_TEXT, (url) =>
+    " ".repeat(url.length),
+  );
   const candidates = [
     ...[...plain.matchAll(GROUPED_DIGITS)].map((m) => ({
       at: m.index,
-      written: m[0],
+      ascii: m[0],
     })),
-    ...[...plain.matchAll(TOKEN)].map((m) => ({ at: m.index, written: m[0] })),
+    ...[...plain.matchAll(TOKEN)].map((m) => ({ at: m.index, ascii: m[0] })),
   ]
-    .map((c) => ({ ...c, value: c.written.replace(/[- ]/g, "") }))
+    .map((c) => ({
+      at: c.at,
+      written: text.slice(c.at, c.at + c.ascii.length),
+      value: c.ascii.replace(/[- ]/g, ""),
+    }))
     .filter(
       (c) =>
         c.value.length >= 4 &&
