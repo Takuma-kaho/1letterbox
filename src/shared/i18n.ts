@@ -3,8 +3,15 @@
 // See docs/04_design/02_internal/00_internal_design.md「7. メッセージの持ち方」 and
 // docs/04_design/01_external/05_file_spec.md「3. FL1 訳した文のファイル」
 import { z } from "zod";
+import de from "../../locales/de.json";
 import en from "../../locales/en.json";
+import es from "../../locales/es.json";
+import fr from "../../locales/fr.json";
 import ja from "../../locales/ja.json";
+import ko from "../../locales/ko.json";
+import pt from "../../locales/pt.json";
+import zhHans from "../../locales/zh-Hans.json";
+import zhHant from "../../locales/zh-Hant.json";
 
 const LocaleFile = z.object({
   messages: z.record(z.string(), z.record(z.string(), z.string())),
@@ -13,16 +20,49 @@ const LocaleFile = z.object({
 });
 type LocaleFile = z.infer<typeof LocaleFile>;
 
-/** The languages with a file so far. The other seven come with the screens. */
-export const LOCALES = ["ja", "en"] as const;
+/** The nine languages of screens and notices (N8). */
+export const LOCALES = [
+  "ja",
+  "en",
+  "zh-Hans",
+  "zh-Hant",
+  "ko",
+  "es",
+  "pt",
+  "fr",
+  "de",
+] as const;
 export type Locale = (typeof LOCALES)[number];
 
 const FILES: Record<Locale, LocaleFile> = {
   ja: LocaleFile.parse(ja),
   en: LocaleFile.parse(en),
+  "zh-Hans": LocaleFile.parse(zhHans),
+  "zh-Hant": LocaleFile.parse(zhHant),
+  ko: LocaleFile.parse(ko),
+  es: LocaleFile.parse(es),
+  pt: LocaleFile.parse(pt),
+  fr: LocaleFile.parse(fr),
+  de: LocaleFile.parse(de),
 };
 
-/** The first supported language in an Accept-Language header, or English. */
+/** Chinese language tags written in Traditional characters. Other Chinese is Simplified. */
+const TRADITIONAL_TAGS = ["zh-hant", "zh-tw", "zh-hk", "zh-mo"];
+
+/** The language for one lower-case tag, such as "pt-br" or "zh-tw". */
+function localeOfTag(tag: string): Locale | undefined {
+  const base = tag.split("-")[0];
+  if (base === "zh")
+    return TRADITIONAL_TAGS.some((t) => tag === t || tag.startsWith(`${t}-`))
+      ? "zh-Hant"
+      : "zh-Hans";
+  return LOCALES.find((locale) => locale === base);
+}
+
+/**
+ * The first supported language in an Accept-Language header, or English.
+ * A stored setting such as "zh-Hans" is read the same way.
+ */
 export function pickLocale(acceptLanguage: string | null): Locale {
   const wanted = (acceptLanguage ?? "")
     .split(",")
@@ -36,8 +76,7 @@ export function pickLocale(acceptLanguage: string | null): Locale {
     .filter((item) => item.tag !== "" && item.q > 0)
     .sort((a, b) => b.q - a.q);
   for (const { tag } of wanted) {
-    const base = tag.split("-")[0];
-    const match = LOCALES.find((locale) => locale === tag || locale === base);
+    const match = localeOfTag(tag);
     if (match !== undefined) return match;
   }
   return "en";

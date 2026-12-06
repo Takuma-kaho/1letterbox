@@ -104,6 +104,23 @@ function opsOf(calls: { operation: string }[]) {
 }
 
 describe("GeneralSection", () => {
+  it("offers the nine languages, each named in its own language", async () => {
+    const { api } = fakeApi();
+    await renderGeneral(api);
+    fireEvent.click(screen.getByRole("combobox", { name: "Language" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "日本語",
+      "English",
+      "简体中文",
+      "繁體中文",
+      "한국어",
+      "Español",
+      "Português",
+      "Français",
+      "Deutsch",
+    ]);
+  });
+
   it("switches the screen's language once it is saved", async () => {
     const { api, calls } = fakeApi();
     await renderGeneral(api);
