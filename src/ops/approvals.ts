@@ -6,15 +6,25 @@
 // 「9. 期限の処理」
 import { isToolName, type WaitStatus } from "../shared/codes";
 import { APPROVAL_TTL_MS } from "../shared/config";
-import { ApprovalId, OutgoingMailId, WaitId, newId } from "../shared/ids";
+import {
+  AgentId,
+  ApprovalId,
+  OutgoingMailId,
+  WaitId,
+  newId,
+} from "../shared/ids";
 import type { OpResult } from "../shared/types";
 import {
   decideApproval,
   findApproval,
   insertApproval,
+  listPendingApprovalsByAgent,
   type ApprovalRow,
 } from "../store/approval-requests";
-import { updateOutgoingMailStatus } from "../store/outgoing-mails";
+import {
+  cancelWaitingOutgoingMailsByAgent,
+  updateOutgoingMailStatus,
+} from "../store/outgoing-mails";
 import { endWait, insertWait, listWaitsByApproval } from "../store/waits";
 import type { WaitRow } from "../store/waits";
 import type { OperationContext, Step, Waiting } from "./operation";
@@ -107,6 +117,22 @@ export function expireApproval(
     }
   }
   endWaits(ctx, approval, "expired", ENDED_RESULTS.expired);
+}
+
+/**
+ * Cancel everything an agent is waiting for the user on: its pending
+ * requests, their waits, and its mails waiting to be sent. For an agent
+ * that was revoked or suspended.
+ */
+export function cancelAgentRequests(
+  ctx: ExpiryContext,
+  agentId: AgentId,
+): void {
+  for (const approval of listPendingApprovalsByAgent(ctx.db, agentId)) {
+    if (decideApproval(ctx.db, approval.id, "cancelled", ctx.now))
+      endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
+  }
+  cancelWaitingOutgoingMailsByAgent(ctx.db, agentId);
 }
 
 /**

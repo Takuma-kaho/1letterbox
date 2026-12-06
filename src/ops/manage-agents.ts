@@ -38,10 +38,6 @@ import {
   setAgentLinks,
   setAgentSendAttachment,
 } from "../store/agents";
-import {
-  decideApproval,
-  listPendingApprovalsByAgent,
-} from "../store/approval-requests";
 import { insertAuditLog } from "../store/audit-logs";
 import {
   listConfirmSettingsForAgent,
@@ -64,7 +60,7 @@ import {
   insertViewRule,
   listViewRulesByAgent,
 } from "../store/view-rules";
-import { ENDED_RESULTS, endWaits } from "./approvals";
+import { cancelAgentRequests } from "./approvals";
 import type { OperationContext, OperationDefinition } from "./operation";
 
 const AGENT_KEY_PREFIX = "lbk_";
@@ -239,18 +235,7 @@ export const revokeAgentOp: OperationDefinition<
       return { status: "not_found", message_id: "A07" };
     }
     deleteCredentialsByAgent(ctx.db, input.agent_id);
-    for (const approval of listPendingApprovalsByAgent(
-      ctx.db,
-      input.agent_id,
-    )) {
-      if (decideApproval(ctx.db, approval.id, "cancelled", ctx.now)) {
-        endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
-      }
-    }
-    ctx.db.run(
-      "UPDATE outgoing_mails SET status = 'cancelled' WHERE agent_id = ? AND status = 'waiting'",
-      input.agent_id,
-    );
+    cancelAgentRequests(ctx, input.agent_id);
     recordUserSetting(ctx, input.agent_id, "agent_revoked");
     return { status: "ok", message_id: "I05" };
   },

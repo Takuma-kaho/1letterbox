@@ -117,3 +117,19 @@ export function listOverdueApprovals(db: Db, now: number): ApprovalRow[] {
     now,
   );
 }
+
+/** How many of an agent's requests the user rejected since `since`. */
+export function countRejectedApprovalsSince(
+  db: Db,
+  agentId: AgentId,
+  since: number,
+): number {
+  return (
+    db.first(
+      z.object({ n: z.number().int() }),
+      "SELECT COUNT(*) AS n FROM approval_requests WHERE agent_id = ? AND status = 'rejected' AND decided_at >= ?",
+      agentId,
+      since,
+    )?.n ?? 0
+  );
+}
