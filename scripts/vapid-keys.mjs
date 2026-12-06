@@ -1,7 +1,9 @@
 // Make the app's key pair for browser notices (VAPID, RFC 8292) and print it
-// in the form the secrets take. Run once when setting up, then put each
-// value in with `npx wrangler secret put VAPID_PUBLIC_KEY` and
-// `npx wrangler secret put VAPID_PRIVATE_KEY`.
+// in the form the secrets take. Run once when setting up.
+//   npm run vapid-keys        prints KEY=value lines (for .dev.vars)
+//   npm run vapid-keys:put    puts both into the deployed Worker's secrets
+//                             (the JSON goes straight to `wrangler secret
+//                             bulk`, so the private key is never shown)
 // See docs/04_design/02_internal/02_external_interface.md「7. ブラウザの通知（Web Push）」
 const { webcrypto } = await import("node:crypto");
 
@@ -18,5 +20,14 @@ const { d: privateKey } = await webcrypto.subtle.exportKey(
   pair.privateKey,
 );
 
-console.log(`VAPID_PUBLIC_KEY=${publicKey}`);
-console.log(`VAPID_PRIVATE_KEY=${privateKey}`);
+if (process.argv.includes("--json")) {
+  console.log(
+    JSON.stringify({
+      VAPID_PUBLIC_KEY: publicKey,
+      VAPID_PRIVATE_KEY: privateKey,
+    }),
+  );
+} else {
+  console.log(`VAPID_PUBLIC_KEY=${publicKey}`);
+  console.log(`VAPID_PRIVATE_KEY=${privateKey}`);
+}
