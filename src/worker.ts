@@ -23,6 +23,8 @@ import { gmailSender } from "./external/google";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
+  reconnectChoicesInStore,
+  type ReconnectChoice,
   type ConnectInput,
   type ConnectOutcome,
 } from "./ops/connect-agent";
@@ -238,6 +240,10 @@ export class DataStore extends StoreBase {
 
   connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
     return connectAgentInStore({ db: this.db, clock: systemClock }, input);
+  }
+
+  reconnectChoices(): ReconnectChoice[] {
+    return reconnectChoicesInStore({ db: this.db });
   }
 
   sendingTarget(input: {

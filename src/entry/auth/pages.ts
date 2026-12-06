@@ -23,6 +23,10 @@ text-decoration:none;cursor:pointer;transition:background-color 120ms cubic-bezi
 .note[role="alert"]{width:100%;padding:10px 12px;border:1px solid #fcd34d;border-radius:8px;
 background:#fffbeb;color:#b45309;text-align:left}
 main.doc{max-width:640px;align-items:stretch;text-align:left}
+fieldset{width:100%;padding:0;border:0;text-align:left}
+legend{margin-bottom:6px;font-size:13px;color:#52525b}
+.choice{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e4e4e7;border-radius:8px;margin-top:6px;cursor:pointer}
+.choice input{margin:0}
 h1{font-size:18px;font-weight:600}
 `;
 
@@ -86,6 +90,8 @@ export function loginPage(
  * gave it, where the tokens will be sent, and two buttons. The name is not
  * verified, so the user must judge it. A warning is shown when the tokens go
  * to an app on this device, since any local app could be listening.
+ * When agents exist, the user may pick one to reconnect instead of
+ * registering a new one; a new agent is chosen at first.
  */
 export function consentPage(
   locale: Locale,
@@ -94,11 +100,32 @@ export function consentPage(
     redirect_host: string;
     redirect_is_loopback: boolean;
     handle: string;
+    agents: readonly { agent_id: string; name: string; suspended: boolean }[];
   },
 ): string {
   const loopback = consent.redirect_is_loopback
     ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.loopback"))}</p>`
     : "";
+  const choice = (value: string, label: string, checked: boolean) =>
+    `<label class="choice"><input type="radio" name="agent" value="${escapeHtml(value)}"${checked ? " checked" : ""}>${escapeHtml(label)}</label>`;
+  const agents =
+    consent.agents.length === 0
+      ? ""
+      : `<fieldset><legend>${escapeHtml(screenText(locale, "consent.reconnectHelp"))}</legend>
+${choice("new", screenText(locale, "consent.asNew"), true)}
+${consent.agents
+  .map((a) =>
+    choice(
+      a.agent_id,
+      screenText(
+        locale,
+        a.suspended ? "consent.asExistingSuspended" : "consent.asExisting",
+      ).replaceAll("{agent}", a.name),
+      false,
+    ),
+  )
+  .join("\n")}
+</fieldset>`;
   return page(
     locale,
     `<p class="brand">1LetterBox</p>
@@ -106,6 +133,7 @@ export function consentPage(
 <p class="note">${escapeHtml(consent.redirect_host)}</p>${loopback}
 <form method="post" action="/oauth/authorize" class="row">
 <input type="hidden" name="handle" value="${escapeHtml(consent.handle)}">
+${agents}
 <button class="button secondary" name="decision" value="deny">${escapeHtml(screenText(locale, "consent.deny"))}</button>
 <button class="button" name="decision" value="allow">${escapeHtml(screenText(locale, "consent.allow"))}</button>
 </form>`,
