@@ -259,6 +259,31 @@ export function countQuarantinedMails(db: Db): number {
   );
 }
 
+/**
+ * For each agent, the mails that came in [from, to) to addresses it owns and
+ * paused itself, and were quarantined for it (N08).
+ */
+export function countMailsToAgentPausedAddresses(
+  db: Db,
+  from: number,
+  to: number,
+): { agent_id: AgentId; count: number }[] {
+  return db.all(
+    z.object({ agent_id: AgentId, count: z.number().int() }),
+    `SELECT l.agent_id AS agent_id, COUNT(DISTINCT m.id) AS count
+      FROM mails m
+      JOIN addresses a ON a.id = m.address_id
+      JOIN ledger_entries l ON l.address_id = a.id AND l.source = 'issued'
+      WHERE a.status = 'paused' AND a.paused_by = 'agent'
+        AND m.quarantine_reason = 'paused_address'
+        AND m.received_at >= ? AND m.received_at < ?
+      GROUP BY l.agent_id
+      ORDER BY l.agent_id`,
+    from,
+    to,
+  );
+}
+
 /** Hide every mail at an address from agents (kept for the user until retention ends). */
 export function hideMailsByAddress(db: Db, addressId: AddressId): void {
   db.run(

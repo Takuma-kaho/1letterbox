@@ -428,6 +428,7 @@ function askApproval(
     expires_at: expiresAt,
     decided_at: null,
   });
+  ctx.notify({ kind: "approval_request", approval_id: approvalId });
   setCodeExpiry(ctx.db, code.id, Math.max(code.expires_at, expiresAt));
   const id = waitId ?? newId(WaitId);
   if (waitId === null)

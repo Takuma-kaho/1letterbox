@@ -18,8 +18,14 @@ export const suspendSelf: OperationDefinition<z.infer<typeof Input>, never> = {
   // It only touches the caller's own connection.
   inScope: () => true,
   run(ctx) {
-    if (ctx.actor.type === "agent")
+    if (ctx.actor.type === "agent") {
       suspendAgent(ctx.db, ctx.actor.agent_id, "self");
+      ctx.notify({
+        kind: "agent_suspended",
+        agent_id: ctx.actor.agent_id,
+        reason: "self",
+      });
+    }
     // The tool's output is only its status (data exchange 3-1), so no data.
     return { status: "ok", message_id: "A21" };
   },

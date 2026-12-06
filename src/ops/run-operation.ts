@@ -34,6 +34,7 @@ import {
 } from "../shared/config";
 import { AuditLogId, WaitId, newId } from "../shared/ids";
 import { errorNameOf, logEvent } from "../shared/logger";
+import type { Notice } from "../shared/notice";
 import type { OpResult, WakeKey, Waiter } from "../shared/types";
 import { findAgent, touchAgent } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
@@ -323,15 +324,19 @@ function commitOnly<T>(
   fn: (ctx: OperationContext) => T,
 ): T {
   const wakes: WakeKey[] = [];
+  const notices: Notice[] = [];
   const now = deps.clock.now();
   const ctx: OperationContext = {
     db: deps.db,
     actor,
     now,
     wake: (key) => wakes.push(key),
+    notify: (notice) => notices.push(notice),
   };
   const out = deps.db.transaction(() => fn(ctx));
   for (const key of wakes) deps.waiter.wake(key);
+  // Not waited for: a notice does not hold up the answer. Sending never throws.
+  if (notices.length > 0) void deps.config.notifier?.send(notices);
   return out;
 }
 

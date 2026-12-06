@@ -5,3 +5,7 @@ GOOGLE_CLIENT_SECRET=
 # 32 random bytes in base64, for encrypting codes and keys. Make one with:
 #   openssl rand -base64 32
 ENCRYPTION_KEY=
+# Only for browser notices (stage 8). The app's VAPID key pair, made with:
+#   npm run vapid-keys
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=

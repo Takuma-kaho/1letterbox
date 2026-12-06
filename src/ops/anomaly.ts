@@ -67,5 +67,5 @@ export function suspendForAnomaly(ctx: ExpiryContext, agentId: AgentId): void {
     result: "anomaly",
     target_id: agentId,
   });
-  // TODO(#119): send N06 (the connection was stopped).
+  ctx.notify({ kind: "agent_suspended", agent_id: agentId, reason: "anomaly" });
 }

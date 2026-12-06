@@ -83,7 +83,7 @@
 | `id` | TEXT | `ntf_` |
 | `kind` | TEXT | `web_push` / `discord` / `telegram` |
 | `label` | TEXT | 画面に出す名前（「Mac Chrome」など） |
-| `secret` 🔒 | BLOB | ブラウザの通知の宛先と鍵、WebhookのURL、トークン |
+| `secret` 🔒 | BLOB | ブラウザの通知の宛先と鍵、WebhookのURL、トークン。通知のリンクに使う画面の場所も一緒に入れる |
 | `created_at` | INTEGER | |
 
 ### 3-4. `agents`

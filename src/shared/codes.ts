@@ -233,6 +233,10 @@ export const USER_OPERATION_NAMES = [
   "revoke_session",
   "export_data",
   "delete_all_data",
+  "list_notification_targets",
+  "add_notification_target",
+  "remove_notification_target",
+  "test_notification",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

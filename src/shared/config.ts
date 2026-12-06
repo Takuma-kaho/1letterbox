@@ -42,6 +42,8 @@ export const REPLY_WINDOW_MS = 30 * DAY;
 export const DEFAULT_RETENTION_DAYS = 90;
 /** Keep periods the user can choose, in days. Keeping forever is the other choice. */
 export const RETENTION_DAY_CHOICES = [1, 7, 30, 90, 365] as const;
+/** Notification targets the user may have at once. */
+export const MAX_NOTIFICATION_TARGETS = 10;
 /** The shortest password for an export file. A stolen file can be tried offline. */
 export const EXPORT_PASSWORD_MIN_LENGTH = 12;
 /** The longest password for an export file. */

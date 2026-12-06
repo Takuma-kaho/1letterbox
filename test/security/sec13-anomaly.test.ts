@@ -17,6 +17,8 @@ import {
 } from "../helpers/approvals";
 import { codeSetup } from "../helpers/codes";
 import { withDb } from "../helpers/db";
+import { fakeNotifier } from "../helpers/notifier";
+import type { Notice } from "../../src/shared/notice";
 
 const Count = z.object({ n: z.number().int() });
 
@@ -125,6 +127,9 @@ describe("SEC13 an agent whose requests the user keeps rejecting is stopped", ()
           open,
         )?.status,
         runs: t.state.runs,
+        notices: t.notices.map((n) => n.kind),
+        agentId: t.agent.id,
+        lastNotice: t.notices.at(-1),
       };
     });
     expect(outcome.activeAfterRejections).toBe("active");
@@ -136,6 +141,17 @@ describe("SEC13 an agent whose requests the user keeps rejecting is stopped", ()
     ]);
     expect(outcome.openWait).toBe("cancelled");
     expect(outcome.runs).toBe(0);
+    // One notice per request the agent made, none for the call that was
+    // undone, and then the stop (N06).
+    expect(outcome.notices).toEqual([
+      ...Array<string>(ANOMALY_REJECTIONS.count + 2).fill("approval_request"),
+      "agent_suspended",
+    ]);
+    expect(outcome.lastNotice).toEqual({
+      kind: "agent_suspended",
+      agent_id: outcome.agentId,
+      reason: "anomaly",
+    });
   });
 });
 
@@ -151,12 +167,21 @@ async function withApprovals<T>(
     t: Awaited<ReturnType<typeof approvalHarness>> & {
       addressId: ReturnType<typeof ownAddress>;
       state: { runs: number };
+      notices: Notice[];
     },
   ) => Promise<T>,
 ): Promise<T> {
   return withDb(async (db) => {
     const { op, state } = approvableOperation();
-    const h = await approvalHarness(db, [op]);
-    return fn(db, { ...h, addressId: ownAddress(db, h.agent.id), state });
+    const { notifier, notices } = fakeNotifier();
+    const h = await approvalHarness(db, [op], undefined, undefined, {
+      notifier,
+    });
+    return fn(db, {
+      ...h,
+      addressId: ownAddress(db, h.agent.id),
+      state,
+      notices,
+    });
   });
 }

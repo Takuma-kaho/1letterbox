@@ -257,6 +257,7 @@ function agentContext(db: Db, agentId: AgentId): OperationContext {
     },
     now: 1_000,
     wake: () => undefined,
+    notify: () => undefined,
   };
 }
 

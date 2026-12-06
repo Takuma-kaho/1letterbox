@@ -32,7 +32,10 @@ import type { AnyOperation } from "./run-operation";
 import { storedResultOf } from "./stored-result";
 
 /** What ending a request needs: no caller, so the scheduled jobs can do it too. */
-export type ExpiryContext = Pick<OperationContext, "db" | "now" | "wake">;
+export type ExpiryContext = Pick<
+  OperationContext,
+  "db" | "now" | "wake" | "notify"
+>;
 
 /** What the agent gets when a wait ends this way. IDs and states only. */
 export const ENDED_RESULTS = {
@@ -69,6 +72,7 @@ export function requestApproval(
     expires_at: expiresAt,
     decided_at: null,
   });
+  ctx.notify({ kind: "approval_request", approval_id: approvalId });
   const waitId = newId(WaitId);
   insertWait(ctx.db, {
     id: waitId,

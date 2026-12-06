@@ -14,6 +14,7 @@ function userContext(db: Db): OperationContext {
     actor: { type: "user", session_id: newId(SessionId) },
     now: 5_000,
     wake: () => undefined,
+    notify: () => undefined,
   };
 }
 

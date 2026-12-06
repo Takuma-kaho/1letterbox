@@ -436,8 +436,11 @@ async function deliverPersonal(
   });
   if (outcome.kind === "sent") return { kind: "sent", message_id: messageId };
   if (outcome.kind === "disconnected") {
-    env.commit((ctx) => expireSending(ctx.db, connection.id));
-    // TODO(#51): tell the user sending was cut off (N10).
+    env.commit((ctx) => {
+      // Told once, when it goes from connected to cut off.
+      if (expireSending(ctx.db, connection.id))
+        ctx.notify({ kind: "send_disconnected" });
+    });
   }
   return outcome;
 }
@@ -589,6 +592,7 @@ export const sendMail: OperationDefinition<
         expires_at: expiresAt,
         decided_at: null,
       });
+      ctx.notify({ kind: "approval_request", approval_id: approvalId });
       const waitId = newId(WaitId);
       insertWait(ctx.db, {
         id: waitId,

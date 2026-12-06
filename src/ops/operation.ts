@@ -8,6 +8,7 @@ import type { Clock } from "../shared/clock";
 import type { OperationName } from "../shared/codes";
 import type { WaitStatus } from "../shared/codes";
 import type { AgentId, CredentialId, SessionId, WaitId } from "../shared/ids";
+import type { Notice, Notifier } from "../shared/notice";
 import type { OpResult, WakeKey } from "../shared/types";
 import type { Db } from "../store/db";
 import type { WaitRow } from "../store/waits";
@@ -21,7 +22,12 @@ export type AgentActor = {
   /** Null when the operation runs on the user's approval, not on a call. */
   credential_id: CredentialId | null;
 };
-export type UserActor = { type: "user"; session_id: SessionId };
+export type UserActor = {
+  type: "user";
+  session_id: SessionId;
+  /** The origin the screen is served from, for links in notices. */
+  origin?: string;
+};
 
 export type OperationContext = {
   db: Db;
@@ -33,6 +39,8 @@ export type OperationContext = {
    * is kept, so a woken call always reads what this call wrote.
    */
   wake(key: WakeKey): void;
+  /** Send a notice after the transaction is kept. Nothing is sent if it is undone. */
+  notify(notice: Notice): void;
 };
 
 /**
@@ -88,6 +96,10 @@ export type OperationConfig = {
   emailSender?: EmailSender;
   /** Optional personal-address sender (Gmail API), when Google is set up. */
   personalSender?: PersonalSender;
+  /** Sends notices to the user's notification targets. */
+  notifier?: Notifier;
+  /** The app's public key for browser notices (VAPID), when it has one. */
+  web_push_key?: string;
 };
 
 /** Context for async work that runs outside SQLite transactions after commit. */

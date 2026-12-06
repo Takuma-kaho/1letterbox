@@ -8,6 +8,9 @@ interface Env {
   GITHUB_CLIENT_SECRET: string;
   GOOGLE_CLIENT_SECRET: string;
   ENCRYPTION_KEY: string;
+  /** Browser notices (Web Push). Without them, only Discord and Telegram work. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
   OAUTH_PROVIDER: OAuthHelpers;
   EMAIL?: SendEmail;
 }
@@ -17,6 +20,8 @@ declare namespace Cloudflare {
     GITHUB_CLIENT_SECRET: string;
     GOOGLE_CLIENT_SECRET: string;
     ENCRYPTION_KEY: string;
+    VAPID_PUBLIC_KEY?: string;
+    VAPID_PRIVATE_KEY?: string;
     OAUTH_PROVIDER: OAuthHelpers;
     EMAIL?: SendEmail;
   }

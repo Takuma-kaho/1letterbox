@@ -26,6 +26,7 @@ import {
   LedgerEntryId,
   MailConnectionId,
   MailId,
+  NotificationTargetId,
   OutgoingAttachmentId,
   OutgoingMailId,
   SendRuleId,
@@ -44,6 +45,7 @@ import {
   type ScreenConfirmSetting,
   type ScreenMailConnection,
   type ScreenMailItem,
+  type ScreenNotificationTarget,
   type ScreenSendRule,
   type ScreenViewRule,
 } from "../../../src/shared/screen-api";
@@ -306,6 +308,7 @@ export function createMockScreenApiClient(
   ];
 
   const connections: ScreenMailConnection[] = [];
+  const notificationTargets: ScreenNotificationTarget[] = [];
   const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
 
   const settings: { locale: Locale; retention_days: number | null } = {
@@ -1132,6 +1135,44 @@ export function createMockScreenApiClient(
         sessions.splice(index, 1);
         return { status: "ok", message_id: "I05" };
       }
+      case "list_notification_targets": {
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: { targets: notificationTargets, web_push_key: null },
+        };
+      }
+      case "add_notification_target": {
+        const input = SCREEN_API.add_notification_target.input.parse(rawInput);
+        const target = {
+          target_id: newId(NotificationTargetId),
+          kind: input.kind,
+          label: input.label,
+          created_at: toIso(clock.now()),
+        };
+        notificationTargets.push(target);
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: { target_id: target.target_id },
+        };
+      }
+      case "remove_notification_target": {
+        const input =
+          SCREEN_API.remove_notification_target.input.parse(rawInput);
+        const index = notificationTargets.findIndex(
+          (t) => t.target_id === input.target_id,
+        );
+        if (index === -1) return { status: "not_found", message_id: "A07" };
+        notificationTargets.splice(index, 1);
+        return { status: "ok", message_id: "I05" };
+      }
+      case "test_notification": {
+        const input = SCREEN_API.test_notification.input.parse(rawInput);
+        return notificationTargets.some((t) => t.target_id === input.target_id)
+          ? { status: "ok", message_id: "I05" }
+          : { status: "not_found", message_id: "A07" };
+      }
       case "export_data": {
         SCREEN_API.export_data.input.parse(rawInput);
         return { status: "ok", message_id: "I05" };
@@ -1142,6 +1183,7 @@ export function createMockScreenApiClient(
         approvals = [];
         addresses = [];
         connections.length = 0;
+        notificationTargets.length = 0;
         sessions.length = 0;
         logs.length = 0;
         mails.length = 0;

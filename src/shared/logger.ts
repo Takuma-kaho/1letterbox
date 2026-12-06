@@ -2,7 +2,13 @@
 // counts, and result values. There is no field for free text, so bodies,
 // subjects, codes, links, and secrets cannot be passed by mistake.
 // See docs/05_development/01_coding_rules.md「6. ログ」
-import type { ArcFailure, MailStage, OpStatus, OperationName } from "./codes";
+import type {
+  ArcFailure,
+  MailStage,
+  NotificationTargetKind,
+  OpStatus,
+  OperationName,
+} from "./codes";
 import type { AgentId, CredentialId } from "./ids";
 
 export type LogEvent =
@@ -18,7 +24,7 @@ export type LogEvent =
   | "arc_failed"
   | "scheduled_failed"
   | "export_failed"
-  | "delete_all_failed";
+  | "notice_failed";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =
@@ -39,6 +45,8 @@ export type LogFields = {
   arc_failure?: ArcFailure;
   /** Which ARC set (instance) failed. */
   instance?: number;
+  /** Which kind of notification target a notice failed on. */
+  target_kind?: NotificationTargetKind;
 };
 
 /** The kind of an error, without its message or stack, which may hold mail content or secrets. */
