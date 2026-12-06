@@ -183,6 +183,8 @@ export type ApprovalItem = z.infer<typeof ApprovalItemSchema>;
  * can no longer send.
  */
 export const HomeWarningSchema = z.discriminatedUnion("id", [
+  /** No notification target: approval requests would go unseen. */
+  z.strictObject({ id: z.literal("W01") }),
   z.strictObject({
     id: z.literal("W02"),
     address_id: AddressId,

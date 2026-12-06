@@ -11,6 +11,20 @@ import { SESSION_COOKIE, cookieValue, safeReturnPath } from "../auth/cookies";
 const ASSET_PREFIX = "/assets/";
 
 /**
+ * Files at the top of the site, served without a login: the service worker
+ * (it must be at the top to handle notices for the whole app), the app
+ * manifest and icons for the home screen. None holds user data.
+ */
+const PUBLIC_FILES: ReadonlyMap<string, string> = new Map([
+  // Checked again on each visit, so a new version takes over soon.
+  ["/sw.js", "no-cache"],
+  ["/manifest.webmanifest", "public, max-age=3600"],
+  ["/icon-192.png", "public, max-age=86400"],
+  ["/icon-512.png", "public, max-age=86400"],
+  ["/apple-touch-icon.png", "public, max-age=86400"],
+]);
+
+/**
  * Security headers for the SPA shell HTML: scripts, styles, and connections
  * are restricted to this origin only (no unsafe-inline), no framing, no MIME
  * sniffing, and no caching of HTML responses.
@@ -18,7 +32,7 @@ const ASSET_PREFIX = "/assets/";
 export const SPA_HEADERS: Readonly<Record<string, string>> = {
   "Content-Type": "text/html; charset=utf-8",
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: http:; frame-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: http:; frame-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
   "Cache-Control": "no-store",
@@ -52,6 +66,16 @@ export async function handleWeb(
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "same-origin");
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    return new Response(asset.body, { status: asset.status, headers });
+  }
+
+  const publicCache = PUBLIC_FILES.get(url.pathname);
+  if (publicCache !== undefined) {
+    const asset = await env.ASSETS.fetch(request);
+    if (!asset.ok) return null;
+    const headers = new Headers(asset.headers);
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Cache-Control", publicCache);
     return new Response(asset.body, { status: asset.status, headers });
   }
 

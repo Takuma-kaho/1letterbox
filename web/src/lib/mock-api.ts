@@ -308,7 +308,15 @@ export function createMockScreenApiClient(
   ];
 
   const connections: ScreenMailConnection[] = [];
-  const notificationTargets: ScreenNotificationTarget[] = [];
+  // One browser to start with; removing it shows W01 on Home.
+  const notificationTargets: ScreenNotificationTarget[] = [
+    {
+      target_id: newId(NotificationTargetId),
+      kind: "web_push",
+      label: "Chrome · Mac",
+      created_at: toIso(now - 3 * 86_400_000),
+    },
+  ];
   const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
 
   const settings: { locale: Locale; retention_days: number | null } = {
@@ -494,13 +502,18 @@ export function createMockScreenApiClient(
           data: {
             pending_approval_count: approvals.length,
             quarantined_count: quarantinedCount,
-            warnings: agents
-              .filter((a) => a.status === "suspended")
-              .map((a) => ({
-                id: "W05" as const,
-                agent_id: a.agent_id,
-                agent_name: a.name,
-              })),
+            warnings: [
+              ...(notificationTargets.length === 0
+                ? [{ id: "W01" as const }]
+                : []),
+              ...agents
+                .filter((a) => a.status === "suspended")
+                .map((a) => ({
+                  id: "W05" as const,
+                  agent_id: a.agent_id,
+                  agent_name: a.name,
+                })),
+            ],
             approvals: approvals.slice(0, 5),
             agents: agents.map((a) => ({
               agent_id: a.agent_id,

@@ -77,7 +77,9 @@ describe("home and agent management operations", () => {
         summary.result.data,
       );
       expect(summaryData.quarantined_count).toBe(1);
+      // W01: no notification target has been added yet.
       expect(summaryData.warnings).toEqual([
+        { id: "W01" },
         { id: "W05", agent_id: t.agent.id, agent_name: t.agent.name },
       ]);
 

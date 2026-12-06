@@ -1,6 +1,7 @@
 // get_home_summary: everything the Home screen (S10) shows at once: pending
-// approvals, quarantined mail count, warnings (W02 forwarding not arriving,
-// W05 suspended agents, W08 sending cut off), and agent cards.
+// approvals, quarantined mail count, warnings (W01 no notification target,
+// W02 forwarding not arriving, W05 suspended agents, W08 sending cut off),
+// and agent cards.
 // See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
 import { DEFAULT_RETENTION_DAYS, FORWARD_SILENT_MS } from "../shared/config";
 import { pickLocale } from "../shared/i18n";
@@ -21,6 +22,7 @@ import {
 import type { Db } from "../store/db";
 import { listMailConnections } from "../store/mail-connections";
 import { countQuarantinedMails } from "../store/mails";
+import { countNotificationTargets } from "../store/notification-targets";
 import { getUser } from "../store/users";
 import { approvalItemOf } from "./list-approvals";
 import type { OperationDefinition } from "./operation";
@@ -70,6 +72,9 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
         pending_approval_count: pending.length,
         quarantined_count: countQuarantinedMails(ctx.db),
         warnings: [
+          ...(countNotificationTargets(ctx.db) === 0
+            ? [{ id: "W01" as const }]
+            : []),
           ...connectionWarnings(ctx.db, ctx.now),
           ...agents
             .filter((a) => a.status === "suspended")

@@ -334,8 +334,10 @@ describe("mail connections", () => {
         const summary = await t.userCall("get_home_summary", {});
         if (summary.kind !== "result") throw new Error("Expected a result.");
         screenResultSchema("get_home_summary").parse(summary.result);
-        return SCREEN_API.get_home_summary.output.parse(summary.result.data)
-          .warnings;
+        // W01 (no notification targets) is not what this test is about.
+        return SCREEN_API.get_home_summary.output
+          .parse(summary.result.data)
+          .warnings.filter((w) => w.id !== "W01");
       };
 
       // Waiting for the confirmation is not "not arriving".

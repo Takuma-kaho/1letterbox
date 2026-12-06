@@ -37,6 +37,7 @@ describe("Web SPA delivery and routing priority", () => {
     expect(csp).toContain("style-src 'self'");
     expect(csp).not.toContain("unsafe-inline");
     expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("manifest-src 'self'");
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
 
@@ -49,6 +50,20 @@ describe("Web SPA delivery and routing priority", () => {
     expect(asset.status).toBe(200);
     expect(asset.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(asset.headers.get("Cache-Control")).toContain("immutable");
+  });
+
+  it("serves the service worker, manifest and icons without a login", async () => {
+    const sw = await get("/sw.js");
+    expect(sw.status).toBe(200);
+    expect(sw.headers.get("Cache-Control")).toBe("no-cache");
+    expect(sw.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(await sw.text()).toContain('addEventListener("push"');
+    const manifest = await get("/manifest.webmanifest");
+    expect(manifest.status).toBe(200);
+    expect(await manifest.json()).toMatchObject({ display: "standalone" });
+    expect((await get("/apple-touch-icon.png")).status).toBe(200);
+    // Other top-level files are not served.
+    expect((await get("/index.html")).status).toBe(404);
   });
 
   it("hands /approvals to the SPA, keeps Worker routes (/login, /api/*) ahead of static assets, and returns 404 for unknown paths", async () => {

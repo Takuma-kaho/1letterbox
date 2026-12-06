@@ -135,6 +135,10 @@
     "N10": {
       "title": "送れなくなりました",
       "body": "普段使いのアドレスから送るつながりが切れました"
+    },
+    "W01": {
+      "body": "通知が届かない状態です。承認の依頼に気づけません",
+      "action": "設定を開く"
     }
   },
   "codes": {
@@ -244,7 +248,10 @@
     "log_result.retention_changed": "メールを残す期間を変更",
     "log_result.session_revoked": "ログアウトさせた",
     "log_result.notification_target_added": "通知先を足した",
-    "log_result.notification_target_removed": "通知先を外した"
+    "log_result.notification_target_removed": "通知先を外した",
+    "notification_target_kind.web_push": "ブラウザ",
+    "notification_target_kind.discord": "Discord",
+    "notification_target_kind.telegram": "Telegram"
   },
   "screens": {
     "login.github": "GitHubでログイン",
@@ -377,7 +384,6 @@
     "mail.quarantine.release": "エージェントに渡す",
     "mail.htmlFrameTitle": "HTMLメール本文",
     "settings.title": "設定",
-    "settings.stageNote": "この設定は段階8で追加します。",
     "settings.section.general": "一般",
     "settings.section.connections": "メール連携",
     "settings.section.notifications": "通知",
@@ -445,6 +451,34 @@
     "data.deleteAllNote": "このサーバーにある、エージェント、アドレス、メール、ファイル、設定をすべて消します。ログインも外れます。",
     "data.deleteAll": "すべてのデータを消す",
     "notice.test.title": "試しの通知",
-    "notice.test.body": "通知は、ここに届きます。"
+    "notice.test.body": "通知は、ここに届きます。",
+    "notifications.listTitle": "通知先",
+    "notifications.help": "承認の依頼や、エージェントが止まったことを、ここに知らせます。",
+    "notifications.empty": "通知先はまだありません",
+    "notifications.test": "試す",
+    "notifications.testSent": "試しの通知を送りました",
+    "notifications.testFailed": "届きませんでした。通知先の設定を確かめてください",
+    "notifications.remove": "外す",
+    "notifications.addTitle": "通知先を足す",
+    "notifications.addBrowser": "このブラウザを足す",
+    "notifications.addDiscord": "Discordを足す",
+    "notifications.addTelegram": "Telegramを足す",
+    "notifications.add": "足す",
+    "notifications.noKey": "ブラウザの通知を使うには、アプリに通知の鍵を入れる必要があります。導入の手引きを見てください。",
+    "notifications.homeScreen": "iPhoneやiPadでは、この画面をホーム画面に追加して、そこから開くと通知を受け取れます。",
+    "notifications.unsupported": "このブラウザは通知を受け取れません。",
+    "notifications.denied": "通知が許されませんでした。ブラウザの設定で通知を許してから、もう一度試してください。",
+    "notifications.browserFailed": "このブラウザを足せませんでした。もう一度試してください。",
+    "notifications.tooMany": "通知先は{max}件までです。",
+    "notifications.invalid": "入力の形が正しくありません",
+    "notifications.privacyNote": "Discord、Telegramには、どのサービスのことかは送りません。",
+    "notifications.label": "名前",
+    "notifications.webhookUrl": "WebhookのURL",
+    "notifications.discordHelp": "Discordのチャンネルの設定 → 連携サービス → ウェブフックで作ったURLを貼ってください。",
+    "notifications.invalidWebhook": "DiscordのウェブフックのURLではありません",
+    "notifications.botToken": "ボットのトークン",
+    "notifications.chatId": "送り先のチャットID",
+    "notifications.telegramHelp": "@BotFatherで作ったボットのトークンと、通知を受け取るチャットのIDを入れてください。先に、そのチャットでボットに一度話しかけておいてください。",
+    "notifications.invalidTelegram": "トークンか送り先の形が正しくありません"
   }
 }
