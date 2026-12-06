@@ -2,7 +2,8 @@
 // approvals, quarantined mail count, warnings (W02 forwarding not arriving,
 // W05 suspended agents, W08 sending cut off), and agent cards.
 // See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
-import { FORWARD_SILENT_MS } from "../shared/config";
+import { DEFAULT_RETENTION_DAYS, FORWARD_SILENT_MS } from "../shared/config";
+import { pickLocale } from "../shared/i18n";
 import {
   SCREEN_API,
   type HomeWarning,
@@ -20,6 +21,7 @@ import {
 import type { Db } from "../store/db";
 import { listMailConnections } from "../store/mail-connections";
 import { countQuarantinedMails } from "../store/mails";
+import { getUser } from "../store/users";
 import { approvalItemOf } from "./list-approvals";
 import type { OperationDefinition } from "./operation";
 
@@ -61,6 +63,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
   run(ctx) {
     const pending = listPendingApprovals(ctx.db, ctx.now);
     const agents = listAgents(ctx.db);
+    const user = getUser(ctx.db);
     return {
       status: "ok",
       data: {
@@ -92,6 +95,10 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
           last_used_at: a.last_used_at === null ? null : toIso(a.last_used_at),
           created_at: toIso(a.created_at),
         })),
+        // A stored language this version does not have falls back as a browser's would.
+        locale: pickLocale(user?.locale ?? null),
+        retention_days:
+          user === null ? DEFAULT_RETENTION_DAYS : user.retention_days,
       },
       message_id: "A23",
     };

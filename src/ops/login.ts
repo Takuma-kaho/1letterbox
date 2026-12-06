@@ -41,6 +41,8 @@ export type LoginInput = {
   /** Where the login came from, for the rate limit. */
   client_ip: string;
   device_name: string;
+  /** The browser's language, for the user made at the first login. */
+  locale: string;
 };
 
 export type LoginOutcome =
@@ -129,7 +131,7 @@ export async function loginInStore(
       insertUser(deps.db, {
         id: newId(UserId),
         github_login: login,
-        locale: "en",
+        locale: input.locale,
         retention_days: 90,
         created_at: now,
       });

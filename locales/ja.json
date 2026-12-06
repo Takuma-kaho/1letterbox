@@ -98,6 +98,10 @@
     },
     "W09": {
       "body": "このメールは、あなたの普段使いのアドレス（{address}）から、あなたの名前で送られます"
+    },
+    "C06": {
+      "body": "期間を過ぎたメールは、すぐに消えます。変えますか？",
+      "confirm": "変える"
     }
   },
   "codes": {
@@ -199,7 +203,12 @@
     "log_result.quarantine_discarded": "隔離したメールを捨てた",
     "log_result.quarantine_released": "隔離を解いた",
     "log_result.quarantine_restored": "隔離に戻した",
-    "log_result.service_domain_added": "送信元のドメインを追加"
+    "log_result.service_domain_added": "送信元のドメインを追加",
+    "locale.ja": "日本語",
+    "locale.en": "English",
+    "log_result.locale_changed": "言語を変更",
+    "log_result.retention_changed": "メールを残す期間を変更",
+    "log_result.session_revoked": "ログアウトさせた"
   },
   "screens": {
     "login.github": "GitHubでログイン",
@@ -373,6 +382,19 @@
     "activity.column.result": "結果",
     "activity.column.target": "対象",
     "activity.empty": "記録はまだありません",
-    "activity.loadMore": "さらに読み込む"
+    "activity.loadMore": "さらに読み込む",
+    "general.language": "言語",
+    "general.retention": "メールを残す期間",
+    "general.retentionNote": "すべてのエージェントのメールに効きます。期間を過ぎたメールは、添付ファイルも含めて消えます。",
+    "general.retention.1": "1日",
+    "general.retention.7": "7日",
+    "general.retention.30": "30日",
+    "general.retention.90": "90日",
+    "general.retention.365": "1年",
+    "general.retention.forever": "ずっと",
+    "general.sessions": "ログイン中の端末",
+    "general.lastUsed": "最後に使った日時：{at}",
+    "general.thisDevice": "この端末",
+    "general.signOut": "ログアウト"
   }
 }

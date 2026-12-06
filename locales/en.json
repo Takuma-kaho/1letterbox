@@ -98,6 +98,10 @@
     },
     "W09": {
       "body": "This mail goes out from your personal address ({address}), in your name."
+    },
+    "C06": {
+      "body": "Mail older than the new period is deleted right away. Change it?",
+      "confirm": "Change"
     }
   },
   "codes": {
@@ -199,7 +203,12 @@
     "log_result.quarantine_discarded": "Quarantined mail discarded",
     "log_result.quarantine_released": "Released from quarantine",
     "log_result.quarantine_restored": "Back to quarantine",
-    "log_result.service_domain_added": "Sender domain added"
+    "log_result.service_domain_added": "Sender domain added",
+    "locale.ja": "日本語",
+    "locale.en": "English",
+    "log_result.locale_changed": "Language changed",
+    "log_result.retention_changed": "Keep period changed",
+    "log_result.session_revoked": "Signed a device out"
   },
   "screens": {
     "login.github": "Log in with GitHub",
@@ -373,6 +382,19 @@
     "activity.column.result": "Result",
     "activity.column.target": "About",
     "activity.empty": "No records yet",
-    "activity.loadMore": "Load more"
+    "activity.loadMore": "Load more",
+    "general.language": "Language",
+    "general.retention": "Keep mail for",
+    "general.retentionNote": "This applies to every agent's mail. Mail past the period is deleted, with its attachments.",
+    "general.retention.1": "1 day",
+    "general.retention.7": "7 days",
+    "general.retention.30": "30 days",
+    "general.retention.90": "90 days",
+    "general.retention.365": "1 year",
+    "general.retention.forever": "Forever",
+    "general.sessions": "Signed-in devices",
+    "general.lastUsed": "Last used: {at}",
+    "general.thisDevice": "This device",
+    "general.signOut": "Sign out"
   }
 }

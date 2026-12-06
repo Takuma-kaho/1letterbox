@@ -3,6 +3,7 @@
 // so mock behavior stays strictly aligned with the shared contract.
 import type { Clock } from "../../../src/shared/clock";
 import { systemClock } from "../../../src/shared/clock";
+import type { Locale } from "../../../src/shared/i18n";
 import type {
   AuthMailMode,
   CredentialMethod,
@@ -20,6 +21,7 @@ import {
   AgentId,
   ApprovalId,
   AuditLogId,
+  SessionId,
   AttachmentId,
   LedgerEntryId,
   MailConnectionId,
@@ -306,6 +308,26 @@ export function createMockScreenApiClient(
   const connections: ScreenMailConnection[] = [];
   const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
 
+  const settings: { locale: Locale; retention_days: number | null } = {
+    locale: "ja",
+    retention_days: 90,
+  };
+  const sessions = [
+    {
+      session_id: id((v) => SessionId.parse(v), "ses_", 1),
+      device_name:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      last_used_at: toIso(now),
+      current: true,
+    },
+    {
+      session_id: id((v) => SessionId.parse(v), "ses_", 2),
+      device_name:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      last_used_at: toIso(now - 3 * 86_400_000),
+      current: false,
+    },
+  ];
   const logs: ScreenLogItem[] = [
     {
       log_id: id((v) => AuditLogId.parse(v), "log_", 3),
@@ -492,6 +514,8 @@ export function createMockScreenApiClient(
               last_used_at: a.last_used_at,
               created_at: a.created_at,
             })),
+            locale: settings.locale,
+            retention_days: settings.retention_days,
           },
         };
       }
@@ -1084,6 +1108,28 @@ export function createMockScreenApiClient(
         c.confirm_code = null;
         c.send_status = "not_connected";
         c.send_account = null;
+        return { status: "ok", message_id: "I05" };
+      }
+      case "change_locale": {
+        const input = SCREEN_API.change_locale.input.parse(rawInput);
+        settings.locale = input.locale;
+        return { status: "ok", message_id: "I05" };
+      }
+      case "change_retention": {
+        const input = SCREEN_API.change_retention.input.parse(rawInput);
+        settings.retention_days = input.days === "forever" ? null : input.days;
+        return { status: "ok", message_id: "I05" };
+      }
+      case "list_sessions": {
+        return { status: "ok", message_id: "I05", data: { sessions } };
+      }
+      case "revoke_session": {
+        const input = SCREEN_API.revoke_session.input.parse(rawInput);
+        const index = sessions.findIndex(
+          (s) => s.session_id === input.session_id,
+        );
+        if (index === -1) return { status: "not_found", message_id: "A07" };
+        sessions.splice(index, 1);
         return { status: "ok", message_id: "I05" };
       }
       case "list_logs": {

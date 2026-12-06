@@ -226,6 +226,10 @@ export const USER_OPERATION_NAMES = [
   "allow_personal_sender",
   "add_personal_send_rule",
   "list_logs",
+  "change_locale",
+  "change_retention",
+  "list_sessions",
+  "revoke_session",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

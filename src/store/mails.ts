@@ -475,3 +475,15 @@ export function deleteMails(db: Db, ids: readonly MailId[]): void {
     db.run("DELETE FROM mails WHERE id = ?", id);
   }
 }
+
+/**
+ * Set when every received mail is deleted, counting the keep period from when
+ * it arrived. Null keeps them forever.
+ */
+export function setMailsDeleteAt(db: Db, keepMs: number | null): void {
+  db.run(
+    "UPDATE mails SET delete_at = CASE WHEN ? IS NULL THEN NULL ELSE received_at + ? END",
+    keepMs,
+    keepMs,
+  );
+}

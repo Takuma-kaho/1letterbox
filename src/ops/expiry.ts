@@ -74,7 +74,11 @@ export async function runJobsInStore(
   deps.db.transaction(() => {
     cleanUpEveryDay(deps.db, now);
   });
-  await deleteMailsPastRetention({ db: deps.db, files: deps.files, now });
+  await deleteMailsPastRetention({
+    commit: (fn) => deps.db.transaction(() => fn(deps.db)),
+    files: deps.files,
+    now,
+  });
 }
 
 /** Mails deleted per batch, so one batch stays small. */
@@ -132,44 +136,39 @@ export function cleanUpEveryDay(db: Db, now: number): void {
 }
 
 export type MailCleanupDeps = {
-  db: Db;
+  /** Run a transaction on the database. */
+  commit<T>(fn: (db: Db) => T): T;
   files: Pick<R2Bucket, "delete">;
   now: number;
 };
 
 /**
- * Every day, mails past the keep period: received and sent, with their files
- * in R2. Files go first and rows after, so a failure leaves the rows to try
- * again the next day, never files nobody points to. Returns how many mails
- * were deleted.
+ * Mails past the keep period: received and sent, with their files in R2.
+ * Files go first and rows after, so a failure leaves the rows to try again
+ * the next day, never files nobody points to. Returns how many mails were
+ * deleted. Runs every day, and when the user shortens the keep period.
  */
 export async function deleteMailsPastRetention(
   deps: MailCleanupDeps,
 ): Promise<number> {
   let deleted = 0;
   for (let batch = 0; batch < DELETE_BATCHES_PER_RUN; batch++) {
-    const received = listMailsDueForDeletion(
-      deps.db,
-      deps.now,
-      DELETE_BATCH_SIZE,
-    );
-    const sent = listOutgoingMailsDueForDeletion(
-      deps.db,
-      deps.now,
-      DELETE_BATCH_SIZE,
-    );
+    const { received, sent } = deps.commit((db) => ({
+      received: listMailsDueForDeletion(db, deps.now, DELETE_BATCH_SIZE),
+      sent: listOutgoingMailsDueForDeletion(db, deps.now, DELETE_BATCH_SIZE),
+    }));
     if (received.length === 0 && sent.length === 0) break;
     await deleteFiles(deps.files, [
       ...received.flatMap((mail) => mail.file_keys),
       ...sent.flatMap((mail) => mail.file_keys),
     ]);
-    deps.db.transaction(() => {
+    deps.commit((db) => {
       deleteMails(
-        deps.db,
+        db,
         received.map((mail) => mail.id),
       );
       deleteOutgoingMails(
-        deps.db,
+        db,
         sent.map((mail) => mail.id),
       );
     });

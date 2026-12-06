@@ -28,3 +28,12 @@ export function insertUser(db: Db, row: UserRow): void {
 export function getUser(db: Db): UserRow | null {
   return db.first(UserRow, "SELECT * FROM users LIMIT 1");
 }
+
+export function setUserLocale(db: Db, locale: string): void {
+  db.run("UPDATE users SET locale = ?", locale);
+}
+
+/** Days to keep mail bodies. Null keeps them forever. */
+export function setUserRetention(db: Db, days: number | null): void {
+  db.run("UPDATE users SET retention_days = ?", days);
+}

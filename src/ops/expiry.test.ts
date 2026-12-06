@@ -401,7 +401,7 @@ describe("deleteMailsPastRetention", () => {
         await env.FILES.put(`${prefix}/${key}`, "x");
 
       const deleted = await deleteMailsPastRetention({
-        db,
+        commit: (fn) => db.transaction(() => fn(db)),
         files: env.FILES,
         now: NOW,
       });
@@ -446,7 +446,7 @@ describe("deleteMailsPastRetention", () => {
         delete: () => Promise.reject(new Error("R2 is down")),
       };
       const error = await deleteMailsPastRetention({
-        db,
+        commit: (fn) => db.transaction(() => fn(db)),
         files: failing,
         now: NOW,
       }).catch((e: unknown) => e);
@@ -462,7 +462,7 @@ describe("deleteMailsPastRetention", () => {
       for (let i = 0; i < DELETE_BATCH_SIZE + 1; i++)
         insertMail(db, mailRow({ address_id: s.address.id, delete_at: NOW }));
       const deleted = await deleteMailsPastRetention({
-        db,
+        commit: (fn) => db.transaction(() => fn(db)),
         files: env.FILES,
         now: NOW,
       });
