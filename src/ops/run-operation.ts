@@ -409,16 +409,16 @@ function resumeWait(
   operation: AnyOperation | undefined,
   waitId: WaitId,
 ): Step<unknown> {
-  const wait = findWait(ctx.db, waitId);
-  if (operation === undefined || wait === null)
-    throw new Error("A wait cannot be resumed.");
-  // The agent may have been suspended or revoked while it waited. It gets
-  // nothing more, the same as a new call would.
+  // The agent may have been suspended, revoked, or deleted with all data
+  // while it waited. It gets nothing more, the same as a new call would.
   if (
     ctx.actor.type === "agent" &&
     findAgent(ctx.db, ctx.actor.agent_id)?.status !== "active"
   )
     return { status: "suspended", message_id: "A09" };
+  const wait = findWait(ctx.db, waitId);
+  if (operation === undefined || wait === null)
+    throw new Error("A wait cannot be resumed.");
   const step =
     operation.resume === undefined
       ? resumeApprovalWait(ctx, wait)

@@ -102,6 +102,10 @@
     "C06": {
       "body": "期間を過ぎたメールは、すぐに消えます。変えますか？",
       "confirm": "変える"
+    },
+    "C13": {
+      "body": "すべてのデータが消え、元に戻せません。先に書き出しておくことをおすすめします。消しますか？",
+      "confirm": "消す"
     }
   },
   "codes": {
@@ -158,6 +162,7 @@
     "audit_action.setting_changed": "設定を変えた",
     "audit_action.agent_suspended": "接続を止めた",
     "audit_action.mail_quarantined": "隔離した",
+    "audit_action.data_exported": "データを書き出した",
     "log_result.ok": "成功",
     "log_result.refused": "断った",
     "log_result.waiting_arrival": "届くのを待っている",
@@ -395,6 +400,18 @@
     "general.sessions": "ログイン中の端末",
     "general.lastUsed": "最後に使った日時：{at}",
     "general.thisDevice": "この端末",
-    "general.signOut": "ログアウト"
+    "general.signOut": "ログアウト",
+    "data.export": "データの書き出し",
+    "data.exportNote": "アドレス、台帳、エージェントと権限、添付ファイルを含むメール、送ったメール、履歴を、パスワードで鍵をかけた1つのzipファイルにまとめます。コード、接続の鍵などの秘密情報は入りません。",
+    "data.password": "パスワード",
+    "data.passwordAgain": "パスワード（もう一度）",
+    "data.passwordWarning": "パスワードはどこにも残りません。忘れると、ファイルを開けなくなります。ファイルは、AESの暗号化に対応した解凍アプリで開いてください。",
+    "data.passwordTooShort": "{min}文字以上にしてください。",
+    "data.passwordMismatch": "2つのパスワードが違います。",
+    "data.exportButton": "書き出す",
+    "data.exported": "ファイルを保存しました。",
+    "data.dangerZone": "危ない操作",
+    "data.deleteAllNote": "このサーバーにある、エージェント、アドレス、メール、ファイル、設定をすべて消します。ログインも外れます。",
+    "data.deleteAll": "すべてのデータを消す"
   }
 }

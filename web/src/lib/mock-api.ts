@@ -1132,6 +1132,22 @@ export function createMockScreenApiClient(
         sessions.splice(index, 1);
         return { status: "ok", message_id: "I05" };
       }
+      case "export_data": {
+        SCREEN_API.export_data.input.parse(rawInput);
+        return { status: "ok", message_id: "I05" };
+      }
+      case "delete_all_data": {
+        // Only what the screens show; the mock keeps nothing else.
+        agents.length = 0;
+        approvals = [];
+        addresses = [];
+        connections.length = 0;
+        sessions.length = 0;
+        logs.length = 0;
+        mails.length = 0;
+        outgoingMails.length = 0;
+        return { status: "ok", message_id: "I05" };
+      }
       case "list_logs": {
         const input = SCREEN_API.list_logs.input.parse(rawInput);
         const since =
@@ -1175,6 +1191,24 @@ export function createMockScreenApiClient(
         return Promise.resolve({ kind: "network_error", message_id: "E02" });
       }
       return Promise.resolve({ kind: "result", result: parsed });
+    },
+    exportData(input) {
+      const parsed = SCREEN_API.export_data.input.safeParse(input);
+      if (!parsed.success) {
+        return Promise.resolve({
+          kind: "result",
+          result: {
+            status: "invalid_input",
+            message_id: "A08",
+            message_params: { field: "password" },
+          },
+        });
+      }
+      return Promise.resolve({
+        kind: "file",
+        blob: new Blob(["mock export"], { type: "application/zip" }),
+        name: "1letterbox-export-mock.zip",
+      });
     },
   };
 }

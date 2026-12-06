@@ -1,6 +1,5 @@
 // S07 Settings: a left sub-menu on PC and top tabs on phones, switching the
-// five sections. Mail connections (S06) works from stage 7, history (S09)
-// from stage 8; the other sections come later in stage 8.
+// five sections. Notifications (S08) come later in stage 8.
 // See docs/04_design/01_external/01_screen_layout.md「S07 設定（S06 メール連携・S08 通知・S09 履歴を統合）」 and
 // docs/04_design/01_external/11_ui_design.md「6. 主要画面のUI表現ルール」
 import { Tabs } from "../components/Tabs";
@@ -8,6 +7,7 @@ import { Text } from "../components/Text";
 import { t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import { ActivitySection } from "./ActivitySection";
+import { DataSection } from "./DataSection";
 import { GeneralSection } from "./GeneralSection";
 import { MailConnectionsSection } from "./MailConnectionsSection";
 import styles from "./SettingsScreen.module.css";
@@ -69,6 +69,8 @@ export function SettingsScreen({ tab }: { tab?: string | undefined }) {
             <MailConnectionsSection />
           ) : active === "activity" ? (
             <ActivitySection />
+          ) : active === "data" ? (
+            <DataSection />
           ) : (
             <Text variant="secondary" tone="secondary">
               {t(locale, "settings.stageNote")}

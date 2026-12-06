@@ -42,6 +42,10 @@ export const REPLY_WINDOW_MS = 30 * DAY;
 export const DEFAULT_RETENTION_DAYS = 90;
 /** Keep periods the user can choose, in days. Keeping forever is the other choice. */
 export const RETENTION_DAY_CHOICES = [1, 7, 30, 90, 365] as const;
+/** The shortest password for an export file. A stolen file can be tried offline. */
+export const EXPORT_PASSWORD_MIN_LENGTH = 12;
+/** The longest password for an export file. */
+export const EXPORT_PASSWORD_MAX_LENGTH = 256;
 
 /** Calls per agent connection per minute on MCP. */
 export const MCP_CALLS_PER_MINUTE = 60;

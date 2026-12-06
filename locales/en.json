@@ -102,6 +102,10 @@
     "C06": {
       "body": "Mail older than the new period is deleted right away. Change it?",
       "confirm": "Change"
+    },
+    "C13": {
+      "body": "All data will be deleted and cannot be brought back. We recommend exporting it first. Delete everything?",
+      "confirm": "Delete"
     }
   },
   "codes": {
@@ -158,6 +162,7 @@
     "audit_action.setting_changed": "Changed a setting",
     "audit_action.agent_suspended": "Stopped a connection",
     "audit_action.mail_quarantined": "Quarantined",
+    "audit_action.data_exported": "Exported data",
     "log_result.ok": "Done",
     "log_result.refused": "Refused",
     "log_result.waiting_arrival": "Waiting for it to arrive",
@@ -395,6 +400,18 @@
     "general.sessions": "Signed-in devices",
     "general.lastUsed": "Last used: {at}",
     "general.thisDevice": "This device",
-    "general.signOut": "Sign out"
+    "general.signOut": "Sign out",
+    "data.export": "Export data",
+    "data.exportNote": "Everything goes into one zip file locked with a password: addresses, the ledger, agents and their permissions, mail with attachments, sent mail, and the history. Codes, connection keys and other secrets are left out.",
+    "data.password": "Password",
+    "data.passwordAgain": "Password again",
+    "data.passwordWarning": "The password is not kept anywhere. If you forget it, the file cannot be opened. Open the file with an unzip app that supports AES encryption.",
+    "data.passwordTooShort": "Use at least {min} characters.",
+    "data.passwordMismatch": "The two passwords do not match.",
+    "data.exportButton": "Export",
+    "data.exported": "The file was saved.",
+    "data.dangerZone": "Danger zone",
+    "data.deleteAllNote": "Deletes every agent, address, mail, file and setting on this server. You will be signed out.",
+    "data.deleteAll": "Delete all data"
   }
 }

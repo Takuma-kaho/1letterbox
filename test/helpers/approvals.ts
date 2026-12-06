@@ -84,6 +84,14 @@ export async function approvalHarness(
     agent,
     clock,
     waiter,
+    deps,
+    /** The screen login, as the entry passes it with each call. */
+    login: {
+      channel: "api",
+      session_token: token,
+      origin: ORIGIN,
+      host_origin: ORIGIN,
+    } as const,
     /** Call a tool as the agent. */
     agentCall: (
       operation: string,
