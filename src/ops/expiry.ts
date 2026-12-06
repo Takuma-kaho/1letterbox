@@ -1,0 +1,179 @@
+// The scheduled jobs: ending what passed its limit, and deleting what passed
+// its keep period. They run without a caller, outside runOperation.
+// See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
+import {
+  AGENT_INACTIVE_MS,
+  AUDIT_LOG_RETENTION_MS,
+  REQUEST_KEY_TTL_MS,
+} from "../shared/config";
+import type { Clock } from "../shared/clock";
+import { AuditLogId, newId } from "../shared/ids";
+import type { OpResult, WakeKey, Waiter } from "../shared/types";
+import { listOverdueApprovals } from "../store/approval-requests";
+import { listInactiveAgents, suspendAgent } from "../store/agents";
+import { deleteAuditLogsBefore, insertAuditLog } from "../store/audit-logs";
+import { deleteExpiredCodes } from "../store/codes";
+import { getDataStore } from "../store/data-store";
+import type { Db } from "../store/db";
+import { deleteFiles } from "../store/files";
+import { deleteMails, listMailsDueForDeletion } from "../store/mails";
+import {
+  deleteOutgoingMails,
+  listOutgoingMailsDueForDeletion,
+} from "../store/outgoing-mails";
+import { deleteRequestKeysBefore } from "../store/request-keys";
+import { deleteEndedSessions } from "../store/sessions";
+import { endWait, listOverdueArrivalWaits } from "../store/waits";
+import { expireApproval, type ExpiryContext } from "./approvals";
+
+/** The hour (UTC) the daily jobs run at. */
+const DAILY_HOUR_UTC = 0;
+
+/** Which jobs a run does, besides the every-minute ones. */
+export type ScheduledJobs = { daily: boolean };
+
+/**
+ * One trigger runs every minute, and the daily jobs ride on the run at the
+ * set hour. One trigger instead of one per interval, because a free account
+ * has few triggers.
+ */
+export function jobsAt(scheduledTime: number): ScheduledJobs {
+  const at = new Date(scheduledTime);
+  return {
+    daily: at.getUTCHours() === DAILY_HOUR_UTC && at.getUTCMinutes() === 0,
+  };
+}
+
+/** Run the jobs due at this trigger, inside the data store. */
+export async function runScheduledJobs(
+  env: Env,
+  scheduledTime: number,
+): Promise<void> {
+  await getDataStore(env).runScheduledJobs(jobsAt(scheduledTime));
+}
+
+export type ScheduledDeps = {
+  db: Db;
+  files: R2Bucket;
+  clock: Clock;
+  waiter: Pick<Waiter, "wake">;
+};
+
+/** The jobs, run in the data store. Woken calls are woken after the write is kept. */
+export async function runJobsInStore(
+  deps: ScheduledDeps,
+  jobs: ScheduledJobs,
+): Promise<void> {
+  const now = deps.clock.now();
+  const wakes: WakeKey[] = [];
+  deps.db.transaction(() => {
+    expireEveryMinute({ db: deps.db, now, wake: (key) => wakes.push(key) });
+  });
+  for (const key of wakes) deps.waiter.wake(key);
+  if (!jobs.daily) return;
+  deps.db.transaction(() => {
+    cleanUpEveryDay(deps.db, now);
+  });
+  await deleteMailsPastRetention({ db: deps.db, files: deps.files, now });
+}
+
+/** Mails deleted per batch, so one batch stays small. */
+export const DELETE_BATCH_SIZE = 100;
+/** Batches per daily run. What is left goes in the next run. */
+export const DELETE_BATCHES_PER_RUN = 20;
+
+/** What a get_code call waiting for a code gets when nothing arrived in time. */
+const NOT_ARRIVED: OpResult<never> = {
+  status: "not_arrived",
+  message_id: "A03",
+};
+
+/**
+ * Every minute: delete codes past their limit, and end approval requests
+ * (with their waits and outgoing mails) and waits for a code past theirs.
+ * Calls still waiting are woken, so they answer at once. Runs inside the
+ * transaction.
+ */
+export function expireEveryMinute(ctx: ExpiryContext): void {
+  deleteExpiredCodes(ctx.db, ctx.now);
+  for (const approval of listOverdueApprovals(ctx.db, ctx.now))
+    expireApproval(ctx, approval);
+  // Listed and ended in one transaction, so each one is still waiting.
+  for (const wait of listOverdueArrivalWaits(ctx.db, ctx.now)) {
+    endWait(ctx.db, wait.id, "not_arrived", NOT_ARRIVED);
+    ctx.wake(`wait:${wait.id}`);
+  }
+}
+
+/**
+ * Every day, the parts in the database: delete old logs, ended logins and
+ * old request_key results, and suspend agents left unused. Runs inside the
+ * transaction.
+ */
+export function cleanUpEveryDay(db: Db, now: number): void {
+  deleteAuditLogsBefore(db, now - AUDIT_LOG_RETENTION_MS);
+  deleteEndedSessions(db, now);
+  deleteRequestKeysBefore(db, now - REQUEST_KEY_TTL_MS);
+  // Only active agents are listed, so each one changes.
+  for (const agent of listInactiveAgents(db, now - AGENT_INACTIVE_MS)) {
+    suspendAgent(db, agent.id, "inactive");
+    insertAuditLog(db, {
+      id: newId(AuditLogId),
+      at: now,
+      actor: "system",
+      agent_id: agent.id,
+      action: "agent_suspended",
+      operation: null,
+      result: "inactive",
+      target_id: agent.id,
+    });
+    // TODO(#119): send N06 (the connection was stopped).
+  }
+}
+
+export type MailCleanupDeps = {
+  db: Db;
+  files: Pick<R2Bucket, "delete">;
+  now: number;
+};
+
+/**
+ * Every day, mails past the keep period: received and sent, with their files
+ * in R2. Files go first and rows after, so a failure leaves the rows to try
+ * again the next day, never files nobody points to. Returns how many mails
+ * were deleted.
+ */
+export async function deleteMailsPastRetention(
+  deps: MailCleanupDeps,
+): Promise<number> {
+  let deleted = 0;
+  for (let batch = 0; batch < DELETE_BATCHES_PER_RUN; batch++) {
+    const received = listMailsDueForDeletion(
+      deps.db,
+      deps.now,
+      DELETE_BATCH_SIZE,
+    );
+    const sent = listOutgoingMailsDueForDeletion(
+      deps.db,
+      deps.now,
+      DELETE_BATCH_SIZE,
+    );
+    if (received.length === 0 && sent.length === 0) break;
+    await deleteFiles(deps.files, [
+      ...received.flatMap((mail) => mail.file_keys),
+      ...sent.flatMap((mail) => mail.file_keys),
+    ]);
+    deps.db.transaction(() => {
+      deleteMails(
+        deps.db,
+        received.map((mail) => mail.id),
+      );
+      deleteOutgoingMails(
+        deps.db,
+        sent.map((mail) => mail.id),
+      );
+    });
+    deleted += received.length + sent.length;
+  }
+  return deleted;
+}

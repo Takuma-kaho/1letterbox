@@ -38,3 +38,16 @@ export async function getFile(
   const object = await bucket.get(key);
   return object === null ? null : new Uint8Array(await object.arrayBuffer());
 }
+
+/** R2 deletes at most this many keys in one call. */
+const DELETE_BATCH = 1000;
+
+/** Delete stored files. Keys that are not there are skipped. */
+export async function deleteFiles(
+  bucket: Pick<R2Bucket, "delete">,
+  keys: readonly string[],
+): Promise<void> {
+  for (let i = 0; i < keys.length; i += DELETE_BATCH) {
+    await bucket.delete(keys.slice(i, i + DELETE_BATCH));
+  }
+}

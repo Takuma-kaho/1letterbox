@@ -430,3 +430,48 @@ export function updateMailStatus(
     ) > 0
   );
 }
+
+/** A mail past its keep period, with the R2 keys of its raw mail and attachments. */
+export type DueMail = { id: MailId; file_keys: string[] };
+
+/**
+ * Mails whose keep period ended at `now`, oldest first, with the keys of
+ * their files in R2.
+ */
+export function listMailsDueForDeletion(
+  db: Db,
+  now: number,
+  limit: number,
+): DueMail[] {
+  const mails = db.all(
+    z.object({ id: MailId, raw_key: z.string() }),
+    `SELECT id, raw_key FROM mails
+      WHERE delete_at IS NOT NULL AND delete_at <= ?
+      ORDER BY delete_at, id LIMIT ?`,
+    now,
+    limit,
+  );
+  return mails.map((mail) => ({
+    id: mail.id,
+    file_keys: [
+      mail.raw_key,
+      ...listAttachmentsByMail(db, mail.id).map((a) => a.content_key),
+    ],
+  }));
+}
+
+/**
+ * Delete mails with their attachments and codes. A mail sent in reply to one
+ * of them keeps its own row and loses the link.
+ */
+export function deleteMails(db: Db, ids: readonly MailId[]): void {
+  for (const id of ids) {
+    db.run("DELETE FROM codes WHERE mail_id = ?", id);
+    db.run("DELETE FROM attachments WHERE mail_id = ?", id);
+    db.run(
+      "UPDATE outgoing_mails SET reply_to_mail_id = NULL WHERE reply_to_mail_id = ?",
+      id,
+    );
+    db.run("DELETE FROM mails WHERE id = ?", id);
+  }
+}

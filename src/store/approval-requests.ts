@@ -107,3 +107,13 @@ export function countPendingApprovalsByAgent(
     )?.n ?? 0
   );
 }
+
+/** Pending requests past their limit at `now`, not yet marked expired. */
+export function listOverdueApprovals(db: Db, now: number): ApprovalRow[] {
+  return db.all(
+    ApprovalRow,
+    `SELECT * FROM approval_requests WHERE status = 'pending' AND expires_at <= ?
+      ORDER BY expires_at, id`,
+    now,
+  );
+}
