@@ -7,5 +7,7 @@ GOOGLE_CLIENT_SECRET=
 ENCRYPTION_KEY=
 # Only for browser notices (stage 8). The app's VAPID key pair, made with:
 #   npm run vapid-keys
+# For the deployed Worker, `npm run vapid-keys:put` makes them and puts them
+# in its secrets without showing them.
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
