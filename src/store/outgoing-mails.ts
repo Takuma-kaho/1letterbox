@@ -242,3 +242,47 @@ export function listScreenOutgoingMails(
     filter.limit,
   );
 }
+
+/** A sent or ended mail past its keep period, with the R2 keys of its attachments. */
+export type DueOutgoingMail = { id: OutgoingMailId; file_keys: string[] };
+
+/**
+ * Outgoing mails whose keep period ended at `now`, oldest first. A mail still
+ * waiting for approval is left until it ends.
+ */
+export function listOutgoingMailsDueForDeletion(
+  db: Db,
+  now: number,
+  limit: number,
+): DueOutgoingMail[] {
+  const mails = db.all(
+    z.object({ id: OutgoingMailId }),
+    `SELECT id FROM outgoing_mails
+      WHERE delete_at IS NOT NULL AND delete_at <= ? AND status <> 'waiting'
+      ORDER BY delete_at, id LIMIT ?`,
+    now,
+    limit,
+  );
+  return mails.map((mail) => ({
+    id: mail.id,
+    file_keys: listOutgoingAttachments(db, mail.id).map((a) => a.content_key),
+  }));
+}
+
+/**
+ * Delete outgoing mails with their attachments. A received reply to one of
+ * them keeps its own row and loses the link.
+ */
+export function deleteOutgoingMails(
+  db: Db,
+  ids: readonly OutgoingMailId[],
+): void {
+  for (const id of ids) {
+    db.run("DELETE FROM outgoing_attachments WHERE outgoing_mail_id = ?", id);
+    db.run(
+      "UPDATE mails SET reply_to_outgoing_id = NULL WHERE reply_to_outgoing_id = ?",
+      id,
+    );
+    db.run("DELETE FROM outgoing_mails WHERE id = ?", id);
+  }
+}

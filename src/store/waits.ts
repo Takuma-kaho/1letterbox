@@ -93,3 +93,13 @@ export function endWait(
     ) > 0
   );
 }
+
+/** Waits for a code to arrive that passed their limit at `now`. */
+export function listOverdueArrivalWaits(db: Db, now: number): WaitRow[] {
+  return db.all(
+    WaitRow,
+    `SELECT * FROM waits WHERE status = 'waiting_arrival' AND expires_at <= ?
+      ORDER BY expires_at, id`,
+    now,
+  );
+}

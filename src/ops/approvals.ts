@@ -21,6 +21,9 @@ import type { OperationContext, Step, Waiting } from "./operation";
 import type { AnyOperation } from "./run-operation";
 import { storedResultOf } from "./stored-result";
 
+/** What ending a request needs: no caller, so the scheduled jobs can do it too. */
+export type ExpiryContext = Pick<OperationContext, "db" | "now" | "wake">;
+
 /** What the agent gets when a wait ends this way. IDs and states only. */
 export const ENDED_RESULTS = {
   rejected: { status: "rejected", message_id: "A04" },
@@ -93,7 +96,7 @@ export function resumeApprovalWait(
 
 /** End a pending request past its limit, and every wait on it. */
 export function expireApproval(
-  ctx: OperationContext,
+  ctx: ExpiryContext,
   approval: ApprovalRow,
 ): void {
   decideApproval(ctx.db, approval.id, "expired", ctx.now);
@@ -111,7 +114,7 @@ export function expireApproval(
  * waiting on them. The result must hold IDs and states only.
  */
 export function endWaits(
-  ctx: OperationContext,
+  ctx: ExpiryContext,
   approval: ApprovalRow,
   status: Exclude<WaitStatus, "waiting_arrival" | "waiting_approval">,
   result: unknown,

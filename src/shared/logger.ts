@@ -15,7 +15,8 @@ export type LogEvent =
   | "mail_job_invalid"
   | "email_send_failed"
   | "gmail_send_failed"
-  | "arc_failed";
+  | "arc_failed"
+  | "scheduled_failed";
 
 /** Error names that may be logged. Anything else is logged as "other". */
 export type ErrorName =

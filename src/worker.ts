@@ -16,6 +16,7 @@ import {
 import { handleGoogle } from "./entry/auth/handle-google";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
+import { runScheduled } from "./entry/scheduled/run-scheduled";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import { cloudflareEmailSender } from "./external/email-service";
 import { gmailSender } from "./external/google";
@@ -36,6 +37,7 @@ import {
   type AttachmentLookupOutcome,
 } from "./ops/manage-mails";
 import { RateLimiter } from "./ops/rate-limiter";
+import { runJobsInStore, type ScheduledJobs } from "./ops/expiry";
 import {
   decideRecipientInStore,
   saveConfirmCodeInStore,
@@ -122,6 +124,7 @@ export default {
   },
   email: (message, env) => receiveEmail(message, env),
   queue: (batch, env) => handleQueueBatch(batch, env, STAGES),
+  scheduled: (controller, env) => runScheduled(controller, env),
 } satisfies ExportedHandler<Env>;
 
 /**
@@ -246,6 +249,19 @@ export class DataStore extends StoreBase {
   /** Wake the get_code calls waiting for a code at this address. */
   wakeAddress(addressId: AddressId): void {
     this.#waiters.wake(`address:${addressId}`);
+  }
+
+  /** The scheduled jobs. Calls they end are woken here. */
+  runScheduledJobs(jobs: ScheduledJobs): Promise<void> {
+    return runJobsInStore(
+      {
+        db: this.db,
+        files: this.env.FILES,
+        clock: systemClock,
+        waiter: this.#waiters,
+      },
+      jobs,
+    );
   }
 
   storeReceivedMail(record: MailRecord): void {

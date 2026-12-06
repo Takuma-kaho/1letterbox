@@ -132,3 +132,17 @@ export function suspendAgent(
 export function touchAgent(db: Db, id: AgentId, at: number): void {
   db.run("UPDATE agents SET last_used_at = ? WHERE id = ?", at, id);
 }
+
+/**
+ * Active agents not used since `before`. An agent never used counts from
+ * when it was added.
+ */
+export function listInactiveAgents(db: Db, before: number): AgentRow[] {
+  return db.all(
+    AgentRow,
+    `SELECT * FROM agents
+      WHERE status = 'active' AND COALESCE(last_used_at, created_at) < ?
+      ORDER BY id`,
+    before,
+  );
+}

@@ -39,6 +39,9 @@
     "not_found_handling": "none",
     "run_worker_first": true,
   },
+  // Expiry and cleanup. One trigger every minute; the daily jobs ride on the
+  // run at 00:00 UTC (see src/ops/expiry.ts).
+  "triggers": { "crons": ["* * * * *"] },
   "observability": {
     "enabled": true,
   },

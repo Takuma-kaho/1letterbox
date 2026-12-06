@@ -53,3 +53,8 @@ export function touchSession(
 export function deleteSession(db: Db, id: SessionId): void {
   db.run("DELETE FROM sessions WHERE id = ?", id);
 }
+
+/** Delete logins that ended at `now`. Returns how many were deleted. */
+export function deleteEndedSessions(db: Db, now: number): number {
+  return db.run("DELETE FROM sessions WHERE expires_at <= ?", now);
+}

@@ -137,3 +137,8 @@ export function assignServiceToPendingCodes(
     domain,
   );
 }
+
+/** Delete codes past their limit at `now`. Returns how many were deleted. */
+export function deleteExpiredCodes(db: Db, now: number): number {
+  return db.run("DELETE FROM codes WHERE expires_at <= ?", now);
+}
