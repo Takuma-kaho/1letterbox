@@ -19,6 +19,7 @@ import {
   AddressId,
   AgentId,
   ApprovalId,
+  AuditLogId,
   AttachmentId,
   LedgerEntryId,
   MailConnectionId,
@@ -36,6 +37,7 @@ import {
   SCREEN_API,
   type ApprovalItem,
   type ScreenAddress,
+  type ScreenLogItem,
   type ScreenAttachment,
   type ScreenConfirmSetting,
   type ScreenMailConnection,
@@ -303,6 +305,42 @@ export function createMockScreenApiClient(
 
   const connections: ScreenMailConnection[] = [];
   const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
+
+  const logs: ScreenLogItem[] = [
+    {
+      log_id: id((v) => AuditLogId.parse(v), "log_", 3),
+      at: toIso(now - 5 * 60_000),
+      actor: "agent",
+      agent_id: ag1,
+      agent_name: "Muse-Main",
+      action: "tool_called",
+      operation: "get_code",
+      result: "ok",
+      target_id: null,
+    },
+    {
+      log_id: id((v) => AuditLogId.parse(v), "log_", 2),
+      at: toIso(now - 60 * 60_000),
+      actor: "user",
+      agent_id: ag1,
+      agent_name: "Muse-Main",
+      action: "approved",
+      operation: null,
+      result: "ok",
+      target_id: null,
+    },
+    {
+      log_id: id((v) => AuditLogId.parse(v), "log_", 1),
+      at: toIso(now - 26 * 60 * 60_000),
+      actor: "user",
+      agent_id: null,
+      agent_name: null,
+      action: "login_succeeded",
+      operation: null,
+      result: "ok",
+      target_id: null,
+    },
+  ];
 
   const mails: MockMail[] = [
     {
@@ -1047,6 +1085,25 @@ export function createMockScreenApiClient(
         c.send_status = "not_connected";
         c.send_account = null;
         return { status: "ok", message_id: "I05" };
+      }
+      case "list_logs": {
+        const input = SCREEN_API.list_logs.input.parse(rawInput);
+        const since =
+          input.since === undefined ? null : Date.parse(input.since);
+        const until =
+          input.until === undefined ? null : Date.parse(input.until);
+        const matched = logs.filter(
+          (l) =>
+            (input.agent_id === undefined || l.agent_id === input.agent_id) &&
+            (input.action === undefined || l.action === input.action) &&
+            (since === null || Date.parse(l.at) >= since) &&
+            (until === null || Date.parse(l.at) < until),
+        );
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: { logs: matched.slice(0, input.limit), next_cursor: null },
+        };
       }
     }
   }

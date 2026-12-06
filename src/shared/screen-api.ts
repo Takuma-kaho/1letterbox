@@ -11,6 +11,8 @@
 // 「3. 画面ごと」
 import { z } from "zod";
 import {
+  ACTOR_TYPES,
+  AUDIT_ACTIONS,
   ADDRESS_KINDS,
   ADDRESS_STATUSES,
   AGENT_STATUSES,
@@ -42,6 +44,7 @@ import {
   AgentId,
   ApprovalId,
   AttachmentId,
+  AuditLogId,
   LedgerEntryId,
   MailConnectionId,
   MailId,
@@ -120,6 +123,20 @@ const MessageIdSchema = z.union([
 ]);
 
 const EmptyData = z.undefined();
+
+/** One row of the history (S09). No mail content or codes. */
+export const ScreenLogItemSchema = z.strictObject({
+  log_id: AuditLogId,
+  at: IsoDateTime,
+  actor: z.enum(ACTOR_TYPES),
+  agent_id: AgentId.nullable(),
+  agent_name: z.string().nullable(),
+  action: z.enum(AUDIT_ACTIONS),
+  operation: z.enum(TOOL_NAMES).nullable(),
+  result: z.string(),
+  target_id: z.string().nullable(),
+});
+export type ScreenLogItem = z.infer<typeof ScreenLogItemSchema>;
 
 // ---------------------------------------------------------------------------
 // Shared output items (home, approvals, agent detail)
@@ -636,6 +653,24 @@ export const SCREEN_API = {
       recipient: SendRuleRecipient,
     }),
     output: z.strictObject({ rule_id: SendRuleId }),
+  },
+
+  // Settings: history (S09)
+  list_logs: {
+    input: z.strictObject({
+      agent_id: AgentId.optional(),
+      action: z.enum(AUDIT_ACTIONS).optional(),
+      /** From this time (inclusive). */
+      since: IsoDateTime.optional(),
+      /** Up to this time (exclusive). */
+      until: IsoDateTime.optional(),
+      limit: z.number().int().min(1).max(100).default(50),
+      cursor: z.string().min(1).optional(),
+    }),
+    output: z.strictObject({
+      logs: z.array(ScreenLogItemSchema),
+      next_cursor: z.string().nullable(),
+    }),
   },
 } as const;
 
