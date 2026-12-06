@@ -139,6 +139,10 @@
     "W01": {
       "body": "通知无法送达。你可能会错过批准请求。",
       "action": "打开设置"
+    },
+    "W10": {
+      "body": "有{count}封邮件无法处理。原始邮件已保留。",
+      "action": "查看记录"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "停止了连接",
     "audit_action.mail_quarantined": "已隔离",
     "audit_action.data_exported": "导出了数据",
+    "audit_action.mail_failed": "无法处理邮件",
     "log_result.ok": "完成",
     "log_result.refused": "被拒绝",
     "log_result.waiting_arrival": "等待送达",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "删除了通知目标",
     "notification_target_kind.web_push": "浏览器",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "保留了原始邮件"
   },
   "screens": {
     "login.github": "使用 GitHub 登录",

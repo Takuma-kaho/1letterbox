@@ -139,6 +139,10 @@
     "W01": {
       "body": "Les notifications ne peuvent pas vous parvenir. Vous risquez de manquer des demandes d’approbation.",
       "action": "Ouvrir les réglages"
+    },
+    "W10": {
+      "body": "{count} e-mail(s) reçu(s) n’ont pas pu être traités. L’e-mail d’origine est conservé.",
+      "action": "Voir l’historique"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "A arrêté une connexion",
     "audit_action.mail_quarantined": "Mis en quarantaine",
     "audit_action.data_exported": "A exporté les données",
+    "audit_action.mail_failed": "Impossible de traiter un e-mail",
     "log_result.ok": "Fait",
     "log_result.refused": "Refusé",
     "log_result.waiting_arrival": "En attente d’arrivée",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "Destination de notifications retirée",
     "notification_target_kind.web_push": "Navigateur",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "E-mail d’origine conservé"
   },
   "screens": {
     "login.github": "Se connecter avec GitHub",

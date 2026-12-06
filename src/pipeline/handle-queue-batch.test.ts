@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { withAppDb } from "../../test/helpers/app";
 import { PIPELINE_RETRIES } from "../shared/config";
 import { AddressId, MailId, newId } from "../shared/ids";
 import type { MailJob } from "../shared/mail-job";
@@ -82,10 +84,8 @@ describe("handleQueueBatch", () => {
 
   it("gives up after the last retry, and logs only the stage and the kind of error", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const { msg, ack, retry } = message(
-      job({ stage: "store" }),
-      PIPELINE_RETRIES + 1,
-    );
+    const failed = job({ stage: "store" });
+    const { msg, ack, retry } = message(failed, PIPELINE_RETRIES + 1);
     await handleQueueBatch(
       { messages: [msg] },
       env,
@@ -101,6 +101,15 @@ describe("handleQueueBatch", () => {
         error_name: "TypeError",
       }),
     );
+    // Home warns about it (W10): a system log row with the mail's ID only.
+    const rows = await withAppDb((db) =>
+      db.all(
+        z.object({ actor: z.string(), result: z.string() }),
+        `SELECT actor, result FROM audit_logs WHERE "action" = 'mail_failed' AND target_id = ?`,
+        failed.mail_id,
+      ),
+    );
+    expect(rows).toEqual([{ actor: "system", result: "raw_kept" }]);
   });
 
   it("drops a job in an unknown shape without running a stage", async () => {

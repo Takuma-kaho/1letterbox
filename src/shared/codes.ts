@@ -141,6 +141,7 @@ export const AUDIT_ACTIONS = [
   "agent_suspended",
   "mail_quarantined",
   "data_exported",
+  "mail_failed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

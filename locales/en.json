@@ -139,6 +139,10 @@
     "W01": {
       "body": "Notices cannot reach you. You would miss approval requests.",
       "action": "Open settings"
+    },
+    "W10": {
+      "body": "{count} received mail(s) could not be processed. The original mail is kept.",
+      "action": "See history"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "Stopped a connection",
     "audit_action.mail_quarantined": "Quarantined",
     "audit_action.data_exported": "Exported data",
+    "audit_action.mail_failed": "Could not process a mail",
     "log_result.ok": "Done",
     "log_result.refused": "Refused",
     "log_result.waiting_arrival": "Waiting for it to arrive",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "Notification target removed",
     "notification_target_kind.web_push": "Browser",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "Original mail kept"
   },
   "screens": {
     "login.github": "Log in with GitHub",

@@ -139,6 +139,10 @@
     "W01": {
       "body": "Os avisos não conseguem chegar até você. Você pode perder solicitações de aprovação.",
       "action": "Abrir configurações"
+    },
+    "W10": {
+      "body": "{count} e-mail(s) recebido(s) não puderam ser processados. O e-mail original foi mantido.",
+      "action": "Ver histórico"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "Interrompeu uma conexão",
     "audit_action.mail_quarantined": "Colocado em quarentena",
     "audit_action.data_exported": "Exportou os dados",
+    "audit_action.mail_failed": "Não foi possível processar um e-mail",
     "log_result.ok": "Concluído",
     "log_result.refused": "Recusado",
     "log_result.waiting_arrival": "Aguardando chegar",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "Destino de avisos removido",
     "notification_target_kind.web_push": "Navegador",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "E-mail original mantido"
   },
   "screens": {
     "login.github": "Entrar com o GitHub",

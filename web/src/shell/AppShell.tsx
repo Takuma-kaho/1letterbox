@@ -1,5 +1,5 @@
 // Top-level application frame: PC slim top bar, mobile compact header + 3-tab
-// bottom bar, global warning strip (W01, W02, W05, W08), and Cmd/Ctrl+K search trigger.
+// bottom bar, global warning strip (W01, W02, W05, W08, W10), and Cmd/Ctrl+K search trigger.
 // See docs/04_design/01_external/11_ui_design.md「3. ナビゲーションと共通の枠」
 import { Home, Mail, Search, Settings } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
@@ -53,6 +53,12 @@ function warningBanner(
         message: msg(locale, "W08", { address: w.address }),
         action: msg(locale, "W08", {}, "action"),
         to: connections,
+      };
+    case "W10":
+      return {
+        message: msg(locale, "W10", { count: w.count }),
+        action: msg(locale, "W10", {}, "action"),
+        to: "/settings?tab=activity",
       };
   }
 }
@@ -144,7 +150,7 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
             const banner = warningBanner(locale, w);
             return (
               <WarningBanner
-                key={`${w.id}-${w.id === "W05" ? w.agent_id : w.id === "W01" ? "" : w.address_id}`}
+                key={`${w.id}-${w.id === "W05" ? w.agent_id : w.id === "W01" || w.id === "W10" ? "" : w.address_id}`}
                 message={banner.message}
                 action={
                   <Button

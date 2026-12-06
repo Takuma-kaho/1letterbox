@@ -139,6 +139,10 @@
     "W01": {
       "body": "알림이 도착하지 않는 상태입니다. 승인 요청을 놓칠 수 있습니다.",
       "action": "설정 열기"
+    },
+    "W10": {
+      "body": "처리하지 못한 메일이 {count}통 있습니다. 원본 메일은 남아 있습니다.",
+      "action": "기록 보기"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "연결 중지",
     "audit_action.mail_quarantined": "격리",
     "audit_action.data_exported": "데이터 내보내기",
+    "audit_action.mail_failed": "메일을 처리하지 못함",
     "log_result.ok": "완료",
     "log_result.refused": "거절됨",
     "log_result.waiting_arrival": "도착 대기",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "알림 대상 제거",
     "notification_target_kind.web_push": "브라우저",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "원본 메일을 남김"
   },
   "screens": {
     "login.github": "GitHub로 로그인",

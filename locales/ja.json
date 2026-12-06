@@ -139,6 +139,10 @@
     "W01": {
       "body": "通知が届かない状態です。承認の依頼に気づけません",
       "action": "設定を開く"
+    },
+    "W10": {
+      "body": "処理できなかったメールが{count}通あります。元のメールは残っています",
+      "action": "履歴を見る"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "接続を止めた",
     "audit_action.mail_quarantined": "隔離した",
     "audit_action.data_exported": "データを書き出した",
+    "audit_action.mail_failed": "メールを処理できなかった",
     "log_result.ok": "成功",
     "log_result.refused": "断った",
     "log_result.waiting_arrival": "届くのを待っている",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "通知先を外した",
     "notification_target_kind.web_push": "ブラウザ",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "元のメールを残した"
   },
   "screens": {
     "login.github": "GitHubでログイン",

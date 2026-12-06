@@ -139,6 +139,10 @@
     "W01": {
       "body": "Los avisos no te pueden llegar. Podrías perderte solicitudes de aprobación.",
       "action": "Abrir ajustes"
+    },
+    "W10": {
+      "body": "No se pudieron procesar {count} correo(s) recibido(s). El correo original se conserva.",
+      "action": "Ver historial"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "Detuvo una conexión",
     "audit_action.mail_quarantined": "Puesto en cuarentena",
     "audit_action.data_exported": "Exportó los datos",
+    "audit_action.mail_failed": "No se pudo procesar un correo",
     "log_result.ok": "Hecho",
     "log_result.refused": "Rechazado",
     "log_result.waiting_arrival": "Esperando a que llegue",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "Destino de avisos quitado",
     "notification_target_kind.web_push": "Navegador",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "Correo original conservado"
   },
   "screens": {
     "login.github": "Iniciar sesión con GitHub",

@@ -201,6 +201,8 @@ export const HomeWarningSchema = z.discriminatedUnion("id", [
     address_id: AddressId,
     address: z.string(),
   }),
+  /** Received mails that could not be processed lately. Their raw mail is kept. */
+  z.strictObject({ id: z.literal("W10"), count: z.number().int().positive() }),
 ]);
 export type HomeWarning = z.infer<typeof HomeWarningSchema>;
 

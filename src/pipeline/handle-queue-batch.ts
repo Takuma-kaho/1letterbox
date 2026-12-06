@@ -1,10 +1,11 @@
 // The queue entry: runs each received mail through its current stage, then
 // puts it on the queue again for the next one. Stages are split so each run
 // stays within the CPU time of one invocation.
-// A failed stage is retried. After the last retry, the raw mail is kept and
-// only the stage and the kind of error are logged.
+// A failed stage is retried. After the last retry, the raw mail is kept, only
+// the stage and the kind of error are logged, and Home warns about it (W10).
 // See docs/04_design/02_internal/00_internal_design.md「6. 受け取ったメールの処理（骨組み）」 and
 // docs/04_design/02_internal/03_processing_logic.md「3-6. 失敗したとき」
+import { reportMailFailure } from "../ops/mail-failure";
 import { queueMailJob } from "../ops/mail-jobs";
 import type { MailStage } from "../shared/codes";
 import { PIPELINE_RETRIES } from "../shared/config";
@@ -53,7 +54,14 @@ async function handleMessage(
       count: message.attempts,
       error_name: errorNameOf(error),
     });
-    // TODO(#26): warn on the home screen that a mail was not processed.
+    try {
+      await reportMailFailure(env, job.mail_id);
+    } catch (recordError) {
+      // The mail is given up on either way; retrying would run the stage again.
+      logEvent("mail_failure_unrecorded", {
+        error_name: errorNameOf(recordError),
+      });
+    }
     message.ack();
   }
 }
