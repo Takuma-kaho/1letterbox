@@ -66,6 +66,10 @@
     "I14": {
       "body": "Non effectué, car la situation a changé pendant l’attente."
     },
+    "I15": {
+      "body": "Un e-mail de confirmation de {mail_service} est arrivé. Ouvre-le avec le bouton et confirme.",
+      "action": "Confirmer dans {mail_service}"
+    },
     "W02": {
       "body": "Les e-mails transférés depuis {address} n’arrivent pas. Vérifiez les paramètres de transfert dans {mail_service}."
     },
@@ -418,7 +422,7 @@
     "connections.service": "Service",
     "connections.lastReceived": "Dernière réception",
     "connections.sending": "Envoi",
-    "connections.waitingCode": "Une fois l’adresse de transfert ajoutée dans {mail_service}, le code de confirmation s’affiche ici.",
+    "connections.waitingCode": "Une fois l’adresse de transfert ajoutée dans {mail_service}, le lien ou le code pour la confirmer s’affiche ici.",
     "connections.waitingForward": "L’état passe à « Connecté » à l’arrivée d’un e-mail transféré.",
     "connections.regenerate": "Régénérer l’adresse de transfert",
     "connections.disconnect": "Déconnecter",

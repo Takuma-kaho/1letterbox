@@ -49,6 +49,7 @@ function fakeApi() {
           forward_address: FORWARD,
           status: "waiting_confirm",
           confirm_code: null,
+          confirm_link: null,
           last_received_at: null,
           send_status: "not_connected",
           send_account: null,
@@ -99,6 +100,7 @@ function connected(
     forward_address: FORWARD,
     status: "connected",
     confirm_code: null,
+    confirm_link: null,
     last_received_at: new Date(systemClock.now()).toISOString(),
     created_at: "2026-12-01T00:00:00.000Z",
     ...sending,
@@ -164,6 +166,32 @@ describe("MailConnectionsSection", () => {
     expect(screen.queryByText(FORWARD)).toBeNull();
   });
 
+  it("shows Gmail's confirm link as a button that opens it in a new tab", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const { api, state } = fakeApi();
+    renderConnections(api);
+    await connectAddress();
+    const connection = state.connections[0];
+    if (connection === undefined) throw new Error("No connection.");
+    connection.confirm_link = "https://mail.google.com/mail/vf-%5Babc%5D-xyz";
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CONFIRM_POLL_MS);
+    });
+    expect(
+      await screen.findByText(
+        "A confirmation mail arrived from Gmail. Open it with the button and confirm.",
+      ),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm in Gmail" }));
+    expect(open).toHaveBeenCalledWith(
+      "https://mail.google.com/mail/vf-%5Babc%5D-xyz",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    open.mockRestore();
+  });
+
   it("tells the user when no confirmation mail arrives within 15 minutes", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { api } = fakeApi();
@@ -192,6 +220,7 @@ describe("MailConnectionsSection", () => {
       forward_address: FORWARD,
       status: "connected",
       confirm_code: null,
+      confirm_link: null,
       last_received_at: "2026-12-05T00:00:00.000Z",
       send_status: "not_connected",
       send_account: null,

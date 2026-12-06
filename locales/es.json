@@ -66,6 +66,10 @@
     "I14": {
       "body": "No se hizo porque algo cambió mientras esperaba."
     },
+    "I15": {
+      "body": "Ha llegado un correo de confirmación de {mail_service}. Ábrelo con el botón y confirma.",
+      "action": "Confirmar en {mail_service}"
+    },
     "W02": {
       "body": "No llega el correo reenviado desde {address}. Revisa la configuración de reenvío en {mail_service}."
     },
@@ -418,7 +422,7 @@
     "connections.service": "Servicio",
     "connections.lastReceived": "Última recepción",
     "connections.sending": "Envío",
-    "connections.waitingCode": "Cuando añadas la dirección de reenvío en {mail_service}, el código de confirmación aparecerá aquí.",
+    "connections.waitingCode": "Cuando añadas la dirección de reenvío en {mail_service}, el enlace o el código para confirmarla aparecerá aquí.",
     "connections.waitingForward": "Cambia a “Conectado” cuando llega el correo reenviado.",
     "connections.regenerate": "Regenerar la dirección de reenvío",
     "connections.disconnect": "Desconectar",

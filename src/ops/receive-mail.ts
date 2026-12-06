@@ -86,11 +86,12 @@ export async function receiveMail(
       logEvent("mail_rejected");
       return { kind: "refused" };
     }
-    if (confirmation.kind === "code") {
+    if (confirmation.kind === "code" || confirmation.kind === "link") {
+      // The link is kept where the code goes; the screen tells them apart.
       const key = await importSecretKey(env.ENCRYPTION_KEY);
       const sealed = await encryptSecret(
         key,
-        confirmation.code,
+        confirmation.kind === "code" ? confirmation.code : confirmation.link,
         CONFIRM_CODE_CONTEXT,
       );
       await store.saveConfirmCode(connection.id, new Uint8Array(sealed).buffer);

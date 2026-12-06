@@ -304,6 +304,8 @@ export const ScreenMailConnectionSchema = z.strictObject({
   status: z.enum(MAIL_CONNECTION_STATUSES),
   /** The mail service's confirmation code, only while waiting for it (I11). */
   confirm_code: z.string().nullable(),
+  /** Gmail's link that confirms the forwarding, only while waiting for it (I15). */
+  confirm_link: z.string().nullable(),
   last_received_at: IsoDateTime.nullable(),
   send_status: z.enum(SEND_STATUSES),
   send_account: z.string().nullable(),

@@ -155,6 +155,7 @@ describe("mail connections", () => {
             forward_address: data.forward_address,
             status: "waiting_confirm",
             confirm_code: "123456789",
+            confirm_link: null,
             last_received_at: null,
           }),
         ],
@@ -170,6 +171,29 @@ describe("mail connections", () => {
         SCREEN_API.list_mail_connections.output.parse(after.result.data)
           .connections[0]?.confirm_code,
       ).toBeNull();
+    });
+  });
+
+  it("shows Gmail's confirm link apart from a code", async () => {
+    await withDb(async (db) => {
+      const t = await approvalHarness(db, AGENT_OPERATIONS);
+      const data = forwardData(
+        await t.userCall("connect_mail", { address: PERSONAL }),
+      );
+      const link = "https://mail.google.com/mail/vf-%5Babc%5D-xyz";
+      const key = await importSecretKey(TEST_ENCRYPTION_KEY);
+      const sealed = await encryptSecret(key, link, CONFIRM_CODE_CONTEXT);
+      db.run(
+        "UPDATE mail_connections SET confirm_code = ? WHERE id = ?",
+        new Uint8Array(sealed).buffer,
+        data.connection_id,
+      );
+      const listed = await t.userCall("list_mail_connections", {});
+      if (listed.kind !== "result") throw new Error("Expected a result.");
+      expect(
+        SCREEN_API.list_mail_connections.output.parse(listed.result.data)
+          .connections[0],
+      ).toMatchObject({ confirm_code: null, confirm_link: link });
     });
   });
 

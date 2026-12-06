@@ -46,6 +46,7 @@ import {
 import { deletePersonalSendersByAddress } from "../store/personal-senders";
 import { deletePersonalSendRulesByAddress } from "../store/send-rules";
 import { grantNewPersonalAddress } from "./connected-view-rules";
+import { isGmailConfirmLink } from "./gmail-confirmation";
 import type {
   OperationConfig,
   OperationContext,
@@ -142,7 +143,7 @@ function forwardResult(row: MailConnectionRow): {
 
 type ListedConnection = Omit<ScreenMailConnection, "confirm_code"> & {
   confirm_code: string | null;
-  /** The encrypted code, replaced by confirm_code after the transaction. */
+  /** The encrypted code or link, replaced after the transaction. */
   sealed_code?: number[];
 };
 type ListOutput = { connections: ListedConnection[] };
@@ -171,13 +172,14 @@ export const listMailConnections: OperationDefinition<
           forward_address: row.forward_address,
           status: row.status,
           confirm_code: null,
+          confirm_link: null,
           last_received_at:
             row.last_received_at === null ? null : toIso(row.last_received_at),
           send_status: row.send_status,
           send_account: row.send_account,
           created_at: toIso(row.created_at),
         };
-        // The code is only of use while the mail service waits for it.
+        // The code or link is only of use while the mail service waits for it.
         if (row.status === "waiting_confirm" && row.confirm_code !== null)
           listed.sealed_code = Array.from(new Uint8Array(row.confirm_code));
         return listed;
@@ -189,18 +191,18 @@ export const listMailConnections: OperationDefinition<
     const data = result.data;
     if (data === undefined) return result;
     const connections = await Promise.all(
-      data.connections.map(async ({ sealed_code, ...rest }) =>
-        sealed_code === undefined
-          ? rest
-          : {
-              ...rest,
-              confirm_code: await decryptSecret(
-                key,
-                new Uint8Array(sealed_code),
-                CONFIRM_CODE_CONTEXT,
-              ),
-            },
-      ),
+      data.connections.map(async ({ sealed_code, ...rest }) => {
+        if (sealed_code === undefined) return rest;
+        const kept = await decryptSecret(
+          key,
+          new Uint8Array(sealed_code),
+          CONFIRM_CODE_CONTEXT,
+        );
+        // Gmail's confirm link is kept where the code goes (I15 or I11).
+        return isGmailConfirmLink(kept)
+          ? { ...rest, confirm_link: kept }
+          : { ...rest, confirm_code: kept };
+      }),
     );
     return { ...result, data: { connections } };
   },

@@ -66,6 +66,10 @@
     "I14": {
       "body": "等待期间情况发生了变化，所以没有执行。"
     },
+    "I15": {
+      "body": "已收到来自{mail_service}的确认邮件。请点击按钮打开并确认。",
+      "action": "在{mail_service}中确认"
+    },
     "W02": {
       "body": "没有收到从{address}转发的邮件。请检查{mail_service}的转发设置。"
     },
@@ -418,7 +422,7 @@
     "connections.service": "服务",
     "connections.lastReceived": "最后接收",
     "connections.sending": "发送",
-    "connections.waitingCode": "在{mail_service}中添加转发地址后，确认码会显示在这里。",
+    "connections.waitingCode": "在{mail_service}中添加转发地址后，用于确认的链接或代码会显示在这里。",
     "connections.waitingForward": "收到转发的邮件后，会变为“已连接”。",
     "connections.regenerate": "重新生成转发地址",
     "connections.disconnect": "断开",
