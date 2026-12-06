@@ -1,8 +1,12 @@
 // Connect an agent over OAuth, when the logged-in user allows it on the
-// consent page. This is how an agent is registered until the home screen
-// exists (stage 5): the agent is created with the name its client gave, which
+// consent page. The agent is created with the name its client gave, which
 // the user saw on the consent page. A client that is allowed again keeps its
 // agent, unless that agent was revoked.
+// The user may instead pick an existing agent to reconnect (an app that lost
+// its token or was set up again comes back as a new client). The new client
+// then belongs to that agent, whose addresses and settings stay, and the
+// agent's old OAuth connections stop working. Only the logged-in user picks,
+// so no agent can take over another by itself.
 // New agents start with the narrowest settings, except that they may read
 // personal mail.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
@@ -18,8 +22,10 @@ import {
   newId,
   type AgentId as AgentIdType,
 } from "../shared/ids";
-import { findAgent, insertAgent } from "../store/agents";
+import { findAgent, insertAgent, listAgents } from "../store/agents";
 import {
+  deleteCredentialsByOauthClientId,
+  deleteOauthCredentialsByAgent,
   findCredentialByOauthClientId,
   insertCredential,
 } from "../store/agent-credentials";
@@ -35,9 +41,37 @@ export type ConnectInput = {
   session_token: string;
   client_id: string;
   client_name: string;
+  /** The existing agent the user picked to reconnect, or absent for a new one. */
+  reconnect_agent_id?: AgentIdType;
 };
 export type ConnectOutcome =
-  { kind: "ok"; agent_id: AgentIdType } | { kind: "unauthorized" };
+  | { kind: "ok"; agent_id: AgentIdType }
+  | { kind: "unauthorized" }
+  /** The picked agent does not exist or was revoked. */
+  | { kind: "invalid" };
+
+/** An agent the consent page offers to reconnect. */
+export type ReconnectChoice = {
+  agent_id: AgentIdType;
+  name: string;
+  suspended: boolean;
+};
+
+/** The agents that can be reconnected: every one not revoked, newest first. */
+export function reconnectChoices(env: Env): Promise<ReconnectChoice[]> {
+  return getDataStore(env).reconnectChoices();
+}
+
+/** reconnectChoices, inside the data store. */
+export function reconnectChoicesInStore(deps: { db: Db }): ReconnectChoice[] {
+  return listAgents(deps.db)
+    .filter((a) => a.status !== "revoked")
+    .map((a) => ({
+      agent_id: a.id,
+      name: a.name,
+      suspended: a.status === "suspended",
+    }));
+}
 
 /** Record that the user allowed an OAuth client. Runs inside the data store. */
 export function connectOAuthAgent(
@@ -60,6 +94,9 @@ export async function connectAgentInStore(
     const session = findSessionByTokenHash(deps.db, tokenHash);
     if (session === null || session.expires_at <= now)
       return { kind: "unauthorized" };
+
+    if (input.reconnect_agent_id !== undefined)
+      return reconnect(deps.db, now, input.client_id, input.reconnect_agent_id);
 
     const existing = findCredentialByOauthClientId(deps.db, input.client_id);
     const existingAgent =
@@ -102,6 +139,42 @@ export async function connectAgentInStore(
     });
     return { kind: "ok", agent_id: agentId };
   });
+}
+
+/**
+ * Give the client to an existing agent. The agent's other OAuth clients are
+ * cut off, and the client leaves any agent it had. A suspended agent stays
+ * suspended until the user resumes it.
+ */
+function reconnect(
+  db: Db,
+  now: number,
+  clientId: string,
+  agentId: AgentIdType,
+): ConnectOutcome {
+  const agent = findAgent(db, agentId);
+  if (agent === null || agent.status === "revoked") return { kind: "invalid" };
+  deleteOauthCredentialsByAgent(db, agentId);
+  deleteCredentialsByOauthClientId(db, clientId);
+  insertCredential(db, {
+    id: newId(CredentialId),
+    agent_id: agentId,
+    method: "oauth",
+    key_hash: null,
+    oauth_client_id: clientId,
+    created_at: now,
+  });
+  insertAuditLog(db, {
+    id: newId(AuditLogId),
+    at: now,
+    actor: "user",
+    agent_id: agentId,
+    action: "setting_changed",
+    operation: null,
+    result: "agent_reconnected",
+    target_id: agentId,
+  });
+  return { kind: "ok", agent_id: agentId };
 }
 
 /** The client's name, trimmed to the agent name limit. A blank name becomes "Agent". */

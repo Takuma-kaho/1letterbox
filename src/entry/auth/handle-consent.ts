@@ -12,7 +12,8 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { pickLocale } from "../../shared/i18n";
 import { errorNameOf, logEvent } from "../../shared/logger";
-import { connectOAuthAgent } from "../../ops/connect-agent";
+import { AgentId } from "../../shared/ids";
+import { connectOAuthAgent, reconnectChoices } from "../../ops/connect-agent";
 import { isLoggedIn } from "../../ops/login";
 import { SESSION_COOKIE, cookieValue } from "./cookies";
 import { PAGE_HEADERS, consentPage, errorPage } from "./pages";
@@ -40,9 +41,10 @@ export async function handleConsent(
         );
       }
       const authRequest = await oauth.parseAuthRequest(request);
-      const [description, transaction] = await Promise.all([
+      const [description, transaction, agents] = await Promise.all([
         oauth.describeConsent(authRequest),
         oauth.beginConsent(authRequest),
+        reconnectChoices(env),
       ]);
       const headers = new Headers(transaction.headers);
       for (const [name, value] of Object.entries(PAGE_HEADERS))
@@ -52,6 +54,7 @@ export async function handleConsent(
         redirect_host: description.redirectHost,
         redirect_is_loopback: description.redirectIsLoopback,
         handle: transaction.handle,
+        agents,
       });
       return new Response(body, { headers });
     }
@@ -73,13 +76,24 @@ export async function handleConsent(
         const denied = await oauth.denyConsent(request, handle);
         return new Response(null, { status: 302, headers: denied.headers });
       }
+      // "new" (or no choice) registers a new agent; an agent ID reconnects it.
+      const picked = form.get("agent");
+      const reconnectId =
+        picked === null || picked === "new" ? null : AgentId.safeParse(picked);
+      if (reconnectId !== null && !reconnectId.success)
+        return new Response(null, { status: 400 });
       const approved = await oauth.approveConsent(request, handle);
       const client = await oauth.lookupClient(approved.request.clientId);
       const outcome = await connectOAuthAgent(env, {
         session_token: sessionToken,
         client_id: approved.request.clientId,
         client_name: client?.clientName ?? approved.request.clientId,
+        ...(reconnectId === null
+          ? {}
+          : { reconnect_agent_id: reconnectId.data }),
       });
+      if (outcome.kind === "invalid")
+        return new Response(null, { status: 400 });
       if (outcome.kind !== "ok") return new Response(null, { status: 403 });
       const props: OAuthProps = {
         method: "oauth",

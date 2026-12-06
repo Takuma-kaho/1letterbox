@@ -94,6 +94,7 @@ function decide(
   cookies: string,
   decision: "allow" | "deny",
   origin = ORIGIN,
+  agent?: string,
 ) {
   return fetchApp("/oauth/authorize", {
     method: "POST",
@@ -102,7 +103,11 @@ function decide(
       Cookie: cookies,
       Origin: origin,
     },
-    body: new URLSearchParams({ handle, decision }).toString(),
+    body: new URLSearchParams({
+      handle,
+      decision,
+      ...(agent === undefined ? {} : { agent }),
+    }).toString(),
   });
 }
 
@@ -255,6 +260,66 @@ describe("allowing an agent", () => {
         )[0]?.n,
     );
     expect(count).toBe(1);
+  });
+
+  it("reconnects a new client to the agent the user picks, and cuts off the old one", async () => {
+    const first = await connect("Muse");
+    const agentId = await withAppDb(
+      (db) => findCredentialByOauthClientId(db, first.clientId)?.agent_id,
+    );
+    if (agentId === undefined) throw new Error("Expected an agent.");
+    const countAgents = () =>
+      withAppDb(
+        (db) =>
+          db.all(
+            z.object({ n: z.number() }),
+            "SELECT COUNT(*) AS n FROM agents",
+          )[0]?.n,
+      );
+    const before = await countAgents();
+
+    // The app was set up again: a new client, the same agent.
+    const clientId = await registerClient("Muse");
+    const { verifier, challenge } = await pkce();
+    const session = await addSession();
+    const consent = await openConsent(clientId, challenge, session);
+    expect(consent.body).toContain(`name="agent" value="${agentId}"`);
+    expect(consent.body).toContain('name="agent" value="new" checked');
+    const allowed = await decide(
+      consent.handle,
+      consent.cookies,
+      "allow",
+      ORIGIN,
+      agentId,
+    );
+    const token = await tokenFor(
+      clientId,
+      new URL(allowed.headers.get("Location") ?? "").searchParams.get("code") ??
+        "",
+      verifier,
+    );
+
+    const fresh = await withAppDb(
+      (db) => findCredentialByOauthClientId(db, clientId)?.agent_id,
+    );
+    expect(fresh).toBe(agentId);
+    expect(await countAgents()).toBe(before);
+    expect((await mcpRequest("tools/list", {}, token)).status).toBe(200);
+    expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(401);
+  });
+
+  it("refuses a pick that is not an agent ID", async () => {
+    const clientId = await registerClient("Muse");
+    const { challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    const response = await decide(
+      consent.handle,
+      consent.cookies,
+      "allow",
+      ORIGIN,
+      "<script>",
+    );
+    expect(response.status).toBe(400);
   });
 
   it("stops working at once when the agent is revoked", async () => {

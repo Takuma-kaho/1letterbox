@@ -69,3 +69,22 @@ export function credentialMethodOf(db: Db, agentId: AgentId): CredentialMethod {
 export function deleteCredentialsByAgent(db: Db, agentId: AgentId): void {
   db.run("DELETE FROM agent_credentials WHERE agent_id = ?", agentId);
 }
+
+/** Delete an agent's OAuth credentials only. Its keys stay. */
+export function deleteOauthCredentialsByAgent(db: Db, agentId: AgentId): void {
+  db.run(
+    "DELETE FROM agent_credentials WHERE agent_id = ? AND method = 'oauth'",
+    agentId,
+  );
+}
+
+/** Delete every credential of an OAuth client, whichever agent it was for. */
+export function deleteCredentialsByOauthClientId(
+  db: Db,
+  clientId: string,
+): void {
+  db.run(
+    "DELETE FROM agent_credentials WHERE method = 'oauth' AND oauth_client_id = ?",
+    clientId,
+  );
+}
