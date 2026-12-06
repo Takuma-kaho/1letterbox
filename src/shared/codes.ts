@@ -225,6 +225,7 @@ export const USER_OPERATION_NAMES = [
   "disconnect_sending",
   "allow_personal_sender",
   "add_personal_send_rule",
+  "list_logs",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;

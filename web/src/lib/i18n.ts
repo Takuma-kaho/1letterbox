@@ -44,3 +44,17 @@ export function codeLabel(
 ): string {
   return codeText(locale, `${group}.${value}`);
 }
+
+/**
+ * The label of a value, or the value itself when it has none. For values
+ * that are open-ended, such as the result in the history.
+ */
+export function codeLabelOr(
+  locale: Locale,
+  group: string,
+  value: string,
+): string {
+  const key = `${group}.${value}`;
+  const text = codeText(locale, key);
+  return text === key ? value : text;
+}

@@ -8,6 +8,7 @@ import { getMyPermissions } from "./get-my-permissions";
 import { getHomeSummary } from "./home-summary";
 import { listApprovals } from "./list-approvals";
 import { listLedger } from "./list-ledger";
+import { listLogs } from "./list-logs";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
 import {
@@ -99,6 +100,7 @@ export const OPERATIONS: OperationRegistry = new Map(
     disconnectSending,
     allowPersonalSender,
     addPersonalSendRule,
+    listLogs,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

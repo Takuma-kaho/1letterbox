@@ -4,6 +4,7 @@
 // docs/04_design/01_external/07_security.md「6-1. 記録すること」
 import { z } from "zod";
 import { ACTOR_TYPES, AUDIT_ACTIONS, TOOL_NAMES } from "../shared/codes";
+import type { AuditAction } from "../shared/codes";
 import { AgentId, AuditLogId } from "../shared/ids";
 import type { Db } from "./db";
 
@@ -71,4 +72,50 @@ export function listAuditLogsByAgent(
 /** Delete logs older than the keep period. Returns how many were deleted. */
 export function deleteAuditLogsBefore(db: Db, before: number): number {
   return db.run("DELETE FROM audit_logs WHERE at < ?", before);
+}
+
+/** A log row with the name of the agent it is about, for the history screen. */
+export type ScreenAuditLogRow = AuditLogRow & { agent_name: string | null };
+
+/**
+ * Logs of everyone, newest first, for the user. Each filter is left out when
+ * null. `before` is the cursor, as in listAuditLogsByAgent.
+ */
+export function listAuditLogs(
+  db: Db,
+  options: {
+    agent_id: AgentId | null;
+    action: AuditAction | null;
+    since: number | null;
+    until: number | null;
+    before: { at: number; id: AuditLogId } | null;
+    limit: number;
+  },
+): ScreenAuditLogRow[] {
+  const { agent_id, action, since, until, before, limit } = options;
+  return db.all(
+    AuditLogRow.extend({ agent_name: z.string().nullable() }),
+    `SELECT l.*, a.name AS agent_name FROM audit_logs l
+      LEFT JOIN agents a ON a.id = l.agent_id
+      WHERE (? IS NULL OR l.agent_id = ?)
+        AND (? IS NULL OR l."action" = ?)
+        AND (? IS NULL OR l.at >= ?)
+        AND (? IS NULL OR l.at < ?)
+        AND (? IS NULL OR l.at < ? OR (l.at = ? AND l.id < ?))
+      ORDER BY l.at DESC, l.id DESC
+      LIMIT ?`,
+    agent_id,
+    agent_id,
+    action,
+    action,
+    since,
+    since,
+    until,
+    until,
+    before?.at ?? null,
+    before?.at ?? null,
+    before?.at ?? null,
+    before?.id ?? null,
+    limit,
+  );
 }
