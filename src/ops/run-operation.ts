@@ -42,6 +42,7 @@ import type { Db } from "../store/db";
 import { findRequestKey, insertRequestKey } from "../store/request-keys";
 import { touchSession } from "../store/sessions";
 import { findWait } from "../store/waits";
+import { isOverLimits, suspendForAnomaly } from "./anomaly";
 import { requestApproval, resumeApprovalWait } from "./approvals";
 import { authenticate, hashCallSecret } from "./authenticate";
 import {
@@ -189,13 +190,15 @@ export async function executeOperation(
       ? await operation.prepare?.(deps.config, call.input, deps.db)
       : undefined;
     const hasAfterCommit = allowed && operation.afterCommit !== undefined;
-    const first = inTransaction(
+    const { step: first, undone } = firstStep(
       deps,
       actor,
       opName,
       (ctx) => runChecked(ctx, operation, call.input, prepared),
       hasAfterCommit,
     );
+    // Nothing of an undone call is kept, so nothing is sent or given after it.
+    if (undone) return respond(SUSPENDED);
     const afterFirst =
       !allowed || operation.afterCommit === undefined
         ? first
@@ -244,6 +247,53 @@ export async function executeOperation(
       elapsed_ms: deps.clock.now() - startedAt,
     });
     return { kind: "result", result };
+  }
+}
+
+/** Thrown inside the transaction to undo a call that took an agent over a limit. */
+class OverLimits extends Error {}
+
+const SUSPENDED: OpResult<never> = { status: "suspended", message_id: "A09" };
+
+/**
+ * The first step of a call. For an agent, it then counts what the agent has
+ * done, this call included; if that is over a limit, the call is undone, and
+ * the agent is stopped instead. The call that went over does nothing.
+ * See docs/04_design/02_internal/03_processing_logic.md「10. おかしな動きの検知」
+ */
+function firstStep(
+  deps: ExecutorDeps,
+  actor: AgentActor | UserActor,
+  opName: OperationName | undefined,
+  fn: (ctx: OperationContext) => Step<unknown>,
+  deferRecord: boolean,
+): { step: Step<unknown>; undone: boolean } {
+  if (actor.type !== "agent")
+    return {
+      step: inTransaction(deps, actor, opName, fn, deferRecord),
+      undone: false,
+    };
+  try {
+    const step = inTransaction(
+      deps,
+      actor,
+      opName,
+      (ctx) => {
+        const outcome = fn(ctx);
+        if (isOverLimits(ctx.db, actor.agent_id, ctx.now))
+          throw new OverLimits();
+        return outcome;
+      },
+      deferRecord,
+    );
+    return { step, undone: false };
+  } catch (error) {
+    if (!(error instanceof OverLimits)) throw error;
+    const step = inTransaction(deps, actor, opName, (ctx) => {
+      suspendForAnomaly(ctx, actor.agent_id);
+      return SUSPENDED;
+    });
+    return { step, undone: true };
   }
 }
 

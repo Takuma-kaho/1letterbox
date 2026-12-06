@@ -70,3 +70,24 @@ export function updateRequestKeyResult(
 export function deleteRequestKeysBefore(db: Db, before: number): number {
   return db.run("DELETE FROM request_keys WHERE created_at < ?", before);
 }
+
+/**
+ * How many new calls of a tool an agent made since `since`. Each new call
+ * keeps one request_key; calls again with request_id or the same key do not.
+ */
+export function countRequestKeysSince(
+  db: Db,
+  agentId: AgentId,
+  operation: ToolName,
+  since: number,
+): number {
+  return (
+    db.first(
+      z.object({ n: z.number().int() }),
+      "SELECT COUNT(*) AS n FROM request_keys WHERE agent_id = ? AND operation = ? AND created_at >= ?",
+      agentId,
+      operation,
+      since,
+    )?.n ?? 0
+  );
+}

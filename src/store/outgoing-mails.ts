@@ -286,3 +286,32 @@ export function deleteOutgoingMails(
     db.run("DELETE FROM outgoing_mails WHERE id = ?", id);
   }
 }
+
+/** Recipients of the mails an agent asked to send from dedicated addresses since `since`. */
+export function listDedicatedOutgoingRecipientsSince(
+  db: Db,
+  agentId: AgentId,
+  since: number,
+): string[][] {
+  return db
+    .all(
+      z.object({ to: StringList, cc: StringList }),
+      `SELECT o."to", o.cc FROM outgoing_mails o
+        JOIN addresses a ON a.id = o.from_address_id
+        WHERE o.agent_id = ? AND o.created_at >= ? AND a.kind = 'dedicated'`,
+      agentId,
+      since,
+    )
+    .map((row) => [...row.to, ...row.cc]);
+}
+
+/** Cancel an agent's mails still waiting for approval. */
+export function cancelWaitingOutgoingMailsByAgent(
+  db: Db,
+  agentId: AgentId,
+): void {
+  db.run(
+    "UPDATE outgoing_mails SET status = 'cancelled' WHERE agent_id = ? AND status = 'waiting'",
+    agentId,
+  );
+}
