@@ -40,6 +40,8 @@ export const REQUEST_KEY_TTL_MS = 24 * HOUR;
 export const REPLY_WINDOW_MS = 30 * DAY;
 /** Default number of days to keep mail bodies. */
 export const DEFAULT_RETENTION_DAYS = 90;
+/** Keep periods the user can choose, in days. Keeping forever is the other choice. */
+export const RETENTION_DAY_CHOICES = [1, 7, 30, 90, 365] as const;
 
 /** Calls per agent connection per minute on MCP. */
 export const MCP_CALLS_PER_MINUTE = 60;

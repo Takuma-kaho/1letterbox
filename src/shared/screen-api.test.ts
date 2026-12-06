@@ -145,6 +145,8 @@ describe("screenResultSchema", () => {
             created_at: "2026-12-03T12:00:00.000Z",
           },
         ],
+        locale: "ja",
+        retention_days: 90,
       },
       message_id: "A23",
     });

@@ -97,6 +97,7 @@ async function finishLogin(
     redirect_uri: callbackUrl(url),
     client_ip: request.headers.get("CF-Connecting-IP") ?? "unknown",
     device_name: (request.headers.get("User-Agent") ?? "").slice(0, 200),
+    locale: pickLocale(request.headers.get("Accept-Language")),
   });
   const done = clearCookie(LOGIN_STATE_COOKIE);
   switch (outcome.kind) {

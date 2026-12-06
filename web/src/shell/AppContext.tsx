@@ -47,9 +47,12 @@ export function AppProvider({
   pollIntervalMs?: number;
   children: ReactNode;
 }) {
-  const [locale] = useState<Locale>(() => initialLocale ?? detectLocale());
+  const [browserLocale] = useState<Locale>(detectLocale);
   const [summary, setSummary] =
     useState<ScreenOutput<"get_home_summary"> | null>(null);
+  // The language the user chose in settings, once the summary has it. Until
+  // then, the browser's.
+  const locale = initialLocale ?? summary?.locale ?? browserLocale;
   const [summaryError, setSummaryError] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 

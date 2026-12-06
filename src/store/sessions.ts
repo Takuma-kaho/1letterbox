@@ -50,11 +50,20 @@ export function touchSession(
   );
 }
 
-export function deleteSession(db: Db, id: SessionId): void {
-  db.run("DELETE FROM sessions WHERE id = ?", id);
+/** Delete a login. Returns whether it was there. */
+export function deleteSession(db: Db, id: SessionId): boolean {
+  return db.run("DELETE FROM sessions WHERE id = ?", id) > 0;
 }
 
 /** Delete logins that ended at `now`. Returns how many were deleted. */
 export function deleteEndedSessions(db: Db, now: number): number {
   return db.run("DELETE FROM sessions WHERE expires_at <= ?", now);
+}
+
+/** Every login, the most recently used first. */
+export function listSessions(db: Db): SessionRow[] {
+  return db.all(
+    SessionRow,
+    "SELECT * FROM sessions ORDER BY last_used_at DESC, id",
+  );
 }

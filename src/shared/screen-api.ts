@@ -38,7 +38,12 @@ import {
   TOOL_NAMES,
   VIEW_RULE_ORIGINS,
 } from "./codes";
-import { DAILY_SEND_LIMIT_MAX, DAILY_SEND_LIMIT_MIN } from "./config";
+import {
+  DAILY_SEND_LIMIT_MAX,
+  DAILY_SEND_LIMIT_MIN,
+  RETENTION_DAY_CHOICES,
+} from "./config";
+import { LOCALES } from "./i18n";
 import {
   AddressId,
   AgentId,
@@ -46,6 +51,7 @@ import {
   AttachmentId,
   AuditLogId,
   LedgerEntryId,
+  SessionId,
   MailConnectionId,
   MailId,
   OutgoingAttachmentId,
@@ -437,6 +443,10 @@ export const SCREEN_API = {
       warnings: z.array(HomeWarningSchema),
       approvals: z.array(ApprovalItemSchema),
       agents: z.array(AgentSummarySchema),
+      /** The user's settings the whole screen uses. */
+      locale: z.enum(LOCALES),
+      /** Days mail is kept. Null keeps it forever. */
+      retention_days: z.number().int().positive().nullable(),
     }),
   },
   list_approvals: {
@@ -653,6 +663,37 @@ export const SCREEN_API = {
       recipient: SendRuleRecipient,
     }),
     output: z.strictObject({ rule_id: SendRuleId }),
+  },
+
+  // Settings: general
+  change_locale: {
+    input: z.strictObject({ locale: z.enum(LOCALES) }),
+    output: EmptyData,
+  },
+  change_retention: {
+    input: z.strictObject({
+      days: z.union([z.literal(RETENTION_DAY_CHOICES), z.literal("forever")]),
+      request_key: RequestKey,
+    }),
+    output: EmptyData,
+  },
+  list_sessions: {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      sessions: z.array(
+        z.strictObject({
+          session_id: SessionId,
+          device_name: z.string(),
+          last_used_at: IsoDateTime,
+          /** The login this screen is using. */
+          current: z.boolean(),
+        }),
+      ),
+    }),
+  },
+  revoke_session: {
+    input: z.strictObject({ session_id: SessionId }),
+    output: EmptyData,
   },
 
   // Settings: history (S09)

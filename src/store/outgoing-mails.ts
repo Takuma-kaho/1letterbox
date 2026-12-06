@@ -315,3 +315,15 @@ export function cancelWaitingOutgoingMailsByAgent(
     agentId,
   );
 }
+
+/**
+ * Set when every outgoing mail is deleted, counting the keep period from when
+ * it was made. Null keeps them forever.
+ */
+export function setOutgoingMailsDeleteAt(db: Db, keepMs: number | null): void {
+  db.run(
+    "UPDATE outgoing_mails SET delete_at = CASE WHEN ? IS NULL THEN NULL ELSE created_at + ? END",
+    keepMs,
+    keepMs,
+  );
+}

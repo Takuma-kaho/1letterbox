@@ -21,6 +21,7 @@ const INPUT = {
   redirect_uri: "https://app.example/auth/github/callback",
   client_ip: "192.0.2.1",
   device_name: "Test browser",
+  locale: "ja",
 };
 
 function deps(db: Db, overrides: Partial<LoginDeps> = {}): LoginDeps {
@@ -61,6 +62,8 @@ describe("loginInStore", () => {
     });
     expect(outcome.kind).toBe("ok");
     expect(user?.github_login).toBe("test-owner");
+    // The first login keeps the browser's language for the user.
+    expect(user?.locale).toBe("ja");
     expect(logs).toEqual([{ action: "login_succeeded", result: "ok" }]);
     expect(session?.device_name).toBe("Test browser");
     // The client secret and the PKCE verifier went to GitHub's token endpoint.

@@ -8,6 +8,7 @@ import { Text } from "../components/Text";
 import { t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import { ActivitySection } from "./ActivitySection";
+import { GeneralSection } from "./GeneralSection";
 import { MailConnectionsSection } from "./MailConnectionsSection";
 import styles from "./SettingsScreen.module.css";
 
@@ -62,7 +63,9 @@ export function SettingsScreen({ tab }: { tab?: string | undefined }) {
           ariaLabel={t(locale, "settings.title")}
         />
         <div className={styles.content}>
-          {active === "connections" ? (
+          {active === "general" ? (
+            <GeneralSection />
+          ) : active === "connections" ? (
             <MailConnectionsSection />
           ) : active === "activity" ? (
             <ActivitySection />
