@@ -41,6 +41,8 @@ import {
 import {
   DAILY_SEND_LIMIT_MAX,
   DAILY_SEND_LIMIT_MIN,
+  EXPORT_PASSWORD_MAX_LENGTH,
+  EXPORT_PASSWORD_MIN_LENGTH,
   RETENTION_DAY_CHOICES,
 } from "./config";
 import { LOCALES } from "./i18n";
@@ -693,6 +695,26 @@ export const SCREEN_API = {
   },
   revoke_session: {
     input: z.strictObject({ session_id: SessionId }),
+    output: EmptyData,
+  },
+
+  // Settings: data management
+  /**
+   * On success the answer is the export file itself (FL2), not JSON. A
+   * failed call answers with JSON as other operations do.
+   */
+  export_data: {
+    input: z.strictObject({
+      password: z
+        .string()
+        .min(EXPORT_PASSWORD_MIN_LENGTH)
+        .max(EXPORT_PASSWORD_MAX_LENGTH),
+    }),
+    output: EmptyData,
+  },
+  /** Self-hosted only. Every row and every file is deleted. */
+  delete_all_data: {
+    input: z.strictObject({}),
     output: EmptyData,
   },
 

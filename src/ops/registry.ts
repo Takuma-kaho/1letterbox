@@ -9,6 +9,8 @@ import { getHomeSummary } from "./home-summary";
 import { listApprovals } from "./list-approvals";
 import { listLedger } from "./list-ledger";
 import { listLogs } from "./list-logs";
+import { deleteAllData } from "./delete-all-data";
+import { exportData } from "./export-data";
 import {
   changeLocale,
   changeRetention,
@@ -111,6 +113,8 @@ export const OPERATIONS: OperationRegistry = new Map(
     changeRetention,
     listSessions,
     revokeSession,
+    exportData,
+    deleteAllData,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

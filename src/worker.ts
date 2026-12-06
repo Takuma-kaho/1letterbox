@@ -36,6 +36,11 @@ import {
   findAttachmentForSessionInStore,
   type AttachmentLookupOutcome,
 } from "./ops/manage-mails";
+import {
+  exportInStore,
+  type ExportCall,
+  type ExportOutcome,
+} from "./ops/export-data";
 import { RateLimiter } from "./ops/rate-limiter";
 import { runJobsInStore, type ScheduledJobs } from "./ops/expiry";
 import {
@@ -49,6 +54,7 @@ import {
   checkAgentCredential,
   executeOperation,
   verifyAgentCredential,
+  type ExecutorDeps,
   type McpCredential,
   type OperationCall,
   type OperationOutcome,
@@ -144,32 +150,38 @@ export class DataStore extends StoreBase {
   }
 
   execute(call: OperationCall): Promise<OperationOutcome> {
-    return executeOperation(
-      {
-        db: this.db,
-        clock: systemClock,
-        rateLimiter: this.#rateLimiter,
-        operations: OPERATIONS,
-        config: {
-          address_domain: this.env.ADDRESS_DOMAIN,
-          encryption_key: this.env.ENCRYPTION_KEY,
-          files: this.env.FILES,
-          ...(this.env.EMAIL === undefined
-            ? {}
-            : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
-          ...(isGoogleSet(this.env)
-            ? {
-                personalSender: gmailSender({
-                  client_id: this.env.GOOGLE_CLIENT_ID,
-                  client_secret: this.env.GOOGLE_CLIENT_SECRET,
-                }),
-              }
-            : {}),
-        },
-        waiter: this.#waiters,
+    return executeOperation(this.#executorDeps(), call);
+  }
+
+  /** export_data: answered with the file itself when it succeeds. */
+  exportData(call: ExportCall): Promise<ExportOutcome> {
+    return exportInStore(this.#executorDeps(), call);
+  }
+
+  #executorDeps(): ExecutorDeps {
+    return {
+      db: this.db,
+      clock: systemClock,
+      rateLimiter: this.#rateLimiter,
+      operations: OPERATIONS,
+      config: {
+        address_domain: this.env.ADDRESS_DOMAIN,
+        encryption_key: this.env.ENCRYPTION_KEY,
+        files: this.env.FILES,
+        ...(this.env.EMAIL === undefined
+          ? {}
+          : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
+        ...(isGoogleSet(this.env)
+          ? {
+              personalSender: gmailSender({
+                client_id: this.env.GOOGLE_CLIENT_ID,
+                client_secret: this.env.GOOGLE_CLIENT_SECRET,
+              }),
+            }
+          : {}),
       },
-      call,
-    );
+      waiter: this.#waiters,
+    };
   }
 
   login(input: LoginInput): Promise<LoginOutcome> {

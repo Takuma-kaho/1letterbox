@@ -27,12 +27,24 @@ export type ScreenApiOutcome<Name extends ScreenOperationName> =
   | { kind: "unauthorized" }
   | { kind: "network_error"; message_id: "E02" };
 
+/** What export_data gives back: the file, or a result as other operations give. */
+export type ExportFileOutcome =
+  { kind: "file"; blob: Blob; name: string } | ScreenApiOutcome<"export_data">;
+
 export type ScreenApiClient = {
   call<Name extends ScreenOperationName>(
     operation: Name,
     input: ScreenInput<Name>,
   ): Promise<ScreenApiOutcome<Name>>;
+  /** export_data, which answers with the export file when it succeeds. */
+  exportData?(input: ScreenInput<"export_data">): Promise<ExportFileOutcome>;
 };
+
+/** The file name in a Content-Disposition header, or a default. */
+export function fileNameOf(disposition: string | null): string {
+  const match = /filename="([^"]+)"/.exec(disposition ?? "");
+  return match?.[1] ?? "1letterbox-export.zip";
+}
 
 /** Validate a raw JSON response against the exact operation result schema. */
 export function parseScreenResult<Name extends ScreenOperationName>(
@@ -79,5 +91,46 @@ export function createHttpScreenApiClient(
         return { kind: "network_error", message_id: "E02" };
       }
     },
+    async exportData(input) {
+      const checkedInput = SCREEN_API.export_data.input.parse(input);
+      try {
+        const response = await fetch("/api/ops/export_data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(checkedInput),
+        });
+        if (response.status === 401) {
+          onUnauthorized?.();
+          return { kind: "unauthorized" };
+        }
+        if (!response.ok) return { kind: "network_error", message_id: "E02" };
+        if (response.headers.get("Content-Type") === "application/zip") {
+          // The whole file is read before it is saved, so a file cut off on
+          // the way is not saved as if it were whole.
+          return {
+            kind: "file",
+            blob: await response.blob(),
+            name: fileNameOf(response.headers.get("Content-Disposition")),
+          };
+        }
+        const result = parseScreenResult("export_data", await response.json());
+        if (result !== null) return { kind: "result", result };
+        return { kind: "network_error", message_id: "E02" };
+      } catch {
+        return { kind: "network_error", message_id: "E02" };
+      }
+    },
   };
+}
+
+/** Save a file the browser received, as a download. */
+export function saveFile(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Give the browser time to start the download before the URL is let go.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

@@ -131,7 +131,7 @@ IDは、「種類を表す頭の文字＋推測されにくいランダムな文
 | 通知先の種類 | `web_push` / `discord` / `telegram` / `apns` | ブラウザ / Discord / Telegram / 端末 |
 | 記録の「誰が」 | `agent` / `user` / `system` | エージェント / あなた / 自動 |
 | 順番待ちの状態（ホスティング版） | `waiting` / `invited` | 待ち / 招いた |
-| 記録する操作 | `tool_called` / `approved` / `rejected` / `login_succeeded` / `login_failed` / `setting_changed` / `agent_suspended` / `mail_quarantined` | ツールを使った / 承認した / 拒否した / ログインした / ログインに失敗した / 設定を変えた / 接続を止めた / 隔離した |
+| 記録する操作 | `tool_called` / `approved` / `rejected` / `login_succeeded` / `login_failed` / `setting_changed` / `agent_suspended` / `mail_quarantined` / `data_exported` | ツールを使った / 承認した / 拒否した / ログインした / ログインに失敗した / 設定を変えた / 接続を止めた / 隔離した / データを書き出した |
 
 ## 9. 画面に出さない値
 

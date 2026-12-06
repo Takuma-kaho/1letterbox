@@ -1,10 +1,12 @@
 // The screen API at /api/ops/{operation} and attachment download at
-// /api/attachments/{attachment_id}. Operations use POST JSON with Origin +
+// /api/attachments/{attachment_id}. A successful export_data is answered with
+// the export file instead of JSON. Operations use POST JSON with Origin +
 // login cookie checks through runOperation; attachment downloads verify the
 // login cookie and force safe attachment disposition headers.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」,
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」, and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」
+import { runExport } from "../../ops/export-data";
 import { downloadAttachment } from "../../ops/manage-mails";
 import { runOperation } from "../../ops/run-operation";
 import { SESSION_COOKIE, cookieValue } from "../auth/cookies";
@@ -95,15 +97,30 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     return new Response(null, { status: 400 });
   }
 
-  const outcome = await runOperation(env, {
+  const call = {
     channel: "api",
     session_token: cookieValue(request, SESSION_COOKIE),
     origin: request.headers.get("Origin"),
     host_origin: url.origin,
-    operation: url.pathname.slice(OPS_PREFIX.length),
     input,
-  });
+  } as const;
+  const operation = url.pathname.slice(OPS_PREFIX.length);
+  const outcome =
+    operation === "export_data"
+      ? await runExport(env, call)
+      : await runOperation(env, { ...call, operation });
   switch (outcome.kind) {
+    case "file":
+      // The export file (FL2). Only a successful export_data answers this way.
+      return new Response(outcome.stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": attachmentDisposition(outcome.name),
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "no-store",
+        },
+      });
     case "result":
       return Response.json(outcome.result, {
         headers: { "Cache-Control": "no-store" },

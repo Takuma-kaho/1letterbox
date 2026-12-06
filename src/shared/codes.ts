@@ -140,6 +140,7 @@ export const AUDIT_ACTIONS = [
   "setting_changed",
   "agent_suspended",
   "mail_quarantined",
+  "data_exported",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -230,6 +231,8 @@ export const USER_OPERATION_NAMES = [
   "change_retention",
   "list_sessions",
   "revoke_session",
+  "export_data",
+  "delete_all_data",
 ] as const;
 export type UserOperationName = (typeof USER_OPERATION_NAMES)[number];
 export type OperationName = ToolName | UserOperationName;
