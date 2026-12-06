@@ -236,5 +236,6 @@ MCPと画面のAPIは、どちらも `runOperation` で次の順に処理する�
 
 ## 10. 確かめること
 
-- [ ] Queuesを、Cloudflareの無料プランで使えるか。使える量で足りるか
+- [x] Queuesを、Cloudflareの無料プランで使えるか。使える量で足りるか
+  - 結果：使える。無料プランでは1日に10,000回の操作まで。メッセージ1つで、入れる、取り出す、消すの3回になる。メール1通は段階ごとに3回Queuesを通るので、1日におよそ1,100通まで受け取れる。1人で使うには足りる
 - [x] MCPの窓口とログイン連携の部品で、鍵でつなぐ方法も一緒に持てるか（確認済み：`@cloudflare/workers-oauth-provider` の `resolveExternalToken` で、同じ `/mcp` の入口のまま OAuth と静的 Bearer 鍵の両方を通せる）
