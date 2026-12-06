@@ -25,6 +25,18 @@ describe("findCode", () => {
     ).toBeNull();
   });
 
+  it("reads full-width digits, and keeps them as written for hiding", () => {
+    expect(findCode("確認コード：１２３４５６")).toEqual({
+      value: "123456",
+      written: "１２３４５６",
+    });
+  });
+
+  it("does not take a postcode or a barcode as an auth word", () => {
+    expect(findCode("Postcode 1234 AB")).toBeNull();
+    expect(findCode("Barcode: 4006381")).toBeNull();
+  });
+
   it("ignores digits far from the auth word", () => {
     expect(findCode(`Your code is below.${" ".repeat(150)}482913`)).toBeNull();
   });
