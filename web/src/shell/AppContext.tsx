@@ -54,6 +54,11 @@ export function AppProvider({
   // then, the browser's.
   const locale = initialLocale ?? summary?.locale ?? browserLocale;
   const [summaryError, setSummaryError] = useState(false);
+  // The page's language, so the browser picks the right fonts (Chinese,
+  // Japanese and Korean share characters drawn differently) and readers.
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const refreshSummary = useCallback(async () => {
