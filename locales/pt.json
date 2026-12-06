@@ -66,6 +66,10 @@
     "I14": {
       "body": "Não foi feito porque algo mudou durante a espera."
     },
+    "I15": {
+      "body": "Chegou um e-mail de confirmação do {mail_service}. Abra pelo botão e confirme.",
+      "action": "Confirmar no {mail_service}"
+    },
     "W02": {
       "body": "Os e-mails encaminhados de {address} não estão chegando. Verifique as configurações de encaminhamento no {mail_service}."
     },
@@ -418,7 +422,7 @@
     "connections.service": "Serviço",
     "connections.lastReceived": "Último recebimento",
     "connections.sending": "Envio",
-    "connections.waitingCode": "Depois que você adicionar o endereço de encaminhamento no {mail_service}, o código de confirmação aparece aqui.",
+    "connections.waitingCode": "Depois que você adicionar o endereço de encaminhamento no {mail_service}, o link ou o código para confirmar aparece aqui.",
     "connections.waitingForward": "Muda para “Conectado” quando chega um e-mail encaminhado.",
     "connections.regenerate": "Gerar novo endereço de encaminhamento",
     "connections.disconnect": "Desconectar",

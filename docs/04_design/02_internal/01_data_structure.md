@@ -202,7 +202,7 @@
 | `address_id` | TEXT | → `addresses`（普段使い） |
 | `mail_service` | TEXT | `gmail` |
 | `forward_address` | TEXT | 転送用のアドレス。重ならない |
-| `confirm_code` 🔒 | BLOB（空可） | 確認待ちの間だけ |
+| `confirm_code` 🔒 | BLOB（空可） | 確認待ちの間だけ。Gmailの確認のリンクか、確認コード。画面に出すときに、Gmailの確認のリンクの形（`https://mail.google.com/mail/vf-` で始まる）ならリンク、それ以外はコードとして出す |
 | `status` | TEXT | `waiting_confirm` / `connected` / `disconnected` |
 | `last_received_at` | INTEGER（空可） | |
 | `send_method` | TEXT（空可） | `gmail_api` |

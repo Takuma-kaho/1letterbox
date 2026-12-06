@@ -66,6 +66,10 @@
     "I14": {
       "body": "等待期間情況有了變化，所以沒有執行。"
     },
+    "I15": {
+      "body": "已收到來自{mail_service}的確認郵件。請點按鈕開啟並確認。",
+      "action": "在{mail_service}中確認"
+    },
     "W02": {
       "body": "沒有收到從{address}轉寄的郵件。請檢查{mail_service}的轉寄設定。"
     },
@@ -418,7 +422,7 @@
     "connections.service": "服務",
     "connections.lastReceived": "最後收到",
     "connections.sending": "寄送",
-    "connections.waitingCode": "在{mail_service}中新增轉寄地址後，確認碼會顯示在這裡。",
+    "connections.waitingCode": "在{mail_service}中新增轉寄地址後，用於確認的連結或代碼會顯示在這裡。",
     "connections.waitingForward": "收到轉寄的郵件後，會變為「已連結」。",
     "connections.regenerate": "重新產生轉寄地址",
     "connections.disconnect": "中斷",

@@ -1046,6 +1046,7 @@ export function createMockScreenApiClient(
             forward_address: forwardAddress(),
             status: "waiting_confirm",
             confirm_code: null,
+            confirm_link: null,
             last_received_at: null,
             send_status: "not_connected",
             send_account: null,
@@ -1070,6 +1071,7 @@ export function createMockScreenApiClient(
         c.forward_address = forwardAddress();
         c.status = "waiting_confirm";
         c.confirm_code = null;
+        c.confirm_link = null;
         return forwardResult(c);
       }
       case "allow_personal_sender": {
@@ -1122,6 +1124,7 @@ export function createMockScreenApiClient(
         if (c === undefined) return { status: "not_found", message_id: "A07" };
         c.status = "disconnected";
         c.confirm_code = null;
+        c.confirm_link = null;
         c.send_status = "not_connected";
         c.send_account = null;
         return { status: "ok", message_id: "I05" };

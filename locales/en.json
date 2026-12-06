@@ -66,6 +66,10 @@
     "I14": {
       "body": "Not done, because things changed while it was waiting."
     },
+    "I15": {
+      "body": "A confirmation mail arrived from {mail_service}. Open it with the button and confirm.",
+      "action": "Confirm in {mail_service}"
+    },
     "W02": {
       "body": "Forwarded mail from {address} is not arriving. Check the forwarding settings in {mail_service}."
     },
@@ -418,7 +422,7 @@
     "connections.service": "Service",
     "connections.lastReceived": "Last received",
     "connections.sending": "Sending",
-    "connections.waitingCode": "Once you add the forwarding address in {mail_service}, the confirmation code shows up here.",
+    "connections.waitingCode": "Once you add the forwarding address in {mail_service}, the link or code to confirm it shows up here.",
     "connections.waitingForward": "It changes to “Connected” when forwarded mail arrives.",
     "connections.regenerate": "Re-issue forwarding address",
     "connections.disconnect": "Disconnect",

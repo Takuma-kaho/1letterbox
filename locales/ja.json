@@ -66,6 +66,10 @@
     "I14": {
       "body": "承認を待っている間に状況が変わったため、実行しませんでした"
     },
+    "I15": {
+      "body": "{mail_service}から確認のメールが届きました。ボタンから開いて、確認してください",
+      "action": "{mail_service}で確認する"
+    },
     "W02": {
       "body": "{address}からの転送が届いていません。{mail_service}の転送の設定を確かめてください"
     },
@@ -418,7 +422,7 @@
     "connections.service": "サービス",
     "connections.lastReceived": "最後に受け取った日時",
     "connections.sending": "送信",
-    "connections.waitingCode": "{mail_service}で転送先に足すと、確認コードがここに出ます",
+    "connections.waitingCode": "{mail_service}で転送先に足すと、確認のためのリンクかコードがここに出ます",
     "connections.waitingForward": "転送が届くと「つながっている」に変わります",
     "connections.regenerate": "転送用のアドレスを作り直す",
     "connections.disconnect": "接続を外す",

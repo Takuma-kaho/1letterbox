@@ -6,7 +6,14 @@
 // comes back here with `?send=ok` or `?send={message ID}`.
 // See docs/04_design/02_internal/04_screen_detail.md「3-8. S06 メールの接続（S07 設定の「メール連携」タブ）」 and
 // docs/04_design/01_external/01_screen_layout.md「S07 設定（S06 メール連携・S08 通知・S09 履歴を統合）」
-import { CheckCircle2, Clock, Copy, Link2Off, RefreshCw } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  Link2Off,
+  RefreshCw,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -79,6 +86,14 @@ function readSendResult(): SendResult {
     `${window.location.pathname}?${params.toString()}`,
   );
   return { id, address_id: addressId };
+}
+
+/**
+ * Open Gmail's confirm link in a new tab. The server shows only Gmail's own
+ * "vf-" link here; the new tab gets no handle back to this page.
+ */
+function openConfirmLink(link: string): void {
+  window.open(link, "_blank", "noopener,noreferrer");
 }
 
 /** Go to Google's sign-in to connect sending. A full page load, not the app router. */
@@ -383,6 +398,7 @@ function ConnectionCard({
   const timedOut =
     c.status === "waiting_confirm" &&
     c.confirm_code === null &&
+    c.confirm_link === null &&
     waitingSince !== undefined &&
     now - waitingSince > CONFIRM_TIMEOUT_MS;
 
@@ -454,7 +470,23 @@ function ConnectionCard({
             </div>
           </li>
           <li>
-            {c.confirm_code === null ? (
+            {c.confirm_link !== null ? (
+              <>
+                <Text variant="secondary">
+                  {msg(locale, "I15", { mail_service: service })}
+                </Text>
+                <div className={styles.copyRow}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<ExternalLink size={14} strokeWidth={1.75} />}
+                    onClick={() => openConfirmLink(c.confirm_link ?? "")}
+                  >
+                    {msg(locale, "I15", { mail_service: service }, "action")}
+                  </Button>
+                </div>
+              </>
+            ) : c.confirm_code === null ? (
               timedOut ? (
                 <ErrorMessage
                   message={msg(locale, "E03", { mail_service: service })}

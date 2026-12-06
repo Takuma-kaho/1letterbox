@@ -201,6 +201,44 @@ describe("receiveMail", () => {
     ).toBe("246813579");
   });
 
+  it("keeps Gmail's confirm link for the screen when the mail has no code", async () => {
+    const forward = "fwd0000000000000000000005@agent.example.com";
+    const added = await withAppDb((db) => {
+      if (getUser(db) === null) insertUser(db, userRow());
+      return addConnection(db, "waiting_confirm", forward);
+    });
+    const link = "https://mail.google.com/mail/vf-%5Babc%5D-xyz";
+    const mail = await gmailConfirmation({
+      subject: "Gmail Forwarding Confirmation",
+      body: `${added.personal.address} asked to forward mail here.\r\n${link}\r\n`,
+    });
+    const send = vi.spyOn(env.MAIL_QUEUE, "send");
+    const put = vi.spyOn(env.FILES, "put");
+    const outcome = await receiveMail(
+      env,
+      { to: forward, raw: rawBytesStream(mail.raw) },
+      { lookupTxt: mail.lookupTxt, clock: new FakeClock(GMAIL_NOW) },
+    );
+    // Kept for the screen only: not stored as mail, so it never marks the
+    // connection connected.
+    expect(outcome).toEqual({ kind: "accepted" });
+    expect(send).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    const row = await withAppDb((db) =>
+      findMailConnection(db, added.connection.id),
+    );
+    if (row === null || row.confirm_code === null) throw new Error("No link.");
+    expect(row.status).toBe("waiting_confirm");
+    const key = await importSecretKey(TEST_ENCRYPTION_KEY);
+    expect(
+      await decryptSecret(
+        key,
+        new Uint8Array(row.confirm_code),
+        CONFIRM_CODE_CONTEXT,
+      ),
+    ).toBe(link);
+  });
+
   it("refuses Gmail's confirmation for another account", async () => {
     const forward = "fwd0000000000000000000003@agent.example.com";
     await withAppDb((db) => {

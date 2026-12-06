@@ -66,6 +66,10 @@
     "I14": {
       "body": "Nicht ausgeführt, weil sich während des Wartens etwas geändert hat."
     },
+    "I15": {
+      "body": "Eine Bestätigungsmail von {mail_service} ist angekommen. Öffne sie über den Button und bestätige.",
+      "action": "In {mail_service} bestätigen"
+    },
     "W02": {
       "body": "Weitergeleitete Mails von {address} kommen nicht an. Prüfe die Weiterleitungseinstellungen in {mail_service}."
     },
@@ -418,7 +422,7 @@
     "connections.service": "Dienst",
     "connections.lastReceived": "Zuletzt empfangen",
     "connections.sending": "Senden",
-    "connections.waitingCode": "Sobald du die Weiterleitungsadresse in {mail_service} hinzugefügt hast, erscheint hier der Bestätigungscode.",
+    "connections.waitingCode": "Sobald du die Weiterleitungsadresse in {mail_service} hinzugefügt hast, erscheint hier der Link oder Code zur Bestätigung.",
     "connections.waitingForward": "Der Status wechselt zu „Verbunden“, sobald eine weitergeleitete Mail ankommt.",
     "connections.regenerate": "Weiterleitungsadresse neu erstellen",
     "connections.disconnect": "Trennen",

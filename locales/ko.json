@@ -66,6 +66,10 @@
     "I14": {
       "body": "기다리는 동안 상황이 바뀌어 실행하지 않았습니다."
     },
+    "I15": {
+      "body": "{mail_service}에서 확인 메일이 도착했습니다. 버튼으로 열어서 확인해 주세요.",
+      "action": "{mail_service}에서 확인"
+    },
     "W02": {
       "body": "{address}에서 전달된 메일이 도착하지 않습니다. {mail_service}의 전달 설정을 확인해 주세요."
     },
@@ -418,7 +422,7 @@
     "connections.service": "서비스",
     "connections.lastReceived": "마지막 수신",
     "connections.sending": "발송",
-    "connections.waitingCode": "{mail_service}에서 전달 주소를 추가하면 확인 코드가 여기에 표시됩니다.",
+    "connections.waitingCode": "{mail_service}에서 전달 주소를 추가하면 확인용 링크나 코드가 여기에 표시됩니다.",
     "connections.waitingForward": "전달된 메일이 도착하면 \"연결됨\"으로 바뀝니다.",
     "connections.regenerate": "전달 주소 재발급",
     "connections.disconnect": "연결 끊기",
