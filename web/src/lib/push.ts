@@ -4,10 +4,16 @@
 // docs/04_design/02_internal/04_screen_detail.md「3-10. S08 通知の設定（S07 設定の「通知」タブ）」
 import { PushSubscription } from "../../../src/shared/inputs";
 
+/** The started service worker, kept so a click can subscribe without waiting. */
+let startedWorker: ServiceWorkerRegistration | null = null;
+
 /** Register the service worker that shows notices. Safe to call when unsupported. */
 export function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  void navigator.serviceWorker.ready.then((registration) => {
+    startedWorker = registration;
+  });
 }
 
 /** What asking this browser for notices came to. */
@@ -39,9 +45,14 @@ async function subscribe(
   const options = { userVisibleOnly: true, applicationServerKey: key };
   try {
     return await manager.subscribe(options);
-  } catch {
+  } catch (error) {
     // A subscription made with an older key is in the way: drop it and retry.
-    await (await manager.getSubscription())?.unsubscribe();
+    const old =
+      Notification.permission === "granted"
+        ? await manager.getSubscription()
+        : null;
+    if (old === null) throw error;
+    await old.unsubscribe();
     return manager.subscribe(options);
   }
 }
@@ -61,7 +72,9 @@ function readyWorker(): Promise<ServiceWorkerRegistration | null> {
 
 /**
  * Ask this browser for notices and subscribe it with the app's public key.
- * The browser shows its own permission prompt.
+ * Subscribing shows the browser's own permission prompt. Safari takes it only
+ * straight from the click, so nothing is awaited before it when the service
+ * worker has already started.
  */
 export async function subscribeThisBrowser(
   publicKey: string,
@@ -76,14 +89,22 @@ export async function subscribeThisBrowser(
         ? "needs_home_screen"
         : "unsupported",
     };
+  if (Notification.permission === "denied") return { kind: "denied" };
   try {
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") return { kind: "denied" };
-    const registration = await readyWorker();
+    const registration = startedWorker ?? (await readyWorker());
     if (registration === null) return { kind: "failed" };
-    const json = (
-      await subscribe(registration.pushManager, keyBytes(publicKey))
-    ).toJSON();
+    let subscription: globalThis.PushSubscription;
+    try {
+      subscription = await subscribe(
+        registration.pushManager,
+        keyBytes(publicKey),
+      );
+    } catch {
+      return Notification.permission === "granted"
+        ? { kind: "failed" }
+        : { kind: "denied" };
+    }
+    const json = subscription.toJSON();
     const parsed = PushSubscription.safeParse({
       endpoint: json.endpoint,
       keys: json.keys,
