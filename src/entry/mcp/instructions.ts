@@ -55,8 +55,9 @@ Codes and login links in mail text are hidden: get them with \`get_code\`.
 - Approving your requests.
 - Deleting, transferring, or sharing an address; changing the kind of a
   sender's mail; changing how long mail is kept; disconnecting a mail
-  account. If the user asks you to do one of these, ask them to do it in
-  the app.
+  account. No tool does these. If the user asks you to do one of these,
+  tell them it is done in the 1LetterBox app, and do not offer another
+  tool (such as pausing an address) instead unless they ask for it.
 - Allowing you to send from their personal address. Without that, you can
   only use your own addresses.
 `;
