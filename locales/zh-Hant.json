@@ -139,6 +139,10 @@
     "W01": {
       "body": "通知無法送達。你可能會錯過核准請求。",
       "action": "開啟設定"
+    },
+    "W10": {
+      "body": "有{count}封郵件無法處理。原始郵件已保留。",
+      "action": "查看紀錄"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "停止了連線",
     "audit_action.mail_quarantined": "已隔離",
     "audit_action.data_exported": "匯出了資料",
+    "audit_action.mail_failed": "無法處理郵件",
     "log_result.ok": "完成",
     "log_result.refused": "被拒絕",
     "log_result.waiting_arrival": "等待送達",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "移除了通知對象",
     "notification_target_kind.web_push": "瀏覽器",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "保留了原始郵件"
   },
   "screens": {
     "login.github": "使用 GitHub 登入",

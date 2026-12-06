@@ -35,6 +35,22 @@ export function insertAuditLog(db: Db, row: AuditLogRow): void {
   );
 }
 
+/** How many logs of one action there are from `since` on. */
+export function countAuditLogsSince(
+  db: Db,
+  action: AuditAction,
+  since: number,
+): number {
+  return (
+    db.first(
+      z.object({ n: z.number() }),
+      `SELECT COUNT(*) AS n FROM audit_logs WHERE "action" = ? AND at >= ?`,
+      action,
+      since,
+    )?.n ?? 0
+  );
+}
+
 /**
  * The logs of one agent's own actions, newest first. Rows about the agent
  * made by others (the user's approvals) are not included. `before` is the cursor: the `at` and `id`

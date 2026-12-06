@@ -18,6 +18,7 @@ export type LogEvent =
   | "consent_failed"
   | "mail_rejected"
   | "mail_stage_failed"
+  | "mail_failure_unrecorded"
   | "mail_job_invalid"
   | "email_send_failed"
   | "gmail_send_failed"

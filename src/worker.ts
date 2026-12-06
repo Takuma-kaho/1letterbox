@@ -70,6 +70,7 @@ import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
 import { markConnectionReceived } from "./store/mail-connections";
 import { mailExists } from "./store/mails";
+import { recordMailFailure } from "./ops/mail-failure";
 
 const MCP_PATH = "/mcp";
 
@@ -274,6 +275,11 @@ export class DataStore extends StoreBase {
 
   servicesWithDomains(): ServiceDomains[] {
     return servicesWithDomainsInStore({ db: this.db });
+  }
+
+  /** A stage gave up on this mail after its retries (W10). */
+  recordMailFailure(mailId: MailId): void {
+    recordMailFailure({ db: this.db, clock: systemClock }, mailId);
   }
 
   /** Wake the get_code calls waiting for a code at this address. */

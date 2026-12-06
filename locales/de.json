@@ -139,6 +139,10 @@
     "W01": {
       "body": "Benachrichtigungen können dich nicht erreichen. Du könntest Genehmigungsanfragen verpassen.",
       "action": "Einstellungen öffnen"
+    },
+    "W10": {
+      "body": "{count} empfangene Mail(s) konnten nicht verarbeitet werden. Die Originalmail wird aufbewahrt.",
+      "action": "Verlauf ansehen"
     }
   },
   "codes": {
@@ -196,6 +200,7 @@
     "audit_action.agent_suspended": "Verbindung angehalten",
     "audit_action.mail_quarantined": "In Quarantäne verschoben",
     "audit_action.data_exported": "Daten exportiert",
+    "audit_action.mail_failed": "Mail konnte nicht verarbeitet werden",
     "log_result.ok": "Erledigt",
     "log_result.refused": "Abgewiesen",
     "log_result.waiting_arrival": "Wartet auf Eingang",
@@ -258,7 +263,8 @@
     "log_result.notification_target_removed": "Benachrichtigungsziel entfernt",
     "notification_target_kind.web_push": "Browser",
     "notification_target_kind.discord": "Discord",
-    "notification_target_kind.telegram": "Telegram"
+    "notification_target_kind.telegram": "Telegram",
+    "log_result.raw_kept": "Originalmail aufbewahrt"
   },
   "screens": {
     "login.github": "Mit GitHub anmelden",

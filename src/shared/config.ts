@@ -103,3 +103,5 @@ export const ARC_RECEIVER_SEALERS: readonly string[] = ["cloudflare-email.net"];
 
 /** Retries for a stage of the mail pipeline. */
 export const PIPELINE_RETRIES = 3;
+/** A mail that could not be processed is warned about on Home for this long (W10). */
+export const MAIL_FAILED_WARN_MS = 7 * DAY;

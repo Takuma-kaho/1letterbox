@@ -1,9 +1,14 @@
 // get_home_summary: everything the Home screen (S10) shows at once: pending
 // approvals, quarantined mail count, warnings (W01 no notification target,
-// W02 forwarding not arriving, W05 suspended agents, W08 sending cut off),
+// W02 forwarding not arriving, W05 suspended agents, W08 sending cut off,
+// W10 received mail that could not be processed),
 // and agent cards.
 // See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
-import { DEFAULT_RETENTION_DAYS, FORWARD_SILENT_MS } from "../shared/config";
+import {
+  DEFAULT_RETENTION_DAYS,
+  FORWARD_SILENT_MS,
+  MAIL_FAILED_WARN_MS,
+} from "../shared/config";
 import { pickLocale } from "../shared/i18n";
 import {
   SCREEN_API,
@@ -15,6 +20,7 @@ import { toIso } from "../shared/time";
 import { countOwnedAddresses } from "../store/addresses";
 import { credentialMethodOf } from "../store/agent-credentials";
 import { listAgents } from "../store/agents";
+import { countAuditLogsSince } from "../store/audit-logs";
 import {
   countPendingApprovalsByAgent,
   listPendingApprovals,
@@ -55,6 +61,16 @@ function connectionWarnings(db: Db, now: number): HomeWarning[] {
   return warnings;
 }
 
+/** W10 when a received mail could not be processed lately. */
+function failedMailWarnings(db: Db, now: number): HomeWarning[] {
+  const count = countAuditLogsSince(
+    db,
+    "mail_failed",
+    now - MAIL_FAILED_WARN_MS,
+  );
+  return count > 0 ? [{ id: "W10", count }] : [];
+}
+
 export const getHomeSummary: OperationDefinition<Input, Output> = {
   name: "get_home_summary",
   actors: ["user"],
@@ -83,6 +99,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
               agent_id: a.id,
               agent_name: a.name,
             })),
+          ...failedMailWarnings(ctx.db, ctx.now),
         ],
         approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
         agents: agents.map((a) => ({
