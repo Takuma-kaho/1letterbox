@@ -76,6 +76,8 @@ export default defineConfig(
       "coverage/",
       "docs/",
       "memo/",
+      // Setup scripts run once by Node, outside the Worker's types.
+      "scripts/",
       "worker-configuration.d.ts",
     ],
   },

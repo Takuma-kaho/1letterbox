@@ -1,5 +1,6 @@
 // An agent with an address registered for a service, and codes put at it
 // as the store stage would, for tests of get_code. Made-up values only.
+import type { Notifier } from "../../src/shared/notice";
 import { z } from "zod";
 import { OPERATIONS } from "../../src/ops/registry";
 import type { OperationOutcome } from "../../src/ops/run-operation";
@@ -28,13 +29,18 @@ export const AGENT_OPERATIONS = [...OPERATIONS.values()].filter(
  */
 export async function codeSetup(
   db: Db,
-  options: { confirm?: "none" | "always"; encryptionKey?: string } = {},
+  options: {
+    confirm?: "none" | "always";
+    encryptionKey?: string;
+    notifier?: Notifier;
+  } = {},
 ) {
   const t = await approvalHarness(
     db,
     AGENT_OPERATIONS,
     agentRow(),
     options.encryptionKey,
+    options.notifier === undefined ? {} : { notifier: options.notifier },
   );
   const created = z
     .object({ result: z.object({ data: z.object({ address_id: AddressId }) }) })

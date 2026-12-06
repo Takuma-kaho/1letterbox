@@ -27,6 +27,7 @@ import {
   LINK_MODES,
   MAIL_KINDS,
   MAIL_STATUSES,
+  NOTIFICATION_TARGET_KINDS,
   OUTGOING_STATUSES,
   PAUSED_BY,
   RESULT_STATUSES,
@@ -56,6 +57,7 @@ import {
   SessionId,
   MailConnectionId,
   MailId,
+  NotificationTargetId,
   OutgoingAttachmentId,
   OutgoingMailId,
   SendRuleId,
@@ -63,7 +65,13 @@ import {
   ViewRuleId,
   WaitId,
 } from "./ids";
-import { RequestKey } from "./inputs";
+import {
+  DiscordWebhookUrl,
+  PushSubscription,
+  RequestKey,
+  TelegramBotToken,
+  TelegramChatId,
+} from "./inputs";
 import {
   isAgentMessageId,
   SCREEN_MESSAGE_IDS,
@@ -193,6 +201,20 @@ export const HomeWarningSchema = z.discriminatedUnion("id", [
   }),
 ]);
 export type HomeWarning = z.infer<typeof HomeWarningSchema>;
+
+/** The name shown for a notification target, such as "Chrome · Mac". */
+const NotificationLabel = z.string().trim().min(1).max(60);
+
+/** One notification target on the notifications tab (S08). Never its secret. */
+export const ScreenNotificationTargetSchema = z.strictObject({
+  target_id: NotificationTargetId,
+  kind: z.enum(NOTIFICATION_TARGET_KINDS),
+  label: z.string(),
+  created_at: IsoDateTime,
+});
+export type ScreenNotificationTarget = z.infer<
+  typeof ScreenNotificationTargetSchema
+>;
 
 /** One agent card on the Home screen (S10). */
 export const AgentSummarySchema = z.strictObject({
@@ -695,6 +717,46 @@ export const SCREEN_API = {
   },
   revoke_session: {
     input: z.strictObject({ session_id: SessionId }),
+    output: EmptyData,
+  },
+
+  // Settings: notifications (S08)
+  list_notification_targets: {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      targets: z.array(ScreenNotificationTargetSchema),
+      /** The app's public key for browser notices, or null when it has none. */
+      web_push_key: z.string().nullable(),
+    }),
+  },
+  add_notification_target: {
+    input: z.discriminatedUnion("kind", [
+      z.strictObject({
+        kind: z.literal("web_push"),
+        label: NotificationLabel,
+        subscription: PushSubscription,
+      }),
+      z.strictObject({
+        kind: z.literal("discord"),
+        label: NotificationLabel,
+        webhook_url: DiscordWebhookUrl,
+      }),
+      z.strictObject({
+        kind: z.literal("telegram"),
+        label: NotificationLabel,
+        bot_token: TelegramBotToken,
+        chat_id: TelegramChatId,
+      }),
+    ]),
+    output: z.strictObject({ target_id: NotificationTargetId }),
+  },
+  remove_notification_target: {
+    input: z.strictObject({ target_id: NotificationTargetId }),
+    output: EmptyData,
+  },
+  /** Sends one test notice. send_failed when the target did not take it. */
+  test_notification: {
+    input: z.strictObject({ target_id: NotificationTargetId }),
     output: EmptyData,
   },
 

@@ -71,6 +71,7 @@ describe("SEC01 list_mails stays within the agent's reach", () => {
           actor: { type: "user", session_id: newId(SessionId) },
           now: 5_000,
           wake: () => undefined,
+          notify: () => undefined,
         },
         { address_id: other.addressId, request_key: "key-user" },
         undefined,

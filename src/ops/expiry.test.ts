@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { withDb } from "../../test/helpers/db";
+import { fakeNotifier } from "../../test/helpers/notifier";
 import { FakeClock } from "../../test/helpers/clock";
 import { addressRow, agentRow, mailRow } from "../../test/helpers/rows";
 import {
@@ -16,6 +17,7 @@ import {
   AttachmentId,
   AuditLogId,
   CodeId,
+  LedgerEntryId,
   OutgoingAttachmentId,
   OutgoingMailId,
   SessionId,
@@ -23,6 +25,7 @@ import {
   newId,
   randomPart,
 } from "../shared/ids";
+import type { Notice } from "../shared/notice";
 import type { WakeKey } from "../shared/types";
 import { insertAddress } from "../store/addresses";
 import { findAgent, insertAgent } from "../store/agents";
@@ -37,6 +40,7 @@ import {
   insertOutgoingMail,
 } from "../store/outgoing-mails";
 import { insertRequestKey } from "../store/request-keys";
+import { insertLedgerEntry } from "../store/ledger-entries";
 import { insertSession } from "../store/sessions";
 import { findWait, insertWait } from "../store/waits";
 import {
@@ -45,6 +49,7 @@ import {
   deleteMailsPastRetention,
   expireEveryMinute,
   jobsAt,
+  notifyQuarantineEveryHour,
   runJobsInStore,
 } from "./expiry";
 
@@ -172,7 +177,7 @@ describe("expireEveryMinute", () => {
       const s = setup(db);
       addCode(db, s.address.id, NOW);
       const kept = addCode(db, s.address.id, NOW + 1);
-      expireEveryMinute({ db, now: NOW, wake: () => {} });
+      expireEveryMinute({ db, now: NOW, wake: () => {}, notify: () => {} });
       return {
         ids: db.all(z.object({ id: z.string() }), "SELECT id FROM codes"),
         kept,
@@ -187,7 +192,12 @@ describe("expireEveryMinute", () => {
       const overdue = addSendApproval(db, s, NOW);
       const open = addSendApproval(db, s, NOW + 1);
       const wakes: WakeKey[] = [];
-      expireEveryMinute({ db, now: NOW, wake: (key) => wakes.push(key) });
+      expireEveryMinute({
+        db,
+        now: NOW,
+        wake: (key) => wakes.push(key),
+        notify: () => {},
+      });
       return {
         overdue: {
           approval: findApproval(db, overdue.approvalId)?.status,
@@ -224,7 +234,12 @@ describe("expireEveryMinute", () => {
       const overdue = addArrivalWait(db, s, NOW);
       const open = addArrivalWait(db, s, NOW + 1);
       const wakes: WakeKey[] = [];
-      expireEveryMinute({ db, now: NOW, wake: (key) => wakes.push(key) });
+      expireEveryMinute({
+        db,
+        now: NOW,
+        wake: (key) => wakes.push(key),
+        notify: () => {},
+      });
       return {
         overdue: findWait(db, overdue),
         open: findWait(db, open)?.status,
@@ -279,7 +294,7 @@ describe("cleanUpEveryDay", () => {
           result: { status: "ok" },
           created_at: createdAt,
         });
-      cleanUpEveryDay(db, NOW);
+      cleanUpEveryDay({ db, now: NOW, wake: () => {}, notify: () => {} });
       return {
         logs: count(db, "audit_logs"),
         sessions: count(db, "sessions"),
@@ -300,8 +315,15 @@ describe("cleanUpEveryDay", () => {
       });
       for (const agent of [idle, neverUsed, recent, revoked])
         insertAgent(db, agent);
-      cleanUpEveryDay(db, NOW);
+      const notices: Notice[] = [];
+      cleanUpEveryDay({
+        db,
+        now: NOW,
+        wake: () => {},
+        notify: (notice) => notices.push(notice),
+      });
       return {
+        notices,
         idle: findAgent(db, idle.id),
         neverUsed: findAgent(db, neverUsed.id)?.status,
         recent: findAgent(db, recent.id)?.status,
@@ -332,6 +354,12 @@ describe("cleanUpEveryDay", () => {
         result: "inactive",
       })),
     );
+    // The user is told about each one (N06).
+    expect(
+      outcome.notices
+        .map((n) => (n.kind === "agent_suspended" ? n.agent_id : ""))
+        .sort(),
+    ).toEqual([outcome.idleId, outcome.neverUsedId].sort());
   });
 });
 
@@ -473,10 +501,19 @@ describe("deleteMailsPastRetention", () => {
 });
 
 describe("jobsAt", () => {
-  it("runs the daily jobs only on the trigger at 00:00 UTC", () => {
-    expect(jobsAt(Date.UTC(2026, 11, 6, 0, 0))).toEqual({ daily: true });
-    expect(jobsAt(Date.UTC(2026, 11, 6, 0, 1))).toEqual({ daily: false });
-    expect(jobsAt(Date.UTC(2026, 11, 6, 12, 0))).toEqual({ daily: false });
+  it("runs the hourly jobs on the hour, and the daily jobs only at 00:00 UTC", () => {
+    expect(jobsAt(Date.UTC(2026, 11, 6, 0, 0))).toEqual({
+      hourly: true,
+      daily: true,
+    });
+    expect(jobsAt(Date.UTC(2026, 11, 6, 0, 1))).toEqual({
+      hourly: false,
+      daily: false,
+    });
+    expect(jobsAt(Date.UTC(2026, 11, 6, 12, 0))).toEqual({
+      hourly: true,
+      daily: false,
+    });
   });
 });
 
@@ -496,9 +533,9 @@ describe("runJobsInStore", () => {
             woken.push({ key, status: findWait(db, waitId)?.status }),
         },
       };
-      await runJobsInStore(deps, { daily: false });
+      await runJobsInStore(deps, { hourly: false, daily: false });
       const mailsAfterMinute = count(db, "mails");
-      await runJobsInStore(deps, { daily: true });
+      await runJobsInStore(deps, { hourly: true, daily: true });
       return { woken, mailsAfterMinute, mails: count(db, "mails"), waitId };
     });
     expect(outcome.woken).toEqual([
@@ -526,3 +563,94 @@ function addCodeFor(
     expires_at: NOW + 600_000,
   });
 }
+
+describe("notifyQuarantineEveryHour", () => {
+  const HOUR = 60 * 60 * 1000;
+
+  function pausedAddress(
+    db: Db,
+    agentId: ReturnType<typeof setup>["agent"]["id"],
+    pausedBy: "agent" | "user",
+  ) {
+    const address = addressRow({
+      address: `p${randomPart(10).toLowerCase()}@agent.example.com`,
+      status: "paused",
+      paused_by: pausedBy,
+      paused_at: NOW - 2 * HOUR,
+    });
+    insertAddress(db, address);
+    insertLedgerEntry(db, {
+      id: newId(LedgerEntryId),
+      agent_id: agentId,
+      address_id: address.id,
+      service_id: null,
+      source: "issued",
+      registered_at: 1_000,
+    });
+    return address.id;
+  }
+
+  function quarantined(
+    db: Db,
+    addressId: ReturnType<typeof pausedAddress>,
+    receivedAt: number,
+  ) {
+    insertMail(
+      db,
+      mailRow({
+        address_id: addressId,
+        status: "quarantined",
+        quarantine_reason: "paused_address",
+        received_at: receivedAt,
+      }),
+    );
+  }
+
+  it("counts the last full hour's mail to addresses the agent paused, not ones the user paused", async () => {
+    const outcome = await withDb((db) => {
+      const s = setup(db);
+      const byAgent = pausedAddress(db, s.agent.id, "agent");
+      const byUser = pausedAddress(db, s.agent.id, "user");
+      // The run at 01:00:05 looks at 00:00 to 01:00.
+      const now = NOW + HOUR + 5_000;
+      quarantined(db, byAgent, NOW);
+      quarantined(db, byAgent, NOW + HOUR - 1);
+      quarantined(db, byAgent, NOW + HOUR); // the next hour
+      quarantined(db, byAgent, NOW - 1); // the hour before
+      quarantined(db, byUser, NOW + 10);
+      const notices: Notice[] = [];
+      notifyQuarantineEveryHour({
+        db,
+        now,
+        wake: () => {},
+        notify: (notice) => notices.push(notice),
+      });
+      return { notices, agentId: s.agent.id };
+    });
+    expect(outcome.notices).toEqual([
+      { kind: "quarantine", agent_id: outcome.agentId, count: 2 },
+    ]);
+  });
+
+  it("runs on the hourly trigger and sends after the write is kept", async () => {
+    const outcome = await withDb(async (db) => {
+      const s = setup(db);
+      const byAgent = pausedAddress(db, s.agent.id, "agent");
+      quarantined(db, byAgent, NOW - HOUR + 1);
+      const { notifier, notices } = fakeNotifier();
+      const deps = {
+        db,
+        files: env.FILES,
+        clock: new FakeClock(NOW),
+        waiter: { wake: () => {} },
+        notifier,
+      };
+      await runJobsInStore(deps, { hourly: false, daily: false });
+      const afterMinute = notices.length;
+      await runJobsInStore(deps, { hourly: true, daily: false });
+      return { afterMinute, notices };
+    });
+    expect(outcome.afterMinute).toBe(0);
+    expect(outcome.notices).toMatchObject([{ kind: "quarantine", count: 1 }]);
+  });
+});

@@ -41,7 +41,10 @@ import {
   type ExportCall,
   type ExportOutcome,
 } from "./ops/export-data";
+import { createNotifier } from "./ops/notify";
 import { RateLimiter } from "./ops/rate-limiter";
+import type { VapidKeys } from "./external/web-push";
+import type { Notifier } from "./shared/notice";
 import { runJobsInStore, type ScheduledJobs } from "./ops/expiry";
 import {
   decideRecipientInStore,
@@ -137,6 +140,17 @@ export default {
  * The data store with the operations wired in. Calls sent by runOperation
  * arrive at `execute` and run through the common flow here.
  */
+/** The VAPID keys, when both are set. Browser notices need them. */
+function vapidKeysOf(env: Env): VapidKeys | null {
+  const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
+  return publicKey === undefined ||
+    publicKey === "" ||
+    privateKey === undefined ||
+    privateKey === ""
+    ? null
+    : { public_key: publicKey, private_key: privateKey };
+}
+
 export class DataStore extends StoreBase {
   readonly #rateLimiter = new RateLimiter(systemClock);
   /** Calls waiting for a code or an approval, in this object's memory. */
@@ -168,6 +182,10 @@ export class DataStore extends StoreBase {
         address_domain: this.env.ADDRESS_DOMAIN,
         encryption_key: this.env.ENCRYPTION_KEY,
         files: this.env.FILES,
+        notifier: this.#notifier(),
+        ...(vapidKeysOf(this.env) === null
+          ? {}
+          : { web_push_key: this.env.VAPID_PUBLIC_KEY }),
         ...(this.env.EMAIL === undefined
           ? {}
           : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
@@ -271,9 +289,20 @@ export class DataStore extends StoreBase {
         files: this.env.FILES,
         clock: systemClock,
         waiter: this.#waiters,
+        notifier: this.#notifier(),
       },
       jobs,
     );
+  }
+
+  #notifier(): Notifier {
+    return createNotifier({
+      db: this.db,
+      clock: systemClock,
+      encryption_key: this.env.ENCRYPTION_KEY,
+      vapid: vapidKeysOf(this.env),
+      fetch: (input, init) => fetch(input, init),
+    });
   }
 
   storeReceivedMail(record: MailRecord): void {

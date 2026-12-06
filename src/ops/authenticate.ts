@@ -72,5 +72,8 @@ export function authenticate(
   const session = findSessionByTokenHash(db, secretHash);
   if (session === null || session.expires_at <= now)
     return { kind: "unauthorized" };
-  return { kind: "user", actor: { type: "user", session_id: session.id } };
+  return {
+    kind: "user",
+    actor: { type: "user", session_id: session.id, origin: call.host_origin },
+  };
 }

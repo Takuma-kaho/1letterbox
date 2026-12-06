@@ -8,6 +8,7 @@ import {
 } from "../shared/config";
 import type { Clock } from "../shared/clock";
 import { AuditLogId, newId } from "../shared/ids";
+import type { Notice, Notifier } from "../shared/notice";
 import type { OpResult, WakeKey, Waiter } from "../shared/types";
 import { listOverdueApprovals } from "../store/approval-requests";
 import { listInactiveAgents, suspendAgent } from "../store/agents";
@@ -16,7 +17,11 @@ import { deleteExpiredCodes } from "../store/codes";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
 import { deleteFiles } from "../store/files";
-import { deleteMails, listMailsDueForDeletion } from "../store/mails";
+import {
+  countMailsToAgentPausedAddresses,
+  deleteMails,
+  listMailsDueForDeletion,
+} from "../store/mails";
 import {
   deleteOutgoingMails,
   listOutgoingMailsDueForDeletion,
@@ -30,7 +35,7 @@ import { expireApproval, type ExpiryContext } from "./approvals";
 const DAILY_HOUR_UTC = 0;
 
 /** Which jobs a run does, besides the every-minute ones. */
-export type ScheduledJobs = { daily: boolean };
+export type ScheduledJobs = { hourly: boolean; daily: boolean };
 
 /**
  * One trigger runs every minute, and the daily jobs ride on the run at the
@@ -39,8 +44,10 @@ export type ScheduledJobs = { daily: boolean };
  */
 export function jobsAt(scheduledTime: number): ScheduledJobs {
   const at = new Date(scheduledTime);
+  const onTheHour = at.getUTCMinutes() === 0;
   return {
-    daily: at.getUTCHours() === DAILY_HOUR_UTC && at.getUTCMinutes() === 0,
+    hourly: onTheHour,
+    daily: onTheHour && at.getUTCHours() === DAILY_HOUR_UTC,
   };
 }
 
@@ -57,6 +64,7 @@ export type ScheduledDeps = {
   files: R2Bucket;
   clock: Clock;
   waiter: Pick<Waiter, "wake">;
+  notifier?: Notifier;
 };
 
 /** The jobs, run in the data store. Woken calls are woken after the write is kept. */
@@ -65,15 +73,25 @@ export async function runJobsInStore(
   jobs: ScheduledJobs,
 ): Promise<void> {
   const now = deps.clock.now();
-  const wakes: WakeKey[] = [];
-  deps.db.transaction(() => {
-    expireEveryMinute({ db: deps.db, now, wake: (key) => wakes.push(key) });
-  });
-  for (const key of wakes) deps.waiter.wake(key);
+  // Wakes and notices go out after each transaction is kept.
+  const commit = (fn: (ctx: ExpiryContext) => void): void => {
+    const wakes: WakeKey[] = [];
+    const notices: Notice[] = [];
+    deps.db.transaction(() => {
+      fn({
+        db: deps.db,
+        now,
+        wake: (key) => wakes.push(key),
+        notify: (notice) => notices.push(notice),
+      });
+    });
+    for (const key of wakes) deps.waiter.wake(key);
+    if (notices.length > 0) void deps.notifier?.send(notices);
+  };
+  commit(expireEveryMinute);
+  if (jobs.hourly) commit(notifyQuarantineEveryHour);
   if (!jobs.daily) return;
-  deps.db.transaction(() => {
-    cleanUpEveryDay(deps.db, now);
-  });
+  commit(cleanUpEveryDay);
   await deleteMailsPastRetention({
     commit: (fn) => deps.db.transaction(() => fn(deps.db)),
     files: deps.files,
@@ -114,7 +132,8 @@ export function expireEveryMinute(ctx: ExpiryContext): void {
  * old request_key results, and suspend agents left unused. Runs inside the
  * transaction.
  */
-export function cleanUpEveryDay(db: Db, now: number): void {
+export function cleanUpEveryDay(ctx: ExpiryContext): void {
+  const { db, now } = ctx;
   deleteAuditLogsBefore(db, now - AUDIT_LOG_RETENTION_MS);
   deleteEndedSessions(db, now);
   deleteRequestKeysBefore(db, now - REQUEST_KEY_TTL_MS);
@@ -131,8 +150,34 @@ export function cleanUpEveryDay(db: Db, now: number): void {
       result: "inactive",
       target_id: agent.id,
     });
-    // TODO(#119): send N06 (the connection was stopped).
+    ctx.notify({
+      kind: "agent_suspended",
+      agent_id: agent.id,
+      reason: "inactive",
+    });
   }
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Every hour: for each agent, how many mails came in the last full hour to
+ * addresses it paused itself (N08). Mail to addresses the user paused is not
+ * told, so an agent cannot hide mail such as sign-in alerts by pausing.
+ * Runs inside the transaction.
+ */
+export function notifyQuarantineEveryHour(ctx: ExpiryContext): void {
+  const hourEnd = ctx.now - (ctx.now % HOUR_MS);
+  for (const row of countMailsToAgentPausedAddresses(
+    ctx.db,
+    hourEnd - HOUR_MS,
+    hourEnd,
+  ))
+    ctx.notify({
+      kind: "quarantine",
+      agent_id: row.agent_id,
+      count: row.count,
+    });
 }
 
 export type MailCleanupDeps = {

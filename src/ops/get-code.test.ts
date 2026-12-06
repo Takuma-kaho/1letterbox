@@ -457,6 +457,7 @@ describe("get_code, guards", () => {
         actor: { type: "user" as const, session_id: newId(SessionId) },
         now: 1_000,
         wake: () => undefined,
+        notify: () => undefined,
       };
       const input = { service: "Example", request_key: "key-0001" };
       expect(getCode.inScope(ctx, input)).toBe(false);

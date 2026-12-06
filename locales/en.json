@@ -106,6 +106,35 @@
     "C13": {
       "body": "All data will be deleted and cannot be brought back. We recommend exporting it first. Delete everything?",
       "confirm": "Delete"
+    },
+    "N01": {
+      "title": "Approval needed",
+      "body": "{agent} is asking for a sign-in code from {service}",
+      "private_body": "{agent} is asking for a sign-in code"
+    },
+    "N03": {
+      "title": "Approval needed",
+      "body": "{agent} wants to send an email"
+    },
+    "N04": {
+      "title": "Approval needed",
+      "body": "{agent} is asking you to approve an action"
+    },
+    "N06": {
+      "title": "Connection stopped",
+      "body": "The connection of {agent} was stopped (reason: {reason})"
+    },
+    "N08": {
+      "title": "Mail quarantined",
+      "body": "{count} emails came to addresses {agent} paused"
+    },
+    "N09": {
+      "title": "Approval needed",
+      "body": "{agent} wants to send an email from your personal address"
+    },
+    "N10": {
+      "title": "Cannot send",
+      "body": "Sending from your personal address was cut off"
     }
   },
   "codes": {
@@ -213,7 +242,9 @@
     "locale.en": "English",
     "log_result.locale_changed": "Language changed",
     "log_result.retention_changed": "Keep period changed",
-    "log_result.session_revoked": "Signed a device out"
+    "log_result.session_revoked": "Signed a device out",
+    "log_result.notification_target_added": "Notification target added",
+    "log_result.notification_target_removed": "Notification target removed"
   },
   "screens": {
     "login.github": "Log in with GitHub",
@@ -412,6 +443,8 @@
     "data.exported": "The file was saved.",
     "data.dangerZone": "Danger zone",
     "data.deleteAllNote": "Deletes every agent, address, mail, file and setting on this server. You will be signed out.",
-    "data.deleteAll": "Delete all data"
+    "data.deleteAll": "Delete all data",
+    "notice.test.title": "Test notice",
+    "notice.test.body": "Notices will arrive here."
   }
 }

@@ -25,7 +25,13 @@ import { decisionOperations } from "./approve";
 import type { OperationContext } from "./operation";
 
 function context(db: Db, actor: OperationContext["actor"]): OperationContext {
-  return { db, actor, now: 10_000, wake: () => undefined };
+  return {
+    db,
+    actor,
+    now: 10_000,
+    wake: () => undefined,
+    notify: () => undefined,
+  };
 }
 
 function approval(

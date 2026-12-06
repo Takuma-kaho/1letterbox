@@ -12,6 +12,12 @@ import { listLogs } from "./list-logs";
 import { deleteAllData } from "./delete-all-data";
 import { exportData } from "./export-data";
 import {
+  addNotificationTarget,
+  listNotificationTargetsOp,
+  removeNotificationTarget,
+  testNotification,
+} from "./notification-targets";
+import {
   changeLocale,
   changeRetention,
   listSessions,
@@ -115,6 +121,10 @@ export const OPERATIONS: OperationRegistry = new Map(
     revokeSession,
     exportData,
     deleteAllData,
+    listNotificationTargetsOp,
+    addNotificationTarget,
+    removeNotificationTarget,
+    testNotification,
     // approve runs approved operations, found here when it runs.
     ...decisionOperations((name) => OPERATIONS.get(name)),
   ].map((op) => [op.name, op]),

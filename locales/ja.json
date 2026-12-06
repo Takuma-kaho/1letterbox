@@ -106,6 +106,35 @@
     "C13": {
       "body": "すべてのデータが消え、元に戻せません。先に書き出しておくことをおすすめします。消しますか？",
       "confirm": "消す"
+    },
+    "N01": {
+      "title": "承認の依頼",
+      "body": "{agent}が{service}の認証コードを求めています",
+      "private_body": "{agent}が認証コードを求めています"
+    },
+    "N03": {
+      "title": "承認の依頼",
+      "body": "{agent}がメールを送ろうとしています"
+    },
+    "N04": {
+      "title": "承認の依頼",
+      "body": "{agent}が操作の承認を求めています"
+    },
+    "N06": {
+      "title": "接続を止めました",
+      "body": "{agent}の接続を止めました（理由：{reason}）"
+    },
+    "N08": {
+      "title": "メールを隔離しました",
+      "body": "{agent}が止めたアドレスに、メールが{count}通届きました"
+    },
+    "N09": {
+      "title": "承認の依頼",
+      "body": "{agent}が、あなたの普段使いのアドレスからメールを送ろうとしています"
+    },
+    "N10": {
+      "title": "送れなくなりました",
+      "body": "普段使いのアドレスから送るつながりが切れました"
     }
   },
   "codes": {
@@ -213,7 +242,9 @@
     "locale.en": "English",
     "log_result.locale_changed": "言語を変更",
     "log_result.retention_changed": "メールを残す期間を変更",
-    "log_result.session_revoked": "ログアウトさせた"
+    "log_result.session_revoked": "ログアウトさせた",
+    "log_result.notification_target_added": "通知先を足した",
+    "log_result.notification_target_removed": "通知先を外した"
   },
   "screens": {
     "login.github": "GitHubでログイン",
@@ -412,6 +443,8 @@
     "data.exported": "ファイルを保存しました。",
     "data.dangerZone": "危ない操作",
     "data.deleteAllNote": "このサーバーにある、エージェント、アドレス、メール、ファイル、設定をすべて消します。ログインも外れます。",
-    "data.deleteAll": "すべてのデータを消す"
+    "data.deleteAll": "すべてのデータを消す",
+    "notice.test.title": "試しの通知",
+    "notice.test.body": "通知は、ここに届きます。"
   }
 }

@@ -11,6 +11,7 @@ import {
 import { AGENT_OPERATIONS } from "../../test/helpers/codes";
 import { withDb } from "../../test/helpers/db";
 import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
+import { fakeNotifier } from "../../test/helpers/notifier";
 import { userRow } from "../../test/helpers/rows";
 import type { GmailSendOutcome, PersonalSender } from "../external/google";
 import { encryptSecret, importSecretKey } from "../shared/crypto";
@@ -43,12 +44,13 @@ function stubSender(answer: GmailSendOutcome = { kind: "sent" }) {
 /** A user, an agent, and a connected personal address with sending connected. */
 async function setup(db: Db, sender: PersonalSender | undefined) {
   insertUser(db, userRow());
+  const { notifier, notices } = fakeNotifier();
   const t = await approvalHarness(
     db,
     AGENT_OPERATIONS,
     undefined,
     TEST_ENCRYPTION_KEY,
-    sender === undefined ? {} : { personalSender: sender },
+    sender === undefined ? { notifier } : { personalSender: sender, notifier },
   );
   const connected = await t.userCall("connect_mail", { address: PERSONAL });
   if (connected.kind !== "result") throw new Error("Expected a result.");
@@ -74,7 +76,7 @@ async function setup(db: Db, sender: PersonalSender | undefined) {
       agent_id: t.agent.id,
       address_id,
     });
-  return { ...t, address_id, send, allow };
+  return { ...t, address_id, send, allow, notices };
 }
 
 function resultOf(outcome: OperationOutcome) {
@@ -103,6 +105,8 @@ describe("send_mail from a personal address", () => {
       const first = await t.send("friend@example.com", "request-1");
       expect(resultOf(first).status).toBe("waiting_approval");
       expect(sent).toEqual([]);
+      // The user is asked (N09; the kind is decided when it is sent).
+      expect(t.notices.map((n) => n.kind)).toEqual(["approval_request"]);
 
       // The approval says it goes out from the personal address (W09).
       const listed = resultOf(await t.userCall("list_approvals", {}));
@@ -163,6 +167,8 @@ describe("send_mail from a personal address", () => {
         resultOf(await t.send("friend@example.com", "request-2")),
       ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
       expect(sent).toHaveLength(1);
+      // The user is told once (N10).
+      expect(t.notices).toEqual([{ kind: "send_disconnected" }]);
     });
   });
 
