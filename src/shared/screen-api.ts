@@ -767,6 +767,7 @@ export const SCREEN_API = {
       readable_agents: z.array(AgentRefSchema),
       text: z.string().nullable(),
       sanitized_html: z.string().nullable(),
+      html_frame_path: z.string().nullable().optional(),
       has_blocked_images: z.boolean(),
       attachments: z.array(ScreenAttachmentSchema),
       candidate_services: z.array(

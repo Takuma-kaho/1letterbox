@@ -4,7 +4,9 @@ import {
   encryptSecret,
   importSecretKey,
   sha256Hex,
+  signHmacHex,
   timingSafeEqualText,
+  verifyHmacHex,
 } from "./crypto";
 
 function randomKeyBase64(bytes = 32): string {
@@ -96,5 +98,26 @@ describe("timingSafeEqualText", () => {
     expect(await timingSafeEqualText("key-1", "key-1")).toBe(true);
     expect(await timingSafeEqualText("key-1", "key-2")).toBe(false);
     expect(await timingSafeEqualText("key-1", "key-1-longer")).toBe(false);
+  });
+});
+
+describe("signHmacHex and verifyHmacHex", () => {
+  it("verifies signatures bound to the exact payload and key", async () => {
+    const keyA = randomKeyBase64();
+    const keyB = randomKeyBase64();
+    const sig = await signHmacHex(keyA, "mail-html:v1:m_1:0:999999");
+    expect(sig).toMatch(/^[0-9a-f]{64}$/);
+    expect(await verifyHmacHex(keyA, "mail-html:v1:m_1:0:999999", sig)).toBe(
+      true,
+    );
+    expect(await verifyHmacHex(keyA, "mail-html:v1:m_1:1:999999", sig)).toBe(
+      false,
+    );
+    expect(await verifyHmacHex(keyB, "mail-html:v1:m_1:0:999999", sig)).toBe(
+      false,
+    );
+    expect(await verifyHmacHex(keyA, "mail-html:v1:m_1:0:999999", "bad")).toBe(
+      false,
+    );
   });
 });

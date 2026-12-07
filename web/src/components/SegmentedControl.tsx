@@ -27,7 +27,7 @@ export type SegmentedControlProps<T extends string> = {
   ariaLabel?: string;
   roleMode?: "radiogroup" | "tablist";
   variant?: "pill" | "rect";
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   fullWidth?: boolean;
   disabled?: boolean;
   className?: string;
@@ -132,7 +132,11 @@ export function SegmentedControl<T extends string>({
             }}
             className={cx(
               styles.option,
-              size === "sm" ? styles.optionSm : styles.optionMd,
+              size === "sm"
+                ? styles.optionSm
+                : size === "lg"
+                  ? styles.optionLg
+                  : styles.optionMd,
               active && styles.optionActive,
               active && thumb === null && styles.optionFallbackActive,
               variant === "rect" ? styles.optionRect : styles.optionPill,

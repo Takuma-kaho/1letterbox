@@ -105,10 +105,10 @@
 | 1通を押す | `read_any_mail`（受信メールは自動で既読 `owner_read_at` を記録）。道を `/mail/{ID}`（隔離タブなら `/quarantine/{ID}`）にする |
 | ヘッダーと操作 | 送信元アイコンとクリック可能なアイコン付きエージェントピル（押すと S03 エージェント詳細ポップアップをメール画面の上に重ねて開く）を表示。ヘッダー右上にエージェント非公開切替（`set_mail_hidden`）、削除（`delete_mail` → Undo トーストで `restore_mail`）、`…` メニュー（送信元コピー・送信元の分類変更 `set_sender_kind`）を置く |
 | インライン承認 | 開いたメールに紐づく承認待ち（認証コード・送信）があれば本文直上にインライン承認バーを出し、その場で `approve` / `reject` できる |
-| 本文 | テキストメールは URL を自動リンク化して表示。HTMLメールは、サーバーでスクリプト・危険属性・危険CSSを除きつつ安全なインライン装飾を保ったものを、`<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc>` で全高表示し、リンクを新しいタブで開けるようにする |
-| 外の画像 | API既定はブロック（SEC09）。画面側では確認済みの通常メール（リスクなし）は最初から画像を表示し、未確認・リスク付き・隔離メールのみ静かな1行バーでブロックして「表示する」でopt-inする |
+| 本文 | テキストメールは URL を自動リンク化して表示。HTMLメールは、サーバーで一般的な HTML エンティティ（`&nbsp;`・`&copy;` 等）を正しく復元し、スクリプト・危険属性・危険CSSを除きつつ安全なインライン装飾を保ったうえで、短命 HMAC 署名付き `/api/mail-html/{mail_id}`（独立した HTTP CSP `style-src 'unsafe-inline'`・`frame-ancestors 'self'` を返却、SPA 本体の `style-src 'self'` は維持）を `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" src>` で全高表示し、リンクを新しいタブで開けるようにする |
+| 外の画像 | API既定はブロック（SEC09）。画面側では確認済みの通常メール（リスクなし）は最初から画像を表示し、未確認・リスク付き・隔離メールのみ静かな1行バー（`×` で閉じられる）でブロックして「表示する」でopt-inする |
 | 添付ファイル | 名前を押すと、取り出す（`read_any_mail` で受け取った、そのファイルの道から） |
-| 出し分け | 送信元を確かめられなかったとき：W03。怪しい印があるとき：その理由。隔離したメール：本文直上に「捨てる」「エージェントに渡す」を出す（3-5） |
+| 出し分け | 送信元を確かめられなかったとき：W03（`×` でセッション中閉じられる）。怪しい印があるとき：その理由。隔離したメール：本文直上に「捨てる」「エージェントに渡す」を出す（3-5） |
 | 送信元のドメインを足す | 送信元のドメインが台帳になく、そのアドレスに台帳のサービスがあるときだけ出す。サービスを選んで `add_service_domain` |
 
 ### 3-4. S04 承認（スライドインドロワー）
@@ -223,5 +223,5 @@
 
 ## 5. 確かめること
 
-- [x] HTMLのメールの危ない部分を、Workerの中で除けるか（使える部品があるか） → 依存なしのHTMLサニタイザ（`src/shared/sanitize-html.ts`：安全なインラインCSS・表属性ホワイトリスト対応）と `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc>` で対応・検証済み
+- [x] HTMLのメールの危ない部分を、Workerの中で除けるか（使える部品があるか） → 依存なしのHTMLサニタイザ（`src/shared/sanitize-html.ts`：HTML名前付きエンティティ復元＋安全なインラインCSS・表属性ホワイトリスト対応）と、独立 CSP を返す短命署名付き `/api/mail-html/{mail_id}` を `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" src>` で表示する構成で対応・検証済み
 - [ ] iPhoneで、ホーム画面に足した画面に、通知が届くか

@@ -161,6 +161,7 @@ const SAFE_CSS_PROPERTIES = new Set([
   "border-collapse",
   "border-spacing",
   "display",
+  "visibility",
   "vertical-align",
   "list-style",
   "list-style-type",
@@ -192,6 +193,7 @@ const SAFE_DISPLAY_VALUES = new Set([
   "none",
 ]);
 
+const SAFE_VISIBILITY_VALUES = new Set(["visible", "hidden", "collapse"]);
 const SAFE_ALIGN_VALUES = new Set(["left", "center", "right", "justify"]);
 const SAFE_VALIGN_VALUES = new Set(["top", "middle", "bottom", "baseline"]);
 const SAFE_DIR_VALUES = new Set(["ltr", "rtl", "auto"]);
@@ -218,21 +220,207 @@ function decodeCodePoint(cp: number): string {
   return String.fromCodePoint(cp);
 }
 
-function decodeBasicEntities(text: string): string {
+const HTML_NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  // Core XML & HTML basics
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  // Whitespace & invisible layout formatters common in email templates
+  nbsp: "\u00a0",
+  ensp: "\u2002",
+  emsp: "\u2003",
+  thinsp: "\u2009",
+  hairsp: "\u200a",
+  zwnj: "\u200c",
+  zwj: "\u200d",
+  lrm: "\u200e",
+  rlm: "\u200f",
+  shy: "\u00ad",
+  // Copyright, trademarks & punctuation
+  copy: "\u00a9",
+  reg: "\u00ae",
+  trade: "\u2122",
+  mdash: "\u2014",
+  ndash: "\u2013",
+  minus: "\u2212",
+  hellip: "\u2026",
+  middot: "\u00b7",
+  bull: "\u2022",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  sbquo: "\u201a",
+  ldquo: "\u201c",
+  rdquo: "\u201d",
+  bdquo: "\u201e",
+  laquo: "\u00ab",
+  raquo: "\u00bb",
+  lsaquo: "\u2039",
+  rsaquo: "\u203a",
+  prime: "\u2032",
+  Prime: "\u2033",
+  dagger: "\u2020",
+  Dagger: "\u2021",
+  sect: "\u00a7",
+  para: "\u00b6",
+  brvbar: "\u00a6",
+  iexcl: "\u00a1",
+  iquest: "\u00bf",
+  deg: "\u00b0",
+  plusmn: "\u00b1",
+  times: "\u00d7",
+  divide: "\u00f7",
+  frac12: "\u00bd",
+  frac14: "\u00bc",
+  frac34: "\u00be",
+  sup1: "\u00b9",
+  sup2: "\u00b2",
+  sup3: "\u00b3",
+  ordf: "\u00aa",
+  ordm: "\u00ba",
+  micro: "\u00b5",
+  not: "\u00ac",
+  macr: "\u00af",
+  acute: "\u00b4",
+  cedil: "\u00b8",
+  uml: "\u00a8",
+  circ: "\u02c6",
+  tilde: "\u02dc",
+  permil: "\u2030",
+  // Currencies
+  cent: "\u00a2",
+  pound: "\u00a3",
+  curren: "\u00a4",
+  yen: "\u00a5",
+  euro: "\u20ac",
+  // Arrows, math & UI symbols
+  larr: "\u2190",
+  uarr: "\u2191",
+  rarr: "\u2192",
+  darr: "\u2193",
+  harr: "\u2194",
+  lArr: "\u21d0",
+  uArr: "\u21d1",
+  rArr: "\u21d2",
+  dArr: "\u21d3",
+  hArr: "\u21d4",
+  check: "\u2713",
+  cross: "\u2717",
+  star: "\u2606",
+  starf: "\u2605",
+  spades: "\u2660",
+  clubs: "\u2663",
+  hearts: "\u2665",
+  diams: "\u2666",
+  loz: "\u25ca",
+  infin: "\u221e",
+  ne: "\u2260",
+  le: "\u2264",
+  ge: "\u2265",
+  asymp: "\u2248",
+  equiv: "\u2261",
+  // Latin-1 & European accented characters
+  Agrave: "\u00c0",
+  Aacute: "\u00c1",
+  Acirc: "\u00c2",
+  Atilde: "\u00c3",
+  Auml: "\u00c4",
+  Aring: "\u00c5",
+  AElig: "\u00c6",
+  Ccedil: "\u00c7",
+  Egrave: "\u00c8",
+  Eacute: "\u00c9",
+  Ecirc: "\u00ca",
+  Euml: "\u00cb",
+  Igrave: "\u00cc",
+  Iacute: "\u00cd",
+  Icirc: "\u00ce",
+  Iuml: "\u00cf",
+  ETH: "\u00d0",
+  Ntilde: "\u00d1",
+  Ograve: "\u00d2",
+  Oacute: "\u00d3",
+  Ocirc: "\u00d4",
+  Otilde: "\u00d5",
+  Ouml: "\u00d6",
+  Oslash: "\u00d8",
+  Ugrave: "\u00d9",
+  Uacute: "\u00da",
+  Ucirc: "\u00db",
+  Uuml: "\u00dc",
+  Yacute: "\u00dd",
+  THORN: "\u00de",
+  szlig: "\u00df",
+  agrave: "\u00e0",
+  aacute: "\u00e1",
+  acirc: "\u00e2",
+  atilde: "\u00e3",
+  auml: "\u00e4",
+  aring: "\u00e5",
+  aelig: "\u00e6",
+  ccedil: "\u00e7",
+  egrave: "\u00e8",
+  eacute: "\u00e9",
+  ecirc: "\u00ea",
+  euml: "\u00eb",
+  igrave: "\u00ec",
+  iacute: "\u00ed",
+  icirc: "\u00ee",
+  iuml: "\u00ef",
+  eth: "\u00f0",
+  ntilde: "\u00f1",
+  ograve: "\u00f2",
+  oacute: "\u00f3",
+  ocirc: "\u00f4",
+  otilde: "\u00f5",
+  ouml: "\u00f6",
+  oslash: "\u00f8",
+  ugrave: "\u00f9",
+  uacute: "\u00fa",
+  ucirc: "\u00fb",
+  uuml: "\u00fc",
+  yacute: "\u00fd",
+  thorn: "\u00fe",
+  yuml: "\u00ff",
+  OElig: "\u0152",
+  oelig: "\u0153",
+  Scaron: "\u0160",
+  scaron: "\u0161",
+  Yuml: "\u0178",
+  fnof: "\u0192",
+};
+
+/**
+ * Decode HTML numeric and named character references in a single pass.
+ * Named references beyond the 5 XML basics require a trailing semicolon so
+ * URL query strings such as `?a=1&copy=2` are not altered.
+ */
+export function decodeHtmlEntities(text: string): string {
   return text.replace(
-    /&(amp|lt|gt|quot|apos|#39|#x[0-9a-f]+|#\d+);?/gi,
-    (full, body: string) => {
-      const lower = body.toLowerCase();
-      if (lower === "amp") return "&";
-      if (lower === "lt") return "<";
-      if (lower === "gt") return ">";
-      if (lower === "quot") return '"';
-      if (lower === "apos" || lower === "#39") return "'";
-      if (lower.startsWith("#x")) {
-        return decodeCodePoint(Number.parseInt(lower.slice(2), 16));
+    /&(?:#x([0-9a-f]+);?|#(\d+);?|([a-zA-Z][a-zA-Z0-9]{1,31});|(amp|lt|gt|quot|apos)(?![a-zA-Z0-9=]))/gi,
+    (
+      full,
+      hex: string | undefined,
+      dec: string | undefined,
+      named: string | undefined,
+      bareBasic: string | undefined,
+    ) => {
+      if (hex !== undefined) {
+        return decodeCodePoint(Number.parseInt(hex, 16));
       }
-      if (lower.startsWith("#")) {
-        return decodeCodePoint(Number.parseInt(lower.slice(1), 10));
+      if (dec !== undefined) {
+        return decodeCodePoint(Number.parseInt(dec, 10));
+      }
+      if (named !== undefined) {
+        return (
+          HTML_NAMED_ENTITIES[named] ??
+          HTML_NAMED_ENTITIES[named.toLowerCase()] ??
+          full
+        );
+      }
+      if (bareBasic !== undefined) {
+        return HTML_NAMED_ENTITIES[bareBasic.toLowerCase()] ?? full;
       }
       return full;
     },
@@ -249,7 +437,7 @@ function stripAsciiControl(value: string): string {
 }
 
 function safeUrl(raw: string, allowMailto: boolean): string | null {
-  const cleaned = stripAsciiControl(decodeBasicEntities(raw));
+  const cleaned = stripAsciiControl(decodeHtmlEntities(raw));
   const lower = cleaned.toLowerCase();
   if (lower.startsWith("https://") || lower.startsWith("http://")) {
     return cleaned;
@@ -265,7 +453,7 @@ function safeUrl(raw: string, allowMailto: boolean): string | null {
  */
 function sanitizeInlineStyle(rawStyle: string | undefined): string | null {
   if (rawStyle === undefined) return null;
-  const decoded = stripAsciiControl(decodeBasicEntities(rawStyle));
+  const decoded = stripAsciiControl(decodeHtmlEntities(rawStyle));
   if (decoded === "") return null;
 
   const safeDecls: string[] = [];
@@ -285,6 +473,12 @@ function sanitizeInlineStyle(rawStyle: string | undefined): string | null {
         .trim()
         .toLowerCase();
       if (!SAFE_DISPLAY_VALUES.has(normalized)) continue;
+    } else if (prop === "visibility") {
+      const normalized = value
+        .replace(/\s*!important\s*$/i, "")
+        .trim()
+        .toLowerCase();
+      if (!SAFE_VISIBILITY_VALUES.has(normalized)) continue;
     }
 
     safeDecls.push(`${prop}:${value}`);
@@ -317,7 +511,7 @@ function safePresentationAttrs(
       out.push(`valign="${valign}"`);
     }
     const bgcolor = stripAsciiControl(
-      decodeBasicEntities(attrs.get("bgcolor") ?? ""),
+      decodeHtmlEntities(attrs.get("bgcolor") ?? ""),
     );
     if (bgcolor !== "" && SAFE_COLOR_RE.test(bgcolor)) {
       out.push(`bgcolor="${escapeHtml(bgcolor)}"`);
@@ -360,7 +554,7 @@ function safePresentationAttrs(
     }
   } else if (tag === "font") {
     const color = stripAsciiControl(
-      decodeBasicEntities(attrs.get("color") ?? ""),
+      decodeHtmlEntities(attrs.get("color") ?? ""),
     );
     if (color !== "" && SAFE_COLOR_RE.test(color)) {
       out.push(`color="${escapeHtml(color)}"`);
@@ -369,9 +563,7 @@ function safePresentationAttrs(
     if (size !== undefined && SAFE_FONT_SIZE_RE.test(size)) {
       out.push(`size="${escapeHtml(size)}"`);
     }
-    const face = stripAsciiControl(
-      decodeBasicEntities(attrs.get("face") ?? ""),
-    );
+    const face = stripAsciiControl(decodeHtmlEntities(attrs.get("face") ?? ""));
     if (face !== "" && SAFE_FONT_FACE_RE.test(face)) {
       out.push(`face="${escapeHtml(face)}"`);
     }
@@ -438,12 +630,12 @@ export function sanitizeMailHtml(
     const lt = rawHtml.indexOf("<", i);
     if (lt === -1) {
       if (dropDepth === 0) {
-        out.push(escapeHtml(decodeBasicEntities(rawHtml.slice(i))));
+        out.push(escapeHtml(decodeHtmlEntities(rawHtml.slice(i))));
       }
       break;
     }
     if (lt > i && dropDepth === 0) {
-      out.push(escapeHtml(decodeBasicEntities(rawHtml.slice(i, lt))));
+      out.push(escapeHtml(decodeHtmlEntities(rawHtml.slice(i, lt))));
     }
     const nextChar = rawHtml[lt + 1] ?? "";
     if (!/[a-zA-Z/!?]/.test(nextChar)) {
@@ -454,7 +646,7 @@ export function sanitizeMailHtml(
     const gt = findTagEnd(rawHtml, lt);
     if (gt === -1) {
       if (dropDepth === 0) {
-        out.push(escapeHtml(decodeBasicEntities(rawHtml.slice(lt))));
+        out.push(escapeHtml(decodeHtmlEntities(rawHtml.slice(lt))));
       }
       break;
     }
@@ -502,7 +694,7 @@ export function sanitizeMailHtml(
       out.push(parts.length === 0 ? "<a>" : `<a ${parts.join(" ")}>`);
     } else if (tag === "img") {
       const src = attrs.get("src");
-      const alt = decodeBasicEntities(attrs.get("alt") ?? "");
+      const alt = decodeHtmlEntities(attrs.get("alt") ?? "");
       const safe = src === undefined ? null : safeUrl(src, false);
       if (safe === null) continue;
       if (!options.allowExternalImages) {
@@ -531,7 +723,7 @@ export function sanitizeMailHtml(
 
   const baseCss = [
     "*{box-sizing:border-box}",
-    "html,body{margin:0;padding:0;background:#fff;color:#18181b;font:14px/1.65 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;word-break:break-word;overflow-wrap:anywhere}",
+    "html,body{margin:0;padding:0;background:#fff;color:#18181b;font:14px/1.65 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI','Hiragino Sans','Hiragino Kaku Gothic ProN',Meiryo,sans-serif;word-break:break-word;overflow-wrap:break-word}",
     "body{padding:18px 22px}",
     "img{max-width:100%;height:auto;border:0}",
     "table{max-width:100%}",

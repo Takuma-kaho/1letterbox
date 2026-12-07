@@ -93,7 +93,14 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
             className={styles.logo}
             onClick={() => navigate("/")}
           >
-            1LetterBox
+            <img
+              src="/logo.png"
+              alt=""
+              width={22}
+              height={22}
+              className={styles.logoIcon}
+            />
+            <span>1LetterBox</span>
           </button>
           <nav className={styles.pcNav} aria-label="Primary">
             <button

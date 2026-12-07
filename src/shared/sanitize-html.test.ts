@@ -100,4 +100,31 @@ describe("sanitizeMailHtml (SEC09)", () => {
     });
     expect(bodyOf(math.html)).toBe("<p>5 &lt; 10 and &quot;ok&quot;</p>");
   });
+
+  it("decodes common HTML named entities without corrupting URL query parameters", () => {
+    const raw = [
+      "<p>&copy; 2026 Google LLC &mdash; &lsquo;Hi&rsquo; &yen;500 Caf&eacute; &Eacute;t&eacute;</p>",
+      "<td>&nbsp;&nbsp;&nbsp;&zwnj;</td>",
+      '<a href="https://example.com/view?a=1&copy=2&amp;b=3">Link</a>',
+      '<div style="display:none;visibility:hidden">preheader</div>',
+    ].join("");
+
+    const res = sanitizeMailHtml(raw, { allowExternalImages: false });
+    const body = bodyOf(res.html);
+
+    expect(body).not.toContain("&amp;copy;");
+    expect(body).not.toContain("&amp;nbsp;");
+    expect(body).not.toContain("&amp;mdash;");
+    expect(body).not.toContain("&amp;zwnj;");
+    expect(body).toContain(
+      "<p>\u00a9 2026 Google LLC \u2014 \u2018Hi\u2019 \u00a5500 Caf\u00e9 \u00c9t\u00e9</p>",
+    );
+    expect(body).toContain("<td>\u00a0\u00a0\u00a0\u200c</td>");
+    expect(body).toContain(
+      'href="https://example.com/view?a=1&amp;copy=2&amp;b=3"',
+    );
+    expect(body).toContain(
+      '<div style="display:none;visibility:hidden">preheader</div>',
+    );
+  });
 });

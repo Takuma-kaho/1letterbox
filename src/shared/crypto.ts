@@ -88,3 +88,43 @@ export async function timingSafeEqualText(
   ]);
   return crypto.subtle.timingSafeEqual(ha, hb);
 }
+
+async function importHmacKey(base64: string): Promise<CryptoKey> {
+  const raw = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  if (raw.length !== KEY_BYTES)
+    throw new Error("The secret key must be 32 bytes.");
+  return crypto.subtle.importKey(
+    "raw",
+    raw,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+}
+
+/** Compute an HMAC-SHA256 lowercase hex digest using the 32-byte secret key. */
+export async function signHmacHex(
+  base64Key: string,
+  payload: string,
+): Promise<string> {
+  const key = await importHmacKey(base64Key);
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(payload),
+  );
+  return Array.from(new Uint8Array(signature), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+/** Verify an HMAC-SHA256 hex digest in constant time. */
+export async function verifyHmacHex(
+  base64Key: string,
+  payload: string,
+  signatureHex: string,
+): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/.test(signatureHex)) return false;
+  const expected = await signHmacHex(base64Key, payload);
+  return timingSafeEqualText(expected, signatureHex);
+}

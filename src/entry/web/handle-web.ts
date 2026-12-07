@@ -19,6 +19,7 @@ const PUBLIC_FILES: ReadonlyMap<string, string> = new Map([
   // Checked again on each visit, so a new version takes over soon.
   ["/sw.js", "no-cache"],
   ["/manifest.webmanifest", "public, max-age=3600"],
+  ["/logo.png", "public, max-age=86400"],
   ["/icon-192.png", "public, max-age=86400"],
   ["/icon-512.png", "public, max-age=86400"],
   ["/apple-touch-icon.png", "public, max-age=86400"],

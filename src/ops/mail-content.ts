@@ -4,6 +4,7 @@
 // See docs/04_design/02_internal/03_processing_logic.md「3-3. 怪しい印」 and
 // 「3-4. 取り出しと保存（store）」
 import PostalMime from "postal-mime";
+import { decodeHtmlEntities } from "../shared/sanitize-html";
 
 export type MailLink = { text: string; href: string };
 export type MailAttachment = { name: string; type: string; bytes: Uint8Array };
@@ -96,8 +97,8 @@ export function htmlToText(html: string): { text: string; links: MailLink[] } {
       bare: string | undefined,
       innerHtml: string,
     ) => {
-      const href = decodeEntities(double ?? single ?? bare ?? "").trim();
-      const inner = collapse(decodeEntities(stripTags(innerHtml)));
+      const href = decodeHtmlEntities(double ?? single ?? bare ?? "").trim();
+      const inner = collapse(decodeHtmlEntities(stripTags(innerHtml)));
       if (!/^https?:\/\//i.test(href)) return inner;
       links.push({ text: inner, href });
       return inner === "" || inner === href
@@ -108,7 +109,7 @@ export function htmlToText(html: string): { text: string; links: MailLink[] } {
   text = text
     .replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/table)\b[^>]*>/gi, "\n")
     .replace(/<(p|div|li|tr|h[1-6])\b[^>]*>/gi, "\n");
-  text = decodeEntities(stripTags(text))
+  text = decodeHtmlEntities(stripTags(text))
     .split("\n")
     .map((line) => collapse(line))
     .join("\n")
@@ -140,34 +141,6 @@ function stripTags(html: string): string {
 
 function collapse(text: string): string {
   return text.replace(/[ \t\u00a0]+/g, " ").trim();
-}
-
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
-
-function decodeEntities(text: string): string {
-  return text.replace(
-    /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
-    (whole, name: string) => {
-      if (name.startsWith("#x") || name.startsWith("#X"))
-        return safeCodePoint(Number.parseInt(name.slice(2), 16), whole);
-      if (name.startsWith("#"))
-        return safeCodePoint(Number.parseInt(name.slice(1), 10), whole);
-      return NAMED_ENTITIES[name.toLowerCase()] ?? whole;
-    },
-  );
-}
-
-function safeCodePoint(code: number, fallback: string): string {
-  return Number.isInteger(code) && code > 0 && code <= 0x10ffff
-    ? String.fromCodePoint(code)
-    : fallback;
 }
 
 function toBytes(content: ArrayBuffer | Uint8Array | string): Uint8Array {

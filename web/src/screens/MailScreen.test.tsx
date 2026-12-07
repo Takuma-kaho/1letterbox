@@ -15,6 +15,7 @@ import { MailScreen } from "./MailScreen";
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.useRealTimers();
 });
 
@@ -164,6 +165,15 @@ describe("MailScreen", () => {
     const blockedFrame = await screen.findByTitle("HTML mail body");
     expect(blockedFrame.getAttribute("srcdoc")).not.toContain("<img");
     expect(screen.getByText("External images are blocked.")).toBeDefined();
+    expect(screen.getByText("The sender could not be verified.")).toBeDefined();
+
+    // Unverified sender notice can be dismissed via its close button.
+    const closeButtons = screen.getAllByRole("button", { name: "Close" });
+    expect(closeButtons).toHaveLength(2);
+    const unverifiedClose = closeButtons[0];
+    if (unverifiedClose === undefined) throw new Error("expected close button");
+    fireEvent.click(unverifiedClose);
+    expect(screen.queryByText("The sender could not be verified.")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Show images" }));
     expect(

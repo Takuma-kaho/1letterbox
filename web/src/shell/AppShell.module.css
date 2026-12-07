@@ -25,13 +25,25 @@
 }
 
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
+  color: var(--text-primary);
   font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.015em;
   cursor: pointer;
+}
+
+.logoIcon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
 }
 
 .navBtn,
