@@ -170,6 +170,8 @@ export const ApprovalItemSchema = z.strictObject({
   sender_verified: z.boolean().nullable(),
   /** For a send: it goes out from a personal address, in the user's name (W09). */
   from_personal: z.boolean().optional(),
+  /** For a dedicated-address send: recipients not yet in send_rules that approval can add. */
+  allowable_recipients: z.array(z.string()).optional(),
   operation: z.enum(TOOL_NAMES).nullable(),
   /** What the operation would do: its input, without request_key. */
   details: z.array(z.strictObject({ name: z.string(), value: z.string() })),
@@ -458,6 +460,11 @@ export const MAIL_SCREEN_TABS = ["inbox", "sent", "all", "quarantine"] as const;
 export type MailScreenTab = (typeof MAIL_SCREEN_TABS)[number];
 
 const ApprovalDecisionInput = z.strictObject({ approval_id: ApprovalId });
+const ApproveInput = z.strictObject({
+  approval_id: ApprovalId,
+  /** Dedicated-address send only: add unmatched recipients to send_rules. */
+  allow_recipients: z.boolean().optional(),
+});
 const AddressWriteInput = z.strictObject({
   address_id: AddressId,
   request_key: RequestKey,
@@ -488,7 +495,7 @@ export const SCREEN_API = {
     }),
   },
   approve: {
-    input: ApprovalDecisionInput,
+    input: ApproveInput,
     output: EmptyData,
   },
   reject: {

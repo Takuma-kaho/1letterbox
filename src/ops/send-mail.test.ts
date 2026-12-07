@@ -52,7 +52,7 @@ import {
   findOutgoingMail,
   listOutgoingAttachments,
 } from "../store/outgoing-mails";
-import { insertSendRule } from "../store/send-rules";
+import { insertSendRule, listSendRules } from "../store/send-rules";
 import { insertSession } from "../store/sessions";
 import { insertUser } from "../store/users";
 import { insertViewRule } from "../store/view-rules";
@@ -894,6 +894,113 @@ describe("send_mail operation and send approvals", () => {
           message_id: "A15",
         },
       );
+    });
+  });
+
+  it("optionally adds unmatched recipients to dedicated send_rules on approval", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@example.com",
+        created_at: h.clock.now(),
+      });
+
+      const first = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["partner@outside.example"],
+        cc: ["team@example.com"],
+        subject: "First contact",
+        body: "Hello",
+        request_key: "send-allow-rule-0001",
+      });
+      expect(first.kind === "result" && first.result.status).toBe(
+        "waiting_approval",
+      );
+
+      const listed = await h.callUser("list_approvals", {});
+      expect(listed.kind).toBe("result");
+      if (listed.kind !== "result") return;
+      const listData = SCREEN_API.list_approvals.output.parse(
+        listed.result.data,
+      );
+      const item = listData.approvals[0];
+      expect(item?.allowable_recipients).toEqual(["partner@outside.example"]);
+
+      const approved = await h.callUser("approve", {
+        approval_id: item?.approval_id,
+        allow_recipients: true,
+      });
+      expect(approved.kind === "result" && approved.result).toMatchObject({
+        status: "ok",
+        message_id: "I16",
+      });
+
+      const rules = listSendRules(db, h.agent.id, "dedicated").map(
+        (r) => r.recipient,
+      );
+      expect(rules).toEqual(["@example.com", "partner@outside.example"]);
+
+      // Audit log records the added send rule.
+      const settingLogs = db.all(
+        z.object({ action: z.string(), result: z.string() }),
+        "SELECT action, result FROM audit_logs WHERE action = 'setting_changed'",
+      );
+      expect(settingLogs).toContainEqual({
+        action: "setting_changed",
+        result: "send_rule_added",
+      });
+
+      // Next send to the same recipient succeeds immediately without approval.
+      const second = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["partner@outside.example"],
+        subject: "Follow-up",
+        body: "Still hello",
+        request_key: "send-allow-rule-0002",
+      });
+      expect(second.kind === "result" && second.result.status).toBe("ok");
+      expect(h.sent).toHaveLength(2);
+    });
+  });
+
+  it("omits allowable_recipients when approval is only needed for attachments", async () => {
+    await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "alice@example.com",
+        created_at: h.clock.now(),
+      });
+      const wait = await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["alice@example.com"],
+        subject: "With attachment",
+        body: "See attached",
+        attachments: [
+          {
+            name: "note.txt",
+            type: "text/plain",
+            content_base64: btoa("hello"),
+          },
+        ],
+        request_key: "send-att-only-0001",
+      });
+      expect(wait.kind === "result" && wait.result.status).toBe(
+        "waiting_approval",
+      );
+      const listed = await h.callUser("list_approvals", {});
+      if (listed.kind !== "result") throw new Error("expected result");
+      const listData = SCREEN_API.list_approvals.output.parse(
+        listed.result.data,
+      );
+      expect(listData.approvals[0]?.allowable_recipients).toBeUndefined();
     });
   });
 });

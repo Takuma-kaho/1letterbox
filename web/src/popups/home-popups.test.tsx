@@ -77,10 +77,65 @@ describe("Home popups", () => {
       screen.getByText(/Confirming our Friday 14:00 JST sync/),
     ).toBeDefined();
     expect(screen.getByText("Attachments: agenda.pdf (42.0 KB)")).toBeDefined();
+    const allowToggle = screen.getByRole("switch", {
+      name: "Allow sending to this recipient without approval next time",
+    });
+    expect(allowToggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("partner@outside.example")).toBeDefined();
 
+    const spy = vi.spyOn(api, "call");
+    fireEvent.click(allowToggle);
+    expect(allowToggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain("Approved and sent");
+    expect(spy).toHaveBeenCalledWith("approve", {
+      approval_id: "req_0000000000000003",
+      allow_recipients: true,
+    });
+  });
+
+  it("hides the auto-allow toggle for personal-address send approvals", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const originalCall = api.call.bind(api);
+    vi.spyOn(api, "call").mockImplementation(async (op, input) => {
+      const outcome = await originalCall(op, input);
+      if (
+        op === "list_approvals" &&
+        outcome.kind === "result" &&
+        outcome.result.data !== undefined &&
+        "approvals" in outcome.result.data
+      ) {
+        return {
+          kind: "result",
+          result: {
+            ...outcome.result,
+            data: {
+              ...outcome.result.data,
+              approvals: outcome.result.data.approvals.map((a) =>
+                a.kind === "send" ? { ...a, from_personal: true } : a,
+              ),
+            },
+          },
+        };
+      }
+      return outcome;
+    });
+
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <ApprovalPopup
+          approvalId="req_0000000000000003"
+          onClose={vi.fn()}
+          clock={FIXED_CLOCK}
+        />
+      </AppProvider>,
+    );
+
+    expect(
+      await screen.findByText("From: github-a8f2@agent.example.com"),
+    ).toBeDefined();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 
   it("shows E06 and removes the decided item when approved sending fails", async () => {

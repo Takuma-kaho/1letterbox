@@ -28,6 +28,7 @@ import {
   findOutgoingMail,
   listOutgoingAttachments,
 } from "../store/outgoing-mails";
+import { listSendRules, unmatchedRecipients } from "../store/send-rules";
 import { findService } from "../store/services";
 import type { OperationDefinition } from "./operation";
 
@@ -127,12 +128,20 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
         : []),
     ];
     const from = findAddress(db, outgoing.from_address_id);
+    const allowable =
+      from?.kind === "dedicated"
+        ? unmatchedRecipients(
+            [...outgoing.to, ...outgoing.cc],
+            listSendRules(db, row.agent_id, "dedicated"),
+          )
+        : [];
     return {
       ...base,
       service: null,
       address: from?.address ?? null,
       sender_verified: null,
       from_personal: from?.kind === "personal",
+      ...(allowable.length > 0 ? { allowable_recipients: allowable } : {}),
       details,
     };
   }

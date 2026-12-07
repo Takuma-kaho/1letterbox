@@ -8,6 +8,7 @@ import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Popup } from "../components/Popup";
+import { Switch } from "../components/Switch";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
 import { msg, t, type Locale } from "../lib/i18n";
@@ -53,6 +54,7 @@ export function ApprovalPopup({
   const [nowMs, setNowMs] = useState(() => clock.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [allowRecipients, setAllowRecipients] = useState(false);
 
   const open = approvalId !== undefined;
 
@@ -85,13 +87,18 @@ export function ApprovalPopup({
     return () => window.clearInterval(timer);
   }, [open, clock]);
 
-  if (!open) return null;
-
   const index = Math.max(
     0,
     approvals.findIndex((a) => a.approval_id === approvalId),
   );
   const current = approvals[index];
+  const currentId = current?.approval_id;
+
+  useEffect(() => {
+    setAllowRecipients(false);
+  }, [open, currentId]);
+
+  if (!open) return null;
   const remainingMs =
     current === undefined ? 0 : Date.parse(current.expires_at) - nowMs;
   const isExpired = current !== undefined && remainingMs <= 0;
@@ -100,7 +107,13 @@ export function ApprovalPopup({
     if (current === undefined) return;
     setBusy(true);
     setError(null);
-    const outcome = await api.call(op, { approval_id: current.approval_id });
+    const outcome =
+      op === "approve"
+        ? await api.call("approve", {
+            approval_id: current.approval_id,
+            ...(allowRecipients ? { allow_recipients: true } : {}),
+          })
+        : await api.call("reject", { approval_id: current.approval_id });
     setBusy(false);
     if (outcome.kind !== "result") {
       setError(msg(locale, "E02"));
@@ -267,6 +280,19 @@ export function ApprovalPopup({
                   </Text>
                 );
               })}
+              {current.from_personal !== true &&
+                current.allowable_recipients !== undefined &&
+                current.allowable_recipients.length > 0 && (
+                  <div className={styles.allowNextTime}>
+                    <Switch
+                      checked={allowRecipients}
+                      onChange={setAllowRecipients}
+                      disabled={busy || isExpired}
+                      label={t(locale, "approvals.send.allowNextTime")}
+                      description={current.allowable_recipients.join(", ")}
+                    />
+                  </div>
+                )}
             </div>
           ) : (
             current.details.map((d) => (

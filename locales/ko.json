@@ -312,6 +312,7 @@
     "approvals.send.subject": "제목",
     "approvals.send.body": "본문",
     "approvals.send.attachments": "첨부 파일",
+    "approvals.send.allowNextTime": "다음부터 이 받는 사람에게 승인 없이 보내기",
     "nav.home": "홈",
     "nav.mail": "메일",
     "nav.settings": "설정",
