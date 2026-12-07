@@ -61,6 +61,7 @@
 | 普段使いのアドレスから送れるようにする（3）／やめる（1） | 3／1 | `personal_senders`（アドレスごと） | `personal_senders`、`agents`、`addresses`、`mail_connections` | | `personal_senders`、`send_rules`（やめたとき、そのアドレスの分） |
 | 普段使いのアドレスの送れる範囲を足す | 3 | `send_rules` | `send_rules`、`personal_senders` | | |
 | 自分の記録を見る | 1 | | `audit_logs` | | |
+| 自分の待ち中の依頼を見る | 1 | | `waits`、`approval_requests` | | |
 | 保持期間を変える | 2 | | `users` | `users` | |
 | 言語を変える | 3 | | `users` | `users` | |
 | 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `personal_senders`・`send_rules`（そのアドレスの分） |

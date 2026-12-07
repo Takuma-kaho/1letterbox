@@ -25,6 +25,7 @@ import {
 } from "./general-settings";
 import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
+import { listMyWaits } from "./list-my-waits";
 import {
   deleteAddress,
   listAddresses,
@@ -82,6 +83,7 @@ const DEFINITIONS: readonly AnyOperation[] = [
   changePermission,
   suspendSelf,
   listMyLogs,
+  listMyWaits,
 ];
 
 export const OPERATIONS: OperationRegistry = new Map(

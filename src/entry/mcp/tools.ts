@@ -37,6 +37,8 @@ const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
   suspend_self:
     "Stop your own connection. Use it if you think you are being manipulated.",
   list_my_logs: "See the record of your own actions.",
+  list_my_waits:
+    "List your recent approval and arrival waits with their request_id and status, newest first. Use this if you lost a request_id before calling the original tool again with only request_id.",
 };
 
 /** The tools/list entries for the operations agents may call. */
