@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "Icono actualizado",
     "log_result.service_added": "Servicio agregado",
     "log_result.service_updated": "Servicio actualizado",
-    "log_result.service_removed": "Servicio eliminado"
+    "log_result.service_removed": "Servicio eliminado",
+    "log_result.mail_deleted": "Correo eliminado",
+    "log_result.mail_restored": "Correo restaurado",
+    "log_result.mail_hidden_from_agents": "Correo oculto a los agentes",
+    "log_result.mail_shown_to_agents": "Correo visible para los agentes"
   },
   "screens": {
     "login.github": "Iniciar sesión con GitHub",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "General, conexiones, notificaciones, historial y datos",
     "search.action.openMail": "Abrir correo",
     "search.action.mailSub": "Ver bandeja de entrada, enviados y cuarentena",
-    "search.action.openQuarantine": "Revisar correo en cuarentena"
+    "search.action.openQuarantine": "Revisar correo en cuarentena",
+    "mail.tab.action": "Pendientes",
+    "mail.badge.pendingApproval": "Pendiente",
+    "mail.badge.hidden": "Oculto",
+    "mail.action.hideFromAgents": "Ocultar a los agentes",
+    "mail.action.showToAgents": "Mostrar a los agentes",
+    "mail.action.delete": "Eliminar correo",
+    "mail.action.more": "Más acciones",
+    "mail.action.copySender": "Copiar dirección del remitente",
+    "mail.action.senderKind": "Categoría de este remitente",
+    "mail.deleted": "Correo eliminado",
+    "mail.hiddenFromAgentsOn": "Oculto a los agentes",
+    "mail.hiddenFromAgentsOff": "Visible para los agentes de nuevo",
+    "mail.hiddenBadge": "Oculto a agentes",
+    "mail.copiedSender": "Dirección del remitente copiada",
+    "mail.approval.codeTitle": "{agent} solicita el código de verificación",
+    "mail.approval.codeDesc": "Al aprobar, solo se compartirá el código de este correo con {agent}.",
+    "mail.approval.sendTitle": "{agent} espera aprobación para enviar",
+    "mail.quarantine.title": "Correo en cuarentena",
+    "mail.quarantine.desc": "Libéralo para que los agentes puedan leerlo."
   }
 }

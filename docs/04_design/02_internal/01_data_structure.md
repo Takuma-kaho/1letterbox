@@ -291,6 +291,7 @@
 | `hidden_from_agents` | INTEGER | |
 | `received_at` | INTEGER | |
 | `delete_at` | INTEGER（空可） | 空はずっと |
+| `owner_read_at` | INTEGER（空可） | 画面で最初に開いた日時（空は未読） |
 
 ### 3-20. `attachments`
 
@@ -350,6 +351,7 @@
 | `created_at` | INTEGER | |
 | `sent_at` | INTEGER（空可） | |
 | `delete_at` | INTEGER（空可） | |
+| `deleted_at` | INTEGER（空可） | 画面からのソフト削除日時（Undo復元用） |
 
 ### 3-24. `outgoing_attachments`
 

@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "Symbol geändert",
     "log_result.service_added": "Dienst hinzugefügt",
     "log_result.service_updated": "Dienst aktualisiert",
-    "log_result.service_removed": "Dienst entfernt"
+    "log_result.service_removed": "Dienst entfernt",
+    "log_result.mail_deleted": "E-Mail gelöscht",
+    "log_result.mail_restored": "E-Mail wiederhergestellt",
+    "log_result.mail_hidden_from_agents": "Vor Agenten verborgen",
+    "log_result.mail_shown_to_agents": "Für Agenten sichtbar"
   },
   "screens": {
     "login.github": "Mit GitHub anmelden",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "Allgemein, Mail-Verbindungen, Benachrichtigungen, Verlauf, Daten",
     "search.action.openMail": "E-Mails öffnen",
     "search.action.mailSub": "Posteingang, Gesendet und Quarantäne ansehen",
-    "search.action.openQuarantine": "Quarantäne prüfen"
+    "search.action.openQuarantine": "Quarantäne prüfen",
+    "mail.tab.action": "Prüfen",
+    "mail.badge.pendingApproval": "Ausstehend",
+    "mail.badge.hidden": "Verborgen",
+    "mail.action.hideFromAgents": "Vor Agenten verbergen",
+    "mail.action.showToAgents": "Für Agenten freigeben",
+    "mail.action.delete": "E-Mail löschen",
+    "mail.action.more": "Weitere Aktionen",
+    "mail.action.copySender": "Absenderadresse kopieren",
+    "mail.action.senderKind": "Kategorie dieses Absenders",
+    "mail.deleted": "E-Mail gelöscht",
+    "mail.hiddenFromAgentsOn": "Vor Agenten verborgen",
+    "mail.hiddenFromAgentsOff": "Wieder für Agenten sichtbar",
+    "mail.hiddenBadge": "Vor Agenten verborgen",
+    "mail.copiedSender": "Absenderadresse kopiert",
+    "mail.approval.codeTitle": "{agent} fordert den Bestätigungscode an",
+    "mail.approval.codeDesc": "Mit der Genehmigung wird nur der Code aus dieser E-Mail an {agent} gegeben.",
+    "mail.approval.sendTitle": "{agent} wartet auf Versandfreigabe",
+    "mail.quarantine.title": "E-Mail in Quarantäne",
+    "mail.quarantine.desc": "Geben Sie sie frei, damit Agenten diese E-Mail lesen können."
   }
 }

@@ -74,11 +74,17 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   const { route, navigate } = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [overlayAgentId, setOverlayAgentId] = useState<string | undefined>(
+    undefined,
+  );
   const lastBaseRouteRef = useRef<BaseRoute>({ screen: "home" });
 
   useEffect(() => {
     if (route.screen === "home" || route.screen === "mail") {
       lastBaseRouteRef.current = route;
+    }
+    if (route.screen !== "mail") {
+      setOverlayAgentId(undefined);
     }
   }, [route]);
 
@@ -127,15 +133,22 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
             {...(baseRoute.addressId !== undefined
               ? { initialAddressId: baseRoute.addressId }
               : {})}
+            onOpenAgent={(id) => setOverlayAgentId(id)}
           />
         )}
       </AppShell>
 
       <ApprovalPopup approvalId={approvalId} onClose={() => navigate("/")} />
       <AgentDetailPopup
-        agentId={agentId}
+        agentId={agentId ?? overlayAgentId}
         {...(agentTab !== undefined ? { initialTab: agentTab } : {})}
-        onClose={() => navigate("/")}
+        onClose={() => {
+          if (overlayAgentId !== undefined && agentId === undefined) {
+            setOverlayAgentId(undefined);
+          } else {
+            navigate("/");
+          }
+        }}
       />
       <SettingsPopup
         open={settingsOpen}

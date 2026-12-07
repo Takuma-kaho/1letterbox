@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "已變更圖示",
     "log_result.service_added": "已新增服務",
     "log_result.service_updated": "已更新服務",
-    "log_result.service_removed": "已刪除服務"
+    "log_result.service_removed": "已刪除服務",
+    "log_result.mail_deleted": "已刪除郵件",
+    "log_result.mail_restored": "已還原郵件",
+    "log_result.mail_hidden_from_agents": "對代理程式隱藏郵件",
+    "log_result.mail_shown_to_agents": "取消對代理程式隱藏郵件"
   },
   "screens": {
     "login.github": "使用 GitHub 登入",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "一般、郵件連線、通知、紀錄與資料管理",
     "search.action.openMail": "開啟郵件",
     "search.action.mailSub": "檢視收件、已寄送與隔離郵件",
-    "search.action.openQuarantine": "檢視隔離郵件"
+    "search.action.openQuarantine": "檢視隔離郵件",
+    "mail.tab.action": "待確認",
+    "mail.badge.pendingApproval": "待核准",
+    "mail.badge.hidden": "已隱藏",
+    "mail.action.hideFromAgents": "對代理程式隱藏",
+    "mail.action.showToAgents": "取消對代理程式隱藏",
+    "mail.action.delete": "刪除郵件",
+    "mail.action.more": "更多操作",
+    "mail.action.copySender": "複製寄件者地址",
+    "mail.action.senderKind": "此寄件者的分類",
+    "mail.deleted": "已刪除郵件",
+    "mail.hiddenFromAgentsOn": "已對代理程式隱藏此郵件",
+    "mail.hiddenFromAgentsOff": "已恢復對代理程式可見",
+    "mail.hiddenBadge": "已對代理程式隱藏",
+    "mail.copiedSender": "已複製寄件者地址",
+    "mail.approval.codeTitle": "{agent} 正在請求取得驗證碼",
+    "mail.approval.codeDesc": "核准後只會將此郵件中的驗證碼提供給 {agent}",
+    "mail.approval.sendTitle": "{agent} 的外部寄送正在等待核准",
+    "mail.quarantine.title": "隔離中的郵件",
+    "mail.quarantine.desc": "放行後代理程式即可檢視此郵件"
   }
 }

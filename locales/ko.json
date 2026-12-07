@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "아이콘 변경",
     "log_result.service_added": "서비스 추가",
     "log_result.service_updated": "서비스 수정",
-    "log_result.service_removed": "서비스 삭제"
+    "log_result.service_removed": "서비스 삭제",
+    "log_result.mail_deleted": "메일 삭제",
+    "log_result.mail_restored": "메일 복원",
+    "log_result.mail_hidden_from_agents": "에이전트에서 메일 숨김",
+    "log_result.mail_shown_to_agents": "에이전트에 메일 공개"
   },
   "screens": {
     "login.github": "GitHub로 로그인",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "일반, 메일 연결, 알림, 기록, 데이터 관리",
     "search.action.openMail": "메일 열기",
     "search.action.mailSub": "받은편지함, 보낸메일, 격리 메일 보기",
-    "search.action.openQuarantine": "격리된 메일 확인"
+    "search.action.openQuarantine": "격리된 메일 확인",
+    "mail.tab.action": "확인 필요",
+    "mail.badge.pendingApproval": "승인 대기",
+    "mail.badge.hidden": "비공개",
+    "mail.action.hideFromAgents": "에이전트에서 숨기기",
+    "mail.action.showToAgents": "에이전트 숨김 해제",
+    "mail.action.delete": "메일 삭제",
+    "mail.action.more": "더 보기",
+    "mail.action.copySender": "보낸 사람 주소 복사",
+    "mail.action.senderKind": "이 보낸 사람의 분류",
+    "mail.deleted": "메일을 삭제했습니다",
+    "mail.hiddenFromAgentsOn": "에이전트에서 숨겼습니다",
+    "mail.hiddenFromAgentsOff": "에이전트가 다시 볼 수 있습니다",
+    "mail.hiddenBadge": "에이전트 비공개",
+    "mail.copiedSender": "보낸 사람 주소를 복사했습니다",
+    "mail.approval.codeTitle": "{agent}이(가) 인증 코드를 요청하고 있습니다",
+    "mail.approval.codeDesc": "승인하면 이 메일의 인증 코드만 {agent}에게 전달됩니다",
+    "mail.approval.sendTitle": "{agent}의 외부 발송이 승인 대기 중입니다",
+    "mail.quarantine.title": "격리된 메일",
+    "mail.quarantine.desc": "허용하면 에이전트가 이 메일을 볼 수 있습니다"
   }
 }

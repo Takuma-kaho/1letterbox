@@ -1,5 +1,5 @@
 // Server-side HTML mail sanitizer with a single-pass tokenizer, strict
-// tag/attribute allowlists, and default external image blocking. Pure
+// tag/attribute/CSS allowlists, and opt-in external image loading. Pure
 // TypeScript so it runs inside Cloudflare Workers with zero DOM dependencies.
 // Rendered inside a sandboxed iframe on the screen for defense in depth (SEC09).
 // See docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」 and
@@ -43,6 +43,14 @@ const ALLOWED_TAGS = new Set([
   "span",
   "br",
   "hr",
+  "center",
+  "font",
+  "small",
+  "big",
+  "sub",
+  "sup",
+  "mark",
+  "abbr",
   "h1",
   "h2",
   "h3",
@@ -62,19 +70,139 @@ const ALLOWED_TAGS = new Set([
   "ul",
   "ol",
   "li",
+  "dl",
+  "dt",
+  "dd",
   "table",
+  "caption",
+  "colgroup",
+  "col",
   "thead",
   "tbody",
   "tfoot",
   "tr",
   "th",
   "td",
+  "header",
+  "footer",
+  "main",
+  "section",
+  "article",
+  "aside",
+  "figure",
+  "figcaption",
   "a",
   "img",
 ]);
 
-const VOID_TAGS = new Set(["br", "hr", "img"]);
+const VOID_TAGS = new Set(["br", "hr", "img", "col"]);
 const CELL_ATTRS = ["colspan", "rowspan"] as const;
+const TABLE_LIKE_TAGS = new Set([
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "td",
+  "th",
+  "col",
+  "colgroup",
+]);
+
+const SAFE_CSS_PROPERTIES = new Set([
+  "color",
+  "background",
+  "background-color",
+  "font",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "font-variant",
+  "line-height",
+  "letter-spacing",
+  "text-align",
+  "text-decoration",
+  "text-transform",
+  "white-space",
+  "word-break",
+  "word-wrap",
+  "overflow-wrap",
+  "margin",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "width",
+  "min-width",
+  "max-width",
+  "height",
+  "min-height",
+  "max-height",
+  "box-sizing",
+  "border",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "border-width",
+  "border-style",
+  "border-color",
+  "border-radius",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-left-radius",
+  "border-bottom-right-radius",
+  "border-collapse",
+  "border-spacing",
+  "display",
+  "vertical-align",
+  "list-style",
+  "list-style-type",
+  "opacity",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "justify-content",
+  "align-items",
+  "gap",
+  "flex-direction",
+  "flex-wrap",
+  "box-shadow",
+]);
+
+const SAFE_DISPLAY_VALUES = new Set([
+  "block",
+  "inline",
+  "inline-block",
+  "table",
+  "table-row",
+  "table-cell",
+  "table-row-group",
+  "table-header-group",
+  "table-footer-group",
+  "flex",
+  "inline-flex",
+  "list-item",
+  "none",
+]);
+
+const SAFE_ALIGN_VALUES = new Set(["left", "center", "right", "justify"]);
+const SAFE_VALIGN_VALUES = new Set(["top", "middle", "bottom", "baseline"]);
+const SAFE_DIR_VALUES = new Set(["ltr", "rtl", "auto"]);
+const SAFE_DIM_RE = /^\d{1,4}(?:\.\d+)?(?:%|px)?$/i;
+const SAFE_INT_RE = /^\d{1,3}$/;
+const SAFE_COLOR_RE =
+  /^(?:#[0-9a-f]{3,8}|[a-z]{3,24}|rgba?\(\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/i;
+const SAFE_FONT_SIZE_RE = /^[+-]?\d{1,2}$/;
+const SAFE_FONT_FACE_RE = /^[a-z0-9\s,'"-]{1,120}$/i;
+const UNSAFE_CSS_VALUE_RE =
+  /(?:url\s*\(|expression\s*\(|@import|javascript:|vbscript:|behavior\s*:|-moz-binding|\/\*|\\)/i;
 
 function escapeHtml(text: string): string {
   return text
@@ -130,6 +258,128 @@ function safeUrl(raw: string, allowMailto: boolean): string | null {
   return null;
 }
 
+/**
+ * Filter inline CSS declarations down to an explicit safe subset so graphical
+ * emails keep readable layout/typography while blocking trackers (url()),
+ * positioning overlays, and script/expression constructs.
+ */
+function sanitizeInlineStyle(rawStyle: string | undefined): string | null {
+  if (rawStyle === undefined) return null;
+  const decoded = stripAsciiControl(decodeBasicEntities(rawStyle));
+  if (decoded === "") return null;
+
+  const safeDecls: string[] = [];
+  for (const part of decoded.split(";")) {
+    const colon = part.indexOf(":");
+    if (colon <= 0) continue;
+    const prop = part.slice(0, colon).trim().toLowerCase();
+    const value = part.slice(colon + 1).trim();
+    if (prop === "" || value === "" || value.length > 300) continue;
+    if (!SAFE_CSS_PROPERTIES.has(prop)) continue;
+    if (UNSAFE_CSS_VALUE_RE.test(value)) continue;
+    if (/[<>]/.test(value)) continue;
+
+    if (prop === "display") {
+      const normalized = value
+        .replace(/\s*!important\s*$/i, "")
+        .trim()
+        .toLowerCase();
+      if (!SAFE_DISPLAY_VALUES.has(normalized)) continue;
+    }
+
+    safeDecls.push(`${prop}:${value}`);
+  }
+  return safeDecls.length === 0 ? null : safeDecls.join(";");
+}
+
+function safePresentationAttrs(
+  tag: string,
+  attrs: Map<string, string>,
+): string[] {
+  const out: string[] = [];
+
+  const style = sanitizeInlineStyle(attrs.get("style"));
+  if (style !== null) out.push(`style="${escapeHtml(style)}"`);
+
+  const dir = attrs.get("dir")?.trim().toLowerCase();
+  if (dir !== undefined && SAFE_DIR_VALUES.has(dir)) {
+    out.push(`dir="${dir}"`);
+  }
+
+  const align = attrs.get("align")?.trim().toLowerCase();
+  if (align !== undefined && SAFE_ALIGN_VALUES.has(align)) {
+    out.push(`align="${align}"`);
+  }
+
+  if (TABLE_LIKE_TAGS.has(tag)) {
+    const valign = attrs.get("valign")?.trim().toLowerCase();
+    if (valign !== undefined && SAFE_VALIGN_VALUES.has(valign)) {
+      out.push(`valign="${valign}"`);
+    }
+    const bgcolor = stripAsciiControl(
+      decodeBasicEntities(attrs.get("bgcolor") ?? ""),
+    );
+    if (bgcolor !== "" && SAFE_COLOR_RE.test(bgcolor)) {
+      out.push(`bgcolor="${escapeHtml(bgcolor)}"`);
+    }
+    const width = attrs.get("width")?.trim();
+    if (width !== undefined && SAFE_DIM_RE.test(width)) {
+      out.push(`width="${escapeHtml(width)}"`);
+    }
+    const height = attrs.get("height")?.trim();
+    if (height !== undefined && SAFE_DIM_RE.test(height)) {
+      out.push(`height="${escapeHtml(height)}"`);
+    }
+    if (tag === "table") {
+      for (const attr of ["cellpadding", "cellspacing", "border"] as const) {
+        const val = attrs.get(attr)?.trim();
+        if (val !== undefined && SAFE_INT_RE.test(val)) {
+          out.push(`${attr}="${val}"`);
+        }
+      }
+      if (attrs.get("role")?.trim().toLowerCase() === "presentation") {
+        out.push('role="presentation"');
+      }
+    }
+    if (tag === "td" || tag === "th") {
+      for (const key of CELL_ATTRS) {
+        const val = attrs.get(key)?.trim();
+        if (val !== undefined && /^\d{1,2}$/.test(val)) {
+          out.push(`${key}="${val}"`);
+        }
+      }
+    }
+  } else if (tag === "img") {
+    const width = attrs.get("width")?.trim();
+    if (width !== undefined && SAFE_DIM_RE.test(width)) {
+      out.push(`width="${escapeHtml(width)}"`);
+    }
+    const height = attrs.get("height")?.trim();
+    if (height !== undefined && SAFE_DIM_RE.test(height)) {
+      out.push(`height="${escapeHtml(height)}"`);
+    }
+  } else if (tag === "font") {
+    const color = stripAsciiControl(
+      decodeBasicEntities(attrs.get("color") ?? ""),
+    );
+    if (color !== "" && SAFE_COLOR_RE.test(color)) {
+      out.push(`color="${escapeHtml(color)}"`);
+    }
+    const size = attrs.get("size")?.trim();
+    if (size !== undefined && SAFE_FONT_SIZE_RE.test(size)) {
+      out.push(`size="${escapeHtml(size)}"`);
+    }
+    const face = stripAsciiControl(
+      decodeBasicEntities(attrs.get("face") ?? ""),
+    );
+    if (face !== "" && SAFE_FONT_FACE_RE.test(face)) {
+      out.push(`face="${escapeHtml(face)}"`);
+    }
+  }
+
+  return out;
+}
+
 function parseAttributes(rawAttrs: string): Map<string, string> {
   const map = new Map<string, string>();
   const attrRe =
@@ -164,10 +414,11 @@ export type SanitizedHtmlResult = {
 };
 
 /**
- * Sanitize untrusted HTML mail content in a single pass using strict tag and
- * attribute allowlists. Drops dangerous containers and their contents, blocks
- * external images unless allowExternalImages is true, and wraps the output in
- * a CSP-hardened HTML document for rendering inside a sandboxed iframe.
+ * Sanitize untrusted HTML mail content in a single pass using strict tag,
+ * attribute, and inline CSS allowlists. Drops dangerous containers and their
+ * contents, blocks external images unless allowExternalImages is true, and
+ * wraps the output in a CSP-hardened HTML document for rendering inside a
+ * sandboxed iframe.
  */
 export function sanitizeMailHtml(
   rawHtml: string,
@@ -234,14 +485,21 @@ export function sanitizeMailHtml(
     }
 
     const attrs = parseAttributes(rawAttrs);
+    const presentation = safePresentationAttrs(tag, attrs);
+
     if (tag === "a") {
       const href = attrs.get("href");
       const safe = href === undefined ? null : safeUrl(href, true);
-      out.push(
-        safe === null
-          ? "<a>"
-          : `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">`,
-      );
+      const parts: string[] = [];
+      if (safe !== null) {
+        parts.push(
+          `href="${escapeHtml(safe)}"`,
+          'target="_blank"',
+          'rel="noopener noreferrer"',
+        );
+      }
+      parts.push(...presentation);
+      out.push(parts.length === 0 ? "<a>" : `<a ${parts.join(" ")}>`);
     } else if (tag === "img") {
       const src = attrs.get("src");
       const alt = decodeBasicEntities(attrs.get("alt") ?? "");
@@ -251,19 +509,19 @@ export function sanitizeMailHtml(
         hasBlockedImages = true;
         if (alt !== "") out.push(`<span>[${escapeHtml(alt)}]</span>`);
       } else {
-        out.push(`<img src="${escapeHtml(safe)}" alt="${escapeHtml(alt)}">`);
+        const parts = [
+          `src="${escapeHtml(safe)}"`,
+          `alt="${escapeHtml(alt)}"`,
+          ...presentation,
+        ];
+        out.push(`<img ${parts.join(" ")}>`);
       }
-    } else if (tag === "td" || tag === "th") {
-      const parts: string[] = [];
-      for (const key of CELL_ATTRS) {
-        const val = attrs.get(key);
-        if (val !== undefined && /^\d{1,2}$/.test(val)) {
-          parts.push(`${key}="${val}"`);
-        }
-      }
-      out.push(parts.length === 0 ? `<${tag}>` : `<${tag} ${parts.join(" ")}>`);
     } else {
-      out.push(`<${tag}>`);
+      out.push(
+        presentation.length === 0
+          ? `<${tag}>`
+          : `<${tag} ${presentation.join(" ")}>`,
+      );
     }
   }
 
@@ -271,6 +529,17 @@ export function sanitizeMailHtml(
     ? "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'"
     : "default-src 'none'; style-src 'unsafe-inline'";
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{margin:0;padding:12px;font:14px/1.6 system-ui,sans-serif;color:#000;background:#fff;word-break:break-word}img{max-width:100%;height:auto}a{color:#2563eb}pre{overflow-x:auto;background:#f4f4f5;padding:8px;border-radius:6px}</style></head><body>${out.join("")}</body></html>`;
+  const baseCss = [
+    "*{box-sizing:border-box}",
+    "html,body{margin:0;padding:0;background:#fff;color:#18181b;font:14px/1.65 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;word-break:break-word;overflow-wrap:anywhere}",
+    "body{padding:18px 22px}",
+    "img{max-width:100%;height:auto;border:0}",
+    "table{max-width:100%}",
+    "a{color:#2563eb}",
+    "pre{overflow-x:auto;background:#f4f4f5;padding:10px 12px;border-radius:8px}",
+    "blockquote{margin:8px 0;padding-left:12px;border-left:3px solid #e4e4e7;color:#52525b}",
+  ].join("");
+
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${baseCss}</style></head><body>${out.join("")}</body></html>`;
   return { html, has_blocked_images: hasBlockedImages };
 }

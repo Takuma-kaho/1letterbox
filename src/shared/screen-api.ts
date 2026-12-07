@@ -337,6 +337,7 @@ export type ScreenSendRule = z.infer<typeof ScreenSendRuleSchema>;
 const AgentRefSchema = z.strictObject({
   agent_id: AgentId,
   name: z.string(),
+  avatar: ScreenAgentAvatarSchema.nullable().optional(),
 });
 
 /** One service linked to an address in the Addresses tab / search popup (S02). */
@@ -410,6 +411,9 @@ export const ScreenMailItemSchema = z.strictObject({
   risk: z.array(z.enum(RISK_REASONS)),
   has_attachments: z.boolean(),
   readable_agents: z.array(AgentRefSchema),
+  is_read: z.boolean().optional(),
+  hidden_from_agents: z.boolean().optional(),
+  has_pending_approval: z.boolean().optional(),
 });
 export type ScreenMailItem = z.infer<typeof ScreenMailItemSchema>;
 
@@ -523,7 +527,13 @@ export const ChangeAgentPermissionInput = z.union([
 // ---------------------------------------------------------------------------
 
 /** Mail screen tabs available from stage 6 onward. */
-export const MAIL_SCREEN_TABS = ["inbox", "sent", "all", "quarantine"] as const;
+export const MAIL_SCREEN_TABS = [
+  "inbox",
+  "sent",
+  "action",
+  "all",
+  "quarantine",
+] as const;
 export type MailScreenTab = (typeof MAIL_SCREEN_TABS)[number];
 
 const ApprovalDecisionInput = z.strictObject({ approval_id: ApprovalId });
@@ -762,7 +772,22 @@ export const SCREEN_API = {
       candidate_services: z.array(
         z.strictObject({ service_id: ServiceId, name: z.string() }),
       ),
+      is_read: z.boolean().optional(),
+      hidden_from_agents: z.boolean().optional(),
+      pending_approval: ApprovalItemSchema.nullable().optional(),
     }),
+  },
+  delete_mail: {
+    input: z.strictObject({ mail_id: AnyMailId }),
+    output: EmptyData,
+  },
+  restore_mail: {
+    input: z.strictObject({ mail_id: AnyMailId }),
+    output: EmptyData,
+  },
+  set_mail_hidden: {
+    input: z.strictObject({ mail_id: MailId, hidden: z.boolean() }),
+    output: EmptyData,
   },
   add_service_domain: {
     input: z.strictObject({ mail_id: MailId, service_id: ServiceId }),

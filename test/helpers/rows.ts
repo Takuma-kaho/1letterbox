@@ -107,6 +107,7 @@ export function mailRow(
     hidden_from_agents: false,
     received_at: 1_000,
     delete_at: null,
+    owner_read_at: null,
     ...overrides,
   };
 }

@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "Avatar updated",
     "log_result.service_added": "Service added",
     "log_result.service_updated": "Service updated",
-    "log_result.service_removed": "Service removed"
+    "log_result.service_removed": "Service removed",
+    "log_result.mail_deleted": "Mail deleted",
+    "log_result.mail_restored": "Mail restored",
+    "log_result.mail_hidden_from_agents": "Hidden from agents",
+    "log_result.mail_shown_to_agents": "Shown to agents"
   },
   "screens": {
     "login.github": "Log in with GitHub",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "General, mail connections, notifications, history, data",
     "search.action.openMail": "Open mail",
     "search.action.mailSub": "Browse inbox, sent, and quarantined messages",
-    "search.action.openQuarantine": "Review quarantined mail"
+    "search.action.openQuarantine": "Review quarantined mail",
+    "mail.tab.action": "Needs action",
+    "mail.badge.pendingApproval": "Pending approval",
+    "mail.badge.hidden": "Hidden",
+    "mail.action.hideFromAgents": "Hide from agents",
+    "mail.action.showToAgents": "Allow agents to view",
+    "mail.action.delete": "Delete mail",
+    "mail.action.more": "More actions",
+    "mail.action.copySender": "Copy sender address",
+    "mail.action.senderKind": "Category for this sender",
+    "mail.deleted": "Mail deleted",
+    "mail.hiddenFromAgentsOn": "Hidden from agents",
+    "mail.hiddenFromAgentsOff": "Visible to agents again",
+    "mail.hiddenBadge": "Hidden from agents",
+    "mail.copiedSender": "Sender address copied",
+    "mail.approval.codeTitle": "{agent} is requesting the verification code",
+    "mail.approval.codeDesc": "Approving shares only the code from this email with {agent}.",
+    "mail.approval.sendTitle": "{agent} is waiting for send approval",
+    "mail.quarantine.title": "Quarantined mail",
+    "mail.quarantine.desc": "Release it so agents can read this mail."
   }
 }

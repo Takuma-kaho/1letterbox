@@ -84,6 +84,7 @@ type MockOutgoingMail = {
   status: OutgoingStatus;
   sent_at: string;
   delete_at: string | null;
+  deleted: boolean;
   attachments: ScreenAttachment[];
 };
 
@@ -98,6 +99,9 @@ type MockMail = {
   delete_at: string | null;
   kind: MailKind;
   status: MailStatus;
+  prev_status: MailStatus;
+  is_read: boolean;
+  hidden_from_agents: boolean;
   sender_verified: boolean;
   risk: RiskReason[];
   text: string | null;
@@ -397,6 +401,9 @@ export function createMockScreenApiClient(
       delete_at: toIso(now + 90 * 86_400_000),
       kind: "notice",
       status: "normal",
+      prev_status: "normal",
+      is_read: false,
+      hidden_from_agents: false,
       sender_verified: true,
       risk: [],
       text: "Pull request #56 was merged into main.",
@@ -423,6 +430,9 @@ export function createMockScreenApiClient(
       delete_at: toIso(now + 90 * 86_400_000),
       kind: "notice",
       status: "normal",
+      prev_status: "normal",
+      is_read: true,
+      hidden_from_agents: false,
       sender_verified: false,
       risk: ["injection_phrase"],
       text: "Invoice #1042 is attached. Please review your billing details.",
@@ -440,6 +450,9 @@ export function createMockScreenApiClient(
       delete_at: toIso(now + 90 * 86_400_000),
       kind: "notice",
       status: "quarantined",
+      prev_status: "quarantined",
+      is_read: false,
+      hidden_from_agents: false,
       sender_verified: true,
       risk: [],
       text: "Staging deployment reached 80% of its daily quota.",
@@ -461,6 +474,7 @@ export function createMockScreenApiClient(
       status: "sent",
       sent_at: toIso(now - 40 * 60_000),
       delete_at: toIso(now + 90 * 86_400_000),
+      deleted: false,
       attachments: [
         {
           attachment_id: id((v) => OutgoingAttachmentId.parse(v), "oa_", 1),
@@ -483,21 +497,47 @@ export function createMockScreenApiClient(
       status: "waiting",
       sent_at: toIso(now - 10 * 60_000),
       delete_at: toIso(now + 90 * 86_400_000),
+      deleted: false,
       attachments: [],
     },
   ];
 
-  const readableFor = (addressId: AddressId) => {
+  const agentRefOf = (agentId: AgentId, fallbackName: string) => {
+    const ag = agents.find((a) => a.agent_id === agentId);
+    return {
+      agent_id: agentId,
+      name: ag?.name ?? fallbackName,
+      avatar: ag?.avatar ?? null,
+    };
+  };
+
+  const readableFor = (addressId: AddressId, hidden = false) => {
+    if (hidden) return [];
     const addr = addresses.find((a) => a.address_id === addressId);
     if (addr === undefined) return [];
-    const list = [...addr.shared_with];
+    const list = addr.shared_with.map((s) => agentRefOf(s.agent_id, s.name));
     if (addr.owner_agent_id !== null && addr.owner_agent_name !== null) {
-      list.unshift({
-        agent_id: addr.owner_agent_id,
-        name: addr.owner_agent_name,
-      });
+      list.unshift(agentRefOf(addr.owner_agent_id, addr.owner_agent_name));
     }
     return list;
+  };
+
+  const pendingApprovalForOutgoing = (
+    o: MockOutgoingMail,
+  ): ApprovalItem | null => {
+    if (o.status !== "waiting") return null;
+    const match = approvals.find(
+      (ap) =>
+        ap.kind === "send" &&
+        ap.address === o.from &&
+        ap.details.some((d) => d.name === "subject" && d.value === o.subject),
+    );
+    if (match === undefined) return null;
+    return {
+      ...match,
+      agent_avatar:
+        agents.find((a) => a.name === match.agent_name)?.avatar ?? null,
+    };
   };
 
   function run(operation: keyof typeof SCREEN_API, rawInput: unknown): unknown {
@@ -613,6 +653,18 @@ export function createMockScreenApiClient(
             }
           }
         }
+        if (target?.kind === "send") {
+          const subject = target.details.find(
+            (d) => d.name === "subject",
+          )?.value;
+          const out = outgoingMails.find(
+            (o) =>
+              o.status === "waiting" &&
+              o.from === target.address &&
+              o.subject === subject,
+          );
+          if (out !== undefined) out.status = "sent";
+        }
         approvals = approvals.filter(
           (a) => a.approval_id !== input.approval_id,
         );
@@ -623,6 +675,21 @@ export function createMockScreenApiClient(
       }
       case "reject": {
         const input = SCREEN_API.reject.input.parse(rawInput);
+        const target = approvals.find(
+          (a) => a.approval_id === input.approval_id,
+        );
+        if (target?.kind === "send") {
+          const subject = target.details.find(
+            (d) => d.name === "subject",
+          )?.value;
+          const out = outgoingMails.find(
+            (o) =>
+              o.status === "waiting" &&
+              o.from === target.address &&
+              o.subject === subject,
+          );
+          if (out !== undefined) out.status = "rejected";
+        }
         approvals = approvals.filter(
           (a) => a.approval_id !== input.approval_id,
         );
@@ -1042,7 +1109,9 @@ export function createMockScreenApiClient(
 
         if (tab !== "sent") {
           for (const m of mails) {
+            if (m.status === "discarded") continue;
             if (tab === "quarantine" && m.status !== "quarantined") continue;
+            if (tab === "action" && m.status !== "quarantined") continue;
             if (tab === "inbox" && m.status !== "normal") continue;
             if (
               input.address_id !== undefined &&
@@ -1051,7 +1120,7 @@ export function createMockScreenApiClient(
               continue;
             if (
               input.agent_id !== undefined &&
-              !readableFor(m.address_id).some(
+              !readableFor(m.address_id, m.hidden_from_agents).some(
                 (a) => a.agent_id === input.agent_id,
               )
             )
@@ -1081,13 +1150,22 @@ export function createMockScreenApiClient(
               sender_verified: m.sender_verified,
               risk: [...m.risk],
               has_attachments: m.attachments.length > 0,
-              readable_agents: readableFor(m.address_id),
+              readable_agents: readableFor(m.address_id, m.hidden_from_agents),
+              is_read: m.is_read,
+              hidden_from_agents: m.hidden_from_agents,
+              has_pending_approval: false,
             });
           }
         }
 
-        if (tab === "sent" || (tab === "all" && input.kind === undefined)) {
+        if (
+          tab === "sent" ||
+          ((tab === "all" || tab === "action") && input.kind === undefined)
+        ) {
           for (const o of outgoingMails) {
+            if (o.deleted) continue;
+            const pendingApproval = pendingApprovalForOutgoing(o);
+            if (tab === "action" && pendingApproval === null) continue;
             if (input.agent_id !== undefined && o.agent_id !== input.agent_id)
               continue;
             if (
@@ -1106,9 +1184,7 @@ export function createMockScreenApiClient(
               continue;
             const ag = agents.find((a) => a.agent_id === o.agent_id);
             const senderAgent =
-              ag === undefined
-                ? null
-                : { agent_id: ag.agent_id, name: ag.name };
+              ag === undefined ? null : agentRefOf(ag.agent_id, ag.name);
             items.push({
               mail_id: o.mail_id,
               direction: "sent",
@@ -1127,6 +1203,9 @@ export function createMockScreenApiClient(
               risk: [],
               has_attachments: o.attachments.length > 0,
               readable_agents: senderAgent === null ? [] : [senderAgent],
+              is_read: true,
+              hidden_from_agents: false,
+              has_pending_approval: pendingApproval !== null,
             });
           }
         }
@@ -1153,12 +1232,12 @@ export function createMockScreenApiClient(
       case "read_any_mail": {
         const input = SCREEN_API.read_any_mail.input.parse(rawInput);
         const out = outgoingMails.find(
-          (item) => item.mail_id === input.mail_id,
+          (item) => item.mail_id === input.mail_id && !item.deleted,
         );
         if (out !== undefined) {
           const ag = agents.find((a) => a.agent_id === out.agent_id);
           const senderAgent =
-            ag === undefined ? null : { agent_id: ag.agent_id, name: ag.name };
+            ag === undefined ? null : agentRefOf(ag.agent_id, ag.name);
           const atIdx = out.from.lastIndexOf("@");
           return {
             status: "ok",
@@ -1186,11 +1265,15 @@ export function createMockScreenApiClient(
               has_blocked_images: false,
               attachments: [...out.attachments],
               candidate_services: [],
+              is_read: true,
+              hidden_from_agents: false,
+              pending_approval: pendingApprovalForOutgoing(out),
             },
           };
         }
         const m = mails.find((item) => item.mail_id === input.mail_id);
         if (m === undefined) return { status: "not_found", message_id: "A07" };
+        m.is_read = true;
         const addr = addresses.find((a) => a.address_id === m.address_id);
         const knownDomain = addr?.services.some((s) =>
           s.domains.includes(m.sender_domain),
@@ -1230,14 +1313,58 @@ export function createMockScreenApiClient(
             sender_agent: null,
             sender_verified: m.sender_verified,
             risk: [...m.risk],
-            readable_agents: readableFor(m.address_id),
+            readable_agents: readableFor(m.address_id, m.hidden_from_agents),
             text: m.text,
             sanitized_html: sanitized?.html ?? null,
             has_blocked_images: sanitized?.has_blocked_images ?? false,
             attachments: [...m.attachments],
             candidate_services: candidateServices,
+            is_read: true,
+            hidden_from_agents: m.hidden_from_agents,
+            pending_approval: null,
           },
         };
+      }
+      case "delete_mail": {
+        const input = SCREEN_API.delete_mail.input.parse(rawInput);
+        const m = mails.find((item) => item.mail_id === input.mail_id);
+        if (m !== undefined) {
+          if (m.status === "discarded") {
+            return { status: "not_found", message_id: "A07" };
+          }
+          m.prev_status = m.status;
+          m.status = "discarded";
+          return { status: "ok", message_id: "I12" };
+        }
+        const o = outgoingMails.find((item) => item.mail_id === input.mail_id);
+        if (o !== undefined && o.status !== "waiting" && !o.deleted) {
+          o.deleted = true;
+          return { status: "ok", message_id: "I12" };
+        }
+        return { status: "not_found", message_id: "A07" };
+      }
+      case "restore_mail": {
+        const input = SCREEN_API.restore_mail.input.parse(rawInput);
+        const m = mails.find((item) => item.mail_id === input.mail_id);
+        if (m !== undefined && m.status === "discarded") {
+          m.status = m.prev_status;
+          return { status: "ok", message_id: "I05" };
+        }
+        const o = outgoingMails.find((item) => item.mail_id === input.mail_id);
+        if (o !== undefined && o.deleted) {
+          o.deleted = false;
+          return { status: "ok", message_id: "I05" };
+        }
+        return { status: "not_found", message_id: "A07" };
+      }
+      case "set_mail_hidden": {
+        const input = SCREEN_API.set_mail_hidden.input.parse(rawInput);
+        const m = mails.find((item) => item.mail_id === input.mail_id);
+        if (m === undefined || m.status === "discarded") {
+          return { status: "not_found", message_id: "A07" };
+        }
+        m.hidden_from_agents = input.hidden;
+        return { status: "ok", message_id: "I05" };
       }
       case "add_service_domain": {
         const input = SCREEN_API.add_service_domain.input.parse(rawInput);

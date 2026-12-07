@@ -57,7 +57,7 @@ import {
   updateLedgerEntryService,
 } from "../store/ledger-entries";
 import { listMailConnections } from "../store/mail-connections";
-import { hideMailsByAddress } from "../store/mails";
+import { hideMailsByAddress, updateMailsKindBySender } from "../store/mails";
 import { deleteSenderKind, upsertSenderKind } from "../store/sender-kinds";
 import {
   deleteServiceIfUnused,
@@ -736,6 +736,7 @@ export const setSenderKind: OperationDefinition<
       deleteSenderKind(ctx.db, input.sender);
     } else {
       upsertSenderKind(ctx.db, input.sender, input.kind);
+      updateMailsKindBySender(ctx.db, input.sender, input.kind);
     }
     recordAddressChange(ctx, null, null, "sender_kind_changed");
     return { status: "ok", message_id: "I05" };

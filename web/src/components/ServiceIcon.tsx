@@ -21,7 +21,7 @@ export type ServiceIconProps = {
   size?: "xs" | "sm" | "md" | "lg";
   /** When true, renders just the bare vector icon without a background container. */
   bare?: boolean;
-  className?: string;
+  className?: string | undefined;
 };
 
 const GENERIC_SUBDOMAINS = new Set([

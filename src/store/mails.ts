@@ -56,15 +56,20 @@ export const MailRow = z.object({
   hidden_from_agents: Flag,
   received_at: z.number().int(),
   delete_at: z.number().int().nullable(),
+  owner_read_at: z.number().int().nullable(),
 });
 export type MailRow = z.output<typeof MailRow>;
 
-export function insertMail(db: Db, row: MailRow): void {
+export type NewMailRow = Omit<MailRow, "owner_read_at"> & {
+  owner_read_at?: number | null;
+};
+
+export function insertMail(db: Db, row: NewMailRow): void {
   db.run(
     `INSERT INTO mails (id, address_id, from_address, sender_verified, subject, agent_text, raw_key,
       message_id, in_reply_to, "references", reply_to_outgoing_id, kind, risk, status,
-      quarantine_reason, hidden_from_agents, received_at, delete_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      quarantine_reason, hidden_from_agents, received_at, delete_at, owner_read_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     row.address_id,
     row.from_address,
@@ -83,6 +88,7 @@ export function insertMail(db: Db, row: MailRow): void {
     row.hidden_from_agents ? 1 : 0,
     row.received_at,
     row.delete_at,
+    row.owner_read_at ?? null,
   );
 }
 
@@ -300,8 +306,10 @@ export const ScreenMailRow = z.object({
   subject: z.string(),
   received_at: z.number().int(),
   delete_at: z.number().int().nullable(),
+  owner_read_at: z.number().int().nullable(),
   kind: z.enum(MAIL_KINDS),
   status: z.enum(MAIL_STATUSES),
+  hidden_from_agents: Flag,
   sender_verified: Flag,
   risk: Risk,
   has_attachments: Flag,
@@ -317,27 +325,41 @@ function escapeLike(text: string): string {
 
 /**
  * List mails for the human screen (S11 / S05), newest first.
- * `inbox` shows normal mails; `quarantine` shows quarantined mails; `all` shows
- * every non-discarded mail.
+ * `inbox` shows normal mails; `quarantine` shows quarantined mails; `action`
+ * shows quarantined mails plus received mails in `pending_mail_ids`; `all`
+ * shows every non-discarded mail.
  */
 export function listScreenMails(
   db: Db,
   filter: {
-    tab: "inbox" | "all" | "quarantine";
+    tab: "inbox" | "all" | "quarantine" | "action";
     agent_id: AgentId | null;
     address_id: AddressId | null;
     kind: MailKind | null;
     query: string | null;
     before: { at: number; id: string } | null;
     limit: number;
+    pending_mail_ids?: readonly MailId[];
   },
 ): ScreenMailRow[] {
-  const statusClause =
-    filter.tab === "quarantine"
-      ? "m.status = 'quarantined'"
-      : filter.tab === "all"
-        ? "m.status != 'discarded'"
-        : "m.status = 'normal'";
+  const pendingIds = filter.pending_mail_ids ?? [];
+  let statusClause: string;
+  const params: (string | number | null)[] = [];
+  if (filter.tab === "quarantine") {
+    statusClause = "m.status = 'quarantined'";
+  } else if (filter.tab === "action") {
+    if (pendingIds.length > 0) {
+      const marks = pendingIds.map(() => "?").join(", ");
+      statusClause = `(m.status = 'quarantined' OR (m.status != 'discarded' AND m.id IN (${marks})))`;
+      params.push(...pendingIds);
+    } else {
+      statusClause = "m.status = 'quarantined'";
+    }
+  } else if (filter.tab === "all") {
+    statusClause = "m.status != 'discarded'";
+  } else {
+    statusClause = "m.status = 'normal'";
+  }
   const likePattern =
     filter.query === null
       ? null
@@ -356,7 +378,6 @@ export function listScreenMails(
           ))
         )`;
 
-  const params: (string | number | null)[] = [];
   if (filter.agent_id !== null) {
     params.push(filter.agent_id, filter.agent_id, filter.agent_id);
   }
@@ -378,7 +399,7 @@ export function listScreenMails(
   return db.all(
     ScreenMailRow,
     `SELECT m.id, m.address_id, a.address, m.from_address, m.subject, m.received_at, m.delete_at,
-        m.kind, m.status, m.sender_verified, m.risk,
+        m.owner_read_at, m.kind, m.status, m.hidden_from_agents, m.sender_verified, m.risk,
         EXISTS (SELECT 1 FROM attachments t WHERE t.mail_id = m.id) AS has_attachments
       FROM mails m JOIN addresses a ON a.id = m.address_id
       WHERE ${statusClause}
@@ -400,11 +421,15 @@ export function listScreenMails(
 export function listReadableAgentsForMail(
   db: Db,
   mail: Pick<MailRow, "id" | "address_id" | "status">,
-): { agent_id: AgentId; name: string }[] {
+): { agent_id: AgentId; name: string; avatar: string | null }[] {
   if (mail.status === "quarantined") {
     return db.all(
-      z.object({ agent_id: AgentId, name: z.string() }),
-      `SELECT DISTINCT a.id AS agent_id, a.name
+      z.object({
+        agent_id: AgentId,
+        name: z.string(),
+        avatar: z.string().nullable(),
+      }),
+      `SELECT DISTINCT a.id AS agent_id, a.name, a.avatar
         FROM agents a
         WHERE a.status != 'revoked' AND (
           a.id IN (SELECT agent_id FROM ledger_entries WHERE address_id = ? AND source = 'issued')
@@ -416,12 +441,75 @@ export function listReadableAgentsForMail(
     );
   }
   return db.all(
-    z.object({ agent_id: AgentId, name: z.string() }),
-    `SELECT me.id AS agent_id, me.name
+    z.object({
+      agent_id: AgentId,
+      name: z.string(),
+      avatar: z.string().nullable(),
+    }),
+    `SELECT me.id AS agent_id, me.name, me.avatar
       FROM agents me, mails m
       WHERE m.id = ? AND me.status != 'revoked' AND ${VISIBLE}
       ORDER BY me.name, me.id`,
     mail.id,
+  );
+}
+
+/** Record when the owner first opened a received mail in S11. */
+export function markMailRead(db: Db, mailId: MailId, at: number): void {
+  db.run(
+    "UPDATE mails SET owner_read_at = ? WHERE id = ? AND owner_read_at IS NULL",
+    at,
+    mailId,
+  );
+}
+
+/** Toggle whether one received mail is hidden from agents. */
+export function setMailHiddenFromAgents(
+  db: Db,
+  mailId: MailId,
+  hidden: boolean,
+): boolean {
+  return (
+    db.run(
+      "UPDATE mails SET hidden_from_agents = ? WHERE id = ? AND status != 'discarded'",
+      hidden ? 1 : 0,
+      mailId,
+    ) > 0
+  );
+}
+
+/** Reclassify existing received mails from one normalised sender address. */
+export function updateMailsKindBySender(
+  db: Db,
+  sender: string,
+  kind: MailKind,
+): void {
+  db.run(
+    "UPDATE mails SET kind = ? WHERE lower(from_address) = ?",
+    kind,
+    sender.toLowerCase(),
+  );
+}
+
+/** Soft-delete a normal or quarantined received mail (preserving quarantine_reason for undo). */
+export function softDeleteMail(db: Db, mailId: MailId): boolean {
+  return (
+    db.run(
+      "UPDATE mails SET status = 'discarded' WHERE id = ? AND status IN ('normal', 'quarantined')",
+      mailId,
+    ) > 0
+  );
+}
+
+/** Restore a soft-deleted received mail back to its prior status. */
+export function restoreDeletedMail(db: Db, mailId: MailId): boolean {
+  return (
+    db.run(
+      `UPDATE mails
+        SET status = CASE WHEN quarantine_reason IS NOT NULL THEN 'quarantined' ELSE 'normal' END
+        WHERE id = ? AND status = 'discarded'`,
+      mailId,
+    ) > 0
   );
 }
 

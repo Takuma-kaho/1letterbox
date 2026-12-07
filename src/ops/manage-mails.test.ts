@@ -10,6 +10,7 @@ import { mailRow, userRow } from "../../test/helpers/rows";
 import { FakeWaiter } from "../../test/helpers/waiter";
 import { sha256Hex } from "../shared/crypto";
 import {
+  ApprovalId,
   CodeId,
   OutgoingAttachmentId,
   UserId,
@@ -18,7 +19,8 @@ import {
   newId,
 } from "../shared/ids";
 import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
-import { listCodesByMail } from "../store/codes";
+import { insertApproval } from "../store/approval-requests";
+import { insertCode, listCodesByMail } from "../store/codes";
 import { outgoingAttachmentKey, putFile } from "../store/files";
 import { findMail, insertMail } from "../store/mails";
 import {
@@ -400,12 +402,207 @@ describe("mail and quarantine management operations", () => {
     });
   });
 
+  it("tracks read state on open, lists Needs Action mails with pending approvals, toggles hidden_from_agents, and supports undoable delete/restore", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const token = "user-mailbox-ops-session";
+      insertSession(db, {
+        id: newId(SessionId),
+        token_hash: await sha256Hex(token),
+        device_name: "Test browser",
+        last_used_at: t.clock.now(),
+        expires_at: t.clock.now() + 60_000,
+      });
+
+      const codeMail = mailRow({
+        address_id: t.addressId,
+        from_address: "noreply@example.com",
+        subject: "Verify your sign-in",
+        kind: "auth",
+        received_at: 8_000,
+      });
+      insertMail(db, codeMail);
+      const codeId = newId(CodeId);
+      insertCode(db, {
+        id: codeId,
+        mail_id: codeMail.id,
+        address_id: t.addressId,
+        service_id: t.serviceId,
+        kind: "code",
+        value: new ArrayBuffer(8),
+        status: "pending",
+        received_at: 8_000,
+        expires_at: t.clock.now() + 600_000,
+      });
+      const codeApprovalId = newId(ApprovalId);
+      insertApproval(db, {
+        id: codeApprovalId,
+        agent_id: t.agent.id,
+        kind: "code",
+        target_id: codeId,
+        operation: "get_code",
+        operation_input: null,
+        status: "pending",
+        created_at: t.clock.now(),
+        expires_at: t.clock.now() + 600_000,
+        decided_at: null,
+      });
+
+      const waitingOutId = newId(OutgoingMailId);
+      insertOutgoingMail(db, {
+        id: waitingOutId,
+        agent_id: t.agent.id,
+        from_address_id: t.addressId,
+        to: ["partner@outside.example"],
+        cc: [],
+        recipient_count: 1,
+        subject: "Waiting send approval",
+        body: "Please approve.",
+        message_id: "<waiting@agent.example.com>",
+        reply_to_mail_id: null,
+        status: "waiting",
+        created_at: 9_000,
+        sent_at: null,
+        delete_at: null,
+      });
+      const sendApprovalId = newId(ApprovalId);
+      insertApproval(db, {
+        id: sendApprovalId,
+        agent_id: t.agent.id,
+        kind: "send",
+        target_id: waitingOutId,
+        operation: null,
+        operation_input: null,
+        status: "pending",
+        created_at: t.clock.now(),
+        expires_at: t.clock.now() + 600_000,
+        decided_at: null,
+      });
+
+      const sentOutId = newId(OutgoingMailId);
+      insertOutgoingMail(db, {
+        id: sentOutId,
+        agent_id: t.agent.id,
+        from_address_id: t.addressId,
+        to: ["done@example.com"],
+        cc: [],
+        recipient_count: 1,
+        subject: "Already sent",
+        body: "Done.",
+        message_id: "<done@agent.example.com>",
+        reply_to_mail_id: null,
+        status: "sent",
+        created_at: 7_000,
+        sent_at: 7_500,
+        delete_at: null,
+      });
+
+      const deps = {
+        db,
+        clock: t.clock,
+        rateLimiter: new RateLimiter(t.clock),
+        operations: OPERATIONS,
+        config: {
+          address_domain: TEST_ADDRESS_DOMAIN,
+          encryption_key: TEST_ENCRYPTION_KEY,
+          files: env.FILES,
+        },
+        waiter: new FakeWaiter(t.clock),
+      };
+      const call = (operation: string, input: unknown) =>
+        executeOperation(deps, {
+          channel: "api",
+          session_token: token,
+          origin: "https://app.example",
+          host_origin: "https://app.example",
+          operation,
+          input,
+        });
+
+      // Action tab lists both pending-send outgoing mail and pending-code received mail.
+      const actionRes = await call("list_all_mails", { tab: "action" });
+      if (actionRes.kind !== "result") throw new Error("expected action list");
+      const actionItems = SCREEN_API.list_all_mails.output.parse(
+        actionRes.result.data,
+      ).mails;
+      expect(actionItems.map((m) => m.mail_id)).toEqual([
+        waitingOutId,
+        codeMail.id,
+      ]);
+      expect(actionItems[0]?.has_pending_approval).toBe(true);
+      expect(actionItems[1]?.has_pending_approval).toBe(true);
+      expect(actionItems[1]?.is_read).toBe(false);
+
+      // Opening the received mail marks it read and returns its pending_approval.
+      const readCode = await call("read_any_mail", { mail_id: codeMail.id });
+      if (readCode.kind !== "result") throw new Error("expected read code");
+      const readCodeData = SCREEN_API.read_any_mail.output.parse(
+        readCode.result.data,
+      );
+      expect(readCodeData.is_read).toBe(true);
+      expect(readCodeData.pending_approval?.approval_id).toBe(codeApprovalId);
+      expect(findMail(db, codeMail.id)?.owner_read_at).not.toBeNull();
+
+      // Opening the waiting outgoing mail returns its pending send approval.
+      const readSend = await call("read_any_mail", { mail_id: waitingOutId });
+      if (readSend.kind !== "result") throw new Error("expected read send");
+      const readSendData = SCREEN_API.read_any_mail.output.parse(
+        readSend.result.data,
+      );
+      expect(readSendData.pending_approval?.approval_id).toBe(sendApprovalId);
+
+      // set_mail_hidden toggles hidden_from_agents.
+      const hiddenOn = await call("set_mail_hidden", {
+        mail_id: codeMail.id,
+        hidden: true,
+      });
+      expect(hiddenOn).toMatchObject({ result: { status: "ok" } });
+      expect(findMail(db, codeMail.id)?.hidden_from_agents).toBe(true);
+
+      // delete_mail soft-deletes received and non-waiting outgoing mails (with restore_mail undo),
+      // while refusing to delete a waiting outgoing mail.
+      const denyWaiting = await call("delete_mail", { mail_id: waitingOutId });
+      expect(denyWaiting).toMatchObject({ result: { status: "not_found" } });
+
+      const delSent = await call("delete_mail", { mail_id: sentOutId });
+      expect(delSent).toMatchObject({
+        result: { status: "ok", message_id: "I12" },
+      });
+      const sentAfterDel = await call("list_all_mails", { tab: "sent" });
+      if (sentAfterDel.kind !== "result") throw new Error("expected sent list");
+      expect(
+        SCREEN_API.list_all_mails.output
+          .parse(sentAfterDel.result.data)
+          .mails.map((m) => m.mail_id),
+      ).toEqual([waitingOutId]);
+
+      const restoredSent = await call("restore_mail", { mail_id: sentOutId });
+      expect(restoredSent).toMatchObject({
+        result: { status: "ok", message_id: "I05" },
+      });
+
+      const delRec = await call("delete_mail", { mail_id: codeMail.id });
+      expect(delRec).toMatchObject({
+        result: { status: "ok", message_id: "I12" },
+      });
+      expect(findMail(db, codeMail.id)?.status).toBe("discarded");
+      const restoreRec = await call("restore_mail", { mail_id: codeMail.id });
+      expect(restoreRec).toMatchObject({
+        result: { status: "ok", message_id: "I05" },
+      });
+      expect(findMail(db, codeMail.id)?.status).toBe("normal");
+    });
+  });
+
   it("refuses agent callers on human-only mail and quarantine operations", async () => {
     await withDb(async (db) => {
       const t = await codeSetup(db);
       const ops = [
         "list_all_mails",
         "read_any_mail",
+        "delete_mail",
+        "restore_mail",
+        "set_mail_hidden",
         "add_service_domain",
         "release_quarantined",
         "discard_quarantined",

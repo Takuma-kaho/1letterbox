@@ -17,6 +17,7 @@ export type SegmentedOption<T extends string> = {
   value: T;
   label: string;
   badge?: string;
+  badgeTone?: "success" | "accent";
 };
 
 export type SegmentedControlProps<T extends string> = {
@@ -24,6 +25,7 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   ariaLabel?: string;
+  roleMode?: "radiogroup" | "tablist";
   variant?: "pill" | "rect";
   size?: "sm" | "md";
   fullWidth?: boolean;
@@ -41,6 +43,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   ariaLabel,
+  roleMode = "radiogroup",
   variant = "pill",
   size = "md",
   fullWidth = false,
@@ -84,7 +87,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       ref={rootRef}
-      role="radiogroup"
+      role={roleMode}
       aria-label={ariaLabel}
       className={cx(
         styles.root,
@@ -110,6 +113,10 @@ export function SegmentedControl<T extends string>({
       )}
       {options.map((option) => {
         const active = option.value === value;
+        const roleProps =
+          roleMode === "tablist"
+            ? { role: "tab" as const, "aria-selected": active }
+            : { role: "radio" as const, "aria-checked": active };
         return (
           <button
             key={option.value}
@@ -118,8 +125,7 @@ export function SegmentedControl<T extends string>({
               else btnRefs.current.delete(option.value);
             }}
             type="button"
-            role="radio"
-            aria-checked={active}
+            {...roleProps}
             disabled={disabled}
             onClick={() => {
               if (!active) onChange(option.value);
@@ -134,7 +140,14 @@ export function SegmentedControl<T extends string>({
           >
             <span>{option.label}</span>
             {option.badge !== undefined && (
-              <span className={styles.badge}>{option.badge}</span>
+              <span
+                className={cx(
+                  styles.badge,
+                  option.badgeTone === "accent" && styles.badgeAccent,
+                )}
+              >
+                {option.badge}
+              </span>
             )}
           </button>
         );
