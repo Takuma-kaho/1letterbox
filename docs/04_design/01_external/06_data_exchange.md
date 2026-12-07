@@ -58,6 +58,7 @@
 | 自分の権限を変える | `change_permission` | `item`、`action`、`value`（3-9） | `status`（広げるときは承認が要る） |
 | 自分の接続を止める | `suspend_self` | なし | `status` |
 | 自分の記録を見る | `list_my_logs` | `since`、`limit`（初期値20、最大100）、`cursor` | `logs`（`log_id`、`at`、`operation`（使ったツール）、`result`（結果の値）、`target_id`）、`next_cursor`（続きがないときは空） |
+| 自分の待ち中の依頼を見る | `list_my_waits` | `limit`（初期値20、最大50。省略できる） | `waits`（`request_id`、`tool`、`status`、`started_at`、`expires_at`。入力や結果の中身、コード、メール本文は含めない） |
 | 保持期間を変える | `change_retention` | `days`（1、7、30、90、365、または `forever`） | `status`（承認が要る） |
 | 普段使いのメールとの接続を外す | `disconnect_mail` | `address_id`（普段使いのアドレス） | `status`（承認が要る） |
 
@@ -201,7 +202,7 @@
 エージェントが途中で止まったとき：
 
 - 承認待ち（`A02`）では、ユーザーに1回だけ承認を頼んでターンを終えるのが標準の動き。エージェントに無言で何分も待ち続けさせない
-- ユーザーが「承認した」と伝えたら、エージェントは同じ `request_id` で呼び直す。期限の中なら、そのまま結果を受け取れる
+- ユーザーが「承認した」と伝えたら、エージェントは同じ `request_id` で呼び直す。期限の中なら、そのまま結果を受け取れる。会話が長くなって `request_id` を忘れたときは、`list_my_waits` で自分の直近の待ち一覧を確認してから呼び直せる
 
 その他：
 

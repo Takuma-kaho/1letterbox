@@ -94,6 +94,21 @@ export function endWait(
   );
 }
 
+/** Recent waits of one agent, newest first. */
+export function listWaitsByAgent(
+  db: Db,
+  agentId: AgentId,
+  limit: number,
+): WaitRow[] {
+  return db.all(
+    WaitRow,
+    `SELECT * FROM waits WHERE agent_id = ?
+      ORDER BY started_at DESC, id DESC LIMIT ?`,
+    agentId,
+    limit,
+  );
+}
+
 /** Waits for a code to arrive that passed their limit at `now`. */
 export function listOverdueArrivalWaits(db: Db, now: number): WaitRow[] {
   return db.all(

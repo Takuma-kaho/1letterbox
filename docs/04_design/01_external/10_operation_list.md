@@ -59,6 +59,7 @@
 | 自分の権限を広げる（決まりを足す、値を緩める。普段使いのアドレスの送れる範囲は除く） | `change_permission` | 2 |
 | 自分の接続を止める | `suspend_self` | 1 |
 | 自分の記録を見る | `list_my_logs` | 1 |
+| 自分の待ち中の依頼を見る | `list_my_waits` | 1 |
 | 保持期間を変える | `change_retention` | 2 |
 | 普段使いのメールとの接続を外す | `disconnect_mail` | 2 |
 | 普段使いのメールをつなぐ（メールのサービスの転送。最初はGmail） | `connect_mail` | 3 |

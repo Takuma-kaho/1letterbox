@@ -187,6 +187,7 @@ export const TOOL_NAMES = [
   "change_permission",
   "suspend_self",
   "list_my_logs",
+  "list_my_waits",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 

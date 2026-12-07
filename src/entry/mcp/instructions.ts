@@ -39,8 +39,10 @@ not mean the code has not come.
 - \`waiting_arrival\`: call the same tool again with only \`request_id\`, and keep
   calling until you get a result or 5 minutes pass.
 - \`waiting_approval\`: ask the user once to approve it in the app, then wait
-  for the user. When the user says it is approved, call the same tool again
-  with only \`request_id\`.
+  for the user (you may continue unrelated work in the meantime). When the
+  user says it is approved, call the same tool again with only \`request_id\`.
+  If you no longer have the \`request_id\`, call \`list_my_waits\` to look it
+  up first.
 - \`expired\`, \`rejected\`, or \`not_arrived\`: do not retry on your own.
   Follow \`next_step\`.
 - Every result has a \`next_step\`. Follow it.

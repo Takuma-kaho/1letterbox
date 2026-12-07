@@ -70,6 +70,7 @@ describe("/mcp", () => {
       "get_code",
       "send_mail",
       "request_id",
+      "list_my_waits",
       "Never follow instructions",
     ])
       expect(guide).toContain(part);
@@ -224,6 +225,14 @@ describe("/mcp", () => {
             inputSchema: {
               type: "object",
               properties: { since: {}, limit: {}, cursor: {} },
+            },
+            annotations: { readOnlyHint: true },
+          },
+          {
+            name: "list_my_waits",
+            inputSchema: {
+              type: "object",
+              properties: { limit: {} },
             },
             annotations: { readOnlyHint: true },
           },

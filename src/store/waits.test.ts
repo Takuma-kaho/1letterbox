@@ -10,6 +10,7 @@ import {
   findWait,
   insertWait,
   linkWaitToApproval,
+  listWaitsByAgent,
   listWaitsByApproval,
 } from "./waits";
 
@@ -80,5 +81,68 @@ describe("waits", () => {
       status: "done",
       result: { status: "ok" },
     });
+  });
+
+  it("lists waits of one agent newest first with a limit", async () => {
+    const listed = await withDb((db) => {
+      const a1 = agentRow({ name: "Agent-1" });
+      const a2 = agentRow({ name: "Agent-2" });
+      insertAgent(db, a1);
+      insertAgent(db, a2);
+      const w1 = newId(WaitId);
+      const w2 = newId(WaitId);
+      const w3 = newId(WaitId);
+      const other = newId(WaitId);
+      insertWait(db, {
+        id: w1,
+        agent_id: a1.id,
+        tool: "get_code",
+        input: {},
+        status: "waiting_arrival",
+        approval_id: null,
+        result: null,
+        started_at: 1_000,
+        expires_at: 301_000,
+      });
+      insertWait(db, {
+        id: w2,
+        agent_id: a1.id,
+        tool: "send_mail",
+        input: {},
+        status: "waiting_approval",
+        approval_id: null,
+        result: null,
+        started_at: 2_000,
+        expires_at: 86_402_000,
+      });
+      insertWait(db, {
+        id: w3,
+        agent_id: a1.id,
+        tool: "register_service",
+        input: {},
+        status: "done",
+        approval_id: null,
+        result: null,
+        started_at: 3_000,
+        expires_at: 3_603_000,
+      });
+      insertWait(db, {
+        id: other,
+        agent_id: a2.id,
+        tool: "send_mail",
+        input: {},
+        status: "waiting_approval",
+        approval_id: null,
+        result: null,
+        started_at: 4_000,
+        expires_at: 86_404_000,
+      });
+      return {
+        ids: listWaitsByAgent(db, a1.id, 2).map((w) => w.id),
+        w2,
+        w3,
+      };
+    });
+    expect(listed.ids).toEqual([listed.w3, listed.w2]);
   });
 });
