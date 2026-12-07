@@ -32,8 +32,13 @@ export const OutgoingMailRow = z.object({
   created_at: z.number().int(),
   sent_at: z.number().int().nullable(),
   delete_at: z.number().int().nullable(),
+  deleted_at: z.number().int().nullable(),
 });
 export type OutgoingMailRow = z.output<typeof OutgoingMailRow>;
+
+export type NewOutgoingMailRow = Omit<OutgoingMailRow, "deleted_at"> & {
+  deleted_at?: number | null;
+};
 
 export const OutgoingAttachmentRow = z.object({
   id: OutgoingAttachmentId,
@@ -45,11 +50,11 @@ export const OutgoingAttachmentRow = z.object({
 });
 export type OutgoingAttachmentRow = z.infer<typeof OutgoingAttachmentRow>;
 
-export function insertOutgoingMail(db: Db, row: OutgoingMailRow): void {
+export function insertOutgoingMail(db: Db, row: NewOutgoingMailRow): void {
   db.run(
     `INSERT INTO outgoing_mails (id, agent_id, from_address_id, "to", cc, recipient_count,
-      subject, body, message_id, reply_to_mail_id, status, created_at, sent_at, delete_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      subject, body, message_id, reply_to_mail_id, status, created_at, sent_at, delete_at, deleted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     row.agent_id,
     row.from_address_id,
@@ -64,6 +69,7 @@ export function insertOutgoingMail(db: Db, row: OutgoingMailRow): void {
     row.created_at,
     row.sent_at,
     row.delete_at,
+    row.deleted_at ?? null,
   );
 }
 
@@ -177,6 +183,7 @@ export const ScreenOutgoingRow = z.object({
   id: OutgoingMailId,
   agent_id: AgentId,
   agent_name: z.string(),
+  agent_avatar: z.string().nullable(),
   from_address_id: AddressId,
   from_address: z.string(),
   to: StringList,
@@ -190,7 +197,7 @@ export const ScreenOutgoingRow = z.object({
 });
 export type ScreenOutgoingRow = z.output<typeof ScreenOutgoingRow>;
 
-/** List outgoing mails for the human screen (S11 Sent tab), newest first. */
+/** List non-deleted outgoing mails for the human screen (S11 Sent/Action/All), newest first. */
 export function listScreenOutgoingMails(
   db: Db,
   filter: {
@@ -199,10 +206,19 @@ export function listScreenOutgoingMails(
     query: string | null;
     before: { at: number; id: string } | null;
     limit: number;
+    only_ids?: readonly OutgoingMailId[];
   },
 ): ScreenOutgoingRow[] {
-  const conditions: string[] = [];
+  if (filter.only_ids !== undefined && filter.only_ids.length === 0) {
+    return [];
+  }
+  const conditions: string[] = ["o.deleted_at IS NULL"];
   const params: (string | number | null)[] = [];
+  if (filter.only_ids !== undefined) {
+    const marks = filter.only_ids.map(() => "?").join(", ");
+    conditions.push(`o.id IN (${marks})`);
+    params.push(...filter.only_ids);
+  }
   if (filter.agent_id !== null) {
     conditions.push("o.agent_id = ?");
     params.push(filter.agent_id);
@@ -224,11 +240,10 @@ export function listScreenOutgoingMails(
     );
     params.push(filter.before.at, filter.before.at, filter.before.id);
   }
-  const where =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const where = `WHERE ${conditions.join(" AND ")}`;
   return db.all(
     ScreenOutgoingRow,
-    `SELECT o.id, o.agent_id, ag.name AS agent_name, o.from_address_id,
+    `SELECT o.id, o.agent_id, ag.name AS agent_name, ag.avatar AS agent_avatar, o.from_address_id,
         a.address AS from_address, o."to", o.cc, o.subject, o.status,
         o.created_at, o.sent_at, o.delete_at,
         EXISTS (SELECT 1 FROM outgoing_attachments oa WHERE oa.outgoing_mail_id = o.id) AS has_attachments
@@ -240,6 +255,34 @@ export function listScreenOutgoingMails(
       LIMIT ?`,
     ...params,
     filter.limit,
+  );
+}
+
+/** Soft-delete a non-waiting outgoing mail so the user can undo the removal. */
+export function softDeleteOutgoingMail(
+  db: Db,
+  id: OutgoingMailId,
+  at: number,
+): boolean {
+  return (
+    db.run(
+      "UPDATE outgoing_mails SET deleted_at = ? WHERE id = ? AND status != 'waiting' AND deleted_at IS NULL",
+      at,
+      id,
+    ) > 0
+  );
+}
+
+/** Restore a soft-deleted outgoing mail. */
+export function restoreDeletedOutgoingMail(
+  db: Db,
+  id: OutgoingMailId,
+): boolean {
+  return (
+    db.run(
+      "UPDATE outgoing_mails SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL",
+      id,
+    ) > 0
   );
 }
 

@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { APPROVAL_KINDS, APPROVAL_STATUSES, TOOL_NAMES } from "../shared/codes";
 import type { ApprovalStatus } from "../shared/codes";
-import { AgentId, ApprovalId } from "../shared/ids";
+import { AgentId, ApprovalId, MailId, OutgoingMailId } from "../shared/ids";
 import type { Db } from "./db";
 
 export const ApprovalRow = z.object({
@@ -132,4 +132,61 @@ export function countRejectedApprovalsSince(
       since,
     )?.n ?? 0
   );
+}
+
+/** Pending code approval linked to a received mail, if any. */
+export function findPendingApprovalForMail(
+  db: Db,
+  mailId: MailId,
+  now: number,
+): ApprovalRow | null {
+  return db.first(
+    ApprovalRow,
+    `SELECT ar.* FROM approval_requests ar
+      JOIN codes c ON c.id = ar.target_id
+      WHERE ar.kind = 'code' AND ar.status = 'pending' AND ar.expires_at > ? AND c.mail_id = ?
+      ORDER BY ar.created_at, ar.id LIMIT 1`,
+    now,
+    mailId,
+  );
+}
+
+/** Pending send approval linked to an outgoing mail, if any. */
+export function findPendingApprovalForOutgoingMail(
+  db: Db,
+  outgoingMailId: OutgoingMailId,
+  now: number,
+): ApprovalRow | null {
+  return db.first(
+    ApprovalRow,
+    `SELECT * FROM approval_requests
+      WHERE kind = 'send' AND status = 'pending' AND expires_at > ? AND target_id = ?
+      ORDER BY created_at, id LIMIT 1`,
+    now,
+    outgoingMailId,
+  );
+}
+
+/** Received and outgoing mail IDs that currently have a live pending approval. */
+export function listPendingMailApprovalTargets(
+  db: Db,
+  now: number,
+): { mailIds: MailId[]; outgoingIds: OutgoingMailId[] } {
+  const codeRows = db.all(
+    z.object({ mail_id: MailId }),
+    `SELECT DISTINCT c.mail_id FROM approval_requests ar
+      JOIN codes c ON c.id = ar.target_id
+      WHERE ar.kind = 'code' AND ar.status = 'pending' AND ar.expires_at > ?`,
+    now,
+  );
+  const sendRows = db.all(
+    z.object({ target_id: OutgoingMailId }),
+    `SELECT DISTINCT target_id FROM approval_requests
+      WHERE kind = 'send' AND status = 'pending' AND expires_at > ? AND target_id IS NOT NULL`,
+    now,
+  );
+  return {
+    mailIds: codeRows.map((r) => r.mail_id),
+    outgoingIds: sendRows.map((r) => r.target_id),
+  };
 }

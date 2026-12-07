@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "Icône modifiée",
     "log_result.service_added": "Service ajouté",
     "log_result.service_updated": "Service mis à jour",
-    "log_result.service_removed": "Service supprimé"
+    "log_result.service_removed": "Service supprimé",
+    "log_result.mail_deleted": "E-mail supprimé",
+    "log_result.mail_restored": "E-mail restauré",
+    "log_result.mail_hidden_from_agents": "Masqué aux agents",
+    "log_result.mail_shown_to_agents": "Visible par les agents"
   },
   "screens": {
     "login.github": "Se connecter avec GitHub",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "Général, connexions, notifications, historique et données",
     "search.action.openMail": "Ouvrir les e-mails",
     "search.action.mailSub": "Consulter la boîte de réception, envoyés et quarantaine",
-    "search.action.openQuarantine": "Vérifier la quarantaine"
+    "search.action.openQuarantine": "Vérifier la quarantaine",
+    "mail.tab.action": "À valider",
+    "mail.badge.pendingApproval": "En attente",
+    "mail.badge.hidden": "Masqué",
+    "mail.action.hideFromAgents": "Masquer aux agents",
+    "mail.action.showToAgents": "Rendre visible aux agents",
+    "mail.action.delete": "Supprimer l’e-mail",
+    "mail.action.more": "Plus d’actions",
+    "mail.action.copySender": "Copier l’adresse de l’expéditeur",
+    "mail.action.senderKind": "Catégorie de cet expéditeur",
+    "mail.deleted": "E-mail supprimé",
+    "mail.hiddenFromAgentsOn": "Masqué aux agents",
+    "mail.hiddenFromAgentsOff": "À nouveau visible par les agents",
+    "mail.hiddenBadge": "Masqué aux agents",
+    "mail.copiedSender": "Adresse de l’expéditeur copiée",
+    "mail.approval.codeTitle": "{agent} demande le code de vérification",
+    "mail.approval.codeDesc": "L’approbation partage uniquement le code de cet e-mail avec {agent}.",
+    "mail.approval.sendTitle": "{agent} attend l’approbation d’envoi",
+    "mail.quarantine.title": "E-mail en quarantaine",
+    "mail.quarantine.desc": "Libérez-le pour que les agents puissent le lire."
   }
 }

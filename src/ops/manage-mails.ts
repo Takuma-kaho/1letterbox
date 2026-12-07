@@ -28,6 +28,11 @@ import {
 import { toIso } from "../shared/time";
 import { findAddress } from "../store/addresses";
 import { findAgent } from "../store/agents";
+import {
+  findPendingApprovalForMail,
+  findPendingApprovalForOutgoingMail,
+  listPendingMailApprovalTargets,
+} from "../store/approval-requests";
 import { insertAuditLog } from "../store/audit-logs";
 import { assignServiceToPendingCodes, insertCode } from "../store/codes";
 import { getDataStore } from "../store/data-store";
@@ -40,6 +45,10 @@ import {
   listAttachmentsByMail,
   listReadableAgentsForMail,
   listScreenMails,
+  markMailRead,
+  restoreDeletedMail,
+  setMailHiddenFromAgents,
+  softDeleteMail,
   updateMailStatus,
   type ScreenMailRow,
 } from "../store/mails";
@@ -48,6 +57,8 @@ import {
   findOutgoingMail,
   listOutgoingAttachments,
   listScreenOutgoingMails,
+  restoreDeletedOutgoingMail,
+  softDeleteOutgoingMail,
   type ScreenOutgoingRow,
 } from "../store/outgoing-mails";
 import {
@@ -60,8 +71,10 @@ import {
 import { getUser } from "../store/users";
 import { findCode, findLoginLinks } from "./extract-codes";
 import { Cursor, encodeCursor } from "./inputs";
+import { approvalItemOf } from "./list-approvals";
 import { checkSessionInStore } from "./login";
 import { parseMailContent } from "./mail-content";
+import { screenAgentAvatarOf } from "./manage-agents";
 import type {
   OperationConfig,
   OperationContext,
@@ -80,7 +93,7 @@ function senderDomainOf(fromAddress: string): string {
 
 function recordMailAction(
   ctx: OperationContext,
-  mailId: MailId,
+  mailId: AnyMailId,
   result: string,
 ): void {
   insertAuditLog(ctx.db, {
@@ -230,6 +243,9 @@ export const listAllMails: OperationDefinition<
     const tab = input.tab ?? "inbox";
     const queryText =
       input.query !== undefined && input.query !== "" ? input.query : null;
+    const pendingTargets = listPendingMailApprovalTargets(ctx.db, ctx.now);
+    const pendingMailSet = new Set<string>(pendingTargets.mailIds);
+    const pendingOutgoingSet = new Set<string>(pendingTargets.outgoingIds);
 
     const toReceivedItem = (
       row: ScreenMailRow,
@@ -256,7 +272,14 @@ export const listAllMails: OperationDefinition<
           id: row.id,
           address_id: row.address_id,
           status: row.status,
-        }),
+        }).map((a) => ({
+          agent_id: a.agent_id,
+          name: a.name,
+          avatar: screenAgentAvatarOf(a.agent_id, a.avatar),
+        })),
+        is_read: row.owner_read_at !== null,
+        hidden_from_agents: row.hidden_from_agents,
+        has_pending_approval: pendingMailSet.has(row.id),
       },
     });
 
@@ -264,7 +287,11 @@ export const listAllMails: OperationDefinition<
       row: ScreenOutgoingRow,
     ): { at: number; item: ScreenMailItem } => {
       const at = row.sent_at ?? row.created_at;
-      const agent = { agent_id: row.agent_id, name: row.agent_name };
+      const agent = {
+        agent_id: row.agent_id,
+        name: row.agent_name,
+        avatar: screenAgentAvatarOf(row.agent_id, row.agent_avatar),
+      };
       return {
         at,
         item: {
@@ -285,6 +312,9 @@ export const listAllMails: OperationDefinition<
           risk: [],
           has_attachments: row.has_attachments,
           readable_agents: [agent],
+          is_read: true,
+          hidden_from_agents: false,
+          has_pending_approval: pendingOutgoingSet.has(row.id),
         },
       };
     };
@@ -299,16 +329,23 @@ export const listAllMails: OperationDefinition<
         query: queryText,
         before,
         limit: input.limit + 1,
+        ...(tab === "action"
+          ? { pending_mail_ids: pendingTargets.mailIds }
+          : {}),
       });
       for (const row of rows) combined.push(toReceivedItem(row));
     }
-    if (tab === "sent" || (tab === "all" && input.kind === undefined)) {
+    if (
+      tab === "sent" ||
+      ((tab === "all" || tab === "action") && input.kind === undefined)
+    ) {
       const rows = listScreenOutgoingMails(ctx.db, {
         agent_id: input.agent_id ?? null,
         address_id: input.address_id ?? null,
         query: queryText,
         before,
         limit: input.limit + 1,
+        ...(tab === "action" ? { only_ids: pendingTargets.outgoingIds } : {}),
       });
       for (const row of rows) combined.push(toSentItem(row));
     }
@@ -389,11 +426,24 @@ export const readAnyMail: OperationDefinition<
     const outgoingId = OutgoingMailId.safeParse(input.mail_id);
     if (outgoingId.success) {
       const outgoing = findOutgoingMail(ctx.db, outgoingId.data);
-      if (outgoing === null) return { status: "not_found", message_id: "A07" };
+      if (outgoing === null || outgoing.deleted_at !== null) {
+        return { status: "not_found", message_id: "A07" };
+      }
       const senderAddr = findAddress(ctx.db, outgoing.from_address_id);
       const agent = findAgent(ctx.db, outgoing.agent_id);
       const senderAgent =
-        agent === null ? null : { agent_id: agent.id, name: agent.name };
+        agent === null
+          ? null
+          : {
+              agent_id: agent.id,
+              name: agent.name,
+              avatar: screenAgentAvatarOf(agent.id, agent.avatar),
+            };
+      const pendingRow = findPendingApprovalForOutgoingMail(
+        ctx.db,
+        outgoing.id,
+        ctx.now,
+      );
       const at = outgoing.sent_at ?? outgoing.created_at;
       const fromAddress = senderAddr?.address ?? "";
       return {
@@ -430,6 +480,10 @@ export const readAnyMail: OperationDefinition<
             }),
           ),
           candidate_services: [],
+          is_read: true,
+          hidden_from_agents: false,
+          pending_approval:
+            pendingRow === null ? null : approvalItemOf(ctx.db, pendingRow),
         },
         message_id: "A23",
       };
@@ -438,6 +492,7 @@ export const readAnyMail: OperationDefinition<
     const incomingId = MailId.safeParse(input.mail_id);
     const mail = incomingId.success ? findMail(ctx.db, incomingId.data) : null;
     if (mail === null) return { status: "not_found", message_id: "A07" };
+    markMailRead(ctx.db, mail.id, ctx.now);
     const address = findAddress(ctx.db, mail.address_id);
     const senderDomain = senderDomainOf(mail.from_address);
 
@@ -474,6 +529,8 @@ export const readAnyMail: OperationDefinition<
             has_blocked_images: false,
           };
 
+    const pendingRow = findPendingApprovalForMail(ctx.db, mail.id, ctx.now);
+
     return {
       status: "ok",
       data: {
@@ -493,7 +550,11 @@ export const readAnyMail: OperationDefinition<
         sender_agent: null,
         sender_verified: mail.sender_verified,
         risk: mail.risk,
-        readable_agents: listReadableAgentsForMail(ctx.db, mail),
+        readable_agents: listReadableAgentsForMail(ctx.db, mail).map((a) => ({
+          agent_id: a.agent_id,
+          name: a.name,
+          avatar: screenAgentAvatarOf(a.agent_id, a.avatar),
+        })),
         text: body.text,
         sanitized_html: body.sanitized_html,
         has_blocked_images: body.has_blocked_images,
@@ -505,6 +566,10 @@ export const readAnyMail: OperationDefinition<
           download_path: attachmentDownloadPath(att.id),
         })),
         candidate_services: candidateServices,
+        is_read: true,
+        hidden_from_agents: mail.hidden_from_agents,
+        pending_approval:
+          pendingRow === null ? null : approvalItemOf(ctx.db, pendingRow),
       },
       message_id: "A23",
     };
@@ -712,6 +777,122 @@ export const restoreQuarantined: OperationDefinition<
       return { status: "not_found", message_id: "A07" };
     }
     recordMailAction(ctx, input.mail_id, "quarantine_restored");
+    return { status: "ok", message_id: "I05" };
+  },
+  storedResult: (result) => result,
+};
+
+export const deleteMailOp: OperationDefinition<
+  ParsedScreenInput<"delete_mail">,
+  never
+> = {
+  name: "delete_mail",
+  actors: ["user"],
+  input: SCREEN_API.delete_mail.input,
+  writes: true,
+  tier: () => 3,
+  inScope(ctx, input) {
+    const incoming = MailId.safeParse(input.mail_id);
+    if (incoming.success) {
+      const mail = findMail(ctx.db, incoming.data);
+      return mail !== null && mail.status !== "discarded";
+    }
+    const outgoing = OutgoingMailId.safeParse(input.mail_id);
+    if (outgoing.success) {
+      const row = findOutgoingMail(ctx.db, outgoing.data);
+      return (
+        row !== null && row.status !== "waiting" && row.deleted_at === null
+      );
+    }
+    return false;
+  },
+  run(ctx, input) {
+    const incoming = MailId.safeParse(input.mail_id);
+    if (incoming.success) {
+      if (!softDeleteMail(ctx.db, incoming.data)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordMailAction(ctx, incoming.data, "mail_deleted");
+      return { status: "ok", message_id: "I12" };
+    }
+    const outgoing = OutgoingMailId.safeParse(input.mail_id);
+    if (outgoing.success) {
+      if (!softDeleteOutgoingMail(ctx.db, outgoing.data, ctx.now)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordMailAction(ctx, outgoing.data, "mail_deleted");
+      return { status: "ok", message_id: "I12" };
+    }
+    return { status: "not_found", message_id: "A07" };
+  },
+  storedResult: (result) => result,
+};
+
+export const restoreMailOp: OperationDefinition<
+  ParsedScreenInput<"restore_mail">,
+  never
+> = {
+  name: "restore_mail",
+  actors: ["user"],
+  input: SCREEN_API.restore_mail.input,
+  writes: true,
+  tier: () => 3,
+  inScope(ctx, input) {
+    const incoming = MailId.safeParse(input.mail_id);
+    if (incoming.success) {
+      return findMail(ctx.db, incoming.data)?.status === "discarded";
+    }
+    const outgoing = OutgoingMailId.safeParse(input.mail_id);
+    if (outgoing.success) {
+      const row = findOutgoingMail(ctx.db, outgoing.data);
+      return row !== null && row.deleted_at !== null;
+    }
+    return false;
+  },
+  run(ctx, input) {
+    const incoming = MailId.safeParse(input.mail_id);
+    if (incoming.success) {
+      if (!restoreDeletedMail(ctx.db, incoming.data)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordMailAction(ctx, incoming.data, "mail_restored");
+      return { status: "ok", message_id: "I05" };
+    }
+    const outgoing = OutgoingMailId.safeParse(input.mail_id);
+    if (outgoing.success) {
+      if (!restoreDeletedOutgoingMail(ctx.db, outgoing.data)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordMailAction(ctx, outgoing.data, "mail_restored");
+      return { status: "ok", message_id: "I05" };
+    }
+    return { status: "not_found", message_id: "A07" };
+  },
+  storedResult: (result) => result,
+};
+
+export const setMailHiddenOp: OperationDefinition<
+  ParsedScreenInput<"set_mail_hidden">,
+  never
+> = {
+  name: "set_mail_hidden",
+  actors: ["user"],
+  input: SCREEN_API.set_mail_hidden.input,
+  writes: true,
+  tier: () => 3,
+  inScope(ctx, input) {
+    const mail = findMail(ctx.db, input.mail_id);
+    return mail !== null && mail.status !== "discarded";
+  },
+  run(ctx, input) {
+    if (!setMailHiddenFromAgents(ctx.db, input.mail_id, input.hidden)) {
+      return { status: "not_found", message_id: "A07" };
+    }
+    recordMailAction(
+      ctx,
+      input.mail_id,
+      input.hidden ? "mail_hidden_from_agents" : "mail_shown_to_agents",
+    );
     return { status: "ok", message_id: "I05" };
   },
   storedResult: (result) => result,

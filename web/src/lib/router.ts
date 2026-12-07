@@ -13,6 +13,7 @@ function parseMailTab(value: string | null): MailScreenTab | undefined {
   if (
     value === "inbox" ||
     value === "sent" ||
+    value === "action" ||
     value === "all" ||
     value === "quarantine"
   ) {

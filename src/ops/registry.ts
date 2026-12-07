@@ -39,11 +39,14 @@ import {
 } from "./manage-addresses";
 import {
   addServiceDomain,
+  deleteMailOp,
   discardQuarantined,
   listAllMails,
   readAnyMail,
   releaseQuarantined,
+  restoreMailOp,
   restoreQuarantined,
+  setMailHiddenOp,
 } from "./manage-mails";
 import {
   changeAgentPermission,
@@ -113,6 +116,9 @@ export const OPERATIONS: OperationRegistry = new Map(
     setSenderKind,
     listAllMails,
     readAnyMail,
+    deleteMailOp,
+    restoreMailOp,
+    setMailHiddenOp,
     addServiceDomain,
     releaseQuarantined,
     discardQuarantined,

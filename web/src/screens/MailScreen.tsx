@@ -1,27 +1,54 @@
-// S11 Mail screen (stage 6: Inbox, Sent, All, and conditional Quarantine tab).
-// Renders HTML bodies inside a strict empty-sandbox iframe.
+// S11 Mail screen: Inbox, Sent, Needs Action, All, and conditional Quarantine.
+// Renders sanitized graphical HTML inside a script-free sandboxed iframe with
+// clickable links, shows agent avatar pills, inline approval/quarantine bars,
+// automatic read tracking on open, and undoable mail deletion.
 // See docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」「3-5. S05 隔離」
-import { AlertTriangle, Paperclip, Search, Send } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Copy,
+  Eye,
+  EyeOff,
+  MoreHorizontal,
+  Paperclip,
+  Search,
+  Send,
+  Shield,
+  Trash2,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { MAIL_KINDS, type MailKind } from "../../../src/shared/codes";
 import { AddressId, AgentId, MailId } from "../../../src/shared/ids";
 import {
   AnyMailId,
   type MailScreenTab,
   type ScreenAddress,
+  type ScreenAgentAvatar,
   type ScreenMailItem,
   type ScreenOutput,
 } from "../../../src/shared/screen-api";
+import { AgentAvatar } from "../components/AgentAvatar";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
 import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
 import { Input } from "../components/Input";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "../components/SegmentedControl";
 import { Select } from "../components/Select";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
-import { Tabs, type TabItem } from "../components/Tabs";
 import { Text } from "../components/Text";
-import { WarningBanner } from "../components/WarningBanner";
 import { codeLabel, msg, t } from "../lib/i18n";
 import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
@@ -31,17 +58,14 @@ export type MailScreenProps = {
   initialTab?: MailScreenTab;
   initialMailId?: string;
   initialAddressId?: string;
+  onOpenAgent?: (agentId: string) => void;
 };
 
 const SEARCH_DEBOUNCE_MS = 500;
+const PLAIN_URL_RE = /(https?:\/\/[^\s<>"']+)/g;
+const TRAILING_PUNCT_RE = /[.,;:!?)}\]、。）」』】]+$/;
 
 type MailDetail = ScreenOutput<"read_any_mail">;
-
-function parseTab(value: string): MailScreenTab {
-  return value === "sent" || value === "all" || value === "quarantine"
-    ? value
-    : "inbox";
-}
 
 function parseMailKind(value: string): MailKind | undefined {
   return MAIL_KINDS.find((k) => k === value);
@@ -53,10 +77,63 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isTrustedForImages(item: {
+  direction: "received" | "sent";
+  status: string;
+  sender_verified: boolean;
+  risk: readonly string[];
+}): boolean {
+  return (
+    item.direction === "received" &&
+    item.status === "normal" &&
+    item.sender_verified &&
+    item.risk.length === 0
+  );
+}
+
+/** Auto-linkify safe http(s) URLs in plain-text mail bodies without innerHTML. */
+function renderLinkedText(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let keyIdx = 0;
+  for (const match of text.matchAll(PLAIN_URL_RE)) {
+    const raw = match[0];
+    const start = match.index;
+    if (start > lastIndex) {
+      nodes.push(text.slice(lastIndex, start));
+    }
+    const trimmed = raw.replace(TRAILING_PUNCT_RE, "");
+    const trailing = raw.slice(trimmed.length);
+    if (trimmed.length > 0) {
+      nodes.push(
+        <a
+          key={`url-${keyIdx}`}
+          href={trimmed}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.plainLink}
+        >
+          {trimmed}
+        </a>,
+      );
+      keyIdx += 1;
+    }
+    if (trailing.length > 0) {
+      nodes.push(trailing);
+    }
+    lastIndex = start + raw.length;
+  }
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
 export function MailScreen({
   initialTab,
   initialMailId,
   initialAddressId,
+  onOpenAgent,
 }: MailScreenProps) {
   const { locale, api, navigate, summary, refreshSummary, showToast } =
     useApp();
@@ -68,6 +145,9 @@ export function MailScreen({
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [addresses, setAddresses] = useState<readonly ScreenAddress[]>([]);
   const [mails, setMails] = useState<readonly ScreenMailItem[]>([]);
+  const mailsRef = useRef<readonly ScreenMailItem[]>([]);
+  mailsRef.current = mails;
+
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -76,6 +156,28 @@ export function MailScreen({
   const [detail, setDetail] = useState<MailDetail | null>(null);
   const [domainServiceId, setDomainServiceId] = useState("");
   const [confirmRelease, setConfirmRelease] = useState(false);
+  const [resolvingApproval, setResolvingApproval] = useState(false);
+  const [allowRecipients, setAllowRecipients] = useState(false);
+  const [togglingHidden, setTogglingHidden] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreCoords, setMoreCoords] = useState<{
+    top: number;
+    right: number;
+  } | null>(null);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  const agents = useMemo(() => summary?.agents ?? [], [summary]);
+  const avatarByAgentId = useMemo(() => {
+    const map = new Map<string, ScreenAgentAvatar | null>();
+    for (const ag of agents) map.set(ag.agent_id, ag.avatar);
+    return map;
+  }, [agents]);
+  const avatarByAgentName = useMemo(() => {
+    const map = new Map<string, ScreenAgentAvatar | null>();
+    for (const ag of agents) map.set(ag.name, ag.avatar);
+    return map;
+  }, [agents]);
 
   useEffect(() => {
     setTab(initialTab ?? "inbox");
@@ -177,61 +279,173 @@ export function MailScreen({
   }
 
   const loadDetail = useCallback(
-    async (mailIdText: string, allowExternalImages = false) => {
+    async (mailIdText: string, explicitAllowImages?: boolean) => {
       const parsed = AnyMailId.safeParse(mailIdText);
       if (!parsed.success) {
         setDetail(null);
         return;
       }
+      const listMatch = mailsRef.current.find((m) => m.mail_id === parsed.data);
+      const initialAllowImages =
+        explicitAllowImages ??
+        (listMatch !== undefined ? isTrustedForImages(listMatch) : false);
+
       const res = await api.call("read_any_mail", {
         mail_id: parsed.data,
-        allow_external_images: allowExternalImages,
+        allow_external_images: initialAllowImages,
       });
       if (
         res.kind === "result" &&
         res.result.status === "ok" &&
         res.result.data !== undefined
       ) {
-        setDetail(res.result.data);
-        setDomainServiceId(
-          res.result.data.candidate_services[0]?.service_id ?? "",
+        const data = res.result.data;
+        // Direct URL entry before list loaded: auto-load images for verified normal mail.
+        if (
+          explicitAllowImages === undefined &&
+          !initialAllowImages &&
+          data.has_blocked_images &&
+          isTrustedForImages(data)
+        ) {
+          const reloaded = await api.call("read_any_mail", {
+            mail_id: parsed.data,
+            allow_external_images: true,
+          });
+          if (
+            reloaded.kind === "result" &&
+            reloaded.result.status === "ok" &&
+            reloaded.result.data !== undefined
+          ) {
+            setDetail(reloaded.result.data);
+            setDomainServiceId(
+              reloaded.result.data.candidate_services[0]?.service_id ?? "",
+            );
+            setAllowRecipients(false);
+            setMails((prev) =>
+              prev.map((m) =>
+                m.mail_id === parsed.data ? { ...m, is_read: true } : m,
+              ),
+            );
+            return;
+          }
+        }
+        setDetail(data);
+        setDomainServiceId(data.candidate_services[0]?.service_id ?? "");
+        setAllowRecipients(false);
+        setMails((prev) =>
+          prev.map((m) =>
+            m.mail_id === parsed.data ? { ...m, is_read: true } : m,
+          ),
         );
       } else {
         setDetail(null);
-        // Say so, instead of leaving an empty pane that looks like nothing
-        // was selected.
-        if (res.kind === "network_error")
+        if (res.kind === "network_error") {
           showToast({ message: msg(locale, res.message_id) });
+        }
       }
     },
     [api, locale, showToast],
   );
 
   useEffect(() => {
+    setMoreOpen(false);
     if (selectedId === null) {
       setDetail(null);
       return;
     }
-    void loadDetail(selectedId, false);
+    void loadDetail(selectedId);
   }, [selectedId, loadDetail]);
 
-  const quarantinedCount = summary?.quarantined_count ?? 0;
-  const tabItems: TabItem[] = [
-    { id: "inbox", label: t(locale, "mail.tab.inbox") },
-    { id: "sent", label: t(locale, "mail.tab.sent") },
-    { id: "all", label: t(locale, "mail.tab.all") },
-    ...(quarantinedCount > 0 || tab === "quarantine"
-      ? [
-          {
-            id: "quarantine",
-            label: t(locale, "mail.tab.quarantine"),
-            count: quarantinedCount,
-          },
-        ]
-      : []),
-  ];
+  const updateMoreCoords = useCallback(() => {
+    const btn = moreBtnRef.current;
+    if (btn === null) return;
+    const rect = btn.getBoundingClientRect();
+    setMoreCoords({
+      top: rect.bottom + 6,
+      right: Math.max(8, window.innerWidth - rect.right),
+    });
+  }, []);
 
-  async function handleDiscard() {
+  useLayoutEffect(() => {
+    if (!moreOpen) return;
+    updateMoreCoords();
+  }, [moreOpen, updateMoreCoords]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onMouseDown = (event: MouseEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (moreBtnRef.current?.contains(event.target)) return;
+      if (moreMenuRef.current?.contains(event.target)) return;
+      setMoreOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", updateMoreCoords);
+    window.addEventListener("scroll", updateMoreCoords, true);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", updateMoreCoords);
+      window.removeEventListener("scroll", updateMoreCoords, true);
+    };
+  }, [moreOpen, updateMoreCoords]);
+
+  const quarantinedCount = summary?.quarantined_count ?? 0;
+  const mailApprovalCount = useMemo(
+    () =>
+      (summary?.approvals ?? []).filter(
+        (ap) => ap.kind === "code" || ap.kind === "send",
+      ).length,
+    [summary],
+  );
+  const actionCount = quarantinedCount + mailApprovalCount;
+
+  const tabOptions = useMemo<readonly SegmentedOption<MailScreenTab>[]>(
+    () => [
+      { value: "inbox", label: t(locale, "mail.tab.inbox") },
+      { value: "sent", label: t(locale, "mail.tab.sent") },
+      {
+        value: "action",
+        label: t(locale, "mail.tab.action"),
+        ...(actionCount > 0
+          ? { badge: String(actionCount), badgeTone: "accent" as const }
+          : {}),
+      },
+      { value: "all", label: t(locale, "mail.tab.all") },
+      ...(tab === "quarantine"
+        ? [
+            {
+              value: "quarantine" as const,
+              label: t(locale, "mail.tab.quarantine"),
+              ...(quarantinedCount > 0
+                ? {
+                    badge: String(quarantinedCount),
+                    badgeTone: "accent" as const,
+                  }
+                : {}),
+            },
+          ]
+        : []),
+    ],
+    [locale, actionCount, quarantinedCount, tab],
+  );
+
+  function openAgent(agentId: string) {
+    if (onOpenAgent !== undefined) {
+      onOpenAgent(agentId);
+    } else {
+      navigate(`/agents/${agentId}`);
+    }
+  }
+
+  async function handleDiscardQuarantined() {
     if (detail === null) return;
     const parsedMailId = MailId.safeParse(detail.mail_id);
     if (!parsedMailId.success) return;
@@ -255,6 +469,113 @@ export function MailScreen({
     }
   }
 
+  async function handleDeleteMail() {
+    if (detail === null) return;
+    const mailId = detail.mail_id;
+    const res = await api.call("delete_mail", { mail_id: mailId });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({
+        message: t(locale, "mail.deleted"),
+        tone: "neutral",
+        actionLabel: t(locale, "common.undo"),
+        onAction: () => {
+          void api.call("restore_mail", { mail_id: mailId }).then(async () => {
+            setSelectedId(mailId);
+            await Promise.all([loadMails(), refreshSummary()]);
+          });
+        },
+      });
+      setSelectedId(null);
+      await Promise.all([loadMails(), refreshSummary()]);
+    }
+  }
+
+  async function handleToggleHidden() {
+    if (detail === null || togglingHidden) return;
+    const parsedMailId = MailId.safeParse(detail.mail_id);
+    if (!parsedMailId.success) return;
+    const nextHidden = !(detail.hidden_from_agents === true);
+    setTogglingHidden(true);
+    const res = await api.call("set_mail_hidden", {
+      mail_id: parsedMailId.data,
+      hidden: nextHidden,
+    });
+    setTogglingHidden(false);
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({
+        message: t(
+          locale,
+          nextHidden ? "mail.hiddenFromAgentsOn" : "mail.hiddenFromAgentsOff",
+        ),
+      });
+      await Promise.all([
+        loadDetail(detail.mail_id, isTrustedForImages(detail)),
+        loadMails(),
+      ]);
+    }
+  }
+
+  async function handleChangeKind(kind: MailKind) {
+    if (detail === null) return;
+    setMoreOpen(false);
+    const res = await api.call("set_sender_kind", {
+      sender: detail.from,
+      kind,
+    });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({ message: msg(locale, "I05") });
+      await Promise.all([
+        loadDetail(detail.mail_id, isTrustedForImages(detail)),
+        loadMails(),
+      ]);
+    }
+  }
+
+  async function handleCopySender() {
+    if (detail === null) return;
+    setMoreOpen(false);
+    try {
+      await navigator.clipboard.writeText(detail.from);
+      showToast({ message: t(locale, "mail.copiedSender") });
+    } catch {
+      showToast({ message: t(locale, "mail.copiedSender") });
+    }
+  }
+
+  async function handleApprovalDecision(decision: "approve" | "reject") {
+    const pending = detail?.pending_approval;
+    if (detail === null || pending === null || pending === undefined) return;
+    if (resolvingApproval) return;
+    setResolvingApproval(true);
+    const res =
+      decision === "approve"
+        ? await api.call("approve", {
+            approval_id: pending.approval_id,
+            ...(allowRecipients ? { allow_recipients: true } : {}),
+          })
+        : await api.call("reject", { approval_id: pending.approval_id });
+    setResolvingApproval(false);
+    if (res.kind === "result") {
+      const ok = res.result.status === "ok" || res.result.status === "rejected";
+      showToast({
+        message: msg(locale, res.result.message_id, res.result.message_params),
+        tone:
+          decision === "approve" && res.result.status === "ok"
+            ? "success"
+            : "neutral",
+      });
+      if (ok) {
+        await Promise.all([
+          loadDetail(detail.mail_id, isTrustedForImages(detail)),
+          loadMails(),
+          refreshSummary(),
+        ]);
+      }
+    } else if (res.kind === "network_error") {
+      showToast({ message: msg(locale, res.message_id) });
+    }
+  }
+
   async function handleRelease() {
     if (detail === null) return;
     const parsedMailId = MailId.safeParse(detail.mail_id);
@@ -264,9 +585,9 @@ export function MailScreen({
       mail_id: parsedMailId.data,
     });
     if (res.kind === "result" && res.result.status === "ok") {
-      showToast({ message: msg(locale, "I05") });
+      showToast({ message: msg(locale, "I05"), tone: "success" });
       await Promise.all([
-        loadDetail(detail.mail_id, false),
+        loadDetail(detail.mail_id),
         loadMails(),
         refreshSummary(),
       ]);
@@ -287,14 +608,12 @@ export function MailScreen({
     });
     if (res.kind === "result" && res.result.status === "ok") {
       showToast({ message: msg(locale, "I05") });
-      await loadDetail(detail.mail_id, false);
+      await loadDetail(detail.mail_id);
     }
   }
 
-  const agents = summary?.agents ?? [];
-
   function buildMailPath(mail: ScreenMailItem): string {
-    if (tab === "quarantine" || mail.status === "quarantined") {
+    if (tab === "quarantine") {
       return `/quarantine/${mail.mail_id}`;
     }
     const params = new URLSearchParams({ tab });
@@ -302,14 +621,30 @@ export function MailScreen({
     return `/mail/${mail.mail_id}?${params.toString()}`;
   }
 
+  const canDeleteDetail =
+    detail !== null &&
+    (detail.direction === "received" || detail.outgoing_status !== "waiting");
+
+  const pendingApproval = detail?.pending_approval ?? null;
+  const allowableRecipients =
+    pendingApproval?.kind === "send" &&
+    pendingApproval.from_personal !== true &&
+    pendingApproval.allowable_recipients !== undefined &&
+    pendingApproval.allowable_recipients.length > 0
+      ? pendingApproval.allowable_recipients
+      : [];
+
   return (
     <div className={styles.page}>
       <div className={styles.toolbar}>
-        <Tabs
+        <SegmentedControl
           ariaLabel={t(locale, "nav.mail")}
-          activeId={tab}
-          onChange={(next) => {
-            const nextTab = parseTab(next);
+          roleMode="tablist"
+          variant="rect"
+          size="sm"
+          options={tabOptions}
+          value={tab}
+          onChange={(nextTab) => {
             setTab(nextTab);
             if (nextTab === "sent") setKindFilter("");
             setSelectedId(null);
@@ -317,7 +652,6 @@ export function MailScreen({
               nextTab === "quarantine" ? "/quarantine" : `/mail?tab=${nextTab}`,
             );
           }}
-          items={tabItems}
         />
         <div className={styles.filters}>
           <Input
@@ -382,82 +716,153 @@ export function MailScreen({
               <EmptyState title={t(locale, "mail.empty")} />
             </div>
           ) : (
-            mails.map((item) => (
-              <button
-                key={item.mail_id}
-                type="button"
-                onClick={() => {
-                  setSelectedId(item.mail_id);
-                  navigate(buildMailPath(item));
-                }}
-                className={cx(
-                  styles.mailRow,
-                  selectedId === item.mail_id && styles.mailRowActive,
-                )}
-              >
-                <div className={styles.rowTop}>
-                  <Text variant="secondary" as="span">
-                    {item.direction === "sent"
-                      ? `${t(locale, "mail.to")}: ${item.to}`
-                      : item.from}
-                  </Text>
-                  <Text variant="caption" mono tone="muted">
-                    {formatDateTime(item.received_at)}
-                  </Text>
-                </div>
-                <Text variant="body" as="span">
-                  {item.subject}
-                </Text>
-                <div className={styles.rowTags}>
-                  <Text variant="caption" mono tone="muted">
-                    {item.direction === "sent" ? item.from : item.to}
-                  </Text>
-                  {item.direction === "sent" ? (
-                    <>
-                      {item.sender_agent !== null && (
-                        <Text variant="caption" tone="muted">
-                          {item.sender_agent.name}
-                        </Text>
+            mails.map((item) => {
+              const unread =
+                item.direction === "received" && item.is_read === false;
+              const active = selectedId === item.mail_id;
+              const iconTarget =
+                item.direction === "sent" ? item.to : item.from;
+              return (
+                <button
+                  key={item.mail_id}
+                  type="button"
+                  onClick={() => {
+                    if (unread) {
+                      setMails((prev) =>
+                        prev.map((m) =>
+                          m.mail_id === item.mail_id
+                            ? { ...m, is_read: true }
+                            : m,
+                        ),
+                      );
+                    }
+                    setSelectedId(item.mail_id);
+                    navigate(buildMailPath(item));
+                  }}
+                  className={cx(
+                    styles.mailRow,
+                    unread && styles.mailRowUnread,
+                    active && styles.mailRowActive,
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cx(
+                      styles.unreadDot,
+                      unread && styles.unreadDotVisible,
+                    )}
+                  />
+                  <ServiceIcon
+                    name={iconTarget}
+                    size="sm"
+                    className={styles.rowIcon}
+                  />
+                  <div className={styles.rowBody}>
+                    <div className={styles.rowTop}>
+                      <span
+                        className={cx(
+                          styles.rowSender,
+                          unread && styles.rowSenderUnread,
+                        )}
+                      >
+                        {item.direction === "sent"
+                          ? `${t(locale, "mail.to")}: ${item.to}`
+                          : item.from}
+                      </span>
+                      <span
+                        className={cx(
+                          styles.rowTime,
+                          unread && styles.rowTimeUnread,
+                        )}
+                      >
+                        {formatDateTime(item.received_at)}
+                      </span>
+                    </div>
+                    <span
+                      className={cx(
+                        styles.rowSubject,
+                        unread && styles.rowSubjectUnread,
                       )}
-                      {item.outgoing_status !== null && (
-                        <StatusTag
-                          tone={
-                            item.outgoing_status === "waiting" ||
-                            item.outgoing_status === "failed"
-                              ? "warning"
-                              : "neutral"
-                          }
-                          icon={<Send size={11} strokeWidth={1.75} />}
-                          label={codeLabel(
-                            locale,
-                            "outgoing_status",
-                            item.outgoing_status,
+                    >
+                      {item.subject}
+                    </span>
+                    <div className={styles.rowTags}>
+                      {item.has_pending_approval === true && (
+                        <span className={styles.pendingPill}>
+                          <span
+                            className={styles.pendingDot}
+                            aria-hidden="true"
+                          />
+                          {t(locale, "mail.badge.pendingApproval")}
+                        </span>
+                      )}
+                      {item.status === "quarantined" && (
+                        <span className={styles.quarantinePill}>
+                          <span
+                            className={styles.quarantineDot}
+                            aria-hidden="true"
+                          />
+                          {t(locale, "mail.tab.quarantine")}
+                        </span>
+                      )}
+                      {item.hidden_from_agents === true && (
+                        <span className={styles.hiddenPill}>
+                          {t(locale, "mail.badge.hidden")}
+                        </span>
+                      )}
+                      <span className={styles.rowAddress}>
+                        {item.direction === "sent" ? item.from : item.to}
+                      </span>
+                      {item.direction === "sent" ? (
+                        <>
+                          {item.sender_agent !== null && (
+                            <span className={styles.rowKind}>
+                              {item.sender_agent.name}
+                            </span>
                           )}
+                          {item.outgoing_status !== null &&
+                            item.has_pending_approval !== true && (
+                              <StatusTag
+                                tone={
+                                  item.outgoing_status === "waiting" ||
+                                  item.outgoing_status === "failed"
+                                    ? "warning"
+                                    : "neutral"
+                                }
+                                icon={<Send size={11} strokeWidth={1.75} />}
+                                label={codeLabel(
+                                  locale,
+                                  "outgoing_status",
+                                  item.outgoing_status,
+                                )}
+                              />
+                            )}
+                        </>
+                      ) : (
+                        <span className={styles.rowKind}>
+                          {codeLabel(locale, "mail_kind", item.kind)}
+                        </span>
+                      )}
+                      {item.has_attachments && (
+                        <Paperclip
+                          size={12}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          className={styles.rowAttachIcon}
                         />
                       )}
-                    </>
-                  ) : (
-                    <Text variant="caption" tone="muted">
-                      {codeLabel(locale, "mail_kind", item.kind)}
-                    </Text>
-                  )}
-                  {item.has_attachments && (
-                    <Paperclip
-                      size={12}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  )}
-                  {item.risk.length > 0 && (
-                    <StatusTag
-                      tone="warning"
-                      icon={<AlertTriangle size={11} strokeWidth={1.75} />}
-                      label={codeLabel(locale, "risk", item.risk[0] ?? "")}
-                    />
-                  )}
-                </div>
-              </button>
-            ))
+                      {item.risk.length > 0 && (
+                        <StatusTag
+                          tone="warning"
+                          icon={<AlertTriangle size={11} strokeWidth={1.75} />}
+                          label={codeLabel(locale, "risk", item.risk[0] ?? "")}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })
           )}
           {nextCursor !== null && (
             <div className={styles.loadMore}>
@@ -475,181 +880,480 @@ export function MailScreen({
 
         <div className={styles.detailPane}>
           {detail === null ? (
-            <div className={styles.pad}>
+            <div className={styles.emptyDetail}>
               <EmptyState title={t(locale, "mail.selectPrompt")} />
             </div>
           ) : (
-            <article className={styles.article}>
-              <div className={styles.mobileBack}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedId(null)}
-                >
-                  {t(locale, "mail.backToList")}
-                </Button>
-              </div>
-              <Text variant="pageTitle" as="h2">
-                {detail.subject}
-              </Text>
-              <div className={styles.meta}>
-                <Text
-                  variant="secondary"
-                  mono={detail.direction === "sent"}
-                  tone="secondary"
-                >
-                  {t(locale, "mail.from")}: {detail.from}
-                </Text>
-                <Text variant="secondary" mono tone="secondary">
-                  {t(locale, "mail.to")}: {detail.to}
-                </Text>
-                {detail.cc.length > 0 && (
-                  <Text variant="secondary" mono tone="secondary">
-                    {t(locale, "mail.cc")}: {detail.cc.join(", ")}
-                  </Text>
-                )}
-                {detail.direction === "sent" ? (
-                  <div className={styles.rowTags}>
-                    <Text variant="caption" tone="muted">
-                      {t(locale, "mail.sentBy")}:{" "}
-                      {detail.sender_agent?.name ?? "—"}
-                    </Text>
-                    {detail.outgoing_status !== null && (
-                      <StatusTag
-                        tone={
-                          detail.outgoing_status === "waiting" ||
-                          detail.outgoing_status === "failed"
-                            ? "warning"
-                            : "neutral"
-                        }
-                        icon={<Send size={11} strokeWidth={1.75} />}
-                        label={codeLabel(
-                          locale,
-                          "outgoing_status",
-                          detail.outgoing_status,
-                        )}
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <Text variant="caption" tone="muted">
-                    {t(locale, "mail.readableAgents")}:{" "}
-                    {detail.readable_agents.map((a) => a.name).join(", ") ||
-                      "—"}
-                  </Text>
-                )}
-              </div>
-
-              {detail.direction === "received" && !detail.sender_verified && (
-                <WarningBanner message={msg(locale, "W03")} />
-              )}
-              {detail.risk.length > 0 && (
-                <div className={styles.rowTags}>
-                  {detail.risk.map((r) => (
-                    <StatusTag
-                      key={r}
-                      tone="warning"
-                      icon={<AlertTriangle size={12} strokeWidth={1.75} />}
-                      label={codeLabel(locale, "risk", r)}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {detail.candidate_services.length > 0 && (
-                <div className={styles.domainRow}>
-                  <Select
-                    ariaLabel={t(locale, "mail.addDomain")}
-                    value={domainServiceId}
-                    options={detail.candidate_services.map((s) => ({
-                      value: s.service_id,
-                      label: s.name,
-                    }))}
-                    onChange={setDomainServiceId}
-                  />
+            <article key={detail.mail_id} className={styles.article}>
+              <div className={styles.detailHeader}>
+                <div className={styles.mobileBack}>
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
-                    onClick={() => void handleAddDomain()}
+                    onClick={() => setSelectedId(null)}
                   >
-                    {t(locale, "mail.addDomain")}
+                    {t(locale, "mail.backToList")}
                   </Button>
                 </div>
-              )}
 
-              {detail.has_blocked_images && (
-                <WarningBanner
-                  message={t(locale, "mail.blockedImages")}
-                  action={
+                <div className={styles.subjectRow}>
+                  <h2 className={styles.subject}>{detail.subject}</h2>
+                  <div className={styles.actionGroup}>
+                    {detail.direction === "received" &&
+                      detail.status !== "discarded" && (
+                        <button
+                          type="button"
+                          disabled={togglingHidden}
+                          aria-label={t(
+                            locale,
+                            detail.hidden_from_agents === true
+                              ? "mail.action.showToAgents"
+                              : "mail.action.hideFromAgents",
+                          )}
+                          title={t(
+                            locale,
+                            detail.hidden_from_agents === true
+                              ? "mail.action.showToAgents"
+                              : "mail.action.hideFromAgents",
+                          )}
+                          onClick={() => void handleToggleHidden()}
+                          className={cx(
+                            styles.iconBtn,
+                            detail.hidden_from_agents === true &&
+                              styles.iconBtnActive,
+                          )}
+                        >
+                          {detail.hidden_from_agents === true ? (
+                            <EyeOff size={15} strokeWidth={1.75} />
+                          ) : (
+                            <Eye size={15} strokeWidth={1.75} />
+                          )}
+                        </button>
+                      )}
+                    {canDeleteDetail && (
+                      <button
+                        type="button"
+                        aria-label={t(locale, "mail.action.delete")}
+                        title={t(locale, "mail.action.delete")}
+                        onClick={() => void handleDeleteMail()}
+                        className={cx(styles.iconBtn, styles.iconBtnDanger)}
+                      >
+                        <Trash2 size={15} strokeWidth={1.75} />
+                      </button>
+                    )}
+                    <button
+                      ref={moreBtnRef}
+                      type="button"
+                      aria-label={t(locale, "mail.action.more")}
+                      title={t(locale, "mail.action.more")}
+                      aria-haspopup="menu"
+                      aria-expanded={moreOpen}
+                      onClick={() => setMoreOpen((prev) => !prev)}
+                      className={styles.iconBtn}
+                    >
+                      <MoreHorizontal size={15} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.senderRow}>
+                  <div className={styles.senderIdentity}>
+                    <ServiceIcon
+                      name={
+                        detail.direction === "sent" ? detail.to : detail.from
+                      }
+                      size="sm"
+                    />
+                    <div className={styles.senderLines}>
+                      <div className={styles.senderMain}>
+                        <span className={styles.metaLabel}>
+                          {t(locale, "mail.from")}:
+                        </span>{" "}
+                        <span className={styles.senderValue}>
+                          {detail.from}
+                        </span>
+                      </div>
+                      <div className={styles.recipientLine}>
+                        <span>
+                          {t(locale, "mail.to")}: {detail.to}
+                        </span>
+                        {detail.cc.length > 0 && (
+                          <span>
+                            {" · "}
+                            {t(locale, "mail.cc")}: {detail.cc.join(", ")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <span className={styles.detailTime}>
+                    {formatDateTime(detail.received_at)}
+                  </span>
+                </div>
+
+                <div className={styles.agentsRow}>
+                  {detail.direction === "sent" ? (
+                    <>
+                      <span className={styles.agentsLabel}>
+                        {t(locale, "mail.sentBy")}:
+                      </span>
+                      {detail.sender_agent !== null ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openAgent(detail.sender_agent?.agent_id ?? "")
+                          }
+                          className={styles.agentPill}
+                        >
+                          <AgentAvatar
+                            name={detail.sender_agent.name}
+                            seed={detail.sender_agent.agent_id}
+                            avatar={
+                              detail.sender_agent.avatar ??
+                              avatarByAgentId.get(
+                                detail.sender_agent.agent_id,
+                              ) ??
+                              null
+                            }
+                            size="xs"
+                          />
+                          <span>{detail.sender_agent.name}</span>
+                        </button>
+                      ) : (
+                        <span className={styles.agentsNone}>—</span>
+                      )}
+                      {detail.outgoing_status !== null &&
+                        pendingApproval === null && (
+                          <StatusTag
+                            tone={
+                              detail.outgoing_status === "waiting" ||
+                              detail.outgoing_status === "failed"
+                                ? "warning"
+                                : "neutral"
+                            }
+                            icon={<Send size={11} strokeWidth={1.75} />}
+                            label={codeLabel(
+                              locale,
+                              "outgoing_status",
+                              detail.outgoing_status,
+                            )}
+                          />
+                        )}
+                    </>
+                  ) : (
+                    <>
+                      <span className={styles.agentsLabel}>
+                        {t(locale, "mail.readableAgents")}:
+                      </span>
+                      {detail.readable_agents.length > 0 ? (
+                        detail.readable_agents.map((ag) => (
+                          <button
+                            key={ag.agent_id}
+                            type="button"
+                            onClick={() => openAgent(ag.agent_id)}
+                            className={styles.agentPill}
+                          >
+                            <AgentAvatar
+                              name={ag.name}
+                              seed={ag.agent_id}
+                              avatar={
+                                ag.avatar ??
+                                avatarByAgentId.get(ag.agent_id) ??
+                                null
+                              }
+                              size="xs"
+                            />
+                            <span>{ag.name}</span>
+                          </button>
+                        ))
+                      ) : (
+                        <span className={styles.agentsNone}>—</span>
+                      )}
+                      {detail.hidden_from_agents === true && (
+                        <span className={styles.hiddenActivePill}>
+                          <EyeOff size={11} strokeWidth={2} />
+                          {t(locale, "mail.hiddenBadge")}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {pendingApproval !== null && (
+                <div className={styles.approvalBar}>
+                  <div className={styles.approvalLead}>
+                    <AgentAvatar
+                      name={pendingApproval.agent_name}
+                      avatar={
+                        pendingApproval.agent_avatar ??
+                        avatarByAgentName.get(pendingApproval.agent_name) ??
+                        null
+                      }
+                      size="sm"
+                    />
+                    <div className={styles.approvalCopy}>
+                      <div className={styles.approvalTitle}>
+                        {pendingApproval.kind === "send"
+                          ? t(locale, "mail.approval.sendTitle", {
+                              agent: pendingApproval.agent_name,
+                            })
+                          : t(locale, "mail.approval.codeTitle", {
+                              agent: pendingApproval.agent_name,
+                            })}
+                      </div>
+                      <div className={styles.approvalDesc}>
+                        {pendingApproval.kind === "send"
+                          ? pendingApproval.from_personal === true &&
+                            pendingApproval.address !== null
+                            ? msg(locale, "W09", {
+                                address: pendingApproval.address,
+                              })
+                            : `${t(locale, "mail.to")}: ${detail.to}`
+                          : t(locale, "mail.approval.codeDesc", {
+                              agent: pendingApproval.agent_name,
+                            })}
+                      </div>
+                      {allowableRecipients.length > 0 && (
+                        <label className={styles.allowCheck}>
+                          <input
+                            type="checkbox"
+                            checked={allowRecipients}
+                            onChange={(e) =>
+                              setAllowRecipients(e.target.checked)
+                            }
+                          />
+                          <span>
+                            {t(locale, "approvals.send.allowNextTime")} (
+                            {allowableRecipients.join(", ")})
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                  <div className={styles.approvalActions}>
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => void loadDetail(detail.mail_id, true)}
+                      disabled={resolvingApproval}
+                      onClick={() => void handleApprovalDecision("reject")}
                     >
-                      {t(locale, "mail.showImages")}
+                      {t(locale, "approvals.reject")}
                     </Button>
-                  }
-                />
-              )}
-
-              {detail.sanitized_html !== null ? (
-                <iframe
-                  sandbox=""
-                  referrerPolicy="no-referrer"
-                  title={t(locale, "mail.htmlFrameTitle")}
-                  srcDoc={detail.sanitized_html}
-                  className={styles.htmlFrame}
-                />
-              ) : (
-                <pre className={styles.plainBody}>{detail.text ?? ""}</pre>
-              )}
-
-              {detail.attachments.length > 0 && (
-                <div className={styles.attachments}>
-                  <Text variant="sectionTitle" as="h3">
-                    {t(locale, "mail.attachments")}
-                  </Text>
-                  {detail.attachments.map((att) => (
-                    <a
-                      key={att.attachment_id}
-                      href={att.download_path}
-                      download={att.name}
-                      className={styles.attachmentLink}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      isLoading={resolvingApproval}
+                      onClick={() => void handleApprovalDecision("approve")}
                     >
-                      <Paperclip
-                        size={13}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span>{att.name}</span>
-                      <Text variant="caption" mono tone="muted" as="span">
-                        ({att.type}, {formatBytes(att.size)})
-                      </Text>
-                    </a>
-                  ))}
+                      {pendingApproval.kind === "send"
+                        ? t(locale, "approvals.approveSend")
+                        : t(locale, "approvals.approve")}
+                    </Button>
+                  </div>
                 </div>
               )}
 
               {detail.status === "quarantined" && (
-                <div className={styles.quarantineBar}>
-                  <Button
-                    variant="secondary"
-                    onClick={() => void handleDiscard()}
-                  >
-                    {t(locale, "mail.quarantine.discard")}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    onClick={() => setConfirmRelease(true)}
-                  >
-                    {t(locale, "mail.quarantine.release")}
-                  </Button>
+                <div className={styles.quarantineBanner}>
+                  <div className={styles.quarantineCopy}>
+                    <div className={styles.quarantineTitle}>
+                      {t(locale, "mail.quarantine.title")}
+                    </div>
+                    <div className={styles.quarantineDesc}>
+                      {t(locale, "mail.quarantine.desc")}
+                    </div>
+                  </div>
+                  <div className={styles.approvalActions}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void handleDiscardQuarantined()}
+                    >
+                      {t(locale, "mail.quarantine.discard")}
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setConfirmRelease(true)}
+                    >
+                      {t(locale, "mail.quarantine.release")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {(detail.direction === "received" && !detail.sender_verified) ||
+              detail.risk.length > 0 ||
+              detail.candidate_services.length > 0 ||
+              detail.has_blocked_images ? (
+                <div className={styles.noticeStack}>
+                  {detail.risk.length > 0 && (
+                    <div className={styles.rowTags}>
+                      {detail.risk.map((r) => (
+                        <StatusTag
+                          key={r}
+                          tone="warning"
+                          icon={<AlertTriangle size={12} strokeWidth={1.75} />}
+                          label={codeLabel(locale, "risk", r)}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {detail.direction === "received" &&
+                    !detail.sender_verified && (
+                      <div className={styles.subtleNotice}>
+                        <AlertTriangle
+                          size={13}
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                          className={styles.warnIcon}
+                        />
+                        <span>{msg(locale, "W03")}</span>
+                      </div>
+                    )}
+
+                  {detail.has_blocked_images && (
+                    <div className={styles.subtleNotice}>
+                      <Shield
+                        size={13}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className={styles.shieldIcon}
+                      />
+                      <span>{t(locale, "mail.blockedImages")}</span>
+                      <button
+                        type="button"
+                        onClick={() => void loadDetail(detail.mail_id, true)}
+                        className={styles.inlineLinkBtn}
+                      >
+                        {t(locale, "mail.showImages")}
+                      </button>
+                    </div>
+                  )}
+
+                  {detail.candidate_services.length > 0 && (
+                    <div className={styles.domainRow}>
+                      <Select
+                        ariaLabel={t(locale, "mail.addDomain")}
+                        value={domainServiceId}
+                        options={detail.candidate_services.map((s) => ({
+                          value: s.service_id,
+                          label: s.name,
+                        }))}
+                        onChange={setDomainServiceId}
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleAddDomain()}
+                      >
+                        {t(locale, "mail.addDomain")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              <div className={styles.bodyWrap}>
+                {detail.sanitized_html !== null ? (
+                  <iframe
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    referrerPolicy="no-referrer"
+                    title={t(locale, "mail.htmlFrameTitle")}
+                    srcDoc={detail.sanitized_html}
+                    className={styles.htmlFrame}
+                  />
+                ) : (
+                  <div className={styles.plainBody}>
+                    {renderLinkedText(detail.text ?? "")}
+                  </div>
+                )}
+              </div>
+
+              {detail.attachments.length > 0 && (
+                <div className={styles.attachments}>
+                  <Text variant="caption" tone="muted" as="span">
+                    {t(locale, "mail.attachments")}
+                  </Text>
+                  <div className={styles.attachmentList}>
+                    {detail.attachments.map((att) => (
+                      <a
+                        key={att.attachment_id}
+                        href={att.download_path}
+                        download={att.name}
+                        className={styles.attachmentLink}
+                      >
+                        <Paperclip
+                          size={13}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>{att.name}</span>
+                        <span className={styles.attachmentMeta}>
+                          {att.type}, {formatBytes(att.size)}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
                 </div>
               )}
             </article>
           )}
         </div>
       </div>
+
+      {moreOpen &&
+        detail !== null &&
+        createPortal(
+          <div
+            ref={moreMenuRef}
+            role="menu"
+            className={styles.moreMenu}
+            style={
+              moreCoords === null
+                ? undefined
+                : { top: `${moreCoords.top}px`, right: `${moreCoords.right}px` }
+            }
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.moreItem}
+              onClick={() => void handleCopySender()}
+            >
+              <Copy size={13} strokeWidth={1.8} aria-hidden="true" />
+              <span>{t(locale, "mail.action.copySender")}</span>
+            </button>
+            {detail.direction === "received" && (
+              <>
+                <div className={styles.moreDivider} />
+                <div className={styles.moreSectionLabel}>
+                  {t(locale, "mail.action.senderKind")}
+                </div>
+                <div className={styles.kindChipGrid}>
+                  {MAIL_KINDS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={detail.kind === k}
+                      onClick={() => void handleChangeKind(k)}
+                      className={cx(
+                        styles.kindChip,
+                        detail.kind === k && styles.kindChipActive,
+                      )}
+                    >
+                      {codeLabel(locale, "mail_kind", k)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
 
       <ConfirmPopup
         open={confirmRelease}

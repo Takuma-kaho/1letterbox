@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "已更改图标",
     "log_result.service_added": "已添加服务",
     "log_result.service_updated": "已更新服务",
-    "log_result.service_removed": "已删除服务"
+    "log_result.service_removed": "已删除服务",
+    "log_result.mail_deleted": "已删除邮件",
+    "log_result.mail_restored": "已恢复邮件",
+    "log_result.mail_hidden_from_agents": "对智能体隐藏邮件",
+    "log_result.mail_shown_to_agents": "取消对智能体隐藏邮件"
   },
   "screens": {
     "login.github": "使用 GitHub 登录",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "常规、邮件连接、通知、记录与数据管理",
     "search.action.openMail": "打开邮件",
     "search.action.mailSub": "查看收件、已发送和隔离邮件",
-    "search.action.openQuarantine": "查看隔离邮件"
+    "search.action.openQuarantine": "查看隔离邮件",
+    "mail.tab.action": "待确认",
+    "mail.badge.pendingApproval": "待审批",
+    "mail.badge.hidden": "已隐藏",
+    "mail.action.hideFromAgents": "对智能体隐藏",
+    "mail.action.showToAgents": "取消对智能体隐藏",
+    "mail.action.delete": "删除邮件",
+    "mail.action.more": "更多操作",
+    "mail.action.copySender": "复制发件人地址",
+    "mail.action.senderKind": "此发件人的分类",
+    "mail.deleted": "已删除邮件",
+    "mail.hiddenFromAgentsOn": "已对智能体隐藏此邮件",
+    "mail.hiddenFromAgentsOff": "已恢复对智能体可见",
+    "mail.hiddenBadge": "已对智能体隐藏",
+    "mail.copiedSender": "已复制发件人地址",
+    "mail.approval.codeTitle": "{agent} 正在请求获取验证码",
+    "mail.approval.codeDesc": "批准后将仅把此邮件中的验证码提供给 {agent}",
+    "mail.approval.sendTitle": "{agent} 的外部发送正在等待审批",
+    "mail.quarantine.title": "隔离中的邮件",
+    "mail.quarantine.desc": "放行后智能体即可查看此邮件"
   }
 }

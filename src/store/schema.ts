@@ -303,6 +303,16 @@ const V5 = [
 // Null uses the default provider icon / initials.
 const V6 = [`ALTER TABLE agents ADD COLUMN avatar TEXT`];
 
+// Track when the owner first opened a received mail in S11 (null = unread) and
+// soft-deletion timestamp on outgoing mails for undoable deletion. Existing
+// received mails are marked read at migration time so historical mail does not
+// light up unread all at once.
+const V7 = [
+  `ALTER TABLE mails ADD COLUMN owner_read_at INTEGER`,
+  `UPDATE mails SET owner_read_at = received_at WHERE owner_read_at IS NULL`,
+  `ALTER TABLE outgoing_mails ADD COLUMN deleted_at INTEGER`,
+];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
@@ -311,4 +321,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V4,
   V5,
   V6,
+  V7,
 ];

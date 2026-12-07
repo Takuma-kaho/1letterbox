@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "Ícone atualizado",
     "log_result.service_added": "Serviço adicionado",
     "log_result.service_updated": "Serviço atualizado",
-    "log_result.service_removed": "Serviço removido"
+    "log_result.service_removed": "Serviço removido",
+    "log_result.mail_deleted": "E-mail excluído",
+    "log_result.mail_restored": "E-mail restaurado",
+    "log_result.mail_hidden_from_agents": "E-mail oculto dos agentes",
+    "log_result.mail_shown_to_agents": "E-mail visível para os agentes"
   },
   "screens": {
     "login.github": "Entrar com o GitHub",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "Geral, conexões, notificações, histórico e dados",
     "search.action.openMail": "Abrir e-mails",
     "search.action.mailSub": "Ver entrada, enviados e quarentena",
-    "search.action.openQuarantine": "Revisar e-mails em quarentena"
+    "search.action.openQuarantine": "Revisar e-mails em quarentena",
+    "mail.tab.action": "Pendentes",
+    "mail.badge.pendingApproval": "Aprovação",
+    "mail.badge.hidden": "Oculto",
+    "mail.action.hideFromAgents": "Ocultar dos agentes",
+    "mail.action.showToAgents": "Mostrar aos agentes",
+    "mail.action.delete": "Excluir e-mail",
+    "mail.action.more": "Mais ações",
+    "mail.action.copySender": "Copiar endereço do remetente",
+    "mail.action.senderKind": "Categoria deste remetente",
+    "mail.deleted": "E-mail excluído",
+    "mail.hiddenFromAgentsOn": "Oculto dos agentes",
+    "mail.hiddenFromAgentsOff": "Visível para os agentes novamente",
+    "mail.hiddenBadge": "Oculto dos agentes",
+    "mail.copiedSender": "Endereço do remetente copiado",
+    "mail.approval.codeTitle": "{agent} está solicitando o código de verificação",
+    "mail.approval.codeDesc": "Aprovar compartilha apenas o código deste e-mail com {agent}.",
+    "mail.approval.sendTitle": "{agent} aguarda aprovação para enviar",
+    "mail.quarantine.title": "E-mail em quarentena",
+    "mail.quarantine.desc": "Libere para que os agentes possam ler este e-mail."
   }
 }

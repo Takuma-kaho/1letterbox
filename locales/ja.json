@@ -280,7 +280,11 @@
     "log_result.agent_avatar_changed": "アイコンを変更",
     "log_result.service_added": "サービスを追加",
     "log_result.service_updated": "サービスを更新",
-    "log_result.service_removed": "サービスを削除"
+    "log_result.service_removed": "サービスを削除",
+    "log_result.mail_deleted": "メールを削除",
+    "log_result.mail_restored": "メールを復元",
+    "log_result.mail_hidden_from_agents": "メールをエージェントから非公開",
+    "log_result.mail_shown_to_agents": "メールをエージェントへ公開"
   },
   "screens": {
     "login.github": "GitHubでログイン",
@@ -654,6 +658,25 @@
     "search.action.settingsSub": "一般・メール連携・通知・履歴・データ管理",
     "search.action.openMail": "メール一覧を開く",
     "search.action.mailSub": "受信・送信・隔離メールを確認",
-    "search.action.openQuarantine": "隔離メールを確認"
+    "search.action.openQuarantine": "隔離メールを確認",
+    "mail.tab.action": "要確認",
+    "mail.badge.pendingApproval": "承認待ち",
+    "mail.badge.hidden": "非公開",
+    "mail.action.hideFromAgents": "エージェントから隠す",
+    "mail.action.showToAgents": "エージェントへの非公開を解除",
+    "mail.action.delete": "メールを削除",
+    "mail.action.more": "その他の操作",
+    "mail.action.copySender": "送信元アドレスをコピー",
+    "mail.action.senderKind": "この送信元の分類",
+    "mail.deleted": "メールを削除しました",
+    "mail.hiddenFromAgentsOn": "エージェントから非公開にしました",
+    "mail.hiddenFromAgentsOff": "エージェントへの非公開を解除しました",
+    "mail.hiddenBadge": "エージェント非公開中",
+    "mail.copiedSender": "送信元アドレスをコピーしました",
+    "mail.approval.codeTitle": "{agent} が認証コードの取得をリクエスト中",
+    "mail.approval.codeDesc": "承認すると、このメールの認証コードのみ {agent} に渡されます",
+    "mail.approval.sendTitle": "{agent} からの外部送信を承認待ち",
+    "mail.quarantine.title": "隔離中のメール",
+    "mail.quarantine.desc": "許可するとエージェントが閲覧できるようになります"
   }
 }
