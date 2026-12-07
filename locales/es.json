@@ -107,7 +107,7 @@
       "confirm": "Ampliar"
     },
     "W09": {
-      "body": "Este correo sale desde tu dirección personal ({address}), en tu nombre."
+      "body": "Se enviará desde la cuenta conectada ({address})."
     },
     "C06": {
       "body": "El correo más antiguo que el nuevo periodo se elimina de inmediato. ¿Cambiarlo?",
@@ -292,8 +292,8 @@
     "privacy.data": "El correo que recibe, el correo que envía y sus ajustes se guardan solo en la cuenta de Cloudflare del propietario. No se entregan a ninguna otra persona ni empresa.",
     "privacy.google": "Cuando se conecta una cuenta de Google, la app solo pide permiso para enviar correo y para comprobar la dirección de la cuenta. Nunca lee los mensajes de Gmail. Lo que recibe de Google se usa solo para enviar correo que el propietario aprobó o que va a destinatarios que el propietario permitió.",
     "privacy.stop": "Para dejar de usarla, pulsa \"Desconectar el envío\" en Conexiones de correo, dentro de Ajustes, y quita el acceso de esta app en los ajustes de tu cuenta de Google.",
-    "approvals.title": "Aprobaciones",
-    "approvals.empty": "No hay solicitudes en espera.",
+    "approvals.title": "Solicitudes de aprobación",
+    "approvals.empty": "No hay solicitudes pendientes.",
     "approvals.approve": "Aprobar",
     "approvals.reject": "Rechazar",
     "approvals.operation": "Acción",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "Solicitado hace {count} min",
     "approvals.requestedHoursAgo": "Solicitado hace {count} h",
     "approvals.kind.code": "Código de verificación",
-    "approvals.kind.send": "Envío",
-    "approvals.kind.operation": "Acción como un ajuste",
+    "approvals.kind.send": "Enviar correo",
+    "approvals.kind.operation": "Cambio de ajuste",
     "approvals.send.to": "Para",
     "approvals.send.cc": "CC",
     "approvals.send.subject": "Asunto",
     "approvals.send.body": "Cuerpo",
     "approvals.send.attachments": "Adjuntos",
-    "approvals.send.allowNextTime": "Permitir enviar a este destinatario sin aprobación la próxima vez",
+    "approvals.send.allowNextTime": "Aprobar automáticamente futuros correos a este destinatario",
     "nav.home": "Inicio",
     "nav.mail": "Correo",
     "nav.settings": "Ajustes",
@@ -333,7 +333,7 @@
     "common.all": "Todo",
     "common.none": "Ninguno",
     "common.loading": "Cargando...",
-    "home.waiting": "En espera",
+    "home.waiting": "Solicitudes de aprobación",
     "home.quarantineLink": "{count} correo(s) en cuarentena",
     "home.agents": "Agentes",
     "home.agentsEmpty": "Aún no hay agentes registrados.",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "¿Reanudar {agent}?",
     "home.resumePopup.description": "Al reanudarlo, este agente podrá volver a consultar correos y solicitar envíos.",
     "home.resumePopup.reasonLabel": "Motivo de la pausa",
-    "home.resumePopup.viewHistory": "Ver historial reciente"
+    "home.resumePopup.viewHistory": "Ver historial reciente",
+    "approvals.allDone": "Todo al día",
+    "approvals.approveSend": "Aprobar y enviar",
+    "approvals.review": "Revisar",
+    "approvals.connectedAccount": "Cuenta conectada",
+    "approvals.senderVerified": "Remitente verificado",
+    "approvals.codeSummary": "Compartir el código de verificación de {service} con el agente.",
+    "approvals.codeSummaryGeneric": "Compartir el código de verificación con el agente.",
+    "approvals.headline.send": "Enviar «{subject}»",
+    "approvals.headline.sendNoSubject": "Enviar correo",
+    "approvals.headline.code": "Código de {service}",
+    "approvals.moreFooter": "Ver {count} solicitudes más",
+    "approvals.listBack": "Lista ({count})"
   }
 }

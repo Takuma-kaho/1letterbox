@@ -16,12 +16,19 @@ describe("HomeScreen", () => {
 
     render(
       <AppProvider api={api} navigate={navigate} locale="en">
-        <HomeScreen onOpenRegister={onOpenRegister} />
+        <HomeScreen onOpenRegister={onOpenRegister} clock={FIXED_CLOCK} />
       </AppProvider>,
     );
 
     expect(await screen.findByText("Muse-Dev")).toBeDefined();
     expect(screen.getByText("1 quarantined mail(s)")).toBeDefined();
+
+    // Recent approval list shows rich headlines, Review for unverified code, and Approve/Reject inline.
+    expect(screen.getByText("GitHub verification code")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Review" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(navigate).toHaveBeenCalledWith("/approvals/req_0000000000000002");
+    navigate.mockClear();
 
     // Primary address and latest activity are visible on active cards.
     expect(screen.getByText("shop-9c1d@agent.example.com")).toBeDefined();
@@ -68,6 +75,50 @@ describe("HomeScreen", () => {
     expect(confirmBtn).toBeDefined();
     if (confirmBtn !== undefined) fireEvent.click(confirmBtn);
 
+    expect(await screen.findByRole("status")).toBeDefined();
+  });
+
+  it("caps Home approvals at 3 rows with a single overflow footer and supports inline reject/approve", async () => {
+    const navigate = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const originalCall = api.call.bind(api);
+    vi.spyOn(api, "call").mockImplementation(async (op, input) => {
+      const outcome = await originalCall(op, input);
+      if (
+        op === "get_home_summary" &&
+        outcome.kind === "result" &&
+        outcome.result.data !== undefined &&
+        "pending_approval_count" in outcome.result.data
+      ) {
+        return {
+          kind: "result",
+          result: {
+            ...outcome.result,
+            data: {
+              ...outcome.result.data,
+              pending_approval_count: 5,
+            },
+          },
+        };
+      }
+      return outcome;
+    });
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <HomeScreen onOpenRegister={vi.fn()} clock={FIXED_CLOCK} />
+      </AppProvider>,
+    );
+
+    const footerBtn = await screen.findByRole("button", {
+      name: "View 2 more approval requests",
+    });
+    fireEvent.click(footerBtn);
+    expect(navigate).toHaveBeenCalledWith("/approvals");
+
+    const approveBtns = screen.getAllByRole("button", { name: "Approve" });
+    expect(approveBtns.length).toBeGreaterThan(0);
+    if (approveBtns[0] !== undefined) fireEvent.click(approveBtns[0]);
     expect(await screen.findByRole("status")).toBeDefined();
   });
 });

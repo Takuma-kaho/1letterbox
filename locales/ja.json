@@ -107,7 +107,7 @@
       "confirm": "広げる"
     },
     "W09": {
-      "body": "このメールは、あなたの普段使いのアドレス（{address}）から、あなたの名前で送られます"
+      "body": "連携アカウント（{address}）から送信されます"
     },
     "C06": {
       "body": "期間を過ぎたメールは、すぐに消えます。変えますか？",
@@ -292,8 +292,8 @@
     "privacy.data": "受け取ったメール、送ったメール、設定は、持ち主のCloudflareのアカウントの中にだけ置きます。ほかの人や会社には渡しません。",
     "privacy.google": "Googleのアカウントをつなぐときは、メールを送る権限と、アカウントのアドレスを確かめる権限だけを求めます。Gmailのメールを読むことはありません。Googleから受け取った情報は、持ち主が承認したメールか、持ち主が許した宛先へのメールを送るためだけに使います。",
     "privacy.stop": "つなぐのをやめるときは、設定の「メール連携」で「送信を外す」を押し、Googleのアカウントの設定からも、このアプリへの許可を取り消してください。",
-    "approvals.title": "承認",
-    "approvals.empty": "待っている承認はありません",
+    "approvals.title": "承認リクエスト",
+    "approvals.empty": "承認待ちのリクエストはありません",
     "approvals.approve": "承認する",
     "approvals.reject": "拒否する",
     "approvals.operation": "操作",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "{count}分前の依頼",
     "approvals.requestedHoursAgo": "{count}時間前の依頼",
     "approvals.kind.code": "認証コード",
-    "approvals.kind.send": "送信",
-    "approvals.kind.operation": "設定などの操作",
+    "approvals.kind.send": "メール送信",
+    "approvals.kind.operation": "設定の変更",
     "approvals.send.to": "宛先",
     "approvals.send.cc": "CC",
     "approvals.send.subject": "件名",
     "approvals.send.body": "本文",
     "approvals.send.attachments": "添付ファイル",
-    "approvals.send.allowNextTime": "次回からこの宛先への送信を承認なしにする",
+    "approvals.send.allowNextTime": "次回からこの宛先への送信を自動承認する",
     "nav.home": "ホーム",
     "nav.mail": "メール",
     "nav.settings": "設定",
@@ -333,7 +333,7 @@
     "common.all": "すべて",
     "common.none": "なし",
     "common.loading": "読み込み中…",
-    "home.waiting": "確認待ち",
+    "home.waiting": "承認リクエスト",
     "home.quarantineLink": "隔離メールが{count}件あります",
     "home.agents": "エージェント",
     "home.agentsEmpty": "登録されているエージェントはありません",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "{agent} を再開しますか？",
     "home.resumePopup.description": "再開すると、このエージェントが再びメールの確認や送信リクエストを行えるようになります。",
     "home.resumePopup.reasonLabel": "停止理由",
-    "home.resumePopup.viewHistory": "直近の履歴を見る"
+    "home.resumePopup.viewHistory": "直近の履歴を見る",
+    "approvals.allDone": "すべて処理しました",
+    "approvals.approveSend": "承認して送信",
+    "approvals.review": "確認する",
+    "approvals.connectedAccount": "連携アカウント",
+    "approvals.senderVerified": "送信元を確認済み",
+    "approvals.codeSummary": "{service} の認証コードをエージェントへ渡します",
+    "approvals.codeSummaryGeneric": "認証コードをエージェントへ渡します",
+    "approvals.headline.send": "「{subject}」を送信",
+    "approvals.headline.sendNoSubject": "メールを送信",
+    "approvals.headline.code": "{service} の認証コード",
+    "approvals.moreFooter": "他 {count} 件の承認リクエストを見る",
+    "approvals.listBack": "一覧 ({count})"
   }
 }

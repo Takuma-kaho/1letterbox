@@ -26,12 +26,13 @@ describe("Home popups", () => {
       </AppProvider>,
     );
 
-    expect(await screen.findByText("Service: GitHub")).toBeDefined();
+    expect(await screen.findByText("GitHub")).toBeDefined();
+    expect(screen.getByText("Sender verified")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByRole("status")).toBeDefined();
   });
 
-  it("opens first waiting request for /approvals and handles reject status", async () => {
+  it("opens first waiting request for /approvals, switches via 2-pane list, and handles reject status", async () => {
     const navigate = vi.fn();
     const onClose = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
@@ -42,13 +43,20 @@ describe("Home popups", () => {
       </AppProvider>,
     );
 
-    expect(await screen.findByText("Service: GitHub")).toBeDefined();
+    expect(await screen.findByText("GitHub")).toBeDefined();
+    // Clicking another item in the 2-pane list switches selection via route.
+    fireEvent.click(
+      screen.getByRole("button", { name: /Schedule confirmation for Friday/ }),
+    );
+    expect(navigate).toHaveBeenCalledWith("/approvals/req_0000000000000003");
+    navigate.mockClear();
+
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain("Rejected");
   });
 
-  it("renders full outgoing mail preview for kind=send approvals", async () => {
+  it("renders full outgoing mail draft preview for kind=send approvals", async () => {
     const navigate = vi.fn();
     const onClose = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
@@ -64,29 +72,30 @@ describe("Home popups", () => {
     );
 
     expect(
-      await screen.findByText("From: github-a8f2@agent.example.com"),
+      await screen.findByText("Schedule confirmation for Friday"),
     ).toBeDefined();
+    expect(
+      screen.getAllByText("github-a8f2@agent.example.com").length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText("Requested 3 hr ago")).toBeDefined();
     expect(screen.getByText("Time left: 21:00:00")).toBeDefined();
-    expect(screen.getByText("To: partner@outside.example")).toBeDefined();
-    expect(screen.getByText("CC: ops@example.com")).toBeDefined();
     expect(
-      screen.getByText("Subject: Schedule confirmation for Friday"),
-    ).toBeDefined();
+      screen.getAllByText("partner@outside.example").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("ops@example.com")).toBeDefined();
     expect(
       screen.getByText(/Confirming our Friday 14:00 JST sync/),
     ).toBeDefined();
-    expect(screen.getByText("Attachments: agenda.pdf (42.0 KB)")).toBeDefined();
+    expect(screen.getByText("agenda.pdf (42.0 KB)")).toBeDefined();
     const allowToggle = screen.getByRole("switch", {
-      name: "Allow sending to this recipient without approval next time",
+      name: "Auto-approve future emails to this recipient",
     });
     expect(allowToggle.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("partner@outside.example")).toBeDefined();
 
     const spy = vi.spyOn(api, "call");
     fireEvent.click(allowToggle);
     expect(allowToggle.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve & send" }));
     const toast = await screen.findByRole("status");
     expect(toast.textContent).toContain("Approved and sent");
     expect(spy).toHaveBeenCalledWith("approve", {
@@ -95,7 +104,7 @@ describe("Home popups", () => {
     });
   });
 
-  it("hides the auto-allow toggle for personal-address send approvals", async () => {
+  it("hides the auto-allow toggle and shows connected account notice for connected-account sends", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const originalCall = api.call.bind(api);
     vi.spyOn(api, "call").mockImplementation(async (op, input) => {
@@ -133,7 +142,9 @@ describe("Home popups", () => {
     );
 
     expect(
-      await screen.findByText("From: github-a8f2@agent.example.com"),
+      await screen.findByText(
+        "Will be sent from connected account (github-a8f2@agent.example.com).",
+      ),
     ).toBeDefined();
     expect(screen.queryByRole("switch")).toBeNull();
   });
@@ -164,9 +175,9 @@ describe("Home popups", () => {
     );
 
     expect(
-      await screen.findByText("From: github-a8f2@agent.example.com"),
+      await screen.findByText("Schedule confirmation for Friday"),
     ).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve & send" }));
     expect(
       await screen.findByText("Approved, but the mail could not be sent."),
     ).toBeDefined();
