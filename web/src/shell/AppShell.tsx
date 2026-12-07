@@ -167,7 +167,11 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
         </div>
       )}
 
-      <main className={styles.main}>{children}</main>
+      <main
+        className={cx(styles.main, activeNav === "home" && styles.mainHome)}
+      >
+        {children}
+      </main>
 
       <nav className={styles.mobileTabs} aria-label="Mobile navigation">
         <button

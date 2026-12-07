@@ -76,50 +76,266 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .card {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--bg-canvas);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition:
+    transform var(--motion-overlay),
+    box-shadow var(--motion-overlay),
+    border-color var(--motion-fast);
 }
 
-.cardSuspended {
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-strong);
 }
 
-.cardBody {
+.cardUpper {
+  position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px;
+  padding: 20px;
+}
+
+.cardUpperWithAction {
+  padding-bottom: 16px;
+}
+
+.cardHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.cardTitleBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.cardMainButton {
+  max-width: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
-  text-align: left;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardMainButton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+}
+
+.statusDotSuccess {
+  background: var(--success-dot);
+}
+
+.statusDotDanger {
+  background: var(--danger);
+}
+
+.cardInfo {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   width: 100%;
 }
 
-.cardTop {
+.addressRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
-.cardMeta {
+.primaryAddress {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.noAddress {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.moreAddresses {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.moreAddresses:hover {
+  background: var(--bg-active);
+}
+
+.activityBox {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.activityAction {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityActionMuted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.activityTime {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--text-muted);
 }
 
 .cardActions {
-  padding: 0 14px 12px;
+  padding: 0 20px 16px;
+}
+
+.resumeButton {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  border-color: var(--border-strong);
+  font-size: 12px;
+}
+
+.resumeButton:hover:not(:disabled) {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.resumePopupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reasonBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.reasonLabel {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.reasonValue {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.historyLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.historyLink:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.addressList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.addressListItem {
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  word-break: break-all;
 }
 
 .revokedSection {
@@ -127,4 +343,30 @@
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
+}
+
+.revokedCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color var(--motion-fast);
+}
+
+.revokedCard:hover {
+  background: var(--bg-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card:hover {
+    transition: none;
+    transform: none;
+  }
 }

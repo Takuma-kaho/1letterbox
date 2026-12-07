@@ -61,11 +61,21 @@ function whatOf(locale: Locale, log: ScreenLogItem): string {
   return log.operation === null ? action : `${action}（${log.operation}）`;
 }
 
-export function ActivitySection() {
+export function ActivitySection({
+  initialAgentId,
+}: {
+  initialAgentId?: string | undefined;
+} = {}) {
   const { locale, api, summary } = useApp();
-  const [agentFilter, setAgentFilter] = useState("");
+  const [agentFilter, setAgentFilter] = useState(initialAgentId ?? "");
   const [actionFilter, setActionFilter] = useState("");
   const [period, setPeriod] = useState<Period>("all");
+
+  useEffect(() => {
+    if (initialAgentId !== undefined) {
+      setAgentFilter(initialAgentId);
+    }
+  }, [initialAgentId]);
   const [logs, setLogs] = useState<ScreenLogItem[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);

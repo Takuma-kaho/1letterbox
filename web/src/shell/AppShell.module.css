@@ -85,6 +85,10 @@
   min-width: 0;
 }
 
+.mainHome {
+  background: var(--bg-page);
+}
+
 .mobileTabs {
   display: none;
 }

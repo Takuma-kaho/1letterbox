@@ -11,6 +11,12 @@
   white-space: nowrap;
 }
 
+.pill {
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+}
+
 .icon {
   display: inline-flex;
   align-items: center;
@@ -21,6 +27,12 @@
   background: var(--bg-subtle);
   border-color: var(--border-default);
   color: var(--text-secondary);
+}
+
+.tone_success {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
 }
 
 .tone_accent {

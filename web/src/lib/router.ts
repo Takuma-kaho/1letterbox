@@ -6,7 +6,7 @@ import type { MailScreenTab } from "../../../src/shared/screen-api";
 export type AppRoute =
   | { screen: "home"; approvalId?: string; agentId?: string; agentTab?: string }
   | { screen: "mail"; tab?: MailScreenTab; mailId?: string; addressId?: string }
-  | { screen: "settings"; tab?: string }
+  | { screen: "settings"; tab?: string; agentId?: string }
   | { screen: "dev_catalog" };
 
 function parseMailTab(value: string | null): MailScreenTab | undefined {
@@ -63,10 +63,22 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     return { screen: "settings", tab: "connections" };
   if (pathname === "/notifications")
     return { screen: "settings", tab: "notifications" };
-  if (pathname === "/logs") return { screen: "settings", tab: "activity" };
+  if (pathname === "/logs") {
+    const agentId = params.get("agent") ?? undefined;
+    return {
+      screen: "settings",
+      tab: "activity",
+      ...(agentId !== undefined ? { agentId } : {}),
+    };
+  }
   if (pathname === "/settings") {
-    const tab = params.get("tab");
-    return tab === null ? { screen: "settings" } : { screen: "settings", tab };
+    const tab = params.get("tab") ?? undefined;
+    const agentId = params.get("agent") ?? undefined;
+    return {
+      screen: "settings",
+      ...(tab !== undefined ? { tab } : {}),
+      ...(agentId !== undefined ? { agentId } : {}),
+    };
   }
   return { screen: "home" };
 }

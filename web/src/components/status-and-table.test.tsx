@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AgentAvatar } from "./AgentAvatar";
 import { CountBadge } from "./CountBadge";
 import { EmptyState } from "./EmptyState";
 import { ErrorMessage } from "./ErrorMessage";
@@ -22,14 +23,31 @@ describe("Status, feedback, and table primitives", () => {
     render(
       <div>
         <StatusTag icon={<span>!</span>} label="Quarantined" tone="warning" />
+        <StatusTag icon={<span>●</span>} label="Active" tone="success" pill />
         <WarningBanner message="W05 warning" emphasis="strong" />
         <ErrorMessage message="E02 network error" />
         <EmptyState title="Nothing here" description="Check back later" />
       </div>,
     );
     expect(screen.getByText("Quarantined")).toBeDefined();
+    expect(screen.getByText("Active")).toBeDefined();
     expect(screen.getAllByRole("alert")).toHaveLength(2);
     expect(screen.getByText("Nothing here")).toBeDefined();
+  });
+
+  it("renders AgentAvatar provider glyphs and fallback initials", () => {
+    const { container } = render(
+      <div>
+        <AgentAvatar name="Muse-Main" />
+        <AgentAvatar name="Claude Code" />
+        <AgentAvatar name="Codex CLI" size="md" />
+        <AgentAvatar name="Grok Bot" />
+        <AgentAvatar name="Acme Assistant" />
+      </div>,
+    );
+    expect(screen.getByText("CC")).toBeDefined();
+    expect(screen.getByText("AA")).toBeDefined();
+    expect(container.querySelectorAll("svg")).toHaveLength(3);
   });
 
   it("renders Table rows and invokes onRowClick", () => {

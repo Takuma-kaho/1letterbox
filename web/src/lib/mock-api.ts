@@ -520,21 +520,45 @@ export function createMockScreenApiClient(
                 })),
             ],
             approvals: approvals.slice(0, 5),
-            agents: agents.map((a) => ({
-              agent_id: a.agent_id,
-              name: a.name,
-              status: a.status,
-              suspended_reason: a.suspended_reason,
-              credential_method: a.credential_method,
-              address_count: addresses.filter(
-                (ad) => ad.owner_agent_id === a.agent_id,
-              ).length,
-              pending_approval_count: approvals.filter(
-                (ap) => ap.agent_name === a.name,
-              ).length,
-              last_used_at: a.last_used_at,
-              created_at: a.created_at,
-            })),
+            agents: agents.map((a) => {
+              const latest = logs.find(
+                (l) => l.actor === "agent" && l.agent_id === a.agent_id,
+              );
+              const agentAddresses = addresses
+                .filter(
+                  (ad) =>
+                    ad.owner_agent_id === a.agent_id ||
+                    ad.shared_with.some((s) => s.agent_id === a.agent_id),
+                )
+                .sort(
+                  (x, y) => Date.parse(y.created_at) - Date.parse(x.created_at),
+                )
+                .map((ad) => ad.address);
+              return {
+                agent_id: a.agent_id,
+                name: a.name,
+                status: a.status,
+                suspended_reason: a.suspended_reason,
+                credential_method: a.credential_method,
+                address_count: addresses.filter(
+                  (ad) => ad.owner_agent_id === a.agent_id,
+                ).length,
+                addresses: agentAddresses,
+                pending_approval_count: approvals.filter(
+                  (ap) => ap.agent_name === a.name,
+                ).length,
+                last_used_at: a.last_used_at,
+                last_activity:
+                  latest === undefined
+                    ? null
+                    : {
+                        operation: latest.operation,
+                        result: latest.result,
+                        at: latest.at,
+                      },
+                created_at: a.created_at,
+              };
+            }),
             locale: settings.locale,
             retention_days: settings.retention_days,
           },
