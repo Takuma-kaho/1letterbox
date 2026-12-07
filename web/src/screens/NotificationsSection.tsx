@@ -117,13 +117,15 @@ export function NotificationsSection({
     const outcome = await api.call("test_notification", {
       target_id: target.target_id,
     });
+    const testOk = outcome.kind === "result" && outcome.result.status === "ok";
     showToast({
       message:
         outcome.kind !== "result"
           ? msg(locale, "E02")
-          : outcome.result.status === "ok"
+          : testOk
             ? t(locale, "notifications.testSent")
             : t(locale, "notifications.testFailed"),
+      tone: testOk ? "success" : "danger",
     });
   }
 
@@ -135,7 +137,7 @@ export function NotificationsSection({
       showToast({ message: msg(locale, outcome.result.message_id) });
       await load();
     } else {
-      showToast({ message: msg(locale, "E02") });
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
     }
   }
 

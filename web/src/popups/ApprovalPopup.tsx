@@ -142,7 +142,10 @@ export function ApprovalPopup({
       }
       return;
     }
-    showToast({ message: msg(locale, outcome.result.message_id) });
+    showToast({
+      message: msg(locale, outcome.result.message_id),
+      tone: outcome.result.message_id === "I03" ? "neutral" : "success",
+    });
     await refreshSummary();
     const nextList = approvals.filter(
       (a) => a.approval_id !== current.approval_id,

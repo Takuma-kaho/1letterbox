@@ -57,17 +57,32 @@ describe("Overlay primitives", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("renders Toast with optional undo action and hides when null", () => {
+  it("renders Toast with tones, animated icon, optional undo action, and hides when null", () => {
     const onAction = vi.fn();
+    const onDismiss = vi.fn();
     const { container, rerender } = render(<Toast message={null} />);
     expect(container.firstChild).toBeNull();
 
     rerender(
-      <Toast message="Discarded" actionLabel="Undo" onAction={onAction} />,
+      <Toast
+        message="Discarded"
+        tone="neutral"
+        triggerKey={1}
+        actionLabel="Undo"
+        onAction={onAction}
+        onDismiss={onDismiss}
+      />,
     );
-    expect(screen.getByRole("status").textContent).toContain("Discarded");
+    const status = screen.getByRole("status");
+    expect(status.textContent).toContain("Discarded");
+    expect(status.querySelector("svg path")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onAction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    rerender(<Toast message="Send failed" tone="danger" triggerKey={2} />);
+    expect(screen.getByRole("status").textContent).toContain("Send failed");
   });
 
   it("closes only an open portaled Select or DropdownMenu on Escape inside Popup", () => {

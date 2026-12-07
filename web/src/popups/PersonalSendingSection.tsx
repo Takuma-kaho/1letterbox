@@ -64,7 +64,10 @@ export function PersonalSendingSection({
   if (connections.length === 0) return null;
 
   async function done(ok: boolean) {
-    showToast({ message: msg(locale, ok ? "I05" : "E02") });
+    showToast({
+      message: msg(locale, ok ? "I05" : "E02"),
+      tone: ok ? "success" : "danger",
+    });
     await onChanged();
   }
 

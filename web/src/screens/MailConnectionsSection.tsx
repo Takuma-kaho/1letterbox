@@ -187,7 +187,7 @@ export function MailConnectionsSection({
     const outcome = await api.call("connect_mail", { address: target });
     setBusy(false);
     if (outcome.kind !== "result") {
-      showToast({ message: msg(locale, "E02") });
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
       return;
     }
     const data = outcome.result.data;
@@ -212,7 +212,7 @@ export function MailConnectionsSection({
       address_id: c.address_id,
     });
     if (outcome.kind !== "result" || outcome.result.status !== "ok") {
-      showToast({ message: msg(locale, "E02") });
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
       return;
     }
     startWaiting(c.connection_id);
@@ -234,7 +234,7 @@ export function MailConnectionsSection({
       showToast({ message: msg(locale, outcome.result.message_id) });
       await load();
     } else {
-      showToast({ message: msg(locale, "E02") });
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
     }
   }
 
@@ -250,7 +250,7 @@ export function MailConnectionsSection({
       showToast({ message: msg(locale, outcome.result.message_id) });
       await load();
     } else {
-      showToast({ message: msg(locale, "E02") });
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
     }
   }
 
