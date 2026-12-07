@@ -37,7 +37,7 @@
       "body": "Pausiert"
     },
     "I02": {
-      "body": "Genehmigt"
+      "body": "Genehmigt. Wenn dein Agent angehalten hat, sag ihm Bescheid, dass du genehmigt hast."
     },
     "I03": {
       "body": "Abgelehnt"
@@ -70,6 +70,9 @@
       "body": "Eine Bestätigungsmail von {mail_service} ist angekommen. Öffne sie über den Button und bestätige.",
       "action": "In {mail_service} bestätigen"
     },
+    "I16": {
+      "body": "Genehmigt und gesendet. Wenn dein Agent angehalten hat, sag ihm Bescheid, dass du genehmigt hast."
+    },
     "W02": {
       "body": "Weitergeleitete Mails von {address} kommen nicht an. Prüfe die Weiterleitungseinstellungen in {mail_service}."
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "Die Berechtigung zum Senden von Mails wurde nicht erteilt. Verbinde dich erneut und setze das Häkchen für das Senden."
+    },
+    "E06": {
+      "body": "Genehmigt, aber die Mail konnte nicht gesendet werden."
     },
     "W08": {
       "body": "Von {address} können keine Mails gesendet werden. Verbinde sie erneut.",
@@ -295,6 +301,9 @@
     "approvals.address": "Adresse",
     "approvals.expires": "Läuft ab",
     "approvals.remaining": "Verbleibende Zeit",
+    "approvals.requestedJustNow": "Gerade eben angefragt",
+    "approvals.requestedMinutesAgo": "Vor {count} Min. angefragt",
+    "approvals.requestedHoursAgo": "Vor {count} Std. angefragt",
     "approvals.kind.code": "Bestätigungscode",
     "approvals.kind.send": "Senden",
     "approvals.kind.operation": "Aktion wie eine Einstellung",

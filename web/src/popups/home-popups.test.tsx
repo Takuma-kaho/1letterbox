@@ -66,6 +66,8 @@ describe("Home popups", () => {
     expect(
       await screen.findByText("From: github-a8f2@agent.example.com"),
     ).toBeDefined();
+    expect(screen.getByText("Requested 3 hr ago")).toBeDefined();
+    expect(screen.getByText("Time left: 21:00:00")).toBeDefined();
     expect(screen.getByText("To: partner@outside.example")).toBeDefined();
     expect(screen.getByText("CC: ops@example.com")).toBeDefined();
     expect(
@@ -75,6 +77,45 @@ describe("Home popups", () => {
       screen.getByText(/Confirming our Friday 14:00 JST sync/),
     ).toBeDefined();
     expect(screen.getByText("Attachments: agenda.pdf (42.0 KB)")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const toast = await screen.findByRole("status");
+    expect(toast.textContent).toContain("Approved and sent");
+  });
+
+  it("shows E06 and removes the decided item when approved sending fails", async () => {
+    const navigate = vi.fn();
+    const onClose = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const originalCall = api.call.bind(api);
+    vi.spyOn(api, "call").mockImplementation((op, input) => {
+      if (op === "approve") {
+        return Promise.resolve({
+          kind: "result",
+          result: { status: "send_failed", message_id: "E06" },
+        });
+      }
+      return originalCall(op, input);
+    });
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <ApprovalPopup
+          approvalId="req_0000000000000003"
+          onClose={onClose}
+          clock={FIXED_CLOCK}
+        />
+      </AppProvider>,
+    );
+
+    expect(
+      await screen.findByText("From: github-a8f2@agent.example.com"),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(
+      await screen.findByText("Approved, but the mail could not be sent."),
+    ).toBeDefined();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("shows OAuth guidance without calling API and issues a key once on key tab", async () => {

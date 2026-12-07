@@ -37,7 +37,7 @@
       "body": "已暂停"
     },
     "I02": {
-      "body": "已批准"
+      "body": "已批准。如果代理已停止，请告诉它你已批准。"
     },
     "I03": {
       "body": "已拒绝"
@@ -70,6 +70,9 @@
       "body": "已收到来自{mail_service}的确认邮件。请点击按钮打开并确认。",
       "action": "在{mail_service}中确认"
     },
+    "I16": {
+      "body": "已批准并发送。如果代理已停止，请告诉它你已批准。"
+    },
     "W02": {
       "body": "没有收到从{address}转发的邮件。请检查{mail_service}的转发设置。"
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "没有获得发送邮件的权限。请重新连接，并勾选发送权限。"
+    },
+    "E06": {
+      "body": "已批准，但未能发送邮件。"
     },
     "W08": {
       "body": "无法从{address}发送邮件。请重新连接。",
@@ -295,6 +301,9 @@
     "approvals.address": "地址",
     "approvals.expires": "期限",
     "approvals.remaining": "剩余时间",
+    "approvals.requestedJustNow": "刚刚的请求",
+    "approvals.requestedMinutesAgo": "{count}分钟前的请求",
+    "approvals.requestedHoursAgo": "{count}小时前的请求",
     "approvals.kind.code": "验证码",
     "approvals.kind.send": "发送",
     "approvals.kind.operation": "设置等操作",

@@ -5,7 +5,7 @@
 // See docs/04_design/02_internal/03_processing_logic.md「8-1. 待つ（エージェントの側）」 and
 // 「9. 期限の処理」
 import { isToolName, type WaitStatus } from "../shared/codes";
-import { APPROVAL_TTL_MS } from "../shared/config";
+import { OPERATION_APPROVAL_TTL_MS } from "../shared/config";
 import {
   AgentId,
   ApprovalId,
@@ -59,7 +59,7 @@ export function requestApproval(
   const tool = operation.name;
   if (!isToolName(tool)) throw new Error("Only tools can be approved.");
   const approvalId = newId(ApprovalId);
-  const expiresAt = ctx.now + APPROVAL_TTL_MS;
+  const expiresAt = ctx.now + OPERATION_APPROVAL_TTL_MS;
   insertApproval(ctx.db, {
     id: approvalId,
     agent_id: ctx.actor.agent_id,

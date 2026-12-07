@@ -208,6 +208,7 @@ export function createMockScreenApiClient(
       sender_verified: true,
       operation: "get_code",
       details: [{ name: "service", value: "GitHub" }],
+      created_at: toIso(now - 2 * 60_000),
       expires_at: toIso(now + 8 * 60_000),
     },
     {
@@ -219,6 +220,7 @@ export function createMockScreenApiClient(
       sender_verified: false,
       operation: "get_code",
       details: [{ name: "sender", value: "noreply@unknown-shop.example" }],
+      created_at: toIso(now - 6 * 60_000),
       expires_at: toIso(now + 4 * 60_000),
     },
     {
@@ -240,7 +242,8 @@ export function createMockScreenApiClient(
         },
         { name: "attachments", value: "agenda.pdf (42.0 KB)" },
       ],
-      expires_at: toIso(now + 6 * 60_000),
+      created_at: toIso(now - 3 * 3_600_000),
+      expires_at: toIso(now + 21 * 3_600_000),
     },
   ];
 
@@ -549,10 +552,16 @@ export function createMockScreenApiClient(
       }
       case "approve": {
         const input = SCREEN_API.approve.input.parse(rawInput);
+        const target = approvals.find(
+          (a) => a.approval_id === input.approval_id,
+        );
         approvals = approvals.filter(
           (a) => a.approval_id !== input.approval_id,
         );
-        return { status: "ok", message_id: "I02" };
+        return {
+          status: "ok",
+          message_id: target?.kind === "send" ? "I16" : "I02",
+        };
       }
       case "reject": {
         const input = SCREEN_API.reject.input.parse(rawInput);

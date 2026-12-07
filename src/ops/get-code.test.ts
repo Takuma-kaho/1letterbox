@@ -6,9 +6,9 @@ import { onlyApprovalId, requestIdOf } from "../../test/helpers/approvals";
 import { codeSetup, dataOf } from "../../test/helpers/codes";
 import { withDb } from "../../test/helpers/db";
 import {
-  APPROVAL_TTL_MS,
   CALL_WAIT_MS,
   CODE_AFTER_APPROVAL_MS,
+  CODE_APPROVAL_TTL_MS,
 } from "../shared/config";
 import { addressRow } from "../../test/helpers/rows";
 import {
@@ -251,7 +251,7 @@ describe("get_code, approval", () => {
     expect(outcome.waiting).toMatchObject({
       result: { status: "waiting_approval", message_id: "A02" },
     });
-    expect(outcome.kept).toBe(outcome.askedAt + APPROVAL_TTL_MS);
+    expect(outcome.kept).toBe(outcome.askedAt + CODE_APPROVAL_TTL_MS);
     expect(outcome.afterApproval).toBe(
       outcome.approvedAt + CODE_AFTER_APPROVAL_MS,
     );
@@ -286,7 +286,7 @@ describe("get_code, approval", () => {
       const t = await codeSetup(db, { confirm: "always" });
       await t.addCode();
       const waiting = await t.getCode();
-      t.clock.advance(APPROVAL_TTL_MS - CALL_WAIT_MS);
+      t.clock.advance(CODE_APPROVAL_TTL_MS - CALL_WAIT_MS);
       return t.agentCall("get_code", { request_id: requestIdOf(waiting) });
     });
     expect(outcome).toMatchObject({

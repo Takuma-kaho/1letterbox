@@ -38,9 +38,9 @@ import {
 } from "./operation";
 import type { AnyOperation } from "./run-operation";
 import {
-  canSendFromAddress,
   deliverOutgoingMail,
   isSendingCut,
+  sendableAddress,
 } from "./send-mail";
 
 type Input = ParsedScreenInput<"approve">;
@@ -54,6 +54,7 @@ type ApproveCarrier = {
   send?: {
     approval: ApprovalRow;
     outgoing_id: OutgoingMailId;
+    from_address: string;
   };
 };
 
@@ -91,9 +92,9 @@ function approveOperation(
     },
     async afterCommit(env, step, carrier) {
       if (carrier.send === undefined) return step;
-      const { approval, outgoing_id } = carrier.send;
+      const { approval, outgoing_id, from_address } = carrier.send;
       const outcome = await deliverOutgoingMail(env, outgoing_id);
-      env.commit((ctx) => {
+      return env.commit((ctx): OpResult<never> => {
         if (outcome.kind === "sent") {
           markOutgoingMailSent(
             ctx.db,
@@ -107,20 +108,25 @@ function approveOperation(
             message_id: "A23",
           });
           logDecision(ctx, approval, "approved", "ok");
-        } else if (outcome.kind === "disconnected") {
-          updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
+          return { status: "ok", message_id: "I16" };
+        }
+        updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
+        if (outcome.kind === "disconnected") {
           endWaits(ctx, approval, "done", SEND_DISCONNECTED);
           logDecision(ctx, approval, "approved", "send_disconnected");
-        } else {
-          updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
-          endWaits(ctx, approval, "done", {
-            status: "send_failed",
-            message_id: "A15",
-          });
-          logDecision(ctx, approval, "approved", "send_failed");
+          return {
+            status: "send_disconnected",
+            message_id: "W08",
+            message_params: { address: from_address },
+          };
         }
+        endWaits(ctx, approval, "done", {
+          status: "send_failed",
+          message_id: "A15",
+        });
+        logDecision(ctx, approval, "approved", "send_failed");
+        return { status: "send_failed", message_id: "E06" };
       });
-      return step;
     },
     storedResult: (result) => result,
   };
@@ -259,17 +265,21 @@ function approveSend(
   const outgoing = outgoingId.success
     ? findOutgoingMail(ctx.db, outgoingId.data)
     : null;
-  if (
-    outgoing === null ||
-    outgoing.status !== "waiting" ||
-    !canSendFromAddress(ctx.db, approval.agent_id, outgoing.from_address_id)
-  ) {
+  const sender =
+    outgoing === null || outgoing.status !== "waiting"
+      ? null
+      : sendableAddress(ctx.db, approval.agent_id, outgoing.from_address_id);
+  if (outgoing === null || sender === null) {
     return cancel(ctx, approval, "I14");
   }
   if (isSendingCut(ctx.db, outgoing.from_address_id))
     return cancel(ctx, approval, "I14", SEND_DISCONNECTED);
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
-  carrier.send = { approval, outgoing_id: outgoing.id };
+  carrier.send = {
+    approval,
+    outgoing_id: outgoing.id,
+    from_address: sender.address,
+  };
   return decided("approved");
 }
 

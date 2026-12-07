@@ -5,7 +5,7 @@ import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { systemClock } from "../../src/shared/clock";
-import { APPROVAL_TTL_MS } from "../../src/shared/config";
+import { CODE_APPROVAL_TTL_MS } from "../../src/shared/config";
 import { ApprovalId, LedgerEntryId, newId } from "../../src/shared/ids";
 import { SCREEN_API, screenResultSchema } from "../../src/shared/screen-api";
 import { insertAddress } from "../../src/store/addresses";
@@ -58,7 +58,7 @@ async function pendingCodeRequest(
       operation_input: null,
       status: "pending",
       created_at: createdAt,
-      expires_at: createdAt + APPROVAL_TTL_MS,
+      expires_at: createdAt + CODE_APPROVAL_TTL_MS,
       decided_at: null,
     });
   });
@@ -163,7 +163,7 @@ describe("/approvals SPA route and approval API flow", () => {
     );
 
     const expired = await pendingCodeRequest({
-      createdAt: systemClock.now() - APPROVAL_TTL_MS,
+      createdAt: systemClock.now() - CODE_APPROVAL_TTL_MS,
     });
     expect(
       await (await postOp(cookie, "approve", { approval_id: expired })).json(),

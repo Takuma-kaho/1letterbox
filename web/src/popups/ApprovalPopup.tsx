@@ -10,7 +10,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { Popup } from "../components/Popup";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
-import { msg, t } from "../lib/i18n";
+import { msg, t, type Locale } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import styles from "./ApprovalPopup.module.css";
 
@@ -22,9 +22,24 @@ export type ApprovalPopupProps = {
 
 function formatRemaining(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const min = Math.floor(totalSec / 60);
+  const hours = Math.floor(totalSec / 3600);
+  const min = Math.floor((totalSec % 3600) / 60);
   const sec = totalSec % 60;
+  if (hours > 0) {
+    return `${hours}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  }
   return `${min}:${String(sec).padStart(2, "0")}`;
+}
+
+function formatRequestedAgo(locale: Locale, elapsedMs: number): string {
+  const minutes = Math.floor(Math.max(0, elapsedMs) / 60_000);
+  if (minutes < 1) return t(locale, "approvals.requestedJustNow");
+  if (minutes < 60) {
+    return t(locale, "approvals.requestedMinutesAgo", { count: minutes });
+  }
+  return t(locale, "approvals.requestedHoursAgo", {
+    count: Math.floor(minutes / 60),
+  });
 }
 
 export function ApprovalPopup({
@@ -101,6 +116,17 @@ export function ApprovalPopup({
           ...outcome.result.message_params,
         }),
       );
+      if (
+        outcome.result.status === "send_failed" ||
+        outcome.result.status === "send_disconnected" ||
+        outcome.result.status === "expired" ||
+        outcome.result.status === "not_found"
+      ) {
+        await refreshSummary();
+        setApprovals(
+          approvals.filter((a) => a.approval_id !== current.approval_id),
+        );
+      }
       return;
     }
     showToast({ message: msg(locale, outcome.result.message_id) });
@@ -178,6 +204,9 @@ export function ApprovalPopup({
         <>
           <Text variant="sectionTitle" as="p">
             {current.agent_name} · {t(locale, `approvals.kind.${current.kind}`)}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {formatRequestedAgo(locale, nowMs - Date.parse(current.created_at))}
           </Text>
           {current.from_personal === true && (
             <WarningBanner

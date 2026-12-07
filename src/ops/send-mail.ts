@@ -14,8 +14,8 @@ import type {
 } from "../external/email-service";
 import type { SendAttachmentMode } from "../shared/codes";
 import {
-  APPROVAL_TTL_MS,
   OUTGOING_ATTACHMENTS_MAX_BYTES,
+  SEND_APPROVAL_TTL_MS,
 } from "../shared/config";
 import {
   AddressId,
@@ -30,7 +30,11 @@ import {
 } from "../shared/ids";
 import { decryptSecret, importSecretKey } from "../shared/crypto";
 import { RequestKey } from "../shared/inputs";
-import { findAddress, isAddressOwner } from "../store/addresses";
+import {
+  findAddress,
+  isAddressOwner,
+  type AddressRow,
+} from "../store/addresses";
 import { findAgent } from "../store/agents";
 import { insertApproval } from "../store/approval-requests";
 import type { Db } from "../store/db";
@@ -231,25 +235,33 @@ export function decodeBase64Strict(input: string): Uint8Array | null {
  * that the user allowed it to send from. Whether sending is connected is
  * checked apart (isSendingCut), because that has its own answer.
  */
+export function sendableAddress(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): AddressRow | null {
+  const address = findAddress(db, addressId);
+  if (address === null) return null;
+  if (address.kind === "dedicated") {
+    return address.status === "active" && isAddressOwner(db, agentId, addressId)
+      ? address
+      : null;
+  }
+  if (address.status !== "active") return null;
+  const connection = findMailConnectionByAddress(db, addressId);
+  return connection !== null &&
+    connection.status !== "disconnected" &&
+    hasPersonalSender(db, agentId, addressId)
+    ? address
+    : null;
+}
+
 export function canSendFromAddress(
   db: Db,
   agentId: AgentId,
   addressId: AddressId,
 ): boolean {
-  const address = findAddress(db, addressId);
-  if (address === null) return false;
-  if (address.kind === "dedicated") {
-    return (
-      address.status === "active" && isAddressOwner(db, agentId, addressId)
-    );
-  }
-  if (address.status !== "active") return false;
-  const connection = findMailConnectionByAddress(db, addressId);
-  return (
-    connection !== null &&
-    connection.status !== "disconnected" &&
-    hasPersonalSender(db, agentId, addressId)
-  );
+  return sendableAddress(db, agentId, addressId) !== null;
 }
 
 /** Whether sending from a personal address is cut off (send_disconnected). */
@@ -579,7 +591,7 @@ export const sendMail: OperationDefinition<
 
     if (requireApproval) {
       const approvalId = newId(ApprovalId);
-      const expiresAt = ctx.now + APPROVAL_TTL_MS;
+      const expiresAt = ctx.now + SEND_APPROVAL_TTL_MS;
       insertApproval(ctx.db, {
         id: approvalId,
         agent_id: agent.id,

@@ -37,7 +37,7 @@
       "body": "Paused"
     },
     "I02": {
-      "body": "Approved"
+      "body": "Approved. If your agent stopped, let it know you approved."
     },
     "I03": {
       "body": "Rejected"
@@ -70,6 +70,9 @@
       "body": "A confirmation mail arrived from {mail_service}. Open it with the button and confirm.",
       "action": "Confirm in {mail_service}"
     },
+    "I16": {
+      "body": "Approved and sent. If your agent stopped, let it know you approved."
+    },
     "W02": {
       "body": "Forwarded mail from {address} is not arriving. Check the forwarding settings in {mail_service}."
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "Permission to send mail was not given. Connect again and tick the permission to send."
+    },
+    "E06": {
+      "body": "Approved, but the mail could not be sent."
     },
     "W08": {
       "body": "Mail cannot be sent from {address}. Reconnect it.",
@@ -295,6 +301,9 @@
     "approvals.address": "Address",
     "approvals.expires": "Expires",
     "approvals.remaining": "Time left",
+    "approvals.requestedJustNow": "Requested just now",
+    "approvals.requestedMinutesAgo": "Requested {count} min ago",
+    "approvals.requestedHoursAgo": "Requested {count} hr ago",
     "approvals.kind.code": "Verification code",
     "approvals.kind.send": "Sending",
     "approvals.kind.operation": "Action such as a setting",

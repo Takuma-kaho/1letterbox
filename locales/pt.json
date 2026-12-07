@@ -37,7 +37,7 @@
       "body": "Pausado"
     },
     "I02": {
-      "body": "Aprovado"
+      "body": "Aprovado. Se o seu agente parou, avise que você aprovou."
     },
     "I03": {
       "body": "Recusado"
@@ -70,6 +70,9 @@
       "body": "Chegou um e-mail de confirmação do {mail_service}. Abra pelo botão e confirme.",
       "action": "Confirmar no {mail_service}"
     },
+    "I16": {
+      "body": "Aprovado e enviado. Se o seu agente parou, avise que você aprovou."
+    },
     "W02": {
       "body": "Os e-mails encaminhados de {address} não estão chegando. Verifique as configurações de encaminhamento no {mail_service}."
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "A permissão para enviar e-mails não foi concedida. Conecte novamente e marque a permissão para enviar."
+    },
+    "E06": {
+      "body": "Aprovado, mas não foi possível enviar o e-mail."
     },
     "W08": {
       "body": "Não é possível enviar e-mails de {address}. Reconecte.",
@@ -295,6 +301,9 @@
     "approvals.address": "Endereço",
     "approvals.expires": "Expira",
     "approvals.remaining": "Tempo restante",
+    "approvals.requestedJustNow": "Solicitado agora há pouco",
+    "approvals.requestedMinutesAgo": "Solicitado há {count} min",
+    "approvals.requestedHoursAgo": "Solicitado há {count} h",
     "approvals.kind.code": "Código de verificação",
     "approvals.kind.send": "Envio",
     "approvals.kind.operation": "Ação como uma configuração",
