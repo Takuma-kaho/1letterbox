@@ -12,7 +12,11 @@ import {
 } from "../shared/ids";
 import { insertAddress } from "./addresses";
 import { insertAgent } from "./agents";
-import { confirmModeOf, insertConfirmSetting } from "./confirm-settings";
+import {
+  confirmModeOf,
+  insertConfirmSetting,
+  listConfirmSettingsForAgent,
+} from "./confirm-settings";
 import type { Db } from "./db";
 import {
   insertLedgerEntry,
@@ -95,30 +99,52 @@ describe("listAddressesForService", () => {
 });
 
 describe("listAgentServicesAt and confirmModeOf", () => {
-  it('lists the services the agent registered at an address, and reads the mode with "always" as the default', async () => {
+  it("defaults dedicated-only services to none, and personal or unregistered services to always", async () => {
     const found = await withDb((db) => {
       const me = agent(db);
       const shop = service(db, "Shop");
+      const mail = service(db, "Mail");
       const bank = service(db, "Bank");
-      const at = address(db, "at");
-      register(db, me, at, null);
-      register(db, me, at, shop);
+      const locked = service(db, "Locked");
+      const dedicated = address(db, "at");
+      const personal = addressRow({
+        address: "owner@example.org",
+        kind: "personal",
+      });
+      insertAddress(db, personal);
+      register(db, me, dedicated, null);
+      register(db, me, dedicated, shop);
+      register(db, me, dedicated, locked);
+      register(db, me, personal.id, mail);
       insertConfirmSetting(db, {
         agent_id: me,
-        service_id: shop,
-        mode: "none",
+        service_id: locked,
+        mode: "always",
       });
       return {
-        services: listAgentServicesAt(db, me, at),
+        services: listAgentServicesAt(db, me, dedicated),
         shop: confirmModeOf(db, me, shop),
+        mail: confirmModeOf(db, me, mail),
         bank: confirmModeOf(db, me, bank),
+        locked: confirmModeOf(db, me, locked),
+        listed: listConfirmSettingsForAgent(db, me),
         name: findService(db, bank)?.name,
         shopId: shop,
+        lockedId: locked,
       };
     });
-    expect(found.services).toEqual([found.shopId]);
+    expect(found.services.sort()).toEqual(
+      [found.shopId, found.lockedId].sort(),
+    );
     expect(found.shop).toBe("none");
+    expect(found.mail).toBe("always");
     expect(found.bank).toBe("always");
+    expect(found.locked).toBe("always");
+    expect(found.listed).toEqual([
+      { service_id: found.lockedId, service: "Locked", mode: "always" },
+      expect.objectContaining({ service: "Mail", mode: "always" }),
+      { service_id: found.shopId, service: "Shop", mode: "none" },
+    ]);
     expect(found.name).toBe("Bank");
   });
 });

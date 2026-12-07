@@ -49,9 +49,10 @@ export function findCode(db: Db, id: CodeId): CodeRow | null {
 }
 
 export const GivableCodeRow = CodeRow.extend({
-  /** From the mail: who sent it, and whether that was verified. */
+  /** From the mail: who sent it, whether that was verified, and whether it has risk labels. */
   from_address: z.string(),
   sender_verified: z.number().transform((flag) => flag === 1),
+  has_risk: z.number().transform((flag) => flag === 1),
 });
 export type GivableCodeRow = z.output<typeof GivableCodeRow>;
 
@@ -71,7 +72,7 @@ export function listGivableCodes(
   const marks = addressIds.map(() => "?").join(", ");
   return db.all(
     GivableCodeRow,
-    `SELECT c.*, m.from_address, m.sender_verified FROM codes c JOIN mails m ON m.id = c.mail_id
+    `SELECT c.*, m.from_address, m.sender_verified, (m.risk IS NOT NULL) AS has_risk FROM codes c JOIN mails m ON m.id = c.mail_id
       WHERE c.address_id IN (${marks}) AND c.status = 'pending' AND c.received_at >= ? AND c.expires_at > ?
       ORDER BY c.received_at DESC, c.mail_id DESC, CASE c.kind WHEN 'code' THEN 0 ELSE 1 END, c.id`,
     ...addressIds,
@@ -88,7 +89,7 @@ export function listGivableCodes(
 export function findGivableCode(db: Db, id: CodeId): GivableCodeRow | null {
   return db.first(
     GivableCodeRow,
-    `SELECT c.*, m.from_address, m.sender_verified FROM codes c JOIN mails m ON m.id = c.mail_id
+    `SELECT c.*, m.from_address, m.sender_verified, (m.risk IS NOT NULL) AS has_risk FROM codes c JOIN mails m ON m.id = c.mail_id
       WHERE c.id = ? AND c.status = 'pending'`,
     id,
   );

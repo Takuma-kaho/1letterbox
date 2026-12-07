@@ -140,10 +140,9 @@ describe("get_code, a code that already arrived", () => {
       .candidates.map((c) => c.service)
       .sort();
     expect(candidates).toEqual(["Example", "other.example.net"]);
-    // The service not in the ledger needs the user's approval.
-    expect(outcome.picked).toMatchObject({
-      result: { status: "waiting_approval" },
-    });
+    // On an exclusive dedicated address, a verified low-risk code from an
+    // unregistered domain is returned without approval.
+    expect(dataOf(outcome.picked)).toMatchObject({ value: "555555" });
   });
 
   it("prefers the service's own codes over codes of no known service", async () => {
@@ -173,23 +172,32 @@ describe("get_code, waiting for a code", () => {
     expect(dataOf(outcome)).toMatchObject({ value: "888888" });
   });
 
-  it("returns waiting_arrival after 30 seconds, then not_arrived 5 minutes after the first call", async () => {
+  it("returns waiting_arrival after CALL_WAIT_MS, then not_arrived 5 minutes after the first call", async () => {
     const outcome = await withDb(async (db) => {
       const t = await codeSetup(db, { confirm: "none" });
       const first = await t.getCode();
       const id = requestIdOf(first);
       const results = [first];
-      // 30 seconds each call; the 10th call ends at the 5 minute limit.
-      for (let i = 0; i < 9; i++)
+      // CALL_WAIT_MS (38s) per call; 7 full calls = 266s, and the 8th ends at 5 minutes (34s).
+      for (let i = 0; i < 7; i++)
         results.push(await t.agentCall("get_code", { request_id: id }));
       return { results, ms: t.waiter.waits.map((w) => w.ms) };
     });
-    expect(outcome.ms.every((ms) => ms === CALL_WAIT_MS)).toBe(true);
+    expect(outcome.ms).toEqual([
+      CALL_WAIT_MS,
+      CALL_WAIT_MS,
+      CALL_WAIT_MS,
+      CALL_WAIT_MS,
+      CALL_WAIT_MS,
+      CALL_WAIT_MS,
+      CALL_WAIT_MS,
+      5 * MINUTE - 7 * CALL_WAIT_MS,
+    ]);
     expect(
       outcome.results
-        .slice(0, 9)
+        .slice(0, 7)
         .map((r) => r.kind === "result" && r.result.message_id),
-    ).toEqual(["A01", "A14", "A14", "A14", "A14", "A14", "A14", "A14", "A14"]);
+    ).toEqual(["A01", "A14", "A14", "A14", "A14", "A14", "A14"]);
     expect(outcome.results.at(-1)).toMatchObject({
       result: { status: "not_arrived", message_id: "A03" },
     });
@@ -197,7 +205,7 @@ describe("get_code, waiting for a code", () => {
 
   it("gives A02, not A14, when a code that needs approval arrives during a call again", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       const first = await t.getCode();
       await t.addCode({ value: "999999" });
       return t.agentCall("get_code", { request_id: requestIdOf(first) });
@@ -209,9 +217,25 @@ describe("get_code, waiting for a code", () => {
 });
 
 describe("get_code, approval", () => {
-  it("waits for approval by default, keeps the code for the request, and gives it once approved", async () => {
+  it("gives verified low-risk codes on an exclusive dedicated address without approval by default", async () => {
     const outcome = await withDb(async (db) => {
       const t = await codeSetup(db);
+      await t.addCode({ value: "777111" });
+      const registered = await t.getCode();
+      await t.addCode({
+        value: "777222",
+        from: "auth@brand-new-mailer.example.org",
+      });
+      const unregistered = await t.getCode({ address_id: t.addressId });
+      return { registered, unregistered };
+    });
+    expect(dataOf(outcome.registered)).toMatchObject({ value: "777111" });
+    expect(dataOf(outcome.unregistered)).toMatchObject({ value: "777222" });
+  });
+
+  it("waits for approval when a service is explicitly set to always, keeps the code, and gives it once approved", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db, { confirm: "always" });
       const code = await t.addCode({ value: "246810" });
       const waiting = await t.getCode();
       const kept = findCode(db, code.id)?.expires_at;
@@ -238,7 +262,7 @@ describe("get_code, approval", () => {
     const outcome = await withDb(async (db) => {
       const results = [];
       for (const late of [CODE_AFTER_APPROVAL_MS - 1, CODE_AFTER_APPROVAL_MS]) {
-        const t = await codeSetup(db);
+        const t = await codeSetup(db, { confirm: "always" });
         await t.addCode({ value: "135790" });
         const waiting = await t.getCode();
         await t.userCall("approve", { approval_id: onlyApprovalId(db) });
@@ -259,7 +283,7 @@ describe("get_code, approval", () => {
 
   it("returns expired when nobody decides within 10 minutes", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       await t.addCode();
       const waiting = await t.getCode();
       t.clock.advance(APPROVAL_TTL_MS - CALL_WAIT_MS);
@@ -272,7 +296,7 @@ describe("get_code, approval", () => {
 
   it("does not give the code when the address was deleted before the approval", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       await t.addCode();
       const waiting = await t.getCode();
       db.run(
@@ -351,6 +375,18 @@ describe("get_code, where it looks", () => {
     expect(dataOf(outcome.given)).toMatchObject({ value: "100002" });
   });
 
+  it("requires approval by default on a personal address even when the service is registered there", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const personal = personalAddress(db, t.agent.id, t.serviceId);
+      await t.addCode({ addressId: personal, value: "100003" });
+      return t.getCode({ address_id: personal });
+    });
+    expect(outcome).toMatchObject({
+      result: { status: "waiting_approval", message_id: "A02" },
+    });
+  });
+
   it("returns not_found for a personal address with nothing registered there", async () => {
     const outcome = await withDb(async (db) => {
       const t = await codeSetup(db, { confirm: "none" });
@@ -374,25 +410,40 @@ describe("get_code, where it looks", () => {
     expect(outcome).toMatchObject({ result: { status: "not_found" } });
   });
 
-  it("needs approval for a code of a service that is in another agent's ledger only", async () => {
+  it("needs approval on a shared dedicated address for a service only in another agent's ledger", async () => {
     const outcome = await withDb(async (db) => {
       const owner = await codeSetup(db, { confirm: "none" });
       const address = await owner.agentCall("create_address", {
         request_key: "key-bank-addr",
       });
+      const sharedId = z
+        .object({
+          result: z.object({ data: z.object({ address_id: AddressId }) }),
+        })
+        .parse(address).result.data.address_id;
       await owner.agentCall("register_service", {
         service: "Bank",
-        address_id: z
-          .object({
-            result: z.object({ data: z.object({ address_id: AddressId }) }),
-          })
-          .parse(address).result.data.address_id,
+        address_id: sharedId,
         sender_domains: ["bank.example.org"],
         request_key: "key-bank",
       });
       const me = await codeSetup(db, { confirm: "none" });
-      await me.addCode({ from: "no-reply@bank.example.org" });
-      return me.getCode({ address_id: me.addressId });
+      insertViewRule(db, {
+        id: newId(ViewRuleId),
+        agent_id: me.agent.id,
+        address_id: sharedId,
+        sender: null,
+        service_id: null,
+        mail_kind: null,
+        origin: "shared",
+        origin_id: null,
+        created_at: 1_000,
+      });
+      await me.addCode({
+        addressId: sharedId,
+        from: "no-reply@bank.example.org",
+      });
+      return me.getCode({ address_id: sharedId });
     });
     expect(outcome).toMatchObject({ result: { status: "waiting_approval" } });
   });
@@ -432,7 +483,7 @@ describe("get_code, where it looks", () => {
 
   it("does not give an approved code once the address is deleted", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       await t.addCode();
       const waiting = await t.getCode();
       await t.userCall("approve", { approval_id: onlyApprovalId(db) });
@@ -494,10 +545,8 @@ describe("get_code, review fixes", () => {
     });
     expect(outcome.first).toMatchObject({ result: { status: "ambiguous" } });
     expect(outcome.pick.address_id).toBe(outcome.addressId);
-    // A service not in the ledger: found, and waiting for the user.
-    expect(outcome.picked).toMatchObject({
-      result: { status: "waiting_approval" },
-    });
+    // On an exclusive dedicated address, picking a verified candidate returns it directly.
+    expect(dataOf(outcome.picked)).toMatchObject({ value: "300001" });
   });
 
   it("fails before deleting anything when the encryption key is broken", async () => {
@@ -516,7 +565,7 @@ describe("get_code, review fixes", () => {
 
   it("keeps a later expiry when the user approves", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       const code = await t.addCode();
       await t.getCode();
       const later = t.clock.now() + 3 * CODE_AFTER_APPROVAL_MS;

@@ -46,7 +46,7 @@
 |---|---|---|---|---|---|
 | メールの一覧を見る、読む | 1 | `approval_requests`（添付ファイルが毎回確認のとき） | `mails`、`attachments`、`view_rules`、`outgoing_mails`（自分が送ったメールへの返信か）、`personal_senders`・`ledger_entries`（今もそのアドレスから送れるか）、`attachment_rules`、`agents` | | |
 | すべてのメールを読む | 3 | | `mails`、`attachments`、`outgoing_mails`、`outgoing_attachments`、`view_rules`・`agents`・`addresses`・`services`（読めるエージェントを出すため） | | |
-| 認証コードを受け取る | 1 | `approval_requests`（毎回確認のとき。送信元を確かめられなかったメールのコードと、専用アドレスに届いた台帳にないサービスのコードのとき） | `codes`、`mails`（送信元を確かめられたか）、`addresses`、`ledger_entries`、`services`、`confirm_settings`、`view_rules` | `approval_requests`、`codes`（承認の依頼を作ったとき、期限を延ばす）、`waits` | `codes`（渡したら） |
+| 認証コードを受け取る | 1 | `approval_requests`（毎回確認のとき。送信元を確かめられなかったメールのコード、怪しい印が付いたメールのコード、共有された専用アドレスに届いた台帳にないサービスのコードのとき） | `codes`、`mails`（送信元を確かめられたか、怪しい印）、`addresses`、`ledger_entries`、`services`、`confirm_settings`、`view_rules` | `approval_requests`、`codes`（承認の依頼を作ったとき、期限を延ばす）、`waits` | `codes`（渡したら） |
 | メールを送る | 1 | `outgoing_mails`、`outgoing_attachments`、`approval_requests`（承認が要るとき） | `send_rules`（送るアドレスの分）、`personal_senders`（普段使いのアドレスから送れるか）、`agents`、`addresses`（送信元がそのエージェントの専用アドレスか、普段使いのアドレスか）、`mail_connections`（普段使いのアドレスから送るとき。送信がつながっているか）、`ledger_entries`、`outgoing_mails`（今日送った宛先の人数）、`attachments`・`attachment_rules`（転送のとき。読んでいいものか） | `outgoing_mails` | |
 | 送信元のメールの種類を直す | 2 | `sender_kinds` | `sender_kinds` | `sender_kinds` | `sender_kinds`（直しをやめるとき） |
 | 隔離したメールを渡す／捨てる／捨てたものを隔離に戻す | 3 | `codes`（渡すとき、認証コードとリンクを取り出す） | `mails`、`attachments` | `mails` | |

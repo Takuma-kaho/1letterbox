@@ -15,7 +15,10 @@ The user can see everything you do and decides what needs approval.
    and the domains the service sends mail from (for example
    \`["example.com"]\`). Its codes are then known as that service's.
 3. \`get_code\` with the service (or the address_id). If the code has not
-   arrived yet, the call waits up to 30 seconds.
+   arrived yet, the call waits up to 38 seconds. On your own unshared
+   dedicated address, verified low-risk codes are returned automatically
+   without waiting for approval unless the user set confirmation for that
+   service.
 
 Always use \`get_code\` for verification codes and login links. Verification
 mails are not shown by \`list_mails\` or \`read_mail\`, so an empty list does
@@ -33,13 +36,11 @@ not mean the code has not come.
 
 ## When a result says to wait
 
-- \`waiting_arrival\` or \`waiting_approval\` comes with a \`request_id\`.
-  Call the same tool again with only \`request_id\`, and keep calling until
-  you get a result or the time is up.
-- \`waiting_approval\` the first time: ask the user once to approve it in
-  the app. Do not ask again on later calls.
-- If you have to stop, call again with the same \`request_id\` when the user
-  says it is approved.
+- \`waiting_arrival\`: call the same tool again with only \`request_id\`, and keep
+  calling until you get a result or 5 minutes pass.
+- \`waiting_approval\`: ask the user once to approve it in the app, then wait
+  for the user. When the user says it is approved, call the same tool again
+  with only \`request_id\`.
 - \`expired\`, \`rejected\`, or \`not_arrived\`: do not retry on your own.
   Follow \`next_step\`.
 - Every result has a \`next_step\`. Follow it.

@@ -2,7 +2,7 @@
 // changed while it waited do not run anything. SEC02 and SEC03 for approvals
 // are here too. See docs/05_development/00_test_plan.md「6-1. 項目一覧」
 import { describe, expect, it } from "vitest";
-import { APPROVAL_TTL_MS } from "../../src/shared/config";
+import { APPROVAL_TTL_MS, CALL_WAIT_MS } from "../../src/shared/config";
 import { ApprovalId, WaitId } from "../../src/shared/ids";
 import { pauseAddress } from "../../src/store/addresses";
 import { suspendAgent } from "../../src/store/agents";
@@ -116,8 +116,8 @@ describe("SEC11 approvals that must not run", () => {
   it("SEC11 runs an approval pressed 1 ms before it expires", async () => {
     const runs = await withDb(async (db) => {
       const t = await asked(db);
-      // The first call already waited 30 seconds.
-      t.clock.advance(APPROVAL_TTL_MS - 30_000 - 1);
+      // The first call already waited CALL_WAIT_MS.
+      t.clock.advance(APPROVAL_TTL_MS - CALL_WAIT_MS - 1);
       await t.userCall("approve", { approval_id: t.approvalId });
       return t.state.runs;
     });

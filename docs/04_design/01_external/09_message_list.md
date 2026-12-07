@@ -120,7 +120,7 @@
 | ID | 結果 | 文 | 意味 |
 |---|---|---|---|
 | A01 | `waiting_arrival`（1回目） | The code has not arrived yet. Call again now with `request_id`. Keep calling until it arrives or 5 minutes pass. | まだ届いていない。すぐに `request_id` を付けて呼び直す。届くか5分たつまで呼び直す |
-| A02 | `waiting_approval`（1回目） | Waiting for the user's approval. Ask the user once to approve it, then call again now with `request_id`. Do not ask the user again. Keep calling until it is approved or 10 minutes pass. If you have to stop, call again with the same `request_id` when the user says it is approved. | 承認待ち。ユーザーに1回だけ承認を頼み、すぐに `request_id` を付けて呼び直す。もう頼まない。承認されるか10分たつまで呼び直す。止まったときは、ユーザーが「承認した」と言ったら、同じ `request_id` で呼び直す |
+| A02 | `waiting_approval`（1回目） | Waiting for the user's approval. Ask the user once to approve it in the app, then wait for the user. When the user says it is approved, call again with only `request_id`. | 承認待ち。ユーザーに1回だけ承認を頼んで待つ。ユーザーが「承認した」と伝えたら、同じ `request_id` で呼び直す |
 | A14 | `waiting_arrival`、`waiting_approval`（2回目から） | Still waiting. Call again with `request_id`. | まだ待っている。`request_id` を付けて呼び直す |
 | A03 | `not_arrived` | No code arrived within 5 minutes. Ask the service to resend it, then call again. | 5分待っても届かなかった。サービス側でもう一度送ってもらってから、呼び直す |
 | A04 | `rejected` | The user rejected this. Do not repeat the same action. Ask the user why. | 拒否された。同じ操作をくり返さず、ユーザーに理由を聞く |
