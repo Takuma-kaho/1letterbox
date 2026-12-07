@@ -240,6 +240,7 @@ export function MailScreen({
     if (res.kind === "result" && res.result.status === "ok") {
       showToast({
         message: msg(locale, "I12"),
+        tone: "neutral",
         actionLabel: t(locale, "common.undo"),
         onAction: () => {
           void api

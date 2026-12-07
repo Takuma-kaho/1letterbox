@@ -58,6 +58,22 @@
     0 2px 4px rgba(0, 0, 0, 0.05), 0 12px 26px -6px rgba(0, 0, 0, 0.1);
   --shadow-avatar:
     0 2px 10px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-toast:
+    0 4px 12px rgba(0, 0, 0, 0.18), 0 14px 32px -4px rgba(0, 0, 0, 0.3);
+
+  /* Toast (high-contrast inverted dark pill) */
+  --toast-bg: #18181b;
+  --toast-text: #ffffff;
+  --toast-muted: #a1a1aa;
+  --toast-border: rgba(255, 255, 255, 0.1);
+  --toast-action-bg: rgba(255, 255, 255, 0.14);
+  --toast-action-hover: rgba(255, 255, 255, 0.24);
+  --toast-success-bg: rgba(16, 185, 129, 0.2);
+  --toast-success-fg: #34d399;
+  --toast-danger-bg: rgba(239, 68, 68, 0.2);
+  --toast-danger-fg: #f87171;
+  --toast-neutral-bg: rgba(255, 255, 255, 0.14);
+  --toast-neutral-fg: #f4f4f5;
 
   /* Radii */
   --radius-xs: 4px;

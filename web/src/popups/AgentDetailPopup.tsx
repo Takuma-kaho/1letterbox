@@ -295,6 +295,7 @@ export function AgentDetailPopup({
               if (res.kind === "result" && res.result.status === "ok") {
                 showToast({
                   message: msg(locale, "I01"),
+                  tone: "neutral",
                   actionLabel: t(locale, "common.undo"),
                   onAction: () => {
                     void api

@@ -5,19 +5,25 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { ScreenOutput } from "../../../src/shared/screen-api";
 import type { ScreenApiClient } from "../lib/api";
-import { detectLocale, type Locale } from "../lib/i18n";
-import { Toast } from "../components/Toast";
+import { detectLocale, t, type Locale } from "../lib/i18n";
+import { Toast, type ToastTone } from "../components/Toast";
 
 export type ToastState = {
   message: string;
+  tone?: ToastTone;
   actionLabel?: string;
   onAction?: () => void;
 };
+
+/** Auto-dismiss timings for transient toast feedback. */
+const TOAST_AUTO_DISMISS_MS = 4_500;
+const TOAST_ACTION_DISMISS_MS = 7_000;
 
 export type AppContextValue = {
   locale: Locale;
@@ -59,7 +65,10 @@ export function AppProvider({
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
-  const [toast, setToast] = useState<ToastState | null>(null);
+  const [toast, setToast] = useState<(ToastState & { id: number }) | null>(
+    null,
+  );
+  const toastSeqRef = useRef(0);
 
   const refreshSummary = useCallback(async () => {
     setSummaryError(false);
@@ -86,7 +95,20 @@ export function AppProvider({
     return () => window.clearInterval(timer);
   }, [refreshSummary, pollIntervalMs]);
 
-  const showToast = useCallback((next: ToastState) => setToast(next), []);
+  const showToast = useCallback((next: ToastState) => {
+    toastSeqRef.current += 1;
+    setToast({ ...next, id: toastSeqRef.current });
+  }, []);
+
+  useEffect(() => {
+    if (toast === null) return;
+    const delay =
+      toast.actionLabel !== undefined
+        ? TOAST_ACTION_DISMISS_MS
+        : TOAST_AUTO_DISMISS_MS;
+    const timer = window.setTimeout(() => setToast(null), delay);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   return (
     <AppContext.Provider
@@ -103,6 +125,8 @@ export function AppProvider({
       {children}
       <Toast
         message={toast?.message ?? null}
+        {...(toast?.tone !== undefined ? { tone: toast.tone } : {})}
+        {...(toast !== null ? { triggerKey: toast.id } : {})}
         {...(toast?.actionLabel !== undefined
           ? { actionLabel: toast.actionLabel }
           : {})}
@@ -114,6 +138,7 @@ export function AppProvider({
               },
             }
           : {})}
+        dismissLabel={t(locale, "common.close")}
         onDismiss={() => setToast(null)}
       />
     </AppContext.Provider>
