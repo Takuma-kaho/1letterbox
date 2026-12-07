@@ -27,12 +27,15 @@ import { listMails } from "./list-mails";
 import { listMyLogs } from "./list-my-logs";
 import { listMyWaits } from "./list-my-waits";
 import {
+  addAddressService,
   deleteAddress,
   listAddresses,
+  removeAddressService,
   setSenderKind,
   shareAddress,
   transferAddress,
   unshareAgentAddress,
+  updateAddressService,
 } from "./manage-addresses";
 import {
   addServiceDomain,
@@ -49,6 +52,7 @@ import {
   renameAgentOp,
   resumeAgentOp,
   revokeAgentOp,
+  setAgentAvatarOp,
 } from "./manage-agents";
 import {
   connectMail,
@@ -94,10 +98,14 @@ export const OPERATIONS: OperationRegistry = new Map(
     registerAgent,
     getAgent,
     renameAgentOp,
+    setAgentAvatarOp,
     revokeAgentOp,
     resumeAgentOp,
     changeAgentPermission,
     listAddresses,
+    addAddressService,
+    updateAddressService,
+    removeAddressService,
     deleteAddress,
     transferAddress,
     shareAddress,

@@ -29,6 +29,7 @@ import { ConfirmPopup } from "../components/ConfirmPopup";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
@@ -405,9 +406,16 @@ function ConnectionCard({
   return (
     <div className={styles.card}>
       <div className={styles.cardTop}>
-        <Text variant="body" mono>
-          {c.address}
-        </Text>
+        <div className={styles.cardIdentity}>
+          <ServiceIcon
+            {...(c.mail_service === "gmail" ? { brand: "gmail" } : {})}
+            name={service}
+            size="lg"
+          />
+          <Text variant="body" mono>
+            {c.address}
+          </Text>
+        </div>
         {statusTag(locale, c)}
       </div>
       <dl className={styles.facts}>
@@ -430,7 +438,19 @@ function ConnectionCard({
         <WarningBanner
           message={msg(locale, "W08", { address: c.address })}
           action={
-            <Button variant="secondary" size="sm" onClick={onConnectSending}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={
+                <ServiceIcon
+                  {...(c.mail_service === "gmail" ? { brand: "gmail" } : {})}
+                  name={service}
+                  bare
+                  size="sm"
+                />
+              }
+              onClick={onConnectSending}
+            >
               {msg(locale, "W08", {}, "action")}
             </Button>
           }
@@ -544,7 +564,19 @@ function ConnectionCard({
               {t(locale, "connections.regenerate")}
             </Button>
             {c.send_status === "not_connected" ? (
-              <Button variant="secondary" size="sm" onClick={onConnectSending}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={
+                  <ServiceIcon
+                    {...(c.mail_service === "gmail" ? { brand: "gmail" } : {})}
+                    name={service}
+                    bare
+                    size="sm"
+                  />
+                }
+                onClick={onConnectSending}
+              >
                 {t(locale, "connections.connectSending")}
               </Button>
             ) : (

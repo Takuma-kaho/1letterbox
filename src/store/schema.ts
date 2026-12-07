@@ -299,5 +299,16 @@ const V5 = [
   `UPDATE mails SET quarantine_reason = NULL WHERE quarantine_reason IN ('phishing', 'prompt_injection')`,
 ];
 
+// Custom agent avatar (emoji + palette color or R2 image metadata as JSON).
+// Null uses the default provider icon / initials.
+const V6 = [`ALTER TABLE agents ADD COLUMN avatar TEXT`];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
-export const MIGRATIONS: readonly (readonly string[])[] = [V1, V2, V3, V4, V5];
+export const MIGRATIONS: readonly (readonly string[])[] = [
+  V1,
+  V2,
+  V3,
+  V4,
+  V5,
+  V6,
+];

@@ -39,6 +39,10 @@ import {
   type AttachmentLookupOutcome,
 } from "./ops/manage-mails";
 import {
+  findAvatarForSessionInStore,
+  type AvatarLookupOutcome,
+} from "./ops/manage-agents";
+import {
   exportInStore,
   type ExportCall,
   type ExportOutcome,
@@ -233,6 +237,16 @@ export class DataStore extends StoreBase {
     attachment_id: string;
   }): Promise<AttachmentLookupOutcome> {
     return findAttachmentForSessionInStore(
+      { db: this.db, clock: systemClock },
+      input,
+    );
+  }
+
+  findAvatarForSession(input: {
+    session_token: string;
+    agent_id: string;
+  }): Promise<AvatarLookupOutcome> {
+    return findAvatarForSessionInStore(
       { db: this.db, clock: systemClock },
       input,
     );

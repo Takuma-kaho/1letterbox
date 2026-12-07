@@ -20,6 +20,7 @@ import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Popup } from "../components/Popup";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
 import {
@@ -226,15 +227,22 @@ export function HomeScreen({
                     className={styles.approvalRowMain}
                     onClick={() => navigate(`/approvals/${item.approval_id}`)}
                   >
-                    <span
-                      className={cx(
-                        styles.approvalDot,
-                        needsReview
-                          ? styles.approvalDotDanger
-                          : styles.approvalDotWarning,
-                      )}
-                      aria-hidden="true"
-                    />
+                    <span className={styles.approvalAvatarWrap}>
+                      <AgentAvatar
+                        name={item.agent_name}
+                        avatar={item.agent_avatar ?? null}
+                        size="sm"
+                      />
+                      <span
+                        className={cx(
+                          styles.approvalDot,
+                          needsReview
+                            ? styles.approvalDotDanger
+                            : styles.approvalDotWarning,
+                        )}
+                        aria-hidden="true"
+                      />
+                    </span>
                     <div className={styles.approvalText}>
                       <div className={styles.approvalTitleLine}>
                         <span className={styles.approvalAgent}>
@@ -262,8 +270,15 @@ export function HomeScreen({
                             {t(locale, "approvals.connectedAccount")}
                           </span>
                         )}
-                        <span className={styles.approvalHeadline}>
-                          {approvalHeadline(locale, item)}
+                        <span className={styles.approvalHeadlineWrap}>
+                          {item.from_personal === true ? (
+                            <ServiceIcon brand="gmail" size="xs" />
+                          ) : item.service !== null ? (
+                            <ServiceIcon name={item.service} size="xs" />
+                          ) : null}
+                          <span className={styles.approvalHeadline}>
+                            {approvalHeadline(locale, item)}
+                          </span>
                         </span>
                       </div>
                       <span className={styles.approvalSub}>
@@ -378,7 +393,12 @@ export function HomeScreen({
                     )}
                   >
                     <div className={styles.cardHeader}>
-                      <AgentAvatar name={agent.name} size="lg" />
+                      <AgentAvatar
+                        name={agent.name}
+                        seed={agent.agent_id}
+                        avatar={agent.avatar}
+                        size="lg"
+                      />
                       <div className={styles.cardTitleBlock}>
                         <button
                           type="button"

@@ -26,6 +26,7 @@ export function agentRow(overrides: Partial<AgentRow> = {}): AgentRow {
     last_used_at: null,
     created_at: 1_000,
     revoked_at: null,
+    avatar: null,
     ...overrides,
   };
 }

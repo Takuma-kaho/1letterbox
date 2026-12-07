@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScreenApiClient } from "../lib/api";
@@ -38,47 +39,57 @@ async function click(element: HTMLElement) {
   });
 }
 
-describe("PersonalSendingSection", () => {
-  it("asks C11 before allowing, then C12 before widening the range", async () => {
+describe("Connected account sending in AgentDetailPopup", () => {
+  it("asks C11 before allowing, then C12 before adding an auto-approved recipient, and stops immediately when turned off", async () => {
     const { api, calls } = await apiWithPersonal();
     render(
       <AppProvider api={api} navigate={vi.fn()} locale="en">
-        <AgentDetailPopup
-          agentId={AGENT}
-          initialTab="sending"
-          onClose={vi.fn()}
-        />
+        <AgentDetailPopup agentId={AGENT} onClose={vi.fn()} />
       </AppProvider>,
     );
 
-    await click(await screen.findByRole("switch", { name: PERSONAL }));
+    // Select the connected account in the left sidebar.
+    const sidebar = await screen.findByRole("navigation");
+    const connectedBtn = await within(sidebar).findByRole("button", {
+      name: /Gmail/,
+    });
+    await click(connectedBtn);
+
+    // Turning on sending prompts C11 first.
+    await click(await screen.findByRole("switch", { name: "Allow sending" }));
     expect(
       screen.getByText(
-        /will be able to send mail from someone@personal\.example in your name/,
+        /send email from the connected account \(someone@personal\.example\)/,
       ),
     ).toBeDefined();
     await click(screen.getByRole("button", { name: "Allow" }));
     expect(calls).toContain("allow_personal_sender");
     expect(
-      await screen.findByText("No range yet (every send needs approval)."),
+      await screen.findByText("None yet (every send requires approval)"),
     ).toBeDefined();
 
-    // The personal range has its own recipient field, after the switch.
-    const [personalField] = screen.getAllByLabelText(
-      "Recipient (email or @domain)",
-    );
-    fireEvent.change(personalField!, { target: { value: "@friend.example" } });
-    const [personalAdd] = screen.getAllByRole("button", { name: "Add" });
-    await click(personalAdd!);
+    // Adding an auto-approved recipient prompts C12 first.
+    const sendingSection = screen
+      .getByRole("heading", { name: "Sending from this account" })
+      .closest("section");
+    if (sendingSection === null) throw new Error("expected sending section");
+    await click(within(sendingSection).getByRole("button", { name: "Add" }));
+    fireEvent.change(screen.getByLabelText("Recipient (email or @domain)"), {
+      target: { value: "@friend.example" },
+    });
+    await click(within(sendingSection).getByRole("button", { name: "Add" }));
     expect(
       screen.getByText(/to this recipient from someone@personal\.example/),
     ).toBeDefined();
-    await click(screen.getByRole("button", { name: "Widen" }));
+    const confirmDialog = screen.getByRole("dialog", {
+      name: "Add auto-approved recipient",
+    });
+    await click(within(confirmDialog).getByRole("button", { name: "Add" }));
     expect(calls).toContain("add_personal_send_rule");
     expect(await screen.findByText("@friend.example")).toBeDefined();
 
-    // Turning it off stops it at once, with no question.
-    await click(screen.getByRole("switch", { name: PERSONAL }));
+    // Turning it off stops it at once, with no confirmation dialog.
+    await click(screen.getByRole("switch", { name: "Allow sending" }));
     expect(calls.filter((c) => c === "change_agent_permission")).toHaveLength(
       1,
     );

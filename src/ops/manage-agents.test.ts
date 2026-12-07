@@ -278,6 +278,116 @@ describe("home and agent management operations", () => {
     });
   });
 
+  it("sets emoji, validates image magic bytes, and resets custom agent avatars", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+
+      // Set built-in provider avatar.
+      const providerRes = await t.userCall("set_agent_avatar", {
+        agent_id: t.agent.id,
+        avatar: { kind: "provider", provider: "cursor" },
+      });
+      expect(providerRes).toMatchObject({
+        kind: "result",
+        result: {
+          status: "ok",
+          message_id: "I05",
+          data: { avatar: { kind: "provider", provider: "cursor" } },
+        },
+      });
+
+      // Set emoji + palette color avatar.
+      const emojiRes = await t.userCall("set_agent_avatar", {
+        agent_id: t.agent.id,
+        avatar: { kind: "emoji", emoji: "🤖", color: "mint" },
+      });
+      expect(emojiRes).toMatchObject({
+        kind: "result",
+        result: {
+          status: "ok",
+          message_id: "I05",
+          data: { avatar: { kind: "emoji", emoji: "🤖", color: "mint" } },
+        },
+      });
+
+      // Reflected in get_agent and get_home_summary.
+      const detailRes = await t.userCall("get_agent", { agent_id: t.agent.id });
+      if (detailRes.kind !== "result") throw new Error("expected detail");
+      expect(
+        SCREEN_API.get_agent.output.parse(detailRes.result.data).avatar,
+      ).toEqual({
+        kind: "emoji",
+        emoji: "🤖",
+        color: "mint",
+      });
+
+      const homeRes = await t.userCall("get_home_summary", {});
+      if (homeRes.kind !== "result") throw new Error("expected summary");
+      expect(
+        SCREEN_API.get_home_summary.output
+          .parse(homeRes.result.data)
+          .agents.find((a) => a.agent_id === t.agent.id)?.avatar,
+      ).toEqual({ kind: "emoji", emoji: "🤖", color: "mint" });
+
+      // Rejects spoofed bytes whose magic header does not match image/png.
+      const badImg = await t.userCall("set_agent_avatar", {
+        agent_id: t.agent.id,
+        avatar: {
+          kind: "image",
+          mime: "image/png",
+          data_base64: btoa("not-a-real-png"),
+        },
+      });
+      expect(badImg).toMatchObject({
+        kind: "result",
+        result: { status: "invalid_input" },
+      });
+
+      // Accepts a valid PNG header and exposes a same-origin /api/avatars/{id}?v=... URL.
+      const validPngHeader = btoa(
+        String.fromCharCode(
+          0x89,
+          0x50,
+          0x4e,
+          0x47,
+          0x0d,
+          0x0a,
+          0x1a,
+          0x0a,
+          0x00,
+        ),
+      );
+      const okImg = await t.userCall("set_agent_avatar", {
+        agent_id: t.agent.id,
+        avatar: {
+          kind: "image",
+          mime: "image/png",
+          data_base64: validPngHeader,
+        },
+      });
+      if (okImg.kind !== "result") throw new Error("expected image result");
+      const imgData = SCREEN_API.set_agent_avatar.output.parse(
+        okImg.result.data,
+      );
+      expect(imgData.avatar?.kind).toBe("image");
+      if (imgData.avatar?.kind === "image") {
+        expect(imgData.avatar.url).toMatch(
+          new RegExp(`^/api/avatars/${t.agent.id}\\?v=\\d+$`),
+        );
+      }
+
+      // Reset to null returns default avatar.
+      const resetRes = await t.userCall("set_agent_avatar", {
+        agent_id: t.agent.id,
+        avatar: null,
+      });
+      expect(resetRes).toMatchObject({
+        kind: "result",
+        result: { status: "ok", data: { avatar: null } },
+      });
+    });
+  });
+
   it("refuses agent callers on all human-only home and agent operations", async () => {
     await withDb(async (db) => {
       const t = await codeSetup(db);
@@ -286,6 +396,7 @@ describe("home and agent management operations", () => {
         "register_agent",
         "get_agent",
         "rename_agent",
+        "set_agent_avatar",
         "revoke_agent",
         "resume_agent",
         "change_agent_permission",

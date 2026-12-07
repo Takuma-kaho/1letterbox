@@ -4,7 +4,7 @@
 // once and never shown again.
 // See docs/04_design/02_internal/04_screen_detail.md「3-10. S08 通知の設定（S07 設定の「通知」タブ）」 and
 // docs/04_design/01_external/01_screen_layout.md「S07 設定（S06 メール連携・S08 通知・S09 履歴を統合）」
-import { Bell, Plus, Send, Trash2 } from "lucide-react";
+import { Bell, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MAX_NOTIFICATION_TARGETS } from "../../../src/shared/config";
 import {
@@ -17,6 +17,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
 import { Popup } from "../components/Popup";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
 import { deviceLabel } from "../lib/device";
@@ -181,13 +182,23 @@ export function NotificationsSection({
           <ul className={styles.list}>
             {targets.map((target) => (
               <li key={target.target_id} className={styles.row}>
-                <div className={styles.rowText}>
-                  <Text variant="body">{target.label}</Text>
-                  <Text variant="secondary" tone="muted">
-                    {codeLabel(locale, "notification_target_kind", target.kind)}
-                    {" · "}
-                    {formatDateTime(target.created_at)}
-                  </Text>
+                <div className={styles.rowIdentity}>
+                  <ServiceIcon
+                    brand={target.kind === "web_push" ? "browser" : target.kind}
+                    size="md"
+                  />
+                  <div className={styles.rowText}>
+                    <Text variant="body">{target.label}</Text>
+                    <Text variant="secondary" tone="muted">
+                      {codeLabel(
+                        locale,
+                        "notification_target_kind",
+                        target.kind,
+                      )}
+                      {" · "}
+                      {formatDateTime(target.created_at)}
+                    </Text>
+                  </div>
                 </div>
                 <div className={styles.actions}>
                   <Button
@@ -243,14 +254,14 @@ export function NotificationsSection({
                 </Button>
                 <Button
                   variant="secondary"
-                  icon={<Plus size={14} strokeWidth={1.75} />}
+                  icon={<ServiceIcon brand="discord" bare size="sm" />}
                   onClick={() => setForm("discord")}
                 >
                   {t(locale, "notifications.addDiscord")}
                 </Button>
                 <Button
                   variant="secondary"
-                  icon={<Plus size={14} strokeWidth={1.75} />}
+                  icon={<ServiceIcon brand="telegram" bare size="sm" />}
                   onClick={() => setForm("telegram")}
                 >
                   {t(locale, "notifications.addTelegram")}

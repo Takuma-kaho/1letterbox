@@ -195,11 +195,80 @@ describe("address and ledger management operations", () => {
     });
   });
 
+  it("adds, renames, updates domains, and removes services on an address while preserving ownership", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+
+      // Add a second service on the dedicated address.
+      const added = await t.userCall("add_address_service", {
+        agent_id: t.agent.id,
+        address_id: t.addressId,
+        name: "Stripe",
+        domains: ["stripe.com", "mail.stripe.com"],
+      });
+      if (added.kind !== "result") throw new Error("expected add result");
+      const addedData = SCREEN_API.add_address_service.output.parse(
+        added.result.data,
+      );
+
+      // Rename the service and replace its domains.
+      const updated = await t.userCall("update_address_service", {
+        entry_id: addedData.entry_id,
+        name: "Stripe Billing",
+        domains: ["billing.stripe.com"],
+      });
+      expect(updated).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I05" },
+      });
+
+      const listRes = await t.userCall("list_addresses", {
+        agent_id: t.agent.id,
+      });
+      if (listRes.kind !== "result") throw new Error("expected list result");
+      const addr = SCREEN_API.list_addresses.output.parse(listRes.result.data)
+        .addresses[0];
+      expect(addr?.services).toContainEqual(
+        expect.objectContaining({
+          entry_id: addedData.entry_id,
+          name: "Stripe Billing",
+          domains: ["billing.stripe.com"],
+        }),
+      );
+
+      // Removing a reported service deletes the ledger entry.
+      const removedReported = await t.userCall("remove_address_service", {
+        entry_id: addedData.entry_id,
+      });
+      expect(removedReported).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I05" },
+      });
+
+      // Removing the service on an issued entry clears service_id without losing ownership!
+      const issued = listLedgerEntriesByAddress(db, t.addressId).find(
+        (e) => e.source === "issued",
+      );
+      if (issued === undefined) throw new Error("expected issued row");
+      const removedIssued = await t.userCall("remove_address_service", {
+        entry_id: issued.id,
+      });
+      expect(removedIssued).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I05" },
+      });
+      expect(findAddressOwner(db, t.addressId)).toBe(t.agent.id);
+    });
+  });
+
   it("refuses agent callers on human-only address operations", async () => {
     await withDb(async (db) => {
       const t = await codeSetup(db);
       const ops = [
         "list_addresses",
+        "add_address_service",
+        "update_address_service",
+        "remove_address_service",
         "delete_address",
         "transfer_address",
         "share_address",
