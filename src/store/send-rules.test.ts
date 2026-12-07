@@ -10,6 +10,7 @@ import {
   insertSendRule,
   listSendRules,
   matchesSendRule,
+  unmatchedRecipients,
 } from "./send-rules";
 
 describe("send_rules store and matching", () => {
@@ -40,6 +41,18 @@ describe("send_rules store and matching", () => {
     expect(allRecipientsAllowed([], [{ recipient: "@example.com" }])).toBe(
       false,
     );
+    expect(
+      unmatchedRecipients(
+        [
+          "Alice@Example.com",
+          "partner@outside.example",
+          "PARTNER@OUTSIDE.EXAMPLE",
+          " ",
+          "other@third.example",
+        ],
+        [{ recipient: "@example.com" }],
+      ),
+    ).toEqual(["partner@outside.example", "other@third.example"]);
   });
 
   it("inserts, lists by scope, and deletes send rules for the owning agent", async () => {

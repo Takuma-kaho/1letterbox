@@ -9,7 +9,13 @@
 // See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
 // 「8-3. 承認したときに、もう一度確かめること」
 import { CODE_AFTER_APPROVAL_MS } from "../shared/config";
-import { AuditLogId, CodeId, OutgoingMailId, newId } from "../shared/ids";
+import {
+  AuditLogId,
+  CodeId,
+  OutgoingMailId,
+  SendRuleId,
+  newId,
+} from "../shared/ids";
 import type { ScreenMessageId } from "../shared/messages";
 import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
 import type { OpResult } from "../shared/types";
@@ -28,6 +34,11 @@ import {
   markOutgoingMailSent,
   updateOutgoingMailStatus,
 } from "../store/outgoing-mails";
+import {
+  insertSendRule,
+  listSendRules,
+  unmatchedRecipients,
+} from "../store/send-rules";
 import { listWaitsByApproval } from "../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
 import { canStillGetCode } from "./get-code";
@@ -43,7 +54,8 @@ import {
   sendableAddress,
 } from "./send-mail";
 
-type Input = ParsedScreenInput<"approve">;
+type ApproveInput = ParsedScreenInput<"approve">;
+type RejectInput = ParsedScreenInput<"reject">;
 
 const SEND_DISCONNECTED = {
   status: "send_disconnected",
@@ -68,7 +80,7 @@ export function decisionOperations(lookup: OperationLookup): AnyOperation[] {
 
 function approveOperation(
   lookup: OperationLookup,
-): OperationDefinition<Input, never, ApproveCarrier> {
+): OperationDefinition<ApproveInput, never, ApproveCarrier> {
   return {
     name: "approve",
     actors: ["user"],
@@ -87,7 +99,12 @@ function approveOperation(
         case "code":
           return approveCode(ctx, approval);
         case "send":
-          return approveSend(ctx, approval, carrier);
+          return approveSend(
+            ctx,
+            approval,
+            carrier,
+            input.allow_recipients === true,
+          );
       }
     },
     async afterCommit(env, step, carrier) {
@@ -132,7 +149,7 @@ function approveOperation(
   };
 }
 
-const rejectOperation: OperationDefinition<Input, never> = {
+const rejectOperation: OperationDefinition<RejectInput, never> = {
   name: "reject",
   actors: ["user"],
   input: SCREEN_API.reject.input,
@@ -171,7 +188,7 @@ const rejectOperation: OperationDefinition<Input, never> = {
  */
 function pendingApproval(
   ctx: OperationContext,
-  input: Input,
+  input: Pick<ApproveInput, "approval_id">,
 ): ApprovalRow | OpResult<never> {
   const approval = findApproval(ctx.db, input.approval_id);
   if (approval === null) throw new Error("The approval is not in scope.");
@@ -258,6 +275,7 @@ function approveSend(
   ctx: OperationContext,
   approval: ApprovalRow,
   carrier: ApproveCarrier,
+  allowRecipients: boolean,
 ): OpResult<never> {
   if (findAgent(ctx.db, approval.agent_id)?.status !== "active")
     return cancel(ctx, approval, "I13");
@@ -275,6 +293,33 @@ function approveSend(
   if (isSendingCut(ctx.db, outgoing.from_address_id))
     return cancel(ctx, approval, "I14", SEND_DISCONNECTED);
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  // T18: never widen personal send rules from the approval popup.
+  if (allowRecipients && sender.kind === "dedicated") {
+    const toAdd = unmatchedRecipients(
+      [...outgoing.to, ...outgoing.cc],
+      listSendRules(ctx.db, approval.agent_id, "dedicated"),
+    );
+    for (const recipient of toAdd) {
+      insertSendRule(ctx.db, {
+        id: newId(SendRuleId),
+        agent_id: approval.agent_id,
+        scope: "dedicated",
+        address_id: null,
+        recipient,
+        created_at: ctx.now,
+      });
+      insertAuditLog(ctx.db, {
+        id: newId(AuditLogId),
+        at: ctx.now,
+        actor: "user",
+        agent_id: approval.agent_id,
+        action: "setting_changed",
+        operation: null,
+        result: "send_rule_added",
+        target_id: approval.agent_id,
+      });
+    }
+  }
   carrier.send = {
     approval,
     outgoing_id: outgoing.id,

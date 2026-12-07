@@ -230,6 +230,8 @@ export function createMockScreenApiClient(
       service: null,
       address: "github-a8f2@agent.example.com",
       sender_verified: null,
+      from_personal: false,
+      allowable_recipients: ["partner@outside.example"],
       operation: null,
       details: [
         { name: "to", value: "partner@outside.example" },
@@ -555,6 +557,24 @@ export function createMockScreenApiClient(
         const target = approvals.find(
           (a) => a.approval_id === input.approval_id,
         );
+        if (
+          input.allow_recipients === true &&
+          target?.kind === "send" &&
+          target.from_personal !== true &&
+          target.allowable_recipients !== undefined
+        ) {
+          const agent = agents.find((a) => a.name === target.agent_name);
+          if (agent !== undefined) {
+            for (const recipient of target.allowable_recipients) {
+              agent.send_rules.push({
+                rule_id: newId(SendRuleId),
+                scope: "dedicated",
+                address_id: null,
+                recipient,
+              });
+            }
+          }
+        }
         approvals = approvals.filter(
           (a) => a.approval_id !== input.approval_id,
         );

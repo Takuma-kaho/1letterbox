@@ -113,6 +113,24 @@ export function allRecipientsAllowed(
   );
 }
 
+/** Unique lowercase recipients not covered by any rule, in first-seen order. */
+export function unmatchedRecipients(
+  recipients: readonly string[],
+  rules: readonly Pick<SendRuleRow, "recipient">[],
+): string[] {
+  const seen = new Set<string>();
+  const missing: string[] = [];
+  for (const raw of recipients) {
+    const email = raw.trim().toLowerCase();
+    if (email === "" || seen.has(email)) continue;
+    seen.add(email);
+    if (!rules.some((rule) => matchesSendRule(email, rule.recipient))) {
+      missing.push(email);
+    }
+  }
+  return missing;
+}
+
 /** Remove the send rules of every agent for a personal address. */
 export function deletePersonalSendRulesByAddress(
   db: Db,

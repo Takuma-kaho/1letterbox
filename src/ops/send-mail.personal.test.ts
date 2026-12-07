@@ -23,6 +23,7 @@ import {
   findMailConnectionByAddress,
 } from "../store/mail-connections";
 import { findOutgoingMail } from "../store/outgoing-mails";
+import { listSendRules } from "../store/send-rules";
 import { insertUser } from "../store/users";
 import { SEND_SECRET_CONTEXT } from "./connect-sending";
 import type { OperationOutcome } from "./run-operation";
@@ -215,6 +216,32 @@ describe("send_mail from a personal address", () => {
           await t.agentCall("send_mail", { request_id: requestIdOf(first) }),
         ),
       ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
+    });
+  });
+
+  it("never exposes allowable_recipients or adds send_rules for personal addresses (T18)", async () => {
+    await withDb(async (db) => {
+      const { sender } = stubSender();
+      const t = await setup(db, sender);
+      await t.allow();
+      await t.send("friend@example.com", "request-t18");
+
+      const listed = await t.userCall("list_approvals", {});
+      const listData = SCREEN_API.list_approvals.output.parse(
+        resultOf(listed).data,
+      );
+      expect(listData.approvals[0]?.from_personal).toBe(true);
+      expect(listData.approvals[0]?.allowable_recipients).toBeUndefined();
+
+      expect(
+        resultOf(
+          await t.userCall("approve", {
+            approval_id: onlyApprovalId(db),
+            allow_recipients: true,
+          }),
+        ),
+      ).toMatchObject({ status: "ok", message_id: "I16" });
+      expect(listSendRules(db, t.agent.id)).toEqual([]);
     });
   });
 

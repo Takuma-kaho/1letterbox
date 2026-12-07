@@ -80,8 +80,8 @@
 | 止められたエージェントを再開する | 3 | | `agents` | `agents` | |
 | エージェントを取り消す | 3 | | `agents` | `agents`、`approval_requests`（待っているものを取り消す）、`outgoing_mails`（承認待ちを取り消す） | `agent_credentials` |
 | サーバーでの処理を許す（ホスティング版） | 3 | | `services` | `services` | |
-| 待っている承認を見る | 3 | | `approval_requests`、`agents`、`codes`・`mails`（送信元と、確かめられたか。値は読まない）、`addresses`、`services` | | |
-| 承認する／拒否する | 3 | | `approval_requests`、`codes`、`attachments`、`outgoing_mails`、`outgoing_attachments` | `approval_requests`、`outgoing_mails`（もう一度確かめて駄目なら、取り消した）、`codes`（承認したとき、期限を承認から10分にする）、`waits` | `codes`（拒否したとき） |
+| 待っている承認を見る | 3 | | `approval_requests`、`agents`、`codes`・`mails`（送信元と、確かめられたか。値は読まない）、`addresses`、`services`、`send_rules` | | |
+| 承認する／拒否する | 3 | `send_rules`（専用アドレスの送信承認で、次回から承認なしにする指定のとき） | `approval_requests`、`codes`、`attachments`、`outgoing_mails`、`outgoing_attachments`、`send_rules` | `approval_requests`、`outgoing_mails`（もう一度確かめて駄目なら、取り消した）、`codes`（承認したとき、期限を承認から10分にする）、`waits` | `codes`（拒否したとき） |
 | ログインする | 3 | `sessions`、`users`（ホスティング版で初めてのとき）、`devices`（ホスティング版）、`waitlist`（ホスティング版で、招待なしの人数を超えたとき） | `users` | `sessions` | |
 | 順番待ちの人を招く（ホスティング版の運営者） | 3 | `users` | `waitlist` | `waitlist` | |
 | ログイン中の端末を取り消す | 3 | | `sessions`、`devices` | | `sessions`、`devices` |

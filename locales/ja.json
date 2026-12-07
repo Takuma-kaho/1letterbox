@@ -312,6 +312,7 @@
     "approvals.send.subject": "件名",
     "approvals.send.body": "本文",
     "approvals.send.attachments": "添付ファイル",
+    "approvals.send.allowNextTime": "次回からこの宛先への送信を承認なしにする",
     "nav.home": "ホーム",
     "nav.mail": "メール",
     "nav.settings": "設定",

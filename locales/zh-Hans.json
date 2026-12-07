@@ -312,6 +312,7 @@
     "approvals.send.subject": "主题",
     "approvals.send.body": "正文",
     "approvals.send.attachments": "附件",
+    "approvals.send.allowNextTime": "下次向该收件人发送时无需批准",
     "nav.home": "首页",
     "nav.mail": "邮件",
     "nav.settings": "设置",

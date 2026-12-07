@@ -312,6 +312,7 @@
     "approvals.send.subject": "Asunto",
     "approvals.send.body": "Cuerpo",
     "approvals.send.attachments": "Adjuntos",
+    "approvals.send.allowNextTime": "Permitir enviar a este destinatario sin aprobación la próxima vez",
     "nav.home": "Inicio",
     "nav.mail": "Correo",
     "nav.settings": "Ajustes",

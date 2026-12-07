@@ -312,6 +312,7 @@
     "approvals.send.subject": "Objet",
     "approvals.send.body": "Corps",
     "approvals.send.attachments": "Pièces jointes",
+    "approvals.send.allowNextTime": "Autoriser l’envoi à ce destinataire sans approbation la prochaine fois",
     "nav.home": "Accueil",
     "nav.mail": "E-mails",
     "nav.settings": "Réglages",
