@@ -1,5 +1,6 @@
 // An agent with an address registered for a service, and codes put at it
 // as the store stage would, for tests of get_code. Made-up values only.
+import type { RiskReason } from "../../src/shared/codes";
 import type { Notifier } from "../../src/shared/notice";
 import { z } from "zod";
 import { OPERATIONS } from "../../src/ops/registry";
@@ -59,11 +60,11 @@ export async function codeSetup(
   });
   const service = findServiceByName(db, "Example");
   if (service === null) throw new Error("No service.");
-  if (options.confirm === "none")
+  if (options.confirm !== undefined)
     insertConfirmSetting(db, {
       agent_id: t.agent.id,
       service_id: service.id,
-      mode: "none",
+      mode: options.confirm,
     });
 
   let keys = 0;
@@ -83,6 +84,7 @@ export async function codeSetup(
         receivedAt?: number;
         addressId?: AddressId;
         kind?: CodeRow["kind"];
+        risk?: RiskReason[];
         mail?: ReturnType<typeof mailRow>;
       } = {},
     ) =>
@@ -93,6 +95,7 @@ export async function codeSetup(
         verified: overrides.verified ?? true,
         receivedAt: overrides.receivedAt ?? t.clock.now(),
         kind: overrides.kind ?? "code",
+        ...(overrides.risk === undefined ? {} : { risk: overrides.risk }),
         ...(overrides.mail === undefined ? {} : { mail: overrides.mail }),
       }),
   };
@@ -108,6 +111,7 @@ export async function putCode(
     verified: boolean;
     receivedAt: number;
     kind: CodeRow["kind"];
+    risk?: RiskReason[];
     mail?: ReturnType<typeof mailRow>;
   },
 ): Promise<CodeRow> {
@@ -121,6 +125,7 @@ export async function putCode(
       sender_verified: code.verified,
       received_at: code.receivedAt,
       kind: "auth",
+      ...(code.risk === undefined ? {} : { risk: code.risk }),
     });
   if (code.mail === undefined) insertMail(db, mail);
   const domain = code.from.slice(code.from.lastIndexOf("@") + 1);

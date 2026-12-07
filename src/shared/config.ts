@@ -11,7 +11,7 @@ const DAY = 24 * HOUR;
 export const ID_RANDOM_LENGTH = 16;
 
 /** How long one call waits before returning a waiting result. Muse cuts a call at 45 seconds. */
-export const CALL_WAIT_MS = 30 * SECOND;
+export const CALL_WAIT_MS = 38 * SECOND;
 /**
  * Seconds until an agent should call again with request_id. The server
  * already waits up to CALL_WAIT_MS in each call, so the agent calls again

@@ -24,7 +24,7 @@ describe("SEC07 codes stay out of every record", () => {
       logged.push(String(line));
     });
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       await t.addCode({ value: SECRET });
       const waiting = await t.getCode();
       await t.userCall("approve", { approval_id: onlyApprovalId(db) });
@@ -73,7 +73,7 @@ describe("SEC08 a code is given once", () => {
 
   it("SEC08 does not give it again with the same request_id after it was given", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       await t.addCode({ value: SECRET });
       const waiting = await t.getCode();
       await t.userCall("approve", { approval_id: onlyApprovalId(db) });
@@ -89,7 +89,7 @@ describe("SEC08 a code is given once", () => {
 
   it("SEC08 deletes a rejected code, and the agent gets rejected", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       const code = await t.addCode({ value: SECRET });
       const waiting = await t.getCode();
       await t.userCall("reject", { approval_id: onlyApprovalId(db) });
@@ -108,7 +108,7 @@ describe("SEC08 a code is given once", () => {
 describe("SEC08 rejecting removes the whole mail's values", () => {
   it("SEC08 deletes the login link next to a rejected code, so it cannot be asked for again", async () => {
     const outcome = await withDb(async (db) => {
-      const t = await codeSetup(db);
+      const t = await codeSetup(db, { confirm: "always" });
       const code = await t.addCode({ value: SECRET });
       const mail = db.first(
         MailRow,

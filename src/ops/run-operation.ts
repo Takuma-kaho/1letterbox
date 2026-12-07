@@ -13,7 +13,7 @@
 // A call that has to wait (for a code, or for the user) cannot wait inside a
 // transaction. Its first transaction keeps what it made (the wait, the
 // approval request) and returns Waiting. The call then waits outside, up to
-// 30 seconds in all, and looks at the wait again in a new transaction each
+// CALL_WAIT_MS in all, and looks at the wait again in a new transaction each
 // time it is woken. It is recorded in the transaction that decides what the
 // call returns.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」 and

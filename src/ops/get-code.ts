@@ -28,7 +28,11 @@ import {
 } from "../shared/ids";
 import { toIso } from "../shared/time";
 import type { OpResult, WakeKey } from "../shared/types";
-import { findAddress, type AddressRow } from "../store/addresses";
+import {
+  findAddress,
+  isAddressOwner,
+  type AddressRow,
+} from "../store/addresses";
 import { findApproval, insertApproval } from "../store/approval-requests";
 import {
   deleteCodesOfMail,
@@ -37,7 +41,10 @@ import {
   setCodeExpiry,
   type GivableCodeRow,
 } from "../store/codes";
-import { confirmModeOf } from "../store/confirm-settings";
+import {
+  confirmModeOf,
+  findExplicitConfirmMode,
+} from "../store/confirm-settings";
 import type { Db } from "../store/db";
 import {
   agentUsesService,
@@ -49,6 +56,7 @@ import {
   hasViewRuleFor,
   isAddressInView,
   listAddressIdsInView,
+  listSharedAgentsForAddress,
 } from "../store/view-rules";
 import {
   endWait,
@@ -389,16 +397,46 @@ function givableCodes(
 
 /**
  * Whether the user must approve this code (processing logic 6-1, step 4):
- * the confirm setting is "always" (also with no row), the sender is not
- * verified, or the service is not in the agent's ledger.
+ * - Unverified senders and mails with suspicious signs always require approval.
+ * - Personal addresses require a service in the agent's ledger and a "none"
+ *   confirm mode (defaulting to "always").
+ * - Exclusive dedicated addresses (owned by the agent and not shared) pass
+ *   verified, low-risk codes without approval unless explicitly set to "always".
+ * - Shared dedicated addresses require ledger membership and a "none" confirm mode.
  */
 function needsApproval(
   db: Db,
   agentId: AgentId,
   code: GivableCodeRow,
 ): boolean {
-  if (!code.sender_verified || code.service_id === null) return true;
-  if (!agentUsesService(db, agentId, code.service_id)) return true;
+  if (!code.sender_verified || code.has_risk) return true;
+  const address = findAddress(db, code.address_id);
+  if (address === null) return true;
+  if (address.kind === "personal") {
+    if (
+      code.service_id === null ||
+      !agentUsesService(db, agentId, code.service_id)
+    ) {
+      return true;
+    }
+    return confirmModeOf(db, agentId, code.service_id) !== "none";
+  }
+  const isExclusive =
+    isAddressOwner(db, agentId, address.id) &&
+    listSharedAgentsForAddress(db, address.id).length === 0;
+  if (isExclusive) {
+    if (code.service_id === null) return false;
+    return (
+      (findExplicitConfirmMode(db, agentId, code.service_id) ?? "none") !==
+      "none"
+    );
+  }
+  if (
+    code.service_id === null ||
+    !agentUsesService(db, agentId, code.service_id)
+  ) {
+    return true;
+  }
   return confirmModeOf(db, agentId, code.service_id) !== "none";
 }
 

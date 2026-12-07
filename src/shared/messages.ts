@@ -4,7 +4,7 @@
 
 export const AGENT_MESSAGES = {
   A01: "The code has not arrived yet. Call again now with `request_id`. Keep calling until it arrives or 5 minutes pass.",
-  A02: "Waiting for the user's approval. Ask the user once to approve it, then call again now with `request_id`. Do not ask the user again. Keep calling until it is approved or 10 minutes pass. If you have to stop, call again with the same `request_id` when the user says it is approved.",
+  A02: "Waiting for the user's approval. Ask the user once to approve it in the app, then wait for the user. When the user says it is approved, call again with only `request_id`.",
   A14: "Still waiting. Call again with `request_id`.",
   A03: "No code arrived within 5 minutes. Ask the service to resend it, then call again.",
   A04: "The user rejected this. Do not repeat the same action. Ask the user why.",
