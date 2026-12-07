@@ -107,7 +107,7 @@
       "confirm": "扩大"
     },
     "W09": {
-      "body": "这封邮件将以你的名义，从你的个人地址（{address}）发出。"
+      "body": "将通过已连接的账号（{address}）发送。"
     },
     "C06": {
       "body": "早于新期限的邮件会立即删除。要更改吗？",
@@ -292,8 +292,8 @@
     "privacy.data": "收到的邮件、发送的邮件和设置只保存在所有者的 Cloudflare 帐号中，不会提供给任何其他个人或公司。",
     "privacy.google": "连接 Google 帐号时，此应用只请求发送邮件和确认帐号地址的权限，从不读取 Gmail 的邮件。从 Google 获得的信息只用于发送所有者批准的邮件，或发送给所有者允许的收件人。",
     "privacy.stop": "如要停止，请在设置的“邮件连接”中按“断开发送”，并在你的 Google 帐号设置中移除此应用的访问权限。",
-    "approvals.title": "批准",
-    "approvals.empty": "没有等待中的请求。",
+    "approvals.title": "审批请求",
+    "approvals.empty": "没有待审批的请求。",
     "approvals.approve": "批准",
     "approvals.reject": "拒绝",
     "approvals.operation": "操作",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "{count}分钟前的请求",
     "approvals.requestedHoursAgo": "{count}小时前的请求",
     "approvals.kind.code": "验证码",
-    "approvals.kind.send": "发送",
-    "approvals.kind.operation": "设置等操作",
+    "approvals.kind.send": "发送邮件",
+    "approvals.kind.operation": "更改设置",
     "approvals.send.to": "收件人",
     "approvals.send.cc": "抄送",
     "approvals.send.subject": "主题",
     "approvals.send.body": "正文",
     "approvals.send.attachments": "附件",
-    "approvals.send.allowNextTime": "下次向该收件人发送时无需批准",
+    "approvals.send.allowNextTime": "下次自动批准发往此收件人的邮件",
     "nav.home": "首页",
     "nav.mail": "邮件",
     "nav.settings": "设置",
@@ -333,7 +333,7 @@
     "common.all": "全部",
     "common.none": "无",
     "common.loading": "加载中...",
-    "home.waiting": "等待中",
+    "home.waiting": "审批请求",
     "home.quarantineLink": "{count} 封隔离邮件",
     "home.agents": "代理",
     "home.agentsEmpty": "还没有注册代理。",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "要恢复 {agent} 吗？",
     "home.resumePopup.description": "恢复后，该代理将可以再次查看邮件并提交发送请求。",
     "home.resumePopup.reasonLabel": "暂停原因",
-    "home.resumePopup.viewHistory": "查看最近记录"
+    "home.resumePopup.viewHistory": "查看最近记录",
+    "approvals.allDone": "已全部处理完成",
+    "approvals.approveSend": "批准并发送",
+    "approvals.review": "查看",
+    "approvals.connectedAccount": "已连接账号",
+    "approvals.senderVerified": "发件人已验证",
+    "approvals.codeSummary": "将 {service} 的验证码提供给代理。",
+    "approvals.codeSummaryGeneric": "将验证码提供给代理。",
+    "approvals.headline.send": "发送“{subject}”",
+    "approvals.headline.sendNoSubject": "发送邮件",
+    "approvals.headline.code": "{service} 验证码",
+    "approvals.moreFooter": "查看其余 {count} 条审批请求",
+    "approvals.listBack": "列表 ({count})"
   }
 }

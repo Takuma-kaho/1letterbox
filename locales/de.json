@@ -107,7 +107,7 @@
       "confirm": "Erweitern"
     },
     "W09": {
-      "body": "Diese Mail wird von deiner persönlichen Adresse ({address}) in deinem Namen gesendet."
+      "body": "Wird über das verbundene Konto ({address}) gesendet."
     },
     "C06": {
       "body": "Mails, die älter als der neue Zeitraum sind, werden sofort gelöscht. Ändern?",
@@ -292,8 +292,8 @@
     "privacy.data": "Empfangene Mails, gesendete Mails und Einstellungen werden nur im Cloudflare-Konto des Eigentümers gespeichert. Sie werden an keine andere Person und kein anderes Unternehmen weitergegeben.",
     "privacy.google": "Wenn ein Google-Konto verbunden wird, fragt die App nur nach der Berechtigung, Mails zu senden und die Adresse des Kontos zu prüfen. Sie liest niemals Gmail-Nachrichten. Was sie von Google erhält, wird nur verwendet, um Mails zu senden, die der Eigentümer genehmigt hat oder die an vom Eigentümer erlaubte Empfänger gehen.",
     "privacy.stop": "Zum Beenden tippe in den Einstellungen unter „Mail-Verbindungen“ auf „Senden trennen“ und entferne den Zugriff dieser App in den Einstellungen deines Google-Kontos.",
-    "approvals.title": "Genehmigungen",
-    "approvals.empty": "Keine Anfragen warten.",
+    "approvals.title": "Freigabeanfragen",
+    "approvals.empty": "Keine offenen Freigabeanfragen.",
     "approvals.approve": "Genehmigen",
     "approvals.reject": "Ablehnen",
     "approvals.operation": "Aktion",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "Vor {count} Min. angefragt",
     "approvals.requestedHoursAgo": "Vor {count} Std. angefragt",
     "approvals.kind.code": "Bestätigungscode",
-    "approvals.kind.send": "Senden",
-    "approvals.kind.operation": "Aktion wie eine Einstellung",
+    "approvals.kind.send": "E-Mail senden",
+    "approvals.kind.operation": "Einstellungsänderung",
     "approvals.send.to": "An",
     "approvals.send.cc": "Cc",
     "approvals.send.subject": "Betreff",
     "approvals.send.body": "Text",
     "approvals.send.attachments": "Anhänge",
-    "approvals.send.allowNextTime": "Nächstes Mal ohne Genehmigung an diesen Empfänger senden",
+    "approvals.send.allowNextTime": "Künftige E-Mails an diesen Empfänger automatisch freigeben",
     "nav.home": "Start",
     "nav.mail": "Mail",
     "nav.settings": "Einstellungen",
@@ -333,7 +333,7 @@
     "common.all": "Alle",
     "common.none": "Keine",
     "common.loading": "Wird geladen...",
-    "home.waiting": "Wartend",
+    "home.waiting": "Freigabeanfragen",
     "home.quarantineLink": "{count} Mail(s) in Quarantäne",
     "home.agents": "Agenten",
     "home.agentsEmpty": "Noch keine Agenten registriert.",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "{agent} fortsetzen?",
     "home.resumePopup.description": "Nach dem Fortsetzen kann dieser Agent wieder E-Mails prüfen und Versandanfragen stellen.",
     "home.resumePopup.reasonLabel": "Grund für die Pause",
-    "home.resumePopup.viewHistory": "Aktuellen Verlauf ansehen"
+    "home.resumePopup.viewHistory": "Aktuellen Verlauf ansehen",
+    "approvals.allDone": "Alles erledigt",
+    "approvals.approveSend": "Freigeben & senden",
+    "approvals.review": "Prüfen",
+    "approvals.connectedAccount": "Verbundenes Konto",
+    "approvals.senderVerified": "Absender bestätigt",
+    "approvals.codeSummary": "Bestätigungscode von {service} an den Agenten weitergeben.",
+    "approvals.codeSummaryGeneric": "Bestätigungscode an den Agenten weitergeben.",
+    "approvals.headline.send": "„{subject}“ senden",
+    "approvals.headline.sendNoSubject": "E-Mail senden",
+    "approvals.headline.code": "{service}-Bestätigungscode",
+    "approvals.moreFooter": "{count} weitere Anfragen ansehen",
+    "approvals.listBack": "Liste ({count})"
   }
 }

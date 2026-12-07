@@ -107,7 +107,7 @@
       "confirm": "넓히기"
     },
     "W09": {
-      "body": "이 메일은 당신의 개인 주소({address})에서 당신의 이름으로 발송됩니다."
+      "body": "연결된 계정({address})에서 발송됩니다."
     },
     "C06": {
       "body": "새 기간보다 오래된 메일은 바로 삭제됩니다. 변경할까요?",
@@ -292,8 +292,8 @@
     "privacy.data": "받은 메일, 보낸 메일, 설정은 소유자의 Cloudflare 계정에만 보관됩니다. 다른 사람이나 회사에 제공하지 않습니다.",
     "privacy.google": "Google 계정을 연결할 때, 이 앱은 메일 보내기와 계정 주소 확인 권한만 요청합니다. Gmail의 메일은 절대 읽지 않습니다. Google에서 받은 정보는 소유자가 승인한 메일, 또는 소유자가 허용한 받는 사람에게 메일을 보내는 데에만 사용합니다.",
     "privacy.stop": "중지하려면 설정의 \"메일 연결\"에서 \"발송 연결 끊기\"를 누르고, Google 계정 설정에서 이 앱의 접근 권한을 삭제해 주세요.",
-    "approvals.title": "승인",
-    "approvals.empty": "기다리는 요청이 없습니다.",
+    "approvals.title": "승인 요청",
+    "approvals.empty": "대기 중인 승인 요청이 없습니다.",
     "approvals.approve": "승인",
     "approvals.reject": "거부",
     "approvals.operation": "작업",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "{count}분 전 요청",
     "approvals.requestedHoursAgo": "{count}시간 전 요청",
     "approvals.kind.code": "인증 코드",
-    "approvals.kind.send": "발송",
-    "approvals.kind.operation": "설정 등의 작업",
+    "approvals.kind.send": "메일 발송",
+    "approvals.kind.operation": "설정 변경",
     "approvals.send.to": "받는 사람",
     "approvals.send.cc": "참조",
     "approvals.send.subject": "제목",
     "approvals.send.body": "본문",
     "approvals.send.attachments": "첨부 파일",
-    "approvals.send.allowNextTime": "다음부터 이 받는 사람에게 승인 없이 보내기",
+    "approvals.send.allowNextTime": "다음부터 이 수신자로의 발송 자동 승인",
     "nav.home": "홈",
     "nav.mail": "메일",
     "nav.settings": "설정",
@@ -333,7 +333,7 @@
     "common.all": "전체",
     "common.none": "없음",
     "common.loading": "불러오는 중...",
-    "home.waiting": "대기 중",
+    "home.waiting": "승인 요청",
     "home.quarantineLink": "격리된 메일 {count}통",
     "home.agents": "에이전트",
     "home.agentsEmpty": "등록된 에이전트가 아직 없습니다.",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "{agent}을(를) 재개할까요?",
     "home.resumePopup.description": "재개하면 이 에이전트가 다시 메일을 확인하고 발송을 요청할 수 있습니다.",
     "home.resumePopup.reasonLabel": "중지 사유",
-    "home.resumePopup.viewHistory": "최근 기록 보기"
+    "home.resumePopup.viewHistory": "최근 기록 보기",
+    "approvals.allDone": "모두 처리되었습니다",
+    "approvals.approveSend": "승인 후 발송",
+    "approvals.review": "확인",
+    "approvals.connectedAccount": "연결된 계정",
+    "approvals.senderVerified": "발신자 확인됨",
+    "approvals.codeSummary": "{service} 인증 코드를 에이전트에 전달합니다.",
+    "approvals.codeSummaryGeneric": "인증 코드를 에이전트에 전달합니다.",
+    "approvals.headline.send": "\"{subject}\" 발송",
+    "approvals.headline.sendNoSubject": "메일 발송",
+    "approvals.headline.code": "{service} 인증 코드",
+    "approvals.moreFooter": "나머지 승인 요청 {count}건 보기",
+    "approvals.listBack": "목록 ({count})"
   }
 }

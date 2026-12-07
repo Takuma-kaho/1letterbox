@@ -107,7 +107,7 @@
       "confirm": "Widen"
     },
     "W09": {
-      "body": "This mail goes out from your personal address ({address}), in your name."
+      "body": "Will be sent from connected account ({address})."
     },
     "C06": {
       "body": "Mail older than the new period is deleted right away. Change it?",
@@ -292,8 +292,8 @@
     "privacy.data": "Mail it receives, mail it sends, and its settings are kept only in the owner's Cloudflare account. They are not given to any other person or company.",
     "privacy.google": "When a Google account is connected, the app asks only for permission to send mail and to check the account's address. It never reads Gmail messages. What it receives from Google is used only to send mail that the owner approved or sends to recipients the owner allowed.",
     "privacy.stop": "To stop, press \"Disconnect sending\" under Mail connections in Settings, and remove this app's access in your Google account settings.",
-    "approvals.title": "Approvals",
-    "approvals.empty": "No requests are waiting.",
+    "approvals.title": "Approval requests",
+    "approvals.empty": "No pending approval requests.",
     "approvals.approve": "Approve",
     "approvals.reject": "Reject",
     "approvals.operation": "Action",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "Requested {count} min ago",
     "approvals.requestedHoursAgo": "Requested {count} hr ago",
     "approvals.kind.code": "Verification code",
-    "approvals.kind.send": "Sending",
-    "approvals.kind.operation": "Action such as a setting",
+    "approvals.kind.send": "Send email",
+    "approvals.kind.operation": "Settings change",
     "approvals.send.to": "To",
     "approvals.send.cc": "CC",
     "approvals.send.subject": "Subject",
     "approvals.send.body": "Body",
     "approvals.send.attachments": "Attachments",
-    "approvals.send.allowNextTime": "Allow sending to this recipient without approval next time",
+    "approvals.send.allowNextTime": "Auto-approve future emails to this recipient",
     "nav.home": "Home",
     "nav.mail": "Mail",
     "nav.settings": "Settings",
@@ -333,7 +333,7 @@
     "common.all": "All",
     "common.none": "None",
     "common.loading": "Loading...",
-    "home.waiting": "Waiting",
+    "home.waiting": "Approval requests",
     "home.quarantineLink": "{count} quarantined mail(s)",
     "home.agents": "Agents",
     "home.agentsEmpty": "No agents registered yet.",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "Resume {agent}?",
     "home.resumePopup.description": "Once resumed, this agent can check mail and send requests again.",
     "home.resumePopup.reasonLabel": "Reason paused",
-    "home.resumePopup.viewHistory": "View recent history"
+    "home.resumePopup.viewHistory": "View recent history",
+    "approvals.allDone": "All caught up",
+    "approvals.approveSend": "Approve & send",
+    "approvals.review": "Review",
+    "approvals.connectedAccount": "Connected account",
+    "approvals.senderVerified": "Sender verified",
+    "approvals.codeSummary": "Share the {service} verification code with the agent.",
+    "approvals.codeSummaryGeneric": "Share the verification code with the agent.",
+    "approvals.headline.send": "Send \"{subject}\"",
+    "approvals.headline.sendNoSubject": "Send email",
+    "approvals.headline.code": "{service} verification code",
+    "approvals.moreFooter": "View {count} more approval requests",
+    "approvals.listBack": "List ({count})"
   }
 }

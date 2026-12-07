@@ -8,9 +8,12 @@ import {
   Play,
   Plus,
 } from "lucide-react";
-import { useState } from "react";
-import { systemClock } from "../../../src/shared/clock";
-import type { AgentSummary } from "../../../src/shared/screen-api";
+import { useEffect, useState } from "react";
+import { systemClock, type Clock } from "../../../src/shared/clock";
+import type {
+  AgentSummary,
+  ApprovalItem,
+} from "../../../src/shared/screen-api";
 import { AgentAvatar } from "../components/AgentAvatar";
 import { Button } from "../components/Button";
 import { cx } from "../components/cx";
@@ -19,10 +22,18 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { Popup } from "../components/Popup";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
+import {
+  approvalHeadline,
+  approvalSubline,
+  formatRemaining,
+  needsReviewBeforeApprove,
+} from "../lib/approvals";
 import { codeLabel, msg, t, type Locale } from "../lib/i18n";
 import { formatRelativeTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import styles from "./HomeScreen.module.css";
+
+const HOME_APPROVAL_LIMIT = 3;
 
 function activitySummaryOf(
   locale: Locale,
@@ -56,9 +67,13 @@ function activitySummaryOf(
 
 export type HomeScreenProps = {
   onOpenRegister: () => void;
+  clock?: Clock;
 };
 
-export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
+export function HomeScreen({
+  onOpenRegister,
+  clock = systemClock,
+}: HomeScreenProps) {
   const {
     locale,
     api,
@@ -72,6 +87,16 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
   const [addressListTarget, setAddressListTarget] =
     useState<AgentSummary | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
+  const [busyApprovalId, setBusyApprovalId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => clock.now());
+
+  const hasApprovals = (summary?.approvals.length ?? 0) > 0;
+  useEffect(() => {
+    if (!hasApprovals) return;
+    setNowMs(clock.now());
+    const timer = window.setInterval(() => setNowMs(clock.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasApprovals, clock]);
 
   if (summary === null) {
     return (
@@ -121,61 +146,182 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
     }
   }
 
+  async function quickDecide(item: ApprovalItem, op: "approve" | "reject") {
+    setBusyApprovalId(item.approval_id);
+    const outcome =
+      op === "approve"
+        ? await api.call("approve", { approval_id: item.approval_id })
+        : await api.call("reject", { approval_id: item.approval_id });
+    setBusyApprovalId(null);
+    if (outcome.kind !== "result") {
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
+      return;
+    }
+    const decidedOk =
+      outcome.result.status === "ok" ||
+      (op === "reject" && outcome.result.status === "rejected");
+    if (!decidedOk) {
+      showToast({
+        message: msg(locale, outcome.result.message_id, {
+          agent: item.agent_name,
+          ...outcome.result.message_params,
+        }),
+        tone: "danger",
+      });
+      await refreshSummary();
+      return;
+    }
+    showToast({
+      message: msg(locale, outcome.result.message_id),
+      tone: outcome.result.message_id === "I03" ? "neutral" : "success",
+    });
+    await refreshSummary();
+  }
+
+  const visibleApprovals = summary.approvals.slice(0, HOME_APPROVAL_LIMIT);
+  const overflowApprovalCount = Math.max(
+    0,
+    summary.pending_approval_count - visibleApprovals.length,
+  );
+
   return (
     <div className={styles.page}>
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
-          <Text variant="sectionTitle">{t(locale, "home.waiting")}</Text>
-          {summary.pending_approval_count > 0 && (
-            <Text variant="secondary" tone="muted" mono>
-              {summary.pending_approval_count}
-            </Text>
-          )}
+          <div className={styles.sectionTitleGroup}>
+            <Text variant="sectionTitle">{t(locale, "home.waiting")}</Text>
+            {summary.pending_approval_count > 0 && (
+              <span className={styles.approvalCountPill}>
+                {summary.pending_approval_count}
+              </span>
+            )}
+          </div>
         </div>
 
-        {summary.approvals.length === 0 ? (
+        {visibleApprovals.length === 0 ? (
           <EmptyState title={t(locale, "approvals.empty")} />
         ) : (
-          <div className={styles.list}>
-            {summary.approvals.map((item) => (
-              <button
-                key={item.approval_id}
-                type="button"
-                className={styles.listRow}
-                onClick={() => navigate(`/approvals/${item.approval_id}`)}
-              >
-                <div className={styles.rowMain}>
-                  <Text variant="body">{item.agent_name}</Text>
-                  <Text variant="secondary" tone="secondary">
-                    {t(locale, `approvals.kind.${item.kind}`)}
-                    {item.service !== null
-                      ? ` · ${item.service}`
-                      : item.kind === "send"
-                        ? (() => {
-                            const to = item.details.find(
-                              (d) => d.name === "to",
-                            )?.value;
-                            return to !== undefined ? ` · ${to}` : "";
-                          })()
-                        : ""}
-                  </Text>
-                </div>
-                <div className={styles.rowMeta}>
-                  {item.sender_verified === false && (
-                    <StatusTag
-                      tone="warning"
-                      icon={<AlertTriangle size={12} strokeWidth={1.75} />}
-                      label={msg(locale, "W03")}
+          <div className={styles.approvalPanel}>
+            {visibleApprovals.map((item) => {
+              const needsReview = needsReviewBeforeApprove(item);
+              const isRowBusy = busyApprovalId === item.approval_id;
+              const remainingMs = Date.parse(item.expires_at) - nowMs;
+              const isExpired = remainingMs <= 0;
+              const subline = approvalSubline(item);
+              const age = formatRelativeTime(
+                item.created_at,
+                nowMs,
+                locale,
+                t(locale, "time.justNow"),
+              );
+              const metaParts = [
+                ...(subline !== "" ? [subline] : []),
+                age,
+                `${t(locale, "approvals.remaining")} ${formatRemaining(remainingMs)}`,
+              ];
+              return (
+                <div key={item.approval_id} className={styles.approvalRow}>
+                  <button
+                    type="button"
+                    className={styles.approvalRowMain}
+                    onClick={() => navigate(`/approvals/${item.approval_id}`)}
+                  >
+                    <span
+                      className={cx(
+                        styles.approvalDot,
+                        needsReview
+                          ? styles.approvalDotDanger
+                          : styles.approvalDotWarning,
+                      )}
+                      aria-hidden="true"
                     />
-                  )}
-                  <ChevronRight
-                    size={16}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
+                    <div className={styles.approvalText}>
+                      <div className={styles.approvalTitleLine}>
+                        <span className={styles.approvalAgent}>
+                          {item.agent_name}
+                        </span>
+                        <span
+                          className={cx(
+                            styles.approvalKind,
+                            item.kind === "send"
+                              ? styles.approvalKindSend
+                              : item.kind === "code"
+                                ? styles.approvalKindCode
+                                : undefined,
+                          )}
+                        >
+                          {t(locale, `approvals.kind.${item.kind}`)}
+                        </span>
+                        {item.from_personal === true && (
+                          <span
+                            className={cx(
+                              styles.approvalKind,
+                              styles.approvalKindConnected,
+                            )}
+                          >
+                            {t(locale, "approvals.connectedAccount")}
+                          </span>
+                        )}
+                        <span className={styles.approvalHeadline}>
+                          {approvalHeadline(locale, item)}
+                        </span>
+                      </div>
+                      <span className={styles.approvalSub}>
+                        {metaParts.join(" · ")}
+                      </span>
+                    </div>
+                  </button>
+
+                  <div className={styles.approvalRowActions}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isRowBusy || isExpired}
+                      onClick={() => void quickDecide(item, "reject")}
+                    >
+                      {t(locale, "approvals.reject")}
+                    </Button>
+                    {needsReview ? (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={isRowBusy}
+                        onClick={() =>
+                          navigate(`/approvals/${item.approval_id}`)
+                        }
+                      >
+                        {t(locale, "approvals.review")}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        isLoading={isRowBusy}
+                        disabled={isExpired}
+                        onClick={() => void quickDecide(item, "approve")}
+                      >
+                        {t(locale, "approvals.approve")}
+                      </Button>
+                    )}
+                  </div>
                 </div>
+              );
+            })}
+
+            {overflowApprovalCount > 0 && (
+              <button
+                type="button"
+                className={styles.approvalFooter}
+                onClick={() => navigate("/approvals")}
+              >
+                <span>
+                  {t(locale, "approvals.moreFooter", {
+                    count: overflowApprovalCount,
+                  })}
+                </span>
+                <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
-            ))}
+            )}
           </div>
         )}
 

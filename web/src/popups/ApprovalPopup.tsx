@@ -1,17 +1,30 @@
-// S04 Approval popup synced with /approvals/{id}, supporting prev/next paging,
-// live 1-second countdown, W03 warning, and approve/reject actions.
-// See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認（ポップアップ）」
-import { useEffect, useState } from "react";
+// S04 Responsive slide-in Approval drawer synced with /approvals/{id}.
+// Desktop shows a slim detail drawer for 1 item and a 2-pane mailbox drawer
+// when 2+ items are waiting; narrow screens switch cleanly between full-height
+// detail and list views without vertical splitting.
+// See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認（ドロワー）」
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { systemClock, type Clock } from "../../../src/shared/clock";
 import type { ApprovalItem } from "../../../src/shared/screen-api";
+import { AgentAvatar } from "../components/AgentAvatar";
 import { Button } from "../components/Button";
+import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { Popup } from "../components/Popup";
+import { StatusTag } from "../components/StatusTag";
 import { Switch } from "../components/Switch";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
-import { msg, t, type Locale } from "../lib/i18n";
+import {
+  approvalHeadline,
+  approvalSubline,
+  detailValue,
+  formatRemaining,
+  formatRequestedAgo,
+  needsReviewBeforeApprove,
+} from "../lib/approvals";
+import { msg, t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import styles from "./ApprovalPopup.module.css";
 
@@ -21,40 +34,20 @@ export type ApprovalPopupProps = {
   clock?: Clock;
 };
 
-function formatRemaining(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(totalSec / 3600);
-  const min = Math.floor((totalSec % 3600) / 60);
-  const sec = totalSec % 60;
-  if (hours > 0) {
-    return `${hours}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
-  }
-  return `${min}:${String(sec).padStart(2, "0")}`;
-}
-
-function formatRequestedAgo(locale: Locale, elapsedMs: number): string {
-  const minutes = Math.floor(Math.max(0, elapsedMs) / 60_000);
-  if (minutes < 1) return t(locale, "approvals.requestedJustNow");
-  if (minutes < 60) {
-    return t(locale, "approvals.requestedMinutesAgo", { count: minutes });
-  }
-  return t(locale, "approvals.requestedHoursAgo", {
-    count: Math.floor(minutes / 60),
-  });
-}
-
 export function ApprovalPopup({
   approvalId,
   onClose,
   clock = systemClock,
 }: ApprovalPopupProps) {
   const { locale, api, navigate, refreshSummary, showToast } = useApp();
+  const titleId = useId();
   const [approvals, setApprovals] = useState<readonly ApprovalItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [nowMs, setNowMs] = useState(() => clock.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowRecipients, setAllowRecipients] = useState(false);
+  const [narrowView, setNarrowView] = useState<"detail" | "list">("detail");
 
   const open = approvalId !== undefined;
 
@@ -83,6 +76,20 @@ export function ApprovalPopup({
 
   useEffect(() => {
     if (!open) return;
+    setNarrowView("detail");
+  }, [open, approvalId]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
     const timer = window.setInterval(() => setNowMs(clock.now()), 1000);
     return () => window.clearInterval(timer);
   }, [open, clock]);
@@ -99,6 +106,8 @@ export function ApprovalPopup({
   }, [open, currentId]);
 
   if (!open) return null;
+
+  const isMulti = approvals.length > 1;
   const remainingMs =
     current === undefined ? 0 : Date.parse(current.expires_at) - nowMs;
   const isExpired = current !== undefined && remainingMs <= 0;
@@ -152,26 +161,88 @@ export function ApprovalPopup({
     );
     setApprovals(nextList);
     if (nextList[0] !== undefined) {
-      navigate(`/approvals/${nextList[0].approval_id}`);
+      const nextTarget = nextList[Math.min(index, nextList.length - 1)];
+      if (nextTarget !== undefined) {
+        navigate(`/approvals/${nextTarget.approval_id}`);
+      }
     } else {
       onClose();
     }
   }
 
+  const sendTo = current === undefined ? undefined : detailValue(current, "to");
+  const sendCc = current === undefined ? undefined : detailValue(current, "cc");
+  const sendSubject =
+    current === undefined ? undefined : detailValue(current, "subject");
+  const sendBody =
+    current === undefined ? undefined : detailValue(current, "body");
+  const sendAttachments =
+    current === undefined ? undefined : detailValue(current, "attachments");
+
+  const approveButtonLabel =
+    current?.kind === "send"
+      ? t(locale, "approvals.approveSend")
+      : t(locale, "approvals.approve");
+
   return (
-    <Popup
-      open={open}
-      onClose={onClose}
-      title={t(locale, "approvals.title")}
-      size="md"
-      closeLabel={t(locale, "common.close")}
-      footer={
-        current !== undefined ? (
-          <>
-            {approvals.length > 1 && (
-              <>
-                <Button
-                  size="sm"
+    <div
+      className={styles.backdrop}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={cx(styles.drawer, isMulti && styles.drawerWide)}
+      >
+        <div className={styles.header}>
+          <div className={styles.headerLeft}>
+            {isMulti && narrowView === "detail" && (
+              <button
+                type="button"
+                className={cx(styles.backListBtn, styles.narrowOnly)}
+                onClick={() => setNarrowView("list")}
+              >
+                <ChevronLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {t(locale, "approvals.listBack", { count: approvals.length })}
+                </span>
+              </button>
+            )}
+            <h2
+              id={titleId}
+              className={cx(
+                styles.title,
+                isMulti &&
+                  narrowView === "detail" &&
+                  styles.desktopTitleWhenNarrowMulti,
+              )}
+            >
+              {t(locale, "approvals.title")}
+            </h2>
+            {approvals.length > 0 && (
+              <span
+                className={cx(
+                  styles.countPill,
+                  isMulti &&
+                    narrowView === "detail" &&
+                    styles.desktopTitleWhenNarrowMulti,
+                )}
+              >
+                {approvals.length}
+              </span>
+            )}
+          </div>
+
+          <div className={styles.headerRight}>
+            {isMulti && narrowView === "detail" && (
+              <div className={styles.narrowOnly}>
+                <button
+                  type="button"
+                  className={styles.pagerBtn}
+                  aria-label={t(locale, "common.prev")}
                   disabled={index <= 0}
                   onClick={() => {
                     const prev = approvals[index - 1];
@@ -179,10 +250,19 @@ export function ApprovalPopup({
                       navigate(`/approvals/${prev.approval_id}`);
                   }}
                 >
-                  {t(locale, "common.prev")}
-                </Button>
-                <Button
-                  size="sm"
+                  <ChevronLeft
+                    size={15}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+                <span className={styles.pagerText}>
+                  {index + 1}/{approvals.length}
+                </span>
+                <button
+                  type="button"
+                  className={styles.pagerBtn}
+                  aria-label={t(locale, "common.next")}
                   disabled={index >= approvals.length - 1}
                   onClick={() => {
                     const next = approvals[index + 1];
@@ -190,125 +270,368 @@ export function ApprovalPopup({
                       navigate(`/approvals/${next.approval_id}`);
                   }}
                 >
-                  {t(locale, "common.next")}
-                </Button>
-              </>
+                  <ChevronRight
+                    size={15}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
             )}
-            <Button
-              variant="secondary"
-              disabled={busy || isExpired}
-              onClick={() => void decide("reject")}
+            <button
+              type="button"
+              className={styles.closeBtn}
+              aria-label={t(locale, "common.close")}
+              onClick={onClose}
             >
-              {t(locale, "approvals.reject")}
-            </Button>
-            <Button
-              variant="primary"
-              isLoading={busy}
-              disabled={isExpired}
-              onClick={() => void decide("approve")}
-            >
-              {t(locale, "approvals.approve")}
-            </Button>
-          </>
-        ) : undefined
-      }
-    >
-      {error !== null && <ErrorMessage message={error} />}
-      {!loaded ? null : current === undefined ? (
-        <EmptyState title={t(locale, "approvals.empty")} />
-      ) : (
-        <>
-          <Text variant="sectionTitle" as="p">
-            {current.agent_name} · {t(locale, `approvals.kind.${current.kind}`)}
-          </Text>
-          <Text variant="caption" tone="muted">
-            {formatRequestedAgo(locale, nowMs - Date.parse(current.created_at))}
-          </Text>
-          {current.from_personal === true && (
-            <WarningBanner
-              emphasis="strong"
-              message={msg(locale, "W09", { address: current.address ?? "" })}
-            />
-          )}
-          {current.sender_verified === false && (
-            <WarningBanner message={msg(locale, "W03")} />
-          )}
-          {isExpired && (
-            <WarningBanner
-              message={msg(locale, "I04", { agent: current.agent_name })}
-            />
-          )}
-          {current.service !== null && (
-            <Text variant="secondary" tone="secondary">
-              {t(locale, "approvals.service")}: {current.service}
-            </Text>
-          )}
-          {current.address !== null && (
-            <Text variant="secondary" mono tone="secondary">
-              {current.kind === "send"
-                ? t(locale, "mail.from")
-                : t(locale, "approvals.address")}
-              : {current.address}
-            </Text>
-          )}
-          {current.kind === "send" ? (
-            <div className={styles.sendPreview}>
-              {current.details.map((d) => {
-                const label =
-                  d.name === "to" ||
-                  d.name === "cc" ||
-                  d.name === "subject" ||
-                  d.name === "body" ||
-                  d.name === "attachments"
-                    ? t(locale, `approvals.send.${d.name}`)
-                    : d.name;
-                if (d.name === "body") {
+              <X size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {!loaded ? null : current === undefined ? (
+          <div className={styles.emptyWrap}>
+            {error !== null ? (
+              <ErrorMessage message={error} />
+            ) : (
+              <EmptyState title={t(locale, "approvals.empty")} />
+            )}
+          </div>
+        ) : (
+          <div className={isMulti ? styles.bodySplit : styles.bodySingle}>
+            {isMulti && (
+              <div
+                className={cx(
+                  styles.listPane,
+                  narrowView === "detail" && styles.hideOnNarrow,
+                )}
+              >
+                {approvals.map((item) => {
+                  const selected = item.approval_id === current.approval_id;
+                  const urgent = needsReviewBeforeApprove(item);
                   return (
-                    <div key={d.name}>
-                      <Text variant="caption" tone="muted">
-                        {label}
-                      </Text>
-                      <pre className={styles.sendBody}>{d.value}</pre>
-                    </div>
+                    <button
+                      key={item.approval_id}
+                      type="button"
+                      className={cx(
+                        styles.listRow,
+                        selected && styles.listRowSelected,
+                      )}
+                      aria-current={selected ? "true" : undefined}
+                      onClick={() => {
+                        setNarrowView("detail");
+                        navigate(`/approvals/${item.approval_id}`);
+                      }}
+                    >
+                      <div className={styles.listRowTop}>
+                        <span className={styles.listRowAgent}>
+                          <span
+                            className={cx(
+                              styles.dot,
+                              urgent ? styles.dotDanger : styles.dotWarning,
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className={styles.listRowAgentName}>
+                            {item.agent_name}
+                          </span>
+                        </span>
+                        <span
+                          className={cx(
+                            styles.kindBadge,
+                            item.from_personal === true
+                              ? styles.kindConnected
+                              : item.kind === "send"
+                                ? styles.kindSend
+                                : item.kind === "code"
+                                  ? styles.kindCode
+                                  : undefined,
+                          )}
+                        >
+                          {item.from_personal === true
+                            ? t(locale, "approvals.connectedAccount")
+                            : t(locale, `approvals.kind.${item.kind}`)}
+                        </span>
+                      </div>
+                      <span className={styles.listRowHeadline}>
+                        {approvalHeadline(locale, item)}
+                      </span>
+                      <span className={styles.listRowSub}>
+                        {approvalSubline(item)}
+                      </span>
+                    </button>
                   );
-                }
-                return (
-                  <Text
-                    key={d.name}
-                    variant="secondary"
-                    mono={d.name === "to" || d.name === "cc"}
-                    tone="secondary"
-                  >
-                    {label}: {d.value}
-                  </Text>
-                );
-              })}
-              {current.from_personal !== true &&
-                current.allowable_recipients !== undefined &&
-                current.allowable_recipients.length > 0 && (
-                  <div className={styles.allowNextTime}>
-                    <Switch
-                      checked={allowRecipients}
-                      onChange={setAllowRecipients}
-                      disabled={busy || isExpired}
-                      label={t(locale, "approvals.send.allowNextTime")}
-                      description={current.allowable_recipients.join(", ")}
-                    />
+                })}
+              </div>
+            )}
+
+            <div
+              className={cx(
+                styles.detailPane,
+                isMulti && narrowView === "list" && styles.hideOnNarrow,
+              )}
+            >
+              <div className={styles.detailScroll}>
+                {error !== null && <ErrorMessage message={error} />}
+
+                <div className={styles.agentRow}>
+                  <AgentAvatar name={current.agent_name} size="md" />
+                  <div className={styles.agentMeta}>
+                    <div className={styles.agentTitleLine}>
+                      <span className={styles.agentName}>
+                        {current.agent_name}
+                      </span>
+                      <span
+                        className={cx(
+                          styles.kindBadge,
+                          current.kind === "send"
+                            ? styles.kindSend
+                            : current.kind === "code"
+                              ? styles.kindCode
+                              : undefined,
+                        )}
+                      >
+                        {t(locale, `approvals.kind.${current.kind}`)}
+                      </span>
+                      {current.from_personal === true && (
+                        <span
+                          className={cx(styles.kindBadge, styles.kindConnected)}
+                        >
+                          {t(locale, "approvals.connectedAccount")}
+                        </span>
+                      )}
+                    </div>
+                    <Text variant="caption" tone="muted">
+                      {formatRequestedAgo(
+                        locale,
+                        nowMs - Date.parse(current.created_at),
+                      )}
+                    </Text>
+                  </div>
+                </div>
+
+                {current.from_personal === true && (
+                  <WarningBanner
+                    emphasis="strong"
+                    message={msg(locale, "W09", {
+                      address: current.address ?? "",
+                    })}
+                  />
+                )}
+                {current.sender_verified === false && (
+                  <WarningBanner message={msg(locale, "W03")} />
+                )}
+                {isExpired && (
+                  <WarningBanner
+                    message={msg(locale, "I04", { agent: current.agent_name })}
+                  />
+                )}
+
+                {current.kind === "send" ? (
+                  <>
+                    <div className={styles.mailDraft}>
+                      <div className={styles.mailHeaders}>
+                        {current.address !== null && (
+                          <div className={styles.mailHeaderRow}>
+                            <span className={styles.mailHeaderLabel}>
+                              {t(locale, "mail.from")}
+                            </span>
+                            <span
+                              className={cx(
+                                styles.mailHeaderValue,
+                                styles.mailHeaderMono,
+                              )}
+                            >
+                              {current.address}
+                            </span>
+                          </div>
+                        )}
+                        {sendTo !== undefined && (
+                          <div className={styles.mailHeaderRow}>
+                            <span className={styles.mailHeaderLabel}>
+                              {t(locale, "approvals.send.to")}
+                            </span>
+                            <span
+                              className={cx(
+                                styles.mailHeaderValue,
+                                styles.mailHeaderMono,
+                              )}
+                            >
+                              {sendTo}
+                            </span>
+                          </div>
+                        )}
+                        {sendCc !== undefined && (
+                          <div className={styles.mailHeaderRow}>
+                            <span className={styles.mailHeaderLabel}>
+                              {t(locale, "approvals.send.cc")}
+                            </span>
+                            <span
+                              className={cx(
+                                styles.mailHeaderValue,
+                                styles.mailHeaderMono,
+                              )}
+                            >
+                              {sendCc}
+                            </span>
+                          </div>
+                        )}
+                        {sendSubject !== undefined && (
+                          <div className={styles.mailHeaderRow}>
+                            <span className={styles.mailHeaderLabel}>
+                              {t(locale, "approvals.send.subject")}
+                            </span>
+                            <span
+                              className={cx(
+                                styles.mailHeaderValue,
+                                styles.mailHeaderSubject,
+                              )}
+                            >
+                              {sendSubject}
+                            </span>
+                          </div>
+                        )}
+                        {sendAttachments !== undefined && (
+                          <div className={styles.mailHeaderRow}>
+                            <span className={styles.mailHeaderLabel}>
+                              {t(locale, "approvals.send.attachments")}
+                            </span>
+                            <span className={styles.mailHeaderValue}>
+                              {sendAttachments}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      {sendBody !== undefined && (
+                        <pre className={styles.mailBody}>{sendBody}</pre>
+                      )}
+                    </div>
+
+                    {current.from_personal !== true &&
+                      current.allowable_recipients !== undefined &&
+                      current.allowable_recipients.length > 0 && (
+                        <div className={styles.allowNextTime}>
+                          <Switch
+                            checked={allowRecipients}
+                            onChange={setAllowRecipients}
+                            disabled={busy || isExpired}
+                            label={t(locale, "approvals.send.allowNextTime")}
+                            description={current.allowable_recipients.join(
+                              ", ",
+                            )}
+                          />
+                        </div>
+                      )}
+                  </>
+                ) : current.kind === "code" ? (
+                  <div className={styles.infoCard}>
+                    <div className={styles.infoCardTop}>
+                      <span className={styles.infoCardTitle}>
+                        {current.service ?? t(locale, "approvals.kind.code")}
+                      </span>
+                      {current.sender_verified === true && (
+                        <StatusTag
+                          pill
+                          tone="success"
+                          icon={<Check size={12} strokeWidth={2.2} />}
+                          label={t(locale, "approvals.senderVerified")}
+                        />
+                      )}
+                    </div>
+                    <Text variant="secondary" tone="secondary">
+                      {current.service !== null
+                        ? t(locale, "approvals.codeSummary", {
+                            service: current.service,
+                          })
+                        : t(locale, "approvals.codeSummaryGeneric")}
+                    </Text>
+                    {current.address !== null && (
+                      <div className={styles.infoCardRows}>
+                        <div className={styles.infoRow}>
+                          <span className={styles.infoLabel}>
+                            {t(locale, "approvals.address")}:
+                          </span>
+                          <span
+                            className={cx(
+                              styles.infoValue,
+                              styles.infoValueMono,
+                            )}
+                          >
+                            {current.address}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className={styles.infoCard}>
+                    <span className={styles.infoCardTitle}>
+                      {approvalHeadline(locale, current)}
+                    </span>
+                    <div className={styles.infoCardRows}>
+                      {current.service !== null && (
+                        <div className={styles.infoRow}>
+                          <span className={styles.infoLabel}>
+                            {t(locale, "approvals.service")}:
+                          </span>
+                          <span className={styles.infoValue}>
+                            {current.service}
+                          </span>
+                        </div>
+                      )}
+                      {current.address !== null && (
+                        <div className={styles.infoRow}>
+                          <span className={styles.infoLabel}>
+                            {t(locale, "approvals.address")}:
+                          </span>
+                          <span
+                            className={cx(
+                              styles.infoValue,
+                              styles.infoValueMono,
+                            )}
+                          >
+                            {current.address}
+                          </span>
+                        </div>
+                      )}
+                      {current.details.map((d) => (
+                        <div key={d.name} className={styles.infoRow}>
+                          <span className={styles.infoLabel}>{d.name}:</span>
+                          <span className={styles.infoValue}>{d.value}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
+              </div>
+
+              <div className={styles.footer}>
+                <span className={styles.footerMeta}>
+                  {t(locale, "approvals.remaining")}:{" "}
+                  {formatRemaining(remainingMs)}
+                </span>
+                <div className={styles.footerActions}>
+                  <Button
+                    variant="secondary"
+                    disabled={busy || isExpired}
+                    onClick={() => void decide("reject")}
+                  >
+                    {t(locale, "approvals.reject")}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    isLoading={busy}
+                    disabled={isExpired}
+                    onClick={() => void decide("approve")}
+                  >
+                    {approveButtonLabel}
+                  </Button>
+                </div>
+              </div>
             </div>
-          ) : (
-            current.details.map((d) => (
-              <Text key={d.name} variant="secondary" tone="secondary">
-                {d.name}: {d.value}
-              </Text>
-            ))
-          )}
-          <Text variant="caption" mono tone="muted">
-            {t(locale, "approvals.remaining")}: {formatRemaining(remainingMs)}
-          </Text>
-        </>
-      )}
-    </Popup>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

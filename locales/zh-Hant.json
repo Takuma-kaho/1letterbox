@@ -107,7 +107,7 @@
       "confirm": "擴大"
     },
     "W09": {
-      "body": "這封郵件將以你的名義，從你的個人地址（{address}）寄出。"
+      "body": "將透過已連結的帳號（{address}）寄出。"
     },
     "C06": {
       "body": "早於新期限的郵件會立即刪除。要變更嗎？",
@@ -292,8 +292,8 @@
     "privacy.data": "收到的郵件、寄出的郵件和設定只保存在擁有者的 Cloudflare 帳號中，不會提供給任何其他個人或公司。",
     "privacy.google": "連結 Google 帳號時，此應用程式只要求寄送郵件和確認帳號地址的權限，從不讀取 Gmail 的郵件。從 Google 取得的資訊只用於寄送擁有者核准的郵件，或寄給擁有者允許的收件者。",
     "privacy.stop": "如要停止，請在設定的「郵件連結」中按「中斷寄送」，並在你的 Google 帳號設定中移除此應用程式的存取權。",
-    "approvals.title": "核准",
-    "approvals.empty": "沒有等待中的請求。",
+    "approvals.title": "核准請求",
+    "approvals.empty": "沒有待核准的請求。",
     "approvals.approve": "核准",
     "approvals.reject": "拒絕",
     "approvals.operation": "操作",
@@ -305,14 +305,14 @@
     "approvals.requestedMinutesAgo": "{count}分鐘前的請求",
     "approvals.requestedHoursAgo": "{count}小時前的請求",
     "approvals.kind.code": "驗證碼",
-    "approvals.kind.send": "寄送",
-    "approvals.kind.operation": "設定等操作",
+    "approvals.kind.send": "寄送郵件",
+    "approvals.kind.operation": "變更設定",
     "approvals.send.to": "收件者",
     "approvals.send.cc": "副本",
     "approvals.send.subject": "主旨",
     "approvals.send.body": "內文",
     "approvals.send.attachments": "附件",
-    "approvals.send.allowNextTime": "下次寄給此收件者時無需核准",
+    "approvals.send.allowNextTime": "下次自動核准寄給此收件人的郵件",
     "nav.home": "首頁",
     "nav.mail": "郵件",
     "nav.settings": "設定",
@@ -333,7 +333,7 @@
     "common.all": "全部",
     "common.none": "無",
     "common.loading": "載入中...",
-    "home.waiting": "等待中",
+    "home.waiting": "核准請求",
     "home.quarantineLink": "{count} 封隔離郵件",
     "home.agents": "代理",
     "home.agentsEmpty": "尚未註冊代理。",
@@ -539,6 +539,18 @@
     "home.resumePopup.title": "要恢復 {agent} 嗎？",
     "home.resumePopup.description": "恢復後，此代理將可再次查看郵件並提出寄送請求。",
     "home.resumePopup.reasonLabel": "暫停原因",
-    "home.resumePopup.viewHistory": "查看最近紀錄"
+    "home.resumePopup.viewHistory": "查看最近紀錄",
+    "approvals.allDone": "已全部處理完成",
+    "approvals.approveSend": "核准並寄出",
+    "approvals.review": "查看",
+    "approvals.connectedAccount": "已連結帳號",
+    "approvals.senderVerified": "寄件人已驗證",
+    "approvals.codeSummary": "將 {service} 的驗證碼提供給代理。",
+    "approvals.codeSummaryGeneric": "將驗證碼提供給代理。",
+    "approvals.headline.send": "寄送「{subject}」",
+    "approvals.headline.sendNoSubject": "寄送郵件",
+    "approvals.headline.code": "{service} 驗證碼",
+    "approvals.moreFooter": "查看其餘 {count} 筆核准請求",
+    "approvals.listBack": "清單 ({count})"
   }
 }
