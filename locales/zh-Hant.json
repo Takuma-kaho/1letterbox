@@ -37,7 +37,7 @@
       "body": "已暫停"
     },
     "I02": {
-      "body": "已核准"
+      "body": "已核准。如果代理已停止，請告訴它你已核准。"
     },
     "I03": {
       "body": "已拒絕"
@@ -70,6 +70,9 @@
       "body": "已收到來自{mail_service}的確認郵件。請點按鈕開啟並確認。",
       "action": "在{mail_service}中確認"
     },
+    "I16": {
+      "body": "已核准並寄出。如果代理已停止，請告訴它你已核准。"
+    },
     "W02": {
       "body": "沒有收到從{address}轉寄的郵件。請檢查{mail_service}的轉寄設定。"
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "沒有取得寄送郵件的權限。請重新連結，並勾選寄送權限。"
+    },
+    "E06": {
+      "body": "已核准，但無法寄出郵件。"
     },
     "W08": {
       "body": "無法從{address}寄送郵件。請重新連結。",
@@ -295,6 +301,9 @@
     "approvals.address": "地址",
     "approvals.expires": "期限",
     "approvals.remaining": "剩餘時間",
+    "approvals.requestedJustNow": "剛剛的請求",
+    "approvals.requestedMinutesAgo": "{count}分鐘前的請求",
+    "approvals.requestedHoursAgo": "{count}小時前的請求",
     "approvals.kind.code": "驗證碼",
     "approvals.kind.send": "寄送",
     "approvals.kind.operation": "設定等操作",

@@ -55,6 +55,9 @@ export const SCREEN_MESSAGE_IDS = [
   "I12",
   "I13",
   "I14",
+  "I16",
+  "E06",
+  "W08",
 ] as const;
 export type ScreenMessageId = (typeof SCREEN_MESSAGE_IDS)[number];
 export type MessageId = AgentMessageId | ScreenMessageId;

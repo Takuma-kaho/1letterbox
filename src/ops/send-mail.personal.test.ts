@@ -194,6 +194,30 @@ describe("send_mail from a personal address", () => {
     });
   });
 
+  it("returns W08 to the screen and A19 to the agent when approved delivery hits a revoked Gmail token", async () => {
+    await withDb(async (db) => {
+      const { sender } = stubSender({ kind: "disconnected" });
+      const t = await setup(db, sender);
+      await t.allow();
+      const first = await t.send("friend@example.com", "request-1");
+
+      expect(
+        resultOf(
+          await t.userCall("approve", { approval_id: onlyApprovalId(db) }),
+        ),
+      ).toMatchObject({
+        status: "send_disconnected",
+        message_id: "W08",
+        message_params: { address: "someone@personal.example" },
+      });
+      expect(
+        resultOf(
+          await t.agentCall("send_mail", { request_id: requestIdOf(first) }),
+        ),
+      ).toMatchObject({ status: "send_disconnected", message_id: "A19" });
+    });
+  });
+
   it("fails the send, and keeps sending connected, when Gmail fails or is not set up", async () => {
     await withDb(async (db) => {
       const { sender } = stubSender({ kind: "failed" });

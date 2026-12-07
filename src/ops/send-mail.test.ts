@@ -20,8 +20,8 @@ import type {
   SendMailOutcome,
 } from "../external/email-service";
 import {
-  APPROVAL_TTL_MS,
   OUTGOING_ATTACHMENTS_MAX_BYTES,
+  SEND_APPROVAL_TTL_MS,
 } from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import {
@@ -461,7 +461,7 @@ describe("send_mail operation and send approvals", () => {
       if (approved.kind !== "result") return;
       expect(approved.result).toMatchObject({
         status: "ok",
-        message_id: "I02",
+        message_id: "I16",
       });
       expect(h.sent).toHaveLength(1);
       expect(h.sent[0]?.attachments).toHaveLength(1);
@@ -518,7 +518,7 @@ describe("send_mail operation and send approvals", () => {
         message_id: "A04",
       });
 
-      // 2. Expiry after 10 minutes
+      // 2. Expiry after 24 hours (stays pending after 1 hour)
       const w2 = await h.callAgent("send_mail", {
         from_address_id: h.address.id,
         to: ["b@outside.example"],
@@ -530,7 +530,8 @@ describe("send_mail operation and send approvals", () => {
         throw new Error("expected wait");
       const a2 = listPendingApprovals(db, h.clock.now())[0];
       if (a2 === undefined) throw new Error("expected approval");
-      h.clock.advance(APPROVAL_TTL_MS + 1);
+      expect(a2.expires_at - a2.created_at).toBe(SEND_APPROVAL_TTL_MS);
+      h.clock.advance(SEND_APPROVAL_TTL_MS + 1);
       const r2 = await h.callAgent("send_mail", {
         request_id: w2.result.request_id,
       });
@@ -619,8 +620,8 @@ describe("send_mail operation and send approvals", () => {
       if (a2 === undefined) throw new Error("expected approval");
       const approved = await h2.callUser("approve", { approval_id: a2.id });
       expect(approved.kind === "result" && approved.result).toMatchObject({
-        status: "ok",
-        message_id: "I02",
+        status: "send_failed",
+        message_id: "E06",
       });
       expect(
         findOutgoingMail(db, OutgoingMailId.parse(a2.target_id))?.status,

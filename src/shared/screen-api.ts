@@ -173,6 +173,7 @@ export const ApprovalItemSchema = z.strictObject({
   operation: z.enum(TOOL_NAMES).nullable(),
   /** What the operation would do: its input, without request_key. */
   details: z.array(z.strictObject({ name: z.string(), value: z.string() })),
+  created_at: IsoDateTime,
   expires_at: IsoDateTime,
 });
 export type ApprovalItem = z.infer<typeof ApprovalItemSchema>;

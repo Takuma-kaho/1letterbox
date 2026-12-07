@@ -12,7 +12,7 @@
 import { z } from "zod";
 import { CODE_KINDS, type CodeKind } from "../shared/codes";
 import {
-  APPROVAL_TTL_MS,
+  CODE_APPROVAL_TTL_MS,
   CODE_LOOKBACK_MS,
   CODE_WAIT_MS,
 } from "../shared/config";
@@ -453,7 +453,7 @@ function askApproval(
   waitId: WaitId | null,
 ): Waiting {
   const approvalId = newId(ApprovalId);
-  const expiresAt = ctx.now + APPROVAL_TTL_MS;
+  const expiresAt = ctx.now + CODE_APPROVAL_TTL_MS;
   insertApproval(ctx.db, {
     id: approvalId,
     agent_id: scope.agentId,

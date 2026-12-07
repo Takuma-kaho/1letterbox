@@ -328,7 +328,7 @@
 | `operation_input` | JSON（空可） | 操作の入力（`operation` のとき） |
 | `status` | TEXT | `pending` / `approved` / `rejected` / `expired` / `cancelled` |
 | `created_at` | INTEGER | |
-| `expires_at` | INTEGER | 10分後 |
+| `expires_at` | INTEGER | 種類ごとの期限（`code`：10分後、`operation`：1時間後、`send`：24時間後） |
 | `decided_at` | INTEGER（空可） | |
 
 ### 3-23. `outgoing_mails`

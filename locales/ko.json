@@ -37,7 +37,7 @@
       "body": "일시 중지했습니다"
     },
     "I02": {
-      "body": "승인했습니다"
+      "body": "승인했습니다. 에이전트가 멈춰 있으면 승인했다고 알려 주세요."
     },
     "I03": {
       "body": "거부했습니다"
@@ -70,6 +70,9 @@
       "body": "{mail_service}에서 확인 메일이 도착했습니다. 버튼으로 열어서 확인해 주세요.",
       "action": "{mail_service}에서 확인"
     },
+    "I16": {
+      "body": "승인하고 보냈습니다. 에이전트가 멈춰 있으면 승인했다고 알려 주세요."
+    },
     "W02": {
       "body": "{address}에서 전달된 메일이 도착하지 않습니다. {mail_service}의 전달 설정을 확인해 주세요."
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "메일 보내기 권한을 받지 못했습니다. 다시 연결하고 보내기 권한에 체크해 주세요."
+    },
+    "E06": {
+      "body": "승인했지만 메일을 보내지 못했습니다."
     },
     "W08": {
       "body": "{address}에서 메일을 보낼 수 없습니다. 다시 연결해 주세요.",
@@ -295,6 +301,9 @@
     "approvals.address": "주소",
     "approvals.expires": "기한",
     "approvals.remaining": "남은 시간",
+    "approvals.requestedJustNow": "방금 전 요청",
+    "approvals.requestedMinutesAgo": "{count}분 전 요청",
+    "approvals.requestedHoursAgo": "{count}시간 전 요청",
     "approvals.kind.code": "인증 코드",
     "approvals.kind.send": "발송",
     "approvals.kind.operation": "설정 등의 작업",

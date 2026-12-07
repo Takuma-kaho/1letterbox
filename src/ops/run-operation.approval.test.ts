@@ -9,7 +9,7 @@ import {
   requestIdOf,
 } from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
-import { APPROVAL_TTL_MS, CALL_WAIT_MS } from "../shared/config";
+import { CALL_WAIT_MS, OPERATION_APPROVAL_TTL_MS } from "../shared/config";
 import { findApproval } from "../store/approval-requests";
 import type { Db } from "../store/db";
 import { findRequestKey } from "../store/request-keys";
@@ -58,7 +58,7 @@ describe("a tier 2 call by an agent", () => {
       kind: "operation",
       operation: "register_service",
       status: "pending",
-      expires_at: outcome.now - CALL_WAIT_MS + APPROVAL_TTL_MS,
+      expires_at: outcome.now - CALL_WAIT_MS + OPERATION_APPROVAL_TTL_MS,
     });
     expect(outcome.wait).toMatchObject({
       tool: "register_service",
@@ -128,12 +128,12 @@ describe("calling again with request_id", () => {
     });
   });
 
-  it("returns expired (A05) once 10 minutes have passed", async () => {
+  it("returns expired (A05) once the operation approval TTL has passed", async () => {
     const outcome = await withDb(async (db) => {
       const t = await setup(db);
       const first = await t.ask();
       const approvalId = onlyApprovalId(db);
-      t.clock.advance(APPROVAL_TTL_MS);
+      t.clock.advance(OPERATION_APPROVAL_TTL_MS);
       const again = await t.agentCall("register_service", {
         request_id: requestIdOf(first),
       });
@@ -149,12 +149,12 @@ describe("calling again with request_id", () => {
     expect(outcome.approval?.status).toBe("expired");
   });
 
-  it("ends at the 10 minute limit inside a call that is still waiting", async () => {
+  it("ends at the operation approval limit inside a call that is still waiting", async () => {
     const outcome = await withDb(async (db) => {
       const t = await setup(db);
       const first = await t.ask();
-      // 20 seconds before the limit: this call waits 20 seconds, not 30.
-      t.clock.advance(APPROVAL_TTL_MS - CALL_WAIT_MS - 20_000);
+      // 20 seconds before the limit: this call waits 20 seconds, not CALL_WAIT_MS.
+      t.clock.advance(OPERATION_APPROVAL_TTL_MS - CALL_WAIT_MS - 20_000);
       const again = await t.agentCall("register_service", {
         request_id: requestIdOf(first),
       });

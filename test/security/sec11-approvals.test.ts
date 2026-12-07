@@ -2,7 +2,10 @@
 // changed while it waited do not run anything. SEC02 and SEC03 for approvals
 // are here too. See docs/05_development/00_test_plan.md「6-1. 項目一覧」
 import { describe, expect, it } from "vitest";
-import { APPROVAL_TTL_MS, CALL_WAIT_MS } from "../../src/shared/config";
+import {
+  CALL_WAIT_MS,
+  OPERATION_APPROVAL_TTL_MS,
+} from "../../src/shared/config";
 import { ApprovalId, WaitId } from "../../src/shared/ids";
 import { pauseAddress } from "../../src/store/addresses";
 import { suspendAgent } from "../../src/store/agents";
@@ -42,7 +45,7 @@ describe("SEC02 tier 2 operations need the user's approval", () => {
   it("SEC02 does not run a tier 2 call that was never decided, even after it expires", async () => {
     const runs = await withDb(async (db) => {
       const t = await asked(db);
-      t.clock.advance(APPROVAL_TTL_MS);
+      t.clock.advance(OPERATION_APPROVAL_TTL_MS);
       await t.agentCall("register_service", { request_id: t.waitId });
       return t.state.runs;
     });
@@ -97,7 +100,7 @@ describe("SEC11 approvals that must not run", () => {
   it("SEC11 does not run an approval pressed after it expired", async () => {
     const outcome = await withDb(async (db) => {
       const t = await asked(db);
-      t.clock.advance(APPROVAL_TTL_MS);
+      t.clock.advance(OPERATION_APPROVAL_TTL_MS);
       const screen = await t.userCall("approve", { approval_id: t.approvalId });
       return {
         screen,
@@ -117,7 +120,7 @@ describe("SEC11 approvals that must not run", () => {
     const runs = await withDb(async (db) => {
       const t = await asked(db);
       // The first call already waited CALL_WAIT_MS.
-      t.clock.advance(APPROVAL_TTL_MS - CALL_WAIT_MS - 1);
+      t.clock.advance(OPERATION_APPROVAL_TTL_MS - CALL_WAIT_MS - 1);
       await t.userCall("approve", { approval_id: t.approvalId });
       return t.state.runs;
     });

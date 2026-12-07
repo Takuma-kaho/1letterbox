@@ -37,7 +37,7 @@
       "body": "止めました"
     },
     "I02": {
-      "body": "承認しました"
+      "body": "承認しました。エージェントが止まっているときは「承認した」と伝えてください"
     },
     "I03": {
       "body": "拒否しました"
@@ -70,6 +70,9 @@
       "body": "{mail_service}から確認のメールが届きました。ボタンから開いて、確認してください",
       "action": "{mail_service}で確認する"
     },
+    "I16": {
+      "body": "承認して送信しました。エージェントが止まっているときは「承認した」と伝えてください"
+    },
     "W02": {
       "body": "{address}からの転送が届いていません。{mail_service}の転送の設定を確かめてください"
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "メールを送る権限が許されていません。もう一度つなぎ、送る権限にチェックを入れて許してください"
+    },
+    "E06": {
+      "body": "承認しましたが、メールを送れませんでした"
     },
     "W08": {
       "body": "{address}から送れない状態です。つなぎ直してください",
@@ -295,6 +301,9 @@
     "approvals.address": "アドレス",
     "approvals.expires": "期限",
     "approvals.remaining": "残り",
+    "approvals.requestedJustNow": "たった今の依頼",
+    "approvals.requestedMinutesAgo": "{count}分前の依頼",
+    "approvals.requestedHoursAgo": "{count}時間前の依頼",
     "approvals.kind.code": "認証コード",
     "approvals.kind.send": "送信",
     "approvals.kind.operation": "設定などの操作",

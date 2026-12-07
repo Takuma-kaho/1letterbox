@@ -24,8 +24,12 @@ export const CODE_TTL_MS = 5 * MINUTE;
 export const CODE_WAIT_MS = 5 * MINUTE;
 /** How far before its first call get_code looks for codes that already arrived. */
 export const CODE_LOOKBACK_MS = 5 * MINUTE;
-/** How long an approval request stays open. */
-export const APPROVAL_TTL_MS = 10 * MINUTE;
+/** How long a code approval request stays open. */
+export const CODE_APPROVAL_TTL_MS = 10 * MINUTE;
+/** How long a tier 2 operation approval request stays open. */
+export const OPERATION_APPROVAL_TTL_MS = HOUR;
+/** How long an outgoing mail approval request stays open. */
+export const SEND_APPROVAL_TTL_MS = 24 * HOUR;
 /** How long a code stays usable after it is approved. */
 export const CODE_AFTER_APPROVAL_MS = 10 * MINUTE;
 /** How long a screen login lasts after its last use. */

@@ -37,7 +37,7 @@
       "body": "En pausa"
     },
     "I02": {
-      "body": "Aprobado"
+      "body": "Aprobado. Si tu agente se detuvo, avísale que lo aprobaste."
     },
     "I03": {
       "body": "Rechazado"
@@ -70,6 +70,9 @@
       "body": "Ha llegado un correo de confirmación de {mail_service}. Ábrelo con el botón y confirma.",
       "action": "Confirmar en {mail_service}"
     },
+    "I16": {
+      "body": "Aprobado y enviado. Si tu agente se detuvo, avísale que lo aprobaste."
+    },
     "W02": {
       "body": "No llega el correo reenviado desde {address}. Revisa la configuración de reenvío en {mail_service}."
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "No se dio permiso para enviar correo. Vuelve a conectar y marca el permiso para enviar."
+    },
+    "E06": {
+      "body": "Aprobado, pero no se pudo enviar el correo."
     },
     "W08": {
       "body": "No se puede enviar correo desde {address}. Vuelve a conectarla.",
@@ -295,6 +301,9 @@
     "approvals.address": "Dirección",
     "approvals.expires": "Caduca",
     "approvals.remaining": "Tiempo restante",
+    "approvals.requestedJustNow": "Solicitado hace un momento",
+    "approvals.requestedMinutesAgo": "Solicitado hace {count} min",
+    "approvals.requestedHoursAgo": "Solicitado hace {count} h",
     "approvals.kind.code": "Código de verificación",
     "approvals.kind.send": "Envío",
     "approvals.kind.operation": "Acción como un ajuste",

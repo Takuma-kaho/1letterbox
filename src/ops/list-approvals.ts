@@ -70,6 +70,7 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
     agent_name: findAgent(db, row.agent_id)?.name ?? "",
     kind: row.kind,
     operation: row.operation,
+    created_at: toIso(row.created_at),
     expires_at: toIso(row.expires_at),
   };
   if (row.kind === "code") {

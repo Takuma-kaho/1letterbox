@@ -37,7 +37,7 @@
       "body": "En pause"
     },
     "I02": {
-      "body": "Approuvé"
+      "body": "Approuvé. Si votre agent s’est arrêté, prévenez-le que vous avez approuvé."
     },
     "I03": {
       "body": "Refusé"
@@ -70,6 +70,9 @@
       "body": "Un e-mail de confirmation de {mail_service} est arrivé. Ouvre-le avec le bouton et confirme.",
       "action": "Confirmer dans {mail_service}"
     },
+    "I16": {
+      "body": "Approuvé et envoyé. Si votre agent s’est arrêté, prévenez-le que vous avez approuvé."
+    },
     "W02": {
       "body": "Les e-mails transférés depuis {address} n’arrivent pas. Vérifiez les paramètres de transfert dans {mail_service}."
     },
@@ -87,6 +90,9 @@
     },
     "E05": {
       "body": "L’autorisation d’envoyer des e-mails n’a pas été donnée. Reconnectez-vous et cochez l’autorisation d’envoi."
+    },
+    "E06": {
+      "body": "Approuvé, mais l’e-mail n’a pas pu être envoyé."
     },
     "W08": {
       "body": "Impossible d’envoyer des e-mails depuis {address}. Reconnectez-la.",
@@ -295,6 +301,9 @@
     "approvals.address": "Adresse",
     "approvals.expires": "Expire",
     "approvals.remaining": "Temps restant",
+    "approvals.requestedJustNow": "Demandé à l’instant",
+    "approvals.requestedMinutesAgo": "Demandé il y a {count} min",
+    "approvals.requestedHoursAgo": "Demandé il y a {count} h",
     "approvals.kind.code": "Code de vérification",
     "approvals.kind.send": "Envoi",
     "approvals.kind.operation": "Action comme un réglage",
