@@ -1,0 +1,85 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--bg-backdrop);
+  animation: modalBackdropIn var(--motion-overlay) forwards;
+}
+
+.dialog {
+  position: relative;
+  width: 100%;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card-hover);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: modalDialogIn var(--motion-modal) forwards;
+}
+
+.size_panel {
+  max-width: var(--modal-panel-width);
+  height: var(--modal-panel-height);
+}
+
+.size_command {
+  max-width: var(--modal-command-width);
+  height: var(--modal-command-height);
+}
+
+.size_compact {
+  max-width: var(--modal-compact-width);
+  height: var(--modal-compact-height);
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 767px) {
+  .backdrop {
+    padding: 0;
+  }
+
+  .size_panel {
+    max-width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .size_command {
+    max-width: calc(100% - 20px);
+    height: min(500px, 84vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog {
+    animation: none;
+  }
+}

@@ -71,11 +71,14 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         onOpenSearch();
+      } else if ((event.metaKey || event.ctrlKey) && event.key === ",") {
+        event.preventDefault();
+        navigate("/settings");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onOpenSearch]);
+  }, [onOpenSearch, navigate]);
 
   const pendingCount = summary?.pending_approval_count ?? 0;
   const quarantinedCount = summary?.quarantined_count ?? 0;

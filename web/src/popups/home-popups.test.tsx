@@ -5,6 +5,7 @@ import { AppProvider } from "../shell/AppContext";
 import { ApprovalPopup } from "./ApprovalPopup";
 import { RegisterAgentPopup } from "./RegisterAgentPopup";
 import { SearchPopup } from "./SearchPopup";
+import { SettingsPopup } from "./SettingsPopup";
 
 afterEach(cleanup);
 
@@ -205,18 +206,29 @@ describe("Home popups", () => {
     expect(spy).toHaveBeenCalledWith("register_agent", { name: "Key-Bot" });
   });
 
-  it("filters addresses in SearchPopup and navigates to mail", async () => {
+  it("filters command palette results in SearchPopup, supports bottom filter pills, and navigates", async () => {
     const navigate = vi.fn();
     const onClose = vi.fn();
+    const onOpenRegister = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
 
     render(
       <AppProvider api={api} navigate={navigate} locale="en">
-        <SearchPopup open onClose={onClose} />
+        <SearchPopup open onClose={onClose} onOpenRegister={onOpenRegister} />
       </AppProvider>,
     );
 
     expect(await screen.findByText("Acme Shop")).toBeDefined();
+    // Bottom sliding filter bar switches between Agents, Addresses, Mail, Actions.
+    fireEvent.click(screen.getByRole("radio", { name: "Actions" }));
+    expect(screen.queryByText("Acme Shop")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Register agent/ }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenRegister).toHaveBeenCalledTimes(1);
+
+    // Switch back to All and filter by address/service name.
+    onClose.mockClear();
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "CloudHost" },
     });
@@ -226,5 +238,29 @@ describe("Home popups", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mail" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith("/mail?address=adr_0000000000000003");
+  });
+
+  it("renders SettingsPopup as a 2-pane modal with unified Select dropdowns and section navigation", () => {
+    const navigate = vi.fn();
+    const onClose = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <SettingsPopup open tab="general" onClose={onClose} />
+      </AppProvider>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeDefined();
+    expect(screen.getByRole("combobox", { name: "Language" })).toBeDefined();
+    expect(
+      screen.getByRole("combobox", { name: "Keep mail for" }),
+    ).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    expect(navigate).toHaveBeenCalledWith("/settings?tab=activity");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

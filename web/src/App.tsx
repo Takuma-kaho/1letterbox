@@ -3,16 +3,16 @@
 // on HTTP 401). In local Vite dev mode only, appending ?mock=1 loads the
 // in-memory stage 5 mock so screens can be previewed without GitHub OAuth;
 // Vite tree-shakes both the dev catalog and mock client out of production builds.
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createHttpScreenApiClient, type ScreenApiClient } from "./lib/api";
-import { useRouter } from "./lib/router";
+import { useRouter, type AppRoute } from "./lib/router";
 import { AgentDetailPopup } from "./popups/AgentDetailPopup";
 import { ApprovalPopup } from "./popups/ApprovalPopup";
 import { RegisterAgentPopup } from "./popups/RegisterAgentPopup";
 import { SearchPopup } from "./popups/SearchPopup";
+import { SettingsPopup } from "./popups/SettingsPopup";
 import { HomeScreen } from "./screens/HomeScreen";
 import { MailScreen } from "./screens/MailScreen";
-import { SettingsScreen } from "./screens/SettingsScreen";
 import { AppProvider } from "./shell/AppContext";
 import { AppShell } from "./shell/AppShell";
 
@@ -44,6 +44,21 @@ function redirectToLogin(): void {
   window.location.assign(target);
 }
 
+type BaseRoute = Extract<AppRoute, { screen: "home" } | { screen: "mail" }>;
+
+function pathForBaseRoute(route: BaseRoute): string {
+  if (route.screen === "home") return "/";
+  const base = route.tab === "quarantine" ? "/quarantine" : "/mail";
+  const path = route.mailId !== undefined ? `${base}/${route.mailId}` : base;
+  const params = new URLSearchParams();
+  if (route.tab !== undefined && route.tab !== "quarantine") {
+    params.set("tab", route.tab);
+  }
+  if (route.addressId !== undefined) params.set("address", route.addressId);
+  const qs = params.toString();
+  return qs === "" ? path : `${path}?${qs}`;
+}
+
 export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   const useDevMock =
     import.meta.env.DEV &&
@@ -59,6 +74,13 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   const { route, navigate } = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const lastBaseRouteRef = useRef<BaseRoute>({ screen: "home" });
+
+  useEffect(() => {
+    if (route.screen === "home" || route.screen === "mail") {
+      lastBaseRouteRef.current = route;
+    }
+  }, [route]);
 
   if (useDevMock && DevMockApp !== null) {
     return (
@@ -78,33 +100,32 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
 
   if (defaultApi === null) return null;
 
+  const baseRoute: BaseRoute =
+    route.screen === "home" || route.screen === "mail"
+      ? route
+      : lastBaseRouteRef.current;
+
   const activeNav = route.screen === "dev_catalog" ? "home" : route.screen;
   const approvalId = route.screen === "home" ? route.approvalId : undefined;
   const agentId = route.screen === "home" ? route.agentId : undefined;
   const agentTab = route.screen === "home" ? route.agentTab : undefined;
+  const settingsOpen = route.screen === "settings";
 
   return (
     <AppProvider api={defaultApi} navigate={navigate}>
       <AppShell activeNav={activeNav} onOpenSearch={() => setSearchOpen(true)}>
-        {activeNav === "home" && (
+        {baseRoute.screen === "home" ? (
           <HomeScreen onOpenRegister={() => setRegisterOpen(true)} />
-        )}
-        {activeNav === "mail" && route.screen === "mail" && (
+        ) : (
           <MailScreen
-            {...(route.tab !== undefined ? { initialTab: route.tab } : {})}
-            {...(route.mailId !== undefined
-              ? { initialMailId: route.mailId }
+            {...(baseRoute.tab !== undefined
+              ? { initialTab: baseRoute.tab }
               : {})}
-            {...(route.addressId !== undefined
-              ? { initialAddressId: route.addressId }
+            {...(baseRoute.mailId !== undefined
+              ? { initialMailId: baseRoute.mailId }
               : {})}
-          />
-        )}
-        {activeNav === "settings" && route.screen === "settings" && (
-          <SettingsScreen
-            tab={route.tab}
-            {...(route.agentId !== undefined
-              ? { initialAgentId: route.agentId }
+            {...(baseRoute.addressId !== undefined
+              ? { initialAddressId: baseRoute.addressId }
               : {})}
           />
         )}
@@ -116,11 +137,23 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
         {...(agentTab !== undefined ? { initialTab: agentTab } : {})}
         onClose={() => navigate("/")}
       />
+      <SettingsPopup
+        open={settingsOpen}
+        tab={route.screen === "settings" ? route.tab : undefined}
+        {...(route.screen === "settings" && route.agentId !== undefined
+          ? { initialAgentId: route.agentId }
+          : {})}
+        onClose={() => navigate(pathForBaseRoute(lastBaseRouteRef.current))}
+      />
       <RegisterAgentPopup
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}
       />
-      <SearchPopup open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchPopup
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onOpenRegister={() => setRegisterOpen(true)}
+      />
     </AppProvider>
   );
 }

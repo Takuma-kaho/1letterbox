@@ -1,0 +1,158 @@
+// S07 Settings popup: fixed-height 2-pane settings modal matching AgentDetailPopup
+// (persistent top header, left section sidebar, right scrollable canvas with
+// smooth pane fade transitions). Opens over the current screen on /settings,
+// /connections, /notifications, or /logs.
+// See docs/04_design/01_external/11_ui_design.md「4. ポップアップ（モーダル）の共通規範」
+import {
+  Bell,
+  Database,
+  History,
+  Mail,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { useId } from "react";
+import { ModalShell } from "../components/ModalShell";
+import { cx } from "../components/cx";
+import { t } from "../lib/i18n";
+import { ActivitySection } from "../screens/ActivitySection";
+import { DataSection } from "../screens/DataSection";
+import { GeneralSection } from "../screens/GeneralSection";
+import { MailConnectionsSection } from "../screens/MailConnectionsSection";
+import { NotificationsSection } from "../screens/NotificationsSection";
+import { useApp } from "../shell/AppContext";
+import styles from "./SettingsPopup.module.css";
+
+export const SETTINGS_SECTIONS = [
+  "general",
+  "connections",
+  "notifications",
+  "activity",
+  "data",
+] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+function sectionOf(tab: string | undefined): SettingsSection {
+  return SETTINGS_SECTIONS.find((s) => s === tab) ?? "general";
+}
+
+function sectionIcon(section: SettingsSection) {
+  switch (section) {
+    case "general":
+      return <SlidersHorizontal size={14} strokeWidth={1.75} />;
+    case "connections":
+      return <Mail size={14} strokeWidth={1.75} />;
+    case "notifications":
+      return <Bell size={14} strokeWidth={1.75} />;
+    case "activity":
+      return <History size={14} strokeWidth={1.75} />;
+    case "data":
+      return <Database size={14} strokeWidth={1.75} />;
+  }
+}
+
+export type SettingsPopupProps = {
+  open: boolean;
+  tab?: string | undefined;
+  initialAgentId?: string | undefined;
+  onClose: () => void;
+};
+
+export function SettingsPopup({
+  open,
+  tab,
+  initialAgentId,
+  onClose,
+}: SettingsPopupProps) {
+  const { locale, navigate } = useApp();
+  const titleId = useId();
+  const active = sectionOf(tab);
+  const items = SETTINGS_SECTIONS.map((id) => ({
+    id,
+    label: t(locale, `settings.section.${id}`),
+  }));
+  const activeLabel =
+    items.find((item) => item.id === active)?.label ??
+    t(locale, "settings.section.general");
+
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      size="panel"
+      ariaLabelledBy={titleId}
+    >
+      <header className={styles.header}>
+        <div className={styles.headerTitleGroup}>
+          <h2 id={titleId} className={styles.title}>
+            {t(locale, "settings.title")}
+          </h2>
+          <span className={styles.headerSep} aria-hidden="true">
+            ·
+          </span>
+          <span className={styles.headerSub}>{activeLabel}</span>
+        </div>
+        <button
+          type="button"
+          aria-label={t(locale, "common.close")}
+          className={styles.closeBtn}
+          onClick={onClose}
+        >
+          <X size={16} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div className={styles.split}>
+        <nav
+          className={styles.sidebar}
+          aria-label={t(locale, "settings.title")}
+        >
+          {items.map((item) => {
+            const isCurrent = item.id === active;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isCurrent ? "page" : undefined}
+                className={cx(
+                  styles.navItem,
+                  isCurrent && styles.navItemActive,
+                )}
+                onClick={() => navigate(`/settings?tab=${item.id}`)}
+              >
+                <span
+                  className={cx(
+                    styles.navIcon,
+                    isCurrent && styles.navIconActive,
+                  )}
+                  aria-hidden="true"
+                >
+                  {sectionIcon(item.id)}
+                </span>
+                <span className={styles.navLabel}>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <main className={styles.content}>
+          <div key={active} className={styles.paneFade}>
+            {active === "general" ? (
+              <GeneralSection />
+            ) : active === "connections" ? (
+              <MailConnectionsSection />
+            ) : active === "notifications" ? (
+              <NotificationsSection />
+            ) : active === "activity" ? (
+              <ActivitySection
+                {...(initialAgentId !== undefined ? { initialAgentId } : {})}
+              />
+            ) : (
+              <DataSection />
+            )}
+          </div>
+        </main>
+      </div>
+    </ModalShell>
+  );
+}
