@@ -18,6 +18,9 @@ import {
   AGENT_STATUSES,
   APPROVAL_KINDS,
   AUTH_MAIL_MODES,
+  AVATAR_COLORS,
+  AVATAR_IMAGE_MIMES,
+  AVATAR_PROVIDERS,
   CONFIRM_MODES,
   CREDENTIAL_METHODS,
   ERROR_STATUSES,
@@ -80,6 +83,58 @@ import {
 
 /** Agent display name (1 to 50 characters after trimming). */
 export const AgentNameInput = z.string().trim().min(1).max(50);
+
+/** Service name for an address entry (1 to 100 characters after trimming). */
+export const ServiceNameInput = z.string().trim().min(1).max(100);
+
+/** Lowercase domain name such as `mail.instagram.com`. */
+export const ServiceDomainInput = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/,
+  );
+
+/** Custom avatar rendered by the screen (provider icon, emoji + palette token, or same-origin image URL). */
+export const ScreenAgentAvatarSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("provider"),
+    provider: z.enum(AVATAR_PROVIDERS),
+  }),
+  z.strictObject({
+    kind: z.literal("emoji"),
+    emoji: z.string().trim().min(1).max(16),
+    color: z.enum(AVATAR_COLORS),
+  }),
+  z.strictObject({
+    kind: z.literal("image"),
+    url: z.string().min(1).max(512),
+  }),
+]);
+export type ScreenAgentAvatar = z.infer<typeof ScreenAgentAvatarSchema>;
+
+/** Input to set_agent_avatar: null resets to default, provider picks a built-in brand icon, emoji picks glyph + color, image uploads bytes. */
+export const AgentAvatarInputSchema = z.union([
+  z.null(),
+  z.strictObject({
+    kind: z.literal("provider"),
+    provider: z.enum(AVATAR_PROVIDERS),
+  }),
+  z.strictObject({
+    kind: z.literal("emoji"),
+    emoji: z.string().trim().min(1).max(16),
+    color: z.enum(AVATAR_COLORS),
+  }),
+  z.strictObject({
+    kind: z.literal("image"),
+    mime: z.enum(AVATAR_IMAGE_MIMES),
+    /** Base64-encoded PNG/JPEG/WebP bytes (<= 150 KiB decoded). */
+    data_base64: z.string().min(1).max(210_000),
+  }),
+]);
+export type AgentAvatarInput = z.infer<typeof AgentAvatarInputSchema>;
 
 /** Normalised email address or sender string. */
 export const NormalisedSender = z
@@ -162,6 +217,7 @@ export type ScreenLogItem = z.infer<typeof ScreenLogItemSchema>;
 export const ApprovalItemSchema = z.strictObject({
   approval_id: ApprovalId,
   agent_name: z.string(),
+  agent_avatar: ScreenAgentAvatarSchema.nullable().optional(),
   kind: z.enum(APPROVAL_KINDS),
   /** The service, or the sender's domain when the service is not known. */
   service: z.string().nullable(),
@@ -235,6 +291,7 @@ export type AgentActivity = z.infer<typeof AgentActivitySchema>;
 export const AgentSummarySchema = z.strictObject({
   agent_id: AgentId,
   name: z.string(),
+  avatar: ScreenAgentAvatarSchema.nullable(),
   status: z.enum(AGENT_STATUSES),
   suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
   credential_method: z.enum(CREDENTIAL_METHODS),
@@ -523,6 +580,7 @@ export const SCREEN_API = {
     output: z.strictObject({
       agent_id: AgentId,
       name: z.string(),
+      avatar: ScreenAgentAvatarSchema.nullable(),
       status: z.enum(AGENT_STATUSES),
       suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
       credential_method: z.enum(CREDENTIAL_METHODS),
@@ -545,6 +603,15 @@ export const SCREEN_API = {
     input: z.strictObject({ agent_id: AgentId, name: AgentNameInput }),
     output: EmptyData,
   },
+  set_agent_avatar: {
+    input: z.strictObject({
+      agent_id: AgentId,
+      avatar: AgentAvatarInputSchema,
+    }),
+    output: z.strictObject({
+      avatar: ScreenAgentAvatarSchema.nullable(),
+    }),
+  },
   revoke_agent: {
     input: z.strictObject({ agent_id: AgentId }),
     output: EmptyData,
@@ -564,8 +631,48 @@ export const SCREEN_API = {
 
   // Addresses & cross-agent search (S02 in S03 / search popup)
   list_addresses: {
-    input: z.strictObject({ agent_id: AgentId.optional() }),
+    input: z.strictObject({
+      agent_id: AgentId.optional(),
+      include_personal: z.boolean().optional(),
+    }),
     output: z.strictObject({ addresses: z.array(ScreenAddressSchema) }),
+  },
+  add_address_service: {
+    input: z.strictObject({
+      agent_id: AgentId,
+      address_id: AddressId,
+      name: ServiceNameInput,
+      domains: z
+        .array(ServiceDomainInput)
+        .max(10)
+        .default([])
+        .transform((domains) => [...new Set(domains)]),
+    }),
+    output: z.strictObject({
+      entry_id: LedgerEntryId,
+      service_id: ServiceId,
+    }),
+  },
+  update_address_service: {
+    input: z.strictObject({
+      entry_id: LedgerEntryId,
+      name: ServiceNameInput,
+      domains: z
+        .array(ServiceDomainInput)
+        .max(10)
+        .default([])
+        .transform((domains) => [...new Set(domains)]),
+    }),
+    output: z.strictObject({
+      entry_id: LedgerEntryId,
+      service_id: ServiceId,
+    }),
+  },
+  remove_address_service: {
+    input: z.strictObject({
+      entry_id: LedgerEntryId,
+    }),
+    output: EmptyData,
   },
   pause_address: {
     input: AddressWriteInput,

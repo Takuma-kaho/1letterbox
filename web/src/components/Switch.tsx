@@ -8,9 +8,9 @@ export type SwitchProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
-  description?: string;
-  disabled?: boolean;
-  className?: string;
+  description?: string | undefined;
+  disabled?: boolean | undefined;
+  className?: string | undefined;
 };
 
 export function Switch({

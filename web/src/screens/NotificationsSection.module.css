@@ -34,6 +34,14 @@
   border-top: 1px solid var(--border-default);
 }
 
+.rowIdentity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
 .rowText {
   display: flex;
   flex-direction: column;

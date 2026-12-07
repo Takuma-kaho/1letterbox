@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockScreenApiClient } from "../lib/mock-api";
 import { AppProvider } from "../shell/AppContext";
@@ -8,8 +15,15 @@ afterEach(cleanup);
 
 const FIXED_CLOCK = { now: () => 1_796_350_000_000 };
 
+async function click(element: HTMLElement) {
+  await act(async () => {
+    fireEvent.click(element);
+    await Promise.resolve();
+  });
+}
+
 describe("AgentDetailPopup", () => {
-  it("loads stage 6 tabs including Sending, renames the agent, edits send rules, and gates auth_mails behind C09", async () => {
+  it("supports inline rename, custom avatar picker, per-address service editing, read access, sending, safety, and connection views", async () => {
     const navigate = vi.fn();
     const onClose = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
@@ -20,45 +34,115 @@ describe("AgentDetailPopup", () => {
       </AppProvider>,
     );
 
+    // Defaults to the agent's first address with services & confirm segmented control.
     expect(
       await screen.findByText("github-a8f2@agent.example.com"),
     ).toBeDefined();
+    expect(screen.getByText("github.com")).toBeDefined();
 
-    // Stage 6 tabs: Addresses, Read scope, Sending, Auth codes, Other.
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((el) => el.textContent)).toEqual([
-      "Addresses",
-      "Read scope",
-      "Sending",
-      "Auth codes",
-      "Other",
-    ]);
-
-    // Rename agent inline.
+    // Inline rename in the persistent top Agent Card header.
+    await click(screen.getByTitle("Rename agent"));
     fireEvent.change(screen.getByLabelText("Name"), {
       target: { value: "Muse-Renamed" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Muse-Renamed")).toBeDefined();
 
-    // Switch to Read scope tab and add a view rule.
-    fireEvent.click(screen.getByRole("tab", { name: "Read scope" }));
-    expect(navigate).toHaveBeenCalledWith(
-      "/agents/agt_0000000000000001?tab=view_rules",
-    );
+    // Open Avatar Picker, choose a built-in provider icon, then emoji + color.
+    await click(screen.getByRole("button", { name: "Change icon" }));
+    const pickerDialog = screen.getByRole("dialog", { name: "Change icon" });
+    await click(within(pickerDialog).getByRole("button", { name: "Cursor" }));
+    await click(within(pickerDialog).getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Saved")).toBeDefined();
 
+    await click(screen.getByRole("button", { name: "Change icon" }));
+    await click(within(pickerDialog).getByRole("radio", { name: "Emoji" }));
+    await click(within(pickerDialog).getByRole("button", { name: "🤖" }));
+    await click(within(pickerDialog).getByRole("button", { name: "mint" }));
+    await click(within(pickerDialog).getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Saved")).toBeDefined();
+
+    // Add a second service on the same address, then edit and remove it.
+    const servicesSection = screen
+      .getByRole("heading", { name: "Services & auth codes" })
+      .closest("section");
+    if (servicesSection === null) throw new Error("expected services section");
+    await click(within(servicesSection).getByRole("button", { name: "Add" }));
+    fireEvent.change(screen.getByLabelText("Service name"), {
+      target: { value: "Stripe" },
+    });
+    fireEvent.change(screen.getByLabelText("Sender domains (optional)"), {
+      target: { value: "stripe.com" },
+    });
+    await click(within(servicesSection).getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("Stripe")).toBeDefined();
+    expect(screen.getByText("stripe.com")).toBeDefined();
+
+    // Edit Stripe -> Stripe Billing.
+    const editButtons = within(servicesSection).getAllByRole("button", {
+      name: "Edit service",
+    });
+    await click(editButtons[editButtons.length - 1]!);
+    fireEvent.change(screen.getByLabelText("Service name"), {
+      target: { value: "Stripe Billing" },
+    });
+    await click(within(servicesSection).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Stripe Billing")).toBeDefined();
+
+    // Toggle auth code confirm mode via sliding segmented control.
+    const githubGroup = screen.getByRole("radiogroup", { name: "GitHub" });
+    await click(
+      within(githubGroup).getByRole("radio", { name: "Always approve" }),
+    );
+    expect(
+      within(githubGroup)
+        .getByRole("radio", { name: "Always approve" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+
+    // Per-address read access: switch to Filtered and add a sender filter.
+    const scopeGroup = screen.getByRole("radiogroup", { name: "Read scope" });
+    await click(within(scopeGroup).getByRole("radio", { name: "Filtered" }));
+    await click(screen.getByRole("button", { name: "Add filter" }));
     fireEvent.change(screen.getByLabelText("Sender"), {
       target: { value: "alerts@example.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const readSection = screen
+      .getByRole("heading", { name: "Read access" })
+      .closest("section");
+    if (readSection === null) throw new Error("expected read section");
+    await click(within(readSection).getByRole("button", { name: "Add" }));
     expect(await screen.findByText("alerts@example.com")).toBeDefined();
 
-    // Enabling auth_mails opens C09 confirmation before persisting.
-    fireEvent.click(
+    // Navigate to Sending in the left sidebar and edit auto-approve recipients + daily limit.
+    await click(screen.getByRole("button", { name: "Sending" }));
+    expect(navigate).toHaveBeenCalledWith(
+      "/agents/agt_0000000000000001?tab=sending",
+    );
+    expect(screen.getByText("@example.com")).toBeDefined();
+
+    await click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.change(screen.getByLabelText("Recipient (email or @domain)"), {
+      target: { value: "partner@acme.example" },
+    });
+    await click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("partner@acme.example")).toBeDefined();
+
+    const limitInput = screen.getByLabelText("Daily send limit (recipients)");
+    fireEvent.change(limitInput, { target: { value: "35" } });
+    fireEvent.blur(limitInput);
+    expect(await screen.findByText("Saved")).toBeDefined();
+
+    // Navigate to Safety & reading: link mode + C09 confirmation for auth_mails.
+    await click(screen.getByRole("button", { name: "Safety & reading" }));
+    expect(
+      screen.getByRole("radiogroup", { name: "Link handling" }),
+    ).toBeDefined();
+    await click(
       screen.getByRole("switch", { name: "Show verification mails" }),
     );
     expect(screen.getByRole("button", { name: "Show" })).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    await click(screen.getByRole("button", { name: "Show" }));
     expect(
       (
         await screen.findByRole("switch", {
@@ -67,29 +151,8 @@ describe("AgentDetailPopup", () => {
       ).getAttribute("aria-checked"),
     ).toBe("true");
 
-    // Switch to Sending tab and manage dedicated send rules, daily limit, and attachment mode.
-    fireEvent.click(screen.getByRole("tab", { name: "Sending" }));
-    expect(navigate).toHaveBeenCalledWith(
-      "/agents/agt_0000000000000001?tab=sending",
-    );
-    expect(screen.getByText("@example.com")).toBeDefined();
-
-    fireEvent.change(screen.getByLabelText("Recipient (email or @domain)"), {
-      target: { value: "partner@acme.example" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(await screen.findByText("partner@acme.example")).toBeDefined();
-
-    const limitInput = screen.getByLabelText("Daily send limit (recipients)");
-    fireEvent.change(limitInput, { target: { value: "35" } });
-    fireEvent.blur(limitInput);
-    expect(await screen.findByText("Saved")).toBeDefined();
-
-    // Check Auth codes and Other tabs render controls.
-    fireEvent.click(screen.getByRole("tab", { name: "Auth codes" }));
-    expect(screen.getByLabelText("GitHub")).toBeDefined();
-
-    fireEvent.click(screen.getByRole("tab", { name: "Other" }));
-    expect(screen.getByLabelText("Link handling")).toBeDefined();
+    // Navigate to Connection view and verify Disconnect action is present.
+    await click(screen.getByRole("button", { name: "Connection" }));
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeDefined();
   });
 });

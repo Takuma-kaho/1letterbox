@@ -12,6 +12,7 @@ import { Button } from "../components/Button";
 import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Switch } from "../components/Switch";
 import { Text } from "../components/Text";
@@ -325,6 +326,11 @@ export function ApprovalPopup({
                     >
                       <div className={styles.listRowTop}>
                         <span className={styles.listRowAgent}>
+                          <AgentAvatar
+                            name={item.agent_name}
+                            avatar={item.agent_avatar ?? null}
+                            size="xs"
+                          />
                           <span
                             className={cx(
                               styles.dot,
@@ -353,8 +359,15 @@ export function ApprovalPopup({
                             : t(locale, `approvals.kind.${item.kind}`)}
                         </span>
                       </div>
-                      <span className={styles.listRowHeadline}>
-                        {approvalHeadline(locale, item)}
+                      <span className={styles.listRowHeadlineRow}>
+                        {item.from_personal === true ? (
+                          <ServiceIcon brand="gmail" size="xs" />
+                        ) : item.service !== null ? (
+                          <ServiceIcon name={item.service} size="xs" />
+                        ) : null}
+                        <span className={styles.listRowHeadline}>
+                          {approvalHeadline(locale, item)}
+                        </span>
                       </span>
                       <span className={styles.listRowSub}>
                         {approvalSubline(item)}
@@ -375,7 +388,11 @@ export function ApprovalPopup({
                 {error !== null && <ErrorMessage message={error} />}
 
                 <div className={styles.agentRow}>
-                  <AgentAvatar name={current.agent_name} size="md" />
+                  <AgentAvatar
+                    name={current.agent_name}
+                    avatar={current.agent_avatar ?? null}
+                    size="md"
+                  />
                   <div className={styles.agentMeta}>
                     <div className={styles.agentTitleLine}>
                       <span className={styles.agentName}>
@@ -440,9 +457,14 @@ export function ApprovalPopup({
                               className={cx(
                                 styles.mailHeaderValue,
                                 styles.mailHeaderMono,
+                                current.from_personal === true &&
+                                  styles.inlineIconValue,
                               )}
                             >
-                              {current.address}
+                              {current.from_personal === true && (
+                                <ServiceIcon brand="gmail" bare size="xs" />
+                              )}
+                              <span>{current.address}</span>
                             </span>
                           </div>
                         )}
@@ -526,8 +548,13 @@ export function ApprovalPopup({
                 ) : current.kind === "code" ? (
                   <div className={styles.infoCard}>
                     <div className={styles.infoCardTop}>
-                      <span className={styles.infoCardTitle}>
-                        {current.service ?? t(locale, "approvals.kind.code")}
+                      <span className={styles.infoCardTitleRow}>
+                        {current.service !== null && (
+                          <ServiceIcon name={current.service} size="sm" />
+                        )}
+                        <span className={styles.infoCardTitle}>
+                          {current.service ?? t(locale, "approvals.kind.code")}
+                        </span>
                       </span>
                       {current.sender_verified === true && (
                         <StatusTag
@@ -574,8 +601,14 @@ export function ApprovalPopup({
                           <span className={styles.infoLabel}>
                             {t(locale, "approvals.service")}:
                           </span>
-                          <span className={styles.infoValue}>
-                            {current.service}
+                          <span
+                            className={cx(
+                              styles.infoValue,
+                              styles.inlineIconValue,
+                            )}
+                          >
+                            <ServiceIcon name={current.service} size="xs" />
+                            <span>{current.service}</span>
                           </span>
                         </div>
                       )}

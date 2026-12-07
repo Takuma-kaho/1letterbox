@@ -31,6 +31,7 @@ import { countQuarantinedMails } from "../store/mails";
 import { countNotificationTargets } from "../store/notification-targets";
 import { getUser } from "../store/users";
 import { approvalItemOf } from "./list-approvals";
+import { screenAgentAvatarOf } from "./manage-agents";
 import type { OperationDefinition } from "./operation";
 
 type Input = ParsedScreenInput<"get_home_summary">;
@@ -111,6 +112,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
           return {
             agent_id: a.id,
             name: a.name,
+            avatar: screenAgentAvatarOf(a.id, a.avatar),
             status: a.status,
             suspended_reason: a.suspended_reason,
             credential_method: credentialMethodOf(ctx.db, a.id),

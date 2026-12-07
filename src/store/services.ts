@@ -166,3 +166,30 @@ export function overlapsOtherService(
 export function findService(db: Db, id: ServiceId): ServiceRow | null {
   return db.first(ServiceRow, "SELECT * FROM services WHERE id = ?", id);
 }
+
+export function renameService(db: Db, id: ServiceId, name: string): boolean {
+  return db.run("UPDATE services SET name = ? WHERE id = ?", name, id) > 0;
+}
+
+/** Replace the sender domains of a service with the given deduplicated list. */
+export function replaceServiceDomains(
+  db: Db,
+  serviceId: ServiceId,
+  domains: readonly string[],
+  now: number,
+): void {
+  const existing = listServiceDomains(db, serviceId);
+  const nextSet = new Set(domains);
+  for (const domain of existing) {
+    if (!nextSet.has(domain)) {
+      db.run(
+        "DELETE FROM service_domains WHERE service_id = ? AND domain = ?",
+        serviceId,
+        domain,
+      );
+    }
+  }
+  for (const domain of nextSet) {
+    insertServiceDomain(db, { service_id: serviceId, domain, added_at: now });
+  }
+}

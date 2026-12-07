@@ -2,6 +2,7 @@
 // start with the user ID, so all of a user's files share one prefix.
 // See docs/04_design/01_external/05_file_spec.md「7. FL5 保存したメールと添付ファイル」
 import type {
+  AgentId,
   MailId,
   OutgoingAttachmentId,
   OutgoingMailId,
@@ -20,6 +21,11 @@ export function outgoingAttachmentKey(
   attachmentId: OutgoingAttachmentId,
 ): string {
   return `${userId}/out/${outgoingMailId}/${attachmentId}`;
+}
+
+/** Where a custom uploaded agent avatar image is kept. */
+export function avatarFileKey(userId: UserId, agentId: AgentId): string {
+  return `${userId}/avatars/${agentId}`;
 }
 
 export async function putFile(

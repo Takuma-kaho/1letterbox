@@ -45,9 +45,8 @@ describe("Status, feedback, and table primitives", () => {
         <AgentAvatar name="Acme Assistant" />
       </div>,
     );
-    expect(screen.getByText("CC")).toBeDefined();
     expect(screen.getByText("AA")).toBeDefined();
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    expect(container.querySelectorAll("svg")).toHaveLength(4);
   });
 
   it("renders Table rows and invokes onRowClick", () => {

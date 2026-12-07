@@ -136,6 +136,7 @@ describe("screenResultSchema", () => {
           {
             agent_id: agentId,
             name: "Muse-Dev",
+            avatar: null,
             status: "suspended",
             suspended_reason: "anomaly",
             credential_method: "oauth",

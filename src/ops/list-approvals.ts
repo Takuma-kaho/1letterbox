@@ -30,6 +30,7 @@ import {
 } from "../store/outgoing-mails";
 import { listSendRules, unmatchedRecipients } from "../store/send-rules";
 import { findService } from "../store/services";
+import { screenAgentAvatarOf } from "./manage-agents";
 import type { OperationDefinition } from "./operation";
 
 export type { ApprovalItem };
@@ -66,9 +67,12 @@ export const listApprovals: OperationDefinition<Input, Output> = {
 
 /** Format a waiting approval row for the screen without ever reading secret code values. */
 export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
+  const agent = findAgent(db, row.agent_id);
   const base = {
     approval_id: row.id,
-    agent_name: findAgent(db, row.agent_id)?.name ?? "",
+    agent_name: agent?.name ?? "",
+    agent_avatar:
+      agent === null ? null : screenAgentAvatarOf(agent.id, agent.avatar),
     kind: row.kind,
     operation: row.operation,
     created_at: toIso(row.created_at),

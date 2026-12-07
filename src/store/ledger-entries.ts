@@ -89,6 +89,31 @@ export function updateLedgerEntryAgent(
   db.run("UPDATE ledger_entries SET agent_id = ? WHERE id = ?", agentId, id);
 }
 
+export function updateLedgerEntryService(
+  db: Db,
+  id: LedgerEntryId,
+  serviceId: ServiceId | null,
+): void {
+  db.run(
+    "UPDATE ledger_entries SET service_id = ? WHERE id = ?",
+    serviceId,
+    id,
+  );
+}
+
+export function findIssuedLedgerEntry(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+): LedgerEntryRow | null {
+  return db.first(
+    LedgerEntryRow,
+    "SELECT * FROM ledger_entries WHERE agent_id = ? AND address_id = ? AND source = 'issued'",
+    agentId,
+    addressId,
+  );
+}
+
 /** Whether the agent still has the service in its ledger, at any address. */
 export function agentUsesService(
   db: Db,

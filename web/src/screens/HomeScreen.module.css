@@ -73,8 +73,8 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -82,12 +82,20 @@
   cursor: pointer;
 }
 
-.approvalDot {
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: var(--radius-full);
+.approvalAvatarWrap {
+  position: relative;
+  display: inline-flex;
   flex-shrink: 0;
+}
+
+.approvalDot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--bg-canvas);
+  border-radius: var(--radius-full);
 }
 
 .approvalDotWarning {
@@ -149,6 +157,13 @@
   background: var(--danger-bg);
   border-color: var(--danger-border);
   color: var(--danger);
+}
+
+.approvalHeadlineWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .approvalHeadline {

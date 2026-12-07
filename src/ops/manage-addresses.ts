@@ -9,11 +9,13 @@ import {
   AddressId,
   AuditLogId,
   CodeId,
+  LedgerEntryId,
   OutgoingMailId,
+  ServiceId,
   ViewRuleId,
   newId,
   type AgentId,
-  type ServiceId,
+  type ServiceId as ServiceIdType,
 } from "../shared/ids";
 import {
   SCREEN_API,
@@ -26,6 +28,7 @@ import {
   findAddress,
   findAddressOwner,
   insertRetiredAddress,
+  isAddressOwner,
   listAddressesForAgent,
   listNonDeletedAddresses,
   markAddressDeleted,
@@ -35,22 +38,37 @@ import { findAgent } from "../store/agents";
 import { ApprovalRow, decideApproval } from "../store/approval-requests";
 import { insertAuditLog } from "../store/audit-logs";
 import { deleteCodesByAddress, findCode } from "../store/codes";
-import { deleteConfirmSetting } from "../store/confirm-settings";
+import {
+  deleteConfirmSetting,
+  listConfirmSettingsForAgent,
+  upsertConfirmSetting,
+} from "../store/confirm-settings";
 import type { Db } from "../store/db";
 import {
   agentUsesService,
   deleteLedgerEntriesByAddress,
   deleteLedgerEntry,
+  findIssuedLedgerEntry,
+  findLedgerEntry,
   findLedgerEntryFor,
+  insertLedgerEntry,
   listLedgerEntriesByAddress,
   updateLedgerEntryAgent,
+  updateLedgerEntryService,
 } from "../store/ledger-entries";
+import { listMailConnections } from "../store/mail-connections";
 import { hideMailsByAddress } from "../store/mails";
 import { deleteSenderKind, upsertSenderKind } from "../store/sender-kinds";
 import {
   deleteServiceIfUnused,
   findService,
+  findServiceByName,
+  insertService,
+  insertServiceDomain,
+  isServiceUsedByOthers,
   listServiceDomains,
+  renameService,
+  replaceServiceDomains,
 } from "../store/services";
 import {
   deleteSharedViewRules,
@@ -147,8 +165,16 @@ function cancelAddressApprovals(
   }
 }
 
-function formatScreenAddress(db: Db, row: AddressRow): ScreenAddress {
-  const entries = listLedgerEntriesByAddress(db, row.id);
+function formatScreenAddress(
+  db: Db,
+  row: AddressRow,
+  forAgentId?: AgentId,
+): ScreenAddress {
+  const allEntries = listLedgerEntriesByAddress(db, row.id);
+  const entries =
+    row.kind === "personal" && forAgentId !== undefined
+      ? allEntries.filter((e) => e.agent_id === forAgentId)
+      : allEntries;
   const ownerId = findAddressOwner(db, row.id);
   const owner = ownerId === null ? null : findAgent(db, ownerId);
   return {
@@ -190,18 +216,285 @@ export const listAddresses: OperationDefinition<
   inScope: (ctx, input) =>
     input.agent_id === undefined || findAgent(ctx.db, input.agent_id) !== null,
   run(ctx, input) {
-    const rows =
-      input.agent_id === undefined
-        ? listNonDeletedAddresses(ctx.db)
-        : listAddressesForAgent(ctx.db, input.agent_id);
+    let rows: AddressRow[];
+    if (input.agent_id === undefined) {
+      rows = listNonDeletedAddresses(ctx.db);
+    } else {
+      const agentRows = listAddressesForAgent(ctx.db, input.agent_id);
+      if (input.include_personal === true) {
+        const seen = new Set(agentRows.map((r) => r.id));
+        const personalRows: AddressRow[] = [];
+        for (const conn of listMailConnections(ctx.db)) {
+          if (conn.status === "disconnected" || seen.has(conn.address_id)) {
+            continue;
+          }
+          const addr = findAddress(ctx.db, conn.address_id);
+          if (addr !== null && addr.status !== "deleted") {
+            personalRows.push(addr);
+            seen.add(addr.id);
+          }
+        }
+        rows = [...agentRows, ...personalRows];
+      } else {
+        rows = agentRows;
+      }
+    }
     return {
       status: "ok",
       data: {
-        addresses: rows.map((row) => formatScreenAddress(ctx.db, row)),
+        addresses: rows.map((row) =>
+          formatScreenAddress(ctx.db, row, input.agent_id),
+        ),
       },
       message_id: "A23",
     };
   },
+};
+
+export const addAddressService: OperationDefinition<
+  ParsedScreenInput<"add_address_service">,
+  ScreenOutput<"add_address_service">
+> = {
+  name: "add_address_service",
+  actors: ["user"],
+  input: SCREEN_API.add_address_service.input,
+  writes: true,
+  tier: () => 3,
+  inScope(ctx, input) {
+    const agent = findAgent(ctx.db, input.agent_id);
+    if (agent === null || agent.status === "revoked") return false;
+    const addr = findAddress(ctx.db, input.address_id);
+    if (addr === null || addr.status === "deleted") return false;
+    if (addr.kind === "dedicated") {
+      return isAddressOwner(ctx.db, input.agent_id, addr.id);
+    }
+    return true;
+  },
+  run(ctx, input) {
+    const addr = findAddress(ctx.db, input.address_id);
+    if (addr === null || addr.status === "deleted") {
+      return { status: "not_found", message_id: "A07" };
+    }
+    const existingService = findServiceByName(ctx.db, input.name);
+    const serviceId = existingService?.id ?? newId(ServiceId);
+    if (existingService === null) {
+      insertService(ctx.db, {
+        id: serviceId,
+        name: input.name,
+        created_at: ctx.now,
+      });
+    }
+    for (const domain of input.domains) {
+      insertServiceDomain(ctx.db, {
+        service_id: serviceId,
+        domain,
+        added_at: ctx.now,
+      });
+    }
+
+    const existingEntry = findLedgerEntryFor(
+      ctx.db,
+      input.agent_id,
+      addr.id,
+      serviceId,
+    );
+    let entryId: LedgerEntryId;
+    if (existingEntry !== null) {
+      entryId = existingEntry.id;
+    } else {
+      const issued =
+        addr.kind === "dedicated"
+          ? findIssuedLedgerEntry(ctx.db, input.agent_id, addr.id)
+          : null;
+      if (issued !== null && issued.service_id === null) {
+        updateLedgerEntryService(ctx.db, issued.id, serviceId);
+        entryId = issued.id;
+      } else {
+        entryId = newId(LedgerEntryId);
+        insertLedgerEntry(ctx.db, {
+          id: entryId,
+          agent_id: input.agent_id,
+          address_id: addr.id,
+          service_id: serviceId,
+          source: "reported",
+          registered_at: ctx.now,
+        });
+      }
+    }
+
+    recordAddressChange(ctx, addr.id, input.agent_id, "service_added");
+    return {
+      status: "ok",
+      data: { entry_id: entryId, service_id: serviceId },
+      message_id: "I05",
+    };
+  },
+  storedResult: (result) => result,
+};
+
+export const updateAddressService: OperationDefinition<
+  ParsedScreenInput<"update_address_service">,
+  ScreenOutput<"update_address_service">
+> = {
+  name: "update_address_service",
+  actors: ["user"],
+  input: SCREEN_API.update_address_service.input,
+  writes: true,
+  tier: () => 3,
+  inScope(ctx, input) {
+    const entry = findLedgerEntry(ctx.db, input.entry_id);
+    if (entry === null || entry.service_id === null) return false;
+    const addr = findAddress(ctx.db, entry.address_id);
+    return addr !== null && addr.status !== "deleted";
+  },
+  run(ctx, input) {
+    const entry = findLedgerEntry(ctx.db, input.entry_id);
+    if (entry === null || entry.service_id === null) {
+      return { status: "not_found", message_id: "A07" };
+    }
+    const oldService = findService(ctx.db, entry.service_id);
+    if (oldService === null) {
+      return { status: "not_found", message_id: "A07" };
+    }
+
+    const existingByName = findServiceByName(ctx.db, input.name);
+    let finalEntryId = entry.id;
+    let finalServiceId: ServiceIdType;
+
+    if (existingByName !== null && existingByName.id === oldService.id) {
+      renameService(ctx.db, oldService.id, input.name);
+      if (!isServiceUsedByOthers(ctx.db, oldService.id, entry.agent_id)) {
+        replaceServiceDomains(ctx.db, oldService.id, input.domains, ctx.now);
+      } else {
+        for (const domain of input.domains) {
+          insertServiceDomain(ctx.db, {
+            service_id: oldService.id,
+            domain,
+            added_at: ctx.now,
+          });
+        }
+      }
+      finalServiceId = oldService.id;
+    } else if (existingByName !== null) {
+      const duplicate = findLedgerEntryFor(
+        ctx.db,
+        entry.agent_id,
+        entry.address_id,
+        existingByName.id,
+      );
+      if (duplicate !== null) {
+        if (entry.source === "issued") {
+          deleteLedgerEntry(ctx.db, duplicate.id);
+          updateLedgerEntryService(ctx.db, entry.id, existingByName.id);
+        } else {
+          deleteLedgerEntry(ctx.db, entry.id);
+          finalEntryId = duplicate.id;
+        }
+      } else {
+        updateLedgerEntryService(ctx.db, entry.id, existingByName.id);
+      }
+      if (!isServiceUsedByOthers(ctx.db, existingByName.id, entry.agent_id)) {
+        replaceServiceDomains(
+          ctx.db,
+          existingByName.id,
+          input.domains,
+          ctx.now,
+        );
+      } else {
+        for (const domain of input.domains) {
+          insertServiceDomain(ctx.db, {
+            service_id: existingByName.id,
+            domain,
+            added_at: ctx.now,
+          });
+        }
+      }
+      if (!agentUsesService(ctx.db, entry.agent_id, oldService.id)) {
+        deleteConfirmSetting(ctx.db, entry.agent_id, oldService.id);
+      }
+      deleteServiceIfUnused(ctx.db, oldService.id);
+      finalServiceId = existingByName.id;
+    } else if (!isServiceUsedByOthers(ctx.db, oldService.id, entry.agent_id)) {
+      renameService(ctx.db, oldService.id, input.name);
+      replaceServiceDomains(ctx.db, oldService.id, input.domains, ctx.now);
+      finalServiceId = oldService.id;
+    } else {
+      const prevMode = listConfirmSettingsForAgent(ctx.db, entry.agent_id).find(
+        (c) => c.service_id === oldService.id,
+      )?.mode;
+      const newServiceId = newId(ServiceId);
+      insertService(ctx.db, {
+        id: newServiceId,
+        name: input.name,
+        created_at: ctx.now,
+      });
+      replaceServiceDomains(ctx.db, newServiceId, input.domains, ctx.now);
+      updateLedgerEntryService(ctx.db, entry.id, newServiceId);
+      if (prevMode !== undefined) {
+        upsertConfirmSetting(ctx.db, {
+          agent_id: entry.agent_id,
+          service_id: newServiceId,
+          mode: prevMode,
+        });
+      }
+      if (!agentUsesService(ctx.db, entry.agent_id, oldService.id)) {
+        deleteConfirmSetting(ctx.db, entry.agent_id, oldService.id);
+      }
+      finalServiceId = newServiceId;
+    }
+
+    recordAddressChange(
+      ctx,
+      entry.address_id,
+      entry.agent_id,
+      "service_updated",
+    );
+    return {
+      status: "ok",
+      data: { entry_id: finalEntryId, service_id: finalServiceId },
+      message_id: "I05",
+    };
+  },
+  storedResult: (result) => result,
+};
+
+export const removeAddressService: OperationDefinition<
+  ParsedScreenInput<"remove_address_service">,
+  never
+> = {
+  name: "remove_address_service",
+  actors: ["user"],
+  input: SCREEN_API.remove_address_service.input,
+  writes: true,
+  tier: () => 3,
+  inScope(ctx, input) {
+    const entry = findLedgerEntry(ctx.db, input.entry_id);
+    return entry !== null && entry.service_id !== null;
+  },
+  run(ctx, input) {
+    const entry = findLedgerEntry(ctx.db, input.entry_id);
+    if (entry === null || entry.service_id === null) {
+      return { status: "not_found", message_id: "A07" };
+    }
+    const oldServiceId = entry.service_id;
+    if (entry.source === "issued") {
+      updateLedgerEntryService(ctx.db, entry.id, null);
+    } else {
+      deleteLedgerEntry(ctx.db, entry.id);
+    }
+    if (!agentUsesService(ctx.db, entry.agent_id, oldServiceId)) {
+      deleteConfirmSetting(ctx.db, entry.agent_id, oldServiceId);
+    }
+    deleteServiceIfUnused(ctx.db, oldServiceId);
+    recordAddressChange(
+      ctx,
+      entry.address_id,
+      entry.agent_id,
+      "service_removed",
+    );
+    return { status: "ok", message_id: "I05" };
+  },
+  storedResult: (result) => result,
 };
 
 type PreparedDelete = { address: string; hash: string } | null;
@@ -238,7 +531,7 @@ export const deleteAddress: OperationDefinition<
 
     const ownerId = findAddressOwner(ctx.db, addr.id);
     const entries = listLedgerEntriesByAddress(ctx.db, addr.id);
-    const serviceIds = new Set<ServiceId>();
+    const serviceIds = new Set<ServiceIdType>();
     for (const entry of entries) {
       if (entry.service_id !== null) serviceIds.add(entry.service_id);
     }
@@ -303,7 +596,7 @@ export const transferAddress: OperationDefinition<
 
     const entries = listLedgerEntriesByAddress(ctx.db, input.address_id);
     const ownerEntries = entries.filter((e) => e.agent_id === ownerId);
-    const movedServices = new Set<ServiceId>();
+    const movedServices = new Set<ServiceIdType>();
 
     // Move the issued row first so any conflicting reported row on to_agent_id is replaced cleanly.
     const sorted = [...ownerEntries].sort((a, b) =>

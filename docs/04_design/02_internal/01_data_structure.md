@@ -101,6 +101,7 @@
 | `last_used_at` | INTEGER（空可） | |
 | `created_at` | INTEGER | |
 | `revoked_at` | INTEGER（空可） | |
+| `avatar` | TEXT（空可） | カスタムアイコン設定JSON（内蔵プロバイダーID、絵文字＋背景カラー名、またはR2保存画像のMIME・バージョン）。空のときは名前自動一致プロバイダーまたは頭文字モノグラム |
 
 ### 3-5. `agent_credentials`
 

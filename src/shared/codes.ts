@@ -42,6 +42,60 @@ export const SEND_ATTACHMENT_MODES = ["always", "within_range"] as const;
 export type SendAttachmentMode = (typeof SEND_ATTACHMENT_MODES)[number];
 export const SEND_RULE_SCOPES = ["dedicated", "personal"] as const;
 export type SendRuleScope = (typeof SEND_RULE_SCOPES)[number];
+export const AVATAR_COLORS = [
+  "zinc",
+  "cream",
+  "yellow",
+  "peach",
+  "coral",
+  "pink",
+  "lavender",
+  "violet",
+  "sky",
+  "ice",
+  "mint",
+  "green",
+  "lime",
+  "silver",
+  "slate",
+  "steel",
+  "charcoal",
+  "obsidian",
+] as const;
+export type AvatarColor = (typeof AVATAR_COLORS)[number];
+export const AVATAR_IMAGE_MIMES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+] as const;
+export type AvatarImageMime = (typeof AVATAR_IMAGE_MIMES)[number];
+export const AVATAR_PROVIDERS = [
+  "claude",
+  "claudecode",
+  "openai",
+  "gemini",
+  "antigravity",
+  "cursor",
+  "grok",
+  "grokbot",
+  "muse",
+  "hermes",
+  "dots",
+  "windsurf",
+  "copilot",
+  "deepseek",
+  "perplexity",
+  "mistral",
+  "cline",
+  "roocode",
+  "manus",
+  "openclaw",
+  "devin",
+  "kiro",
+  "qwen",
+  "ollama",
+] as const;
+export type AvatarProvider = (typeof AVATAR_PROVIDERS)[number];
 
 // 5. Mail
 export const MAIL_KINDS = [
@@ -206,10 +260,14 @@ export const USER_OPERATION_NAMES = [
   "register_agent",
   "get_agent",
   "rename_agent",
+  "set_agent_avatar",
   "revoke_agent",
   "resume_agent",
   "change_agent_permission",
   "list_addresses",
+  "add_address_service",
+  "update_address_service",
+  "remove_address_service",
   "delete_address",
   "transfer_address",
   "share_address",

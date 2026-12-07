@@ -194,14 +194,14 @@ describe("Home popups", () => {
       </AppProvider>,
     );
 
-    expect(screen.getByLabelText("MCP URL")).toBeDefined();
-    fireEvent.click(screen.getByRole("tab", { name: "Connect with key" }));
+    expect(screen.getByLabelText("MCP endpoint URL")).toBeDefined();
+    fireEvent.click(screen.getByRole("radio", { name: "API key" }));
     fireEvent.change(screen.getByLabelText("Agent name"), {
       target: { value: "Key-Bot" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Issue key" }));
 
-    expect(await screen.findByLabelText("Connection key")).toBeDefined();
+    expect(await screen.findByLabelText("API key")).toBeDefined();
     expect(spy).toHaveBeenCalledWith("register_agent", { name: "Key-Bot" });
   });
 

@@ -7,12 +7,14 @@
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」, and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」
 import { runExport } from "../../ops/export-data";
+import { downloadAvatar } from "../../ops/manage-agents";
 import { downloadAttachment } from "../../ops/manage-mails";
 import { runOperation } from "../../ops/run-operation";
 import { SESSION_COOKIE, cookieValue } from "../auth/cookies";
 
 const OPS_PREFIX = "/api/ops/";
 const ATTACHMENTS_PREFIX = "/api/attachments/";
+const AVATARS_PREFIX = "/api/avatars/";
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.length);
@@ -75,6 +77,42 @@ async function handleAttachmentDownload(
   }
 }
 
+async function handleAvatarDownload(
+  request: Request,
+  env: Env,
+  agentId: string,
+  hasVersion: boolean,
+): Promise<Response> {
+  if (request.method !== "GET") {
+    return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  }
+  if (agentId === "" || agentId.includes("/")) {
+    return new Response(null, { status: 404 });
+  }
+  const outcome = await downloadAvatar(env, {
+    session_token: cookieValue(request, SESSION_COOKIE),
+    agent_id: agentId,
+  });
+  switch (outcome.kind) {
+    case "unauthorized":
+      return new Response(null, { status: 401 });
+    case "not_found":
+      return new Response(null, { status: 404 });
+    case "ok":
+      return new Response(toArrayBuffer(outcome.bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": outcome.mime,
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+          "Cache-Control": hasVersion
+            ? "private, max-age=31536000, immutable"
+            : "no-store",
+        },
+      });
+  }
+}
+
 /** Serve one screen API request. */
 export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -83,6 +121,14 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       request,
       env,
       url.pathname.slice(ATTACHMENTS_PREFIX.length),
+    );
+  }
+  if (url.pathname.startsWith(AVATARS_PREFIX)) {
+    return handleAvatarDownload(
+      request,
+      env,
+      url.pathname.slice(AVATARS_PREFIX.length),
+      url.searchParams.has("v"),
     );
   }
   if (!url.pathname.startsWith(OPS_PREFIX))

@@ -3,6 +3,14 @@
 // resume_agent, and change_agent_permission (stage 5 permissions only).
 // See docs/04_design/01_external/04_crud.md「2-3. 権限と設定」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-7. S03 エージェント」
+import { z } from "zod";
+import type { Clock } from "../shared/clock";
+import {
+  AVATAR_COLORS,
+  AVATAR_IMAGE_MIMES,
+  AVATAR_PROVIDERS,
+  type AvatarImageMime,
+} from "../shared/codes";
 import { DEFAULT_DAILY_SEND_LIMIT } from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import {
@@ -17,6 +25,7 @@ import {
 import {
   SCREEN_API,
   type ParsedScreenInput,
+  type ScreenAgentAvatar,
   type ScreenOutput,
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
@@ -34,6 +43,7 @@ import {
   resumeAgent as resumeAgentRow,
   revokeAgent as revokeAgentRow,
   setAgentAuthMails,
+  setAgentAvatar as setAgentAvatarRow,
   setAgentDailySendLimit,
   setAgentLinks,
   setAgentSendAttachment,
@@ -43,6 +53,9 @@ import {
   listConfirmSettingsForAgent,
   upsertConfirmSetting,
 } from "../store/confirm-settings";
+import { getDataStore } from "../store/data-store";
+import type { Db } from "../store/db";
+import { avatarFileKey, deleteFiles, getFile, putFile } from "../store/files";
 import {
   deleteSendRule,
   findSendRule,
@@ -54,6 +67,7 @@ import {
   stopPersonalSender,
 } from "../store/personal-senders";
 import { findService } from "../store/services";
+import { getUser } from "../store/users";
 import {
   deleteViewRule,
   findViewRule,
@@ -61,7 +75,162 @@ import {
   listViewRulesByAgent,
 } from "../store/view-rules";
 import { cancelAgentRequests } from "./approvals";
+import { checkSessionInStore } from "./login";
 import type { OperationContext, OperationDefinition } from "./operation";
+
+const MAX_AVATAR_BYTES = 150 * 1024;
+
+const StoredAgentAvatarSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("provider"),
+    provider: z.enum(AVATAR_PROVIDERS),
+  }),
+  z.strictObject({
+    kind: z.literal("emoji"),
+    emoji: z.string().trim().min(1).max(16),
+    color: z.enum(AVATAR_COLORS),
+  }),
+  z.strictObject({
+    kind: z.literal("image"),
+    mime: z.enum(AVATAR_IMAGE_MIMES),
+    version: z.number().int().positive(),
+  }),
+]);
+export type StoredAgentAvatar = z.infer<typeof StoredAgentAvatarSchema>;
+
+export function parseStoredAgentAvatar(
+  raw: string | null,
+): StoredAgentAvatar | null {
+  if (raw === null) return null;
+  try {
+    const parsed = StoredAgentAvatarSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function screenAgentAvatarOf(
+  agentId: AgentId,
+  raw: string | null,
+): ScreenAgentAvatar | null {
+  const stored = parseStoredAgentAvatar(raw);
+  if (stored === null) return null;
+  if (stored.kind === "provider") {
+    return { kind: "provider", provider: stored.provider };
+  }
+  if (stored.kind === "emoji") {
+    return { kind: "emoji", emoji: stored.emoji, color: stored.color };
+  }
+  return {
+    kind: "image",
+    url: `/api/avatars/${agentId}?v=${stored.version}`,
+  };
+}
+
+function decodeBase64Bytes(base64: string): Uint8Array | null {
+  try {
+    const binary = atob(base64);
+    if (binary.length === 0 || binary.length > MAX_AVATAR_BYTES) return null;
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function matchesImageMagic(bytes: Uint8Array, mime: AvatarImageMime): boolean {
+  if (mime === "image/png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+  if (mime === "image/jpeg") {
+    return (
+      bytes.length >= 3 &&
+      bytes[0] === 0xff &&
+      bytes[1] === 0xd8 &&
+      bytes[2] === 0xff
+    );
+  }
+  return (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  );
+}
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.length);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
+export type AvatarLookupOutcome =
+  | { kind: "unauthorized" }
+  | { kind: "not_found" }
+  | { kind: "ok"; mime: AvatarImageMime; key: string };
+
+export type AvatarDownloadOutcome =
+  | { kind: "unauthorized" }
+  | { kind: "not_found" }
+  | { kind: "ok"; mime: AvatarImageMime; bytes: Uint8Array };
+
+export async function findAvatarForSessionInStore(
+  deps: { db: Db; clock: Clock },
+  input: { session_token: string; agent_id: string },
+): Promise<AvatarLookupOutcome> {
+  if (!(await checkSessionInStore(deps, input.session_token))) {
+    return { kind: "unauthorized" };
+  }
+  const parsedId = AgentId.safeParse(input.agent_id);
+  if (!parsedId.success) return { kind: "not_found" };
+  const agent = findAgent(deps.db, parsedId.data);
+  if (agent === null) return { kind: "not_found" };
+  const avatar = parseStoredAgentAvatar(agent.avatar);
+  if (avatar === null || avatar.kind !== "image") {
+    return { kind: "not_found" };
+  }
+  const user = getUser(deps.db);
+  if (user === null) return { kind: "not_found" };
+  return {
+    kind: "ok",
+    mime: avatar.mime,
+    key: avatarFileKey(user.id, agent.id),
+  };
+}
+
+export async function downloadAvatar(
+  env: Env,
+  input: { session_token: string | null; agent_id: string },
+): Promise<AvatarDownloadOutcome> {
+  if (input.session_token === null) return { kind: "unauthorized" };
+  const lookup = await getDataStore(env).findAvatarForSession({
+    session_token: input.session_token,
+    agent_id: input.agent_id,
+  });
+  if (lookup.kind !== "ok") return lookup;
+  const bytes = await getFile(env.FILES, lookup.key);
+  if (bytes === null) return { kind: "not_found" };
+  return { kind: "ok", mime: lookup.mime, bytes };
+}
 
 const AGENT_KEY_PREFIX = "lbk_";
 const AGENT_KEY_RANDOM_LENGTH = 40;
@@ -172,6 +341,7 @@ export const getAgent: OperationDefinition<
       data: {
         agent_id: agent.id,
         name: agent.name,
+        avatar: screenAgentAvatarOf(agent.id, agent.avatar),
         status: agent.status,
         suspended_reason: agent.suspended_reason,
         credential_method: credentialMethodOf(ctx.db, agent.id),
@@ -213,6 +383,93 @@ export const renameAgentOp: OperationDefinition<
     }
     recordUserSetting(ctx, input.agent_id, "agent_renamed");
     return { status: "ok", message_id: "I05" };
+  },
+  storedResult: (result) => result,
+};
+
+type PreparedAvatar =
+  | { kind: "clear"; agentId: AgentId }
+  | { kind: "image"; agentId: AgentId; bytes: Uint8Array }
+  | { kind: "invalid" };
+
+export const setAgentAvatarOp: OperationDefinition<
+  ParsedScreenInput<"set_agent_avatar">,
+  ScreenOutput<"set_agent_avatar">,
+  PreparedAvatar
+> = {
+  name: "set_agent_avatar",
+  actors: ["user"],
+  input: SCREEN_API.set_agent_avatar.input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) => {
+    const agent = findAgent(ctx.db, input.agent_id);
+    return agent !== null && agent.status !== "revoked";
+  },
+  prepare(_config, rawInput): Promise<PreparedAvatar> {
+    const parsed = SCREEN_API.set_agent_avatar.input.safeParse(rawInput);
+    if (!parsed.success) return Promise.resolve({ kind: "invalid" });
+    const { agent_id, avatar } = parsed.data;
+    if (
+      avatar === null ||
+      avatar.kind === "emoji" ||
+      avatar.kind === "provider"
+    ) {
+      return Promise.resolve({ kind: "clear", agentId: agent_id });
+    }
+    const bytes = decodeBase64Bytes(avatar.data_base64);
+    if (bytes === null || !matchesImageMagic(bytes, avatar.mime)) {
+      return Promise.resolve({ kind: "invalid" });
+    }
+    return Promise.resolve({ kind: "image", agentId: agent_id, bytes });
+  },
+  run(ctx, input, prepared) {
+    if (input.avatar?.kind === "image" && prepared.kind !== "image") {
+      return { status: "invalid_input", message_id: "A05" };
+    }
+    let storedRaw: string | null = null;
+    if (input.avatar !== null) {
+      storedRaw =
+        input.avatar.kind === "provider"
+          ? JSON.stringify({
+              kind: "provider",
+              provider: input.avatar.provider,
+            })
+          : input.avatar.kind === "emoji"
+            ? JSON.stringify({
+                kind: "emoji",
+                emoji: input.avatar.emoji,
+                color: input.avatar.color,
+              })
+            : JSON.stringify({
+                kind: "image",
+                mime: input.avatar.mime,
+                version: ctx.now,
+              });
+    }
+    if (!setAgentAvatarRow(ctx.db, input.agent_id, storedRaw)) {
+      return { status: "not_found", message_id: "A07" };
+    }
+    recordUserSetting(ctx, input.agent_id, "agent_avatar_changed");
+    return {
+      status: "ok",
+      data: { avatar: screenAgentAvatarOf(input.agent_id, storedRaw) },
+      message_id: "I05",
+    };
+  },
+  async afterCommit(env, step, prepared) {
+    if ("waiting" in step || step.status !== "ok") return step;
+    const files = env.config.files;
+    if (files === undefined || prepared.kind === "invalid") return step;
+    const userId = env.commit((ctx) => getUser(ctx.db)?.id ?? null);
+    if (userId === null) return step;
+    const key = avatarFileKey(userId, prepared.agentId);
+    if (prepared.kind === "image") {
+      await putFile(files, key, toArrayBuffer(prepared.bytes));
+    } else {
+      await deleteFiles(files, [key]);
+    }
+    return step;
   },
   storedResult: (result) => result,
 };

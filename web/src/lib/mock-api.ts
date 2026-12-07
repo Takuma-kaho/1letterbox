@@ -40,6 +40,7 @@ import {
   SCREEN_API,
   type ApprovalItem,
   type ScreenAddress,
+  type ScreenAgentAvatar,
   type ScreenLogItem,
   type ScreenAttachment,
   type ScreenConfirmSetting,
@@ -55,6 +56,7 @@ import { parseScreenResult, type ScreenApiClient } from "./api";
 type MockAgent = {
   agent_id: AgentId;
   name: string;
+  avatar: ScreenAgentAvatar | null;
   status: "active" | "suspended" | "revoked";
   suspended_reason: SuspendedReason | null;
   credential_method: CredentialMethod;
@@ -125,6 +127,7 @@ export function createMockScreenApiClient(
     {
       agent_id: ag1,
       name: "Muse-Main",
+      avatar: null,
       status: "active",
       suspended_reason: null,
       credential_method: "oauth",
@@ -163,6 +166,7 @@ export function createMockScreenApiClient(
     {
       agent_id: ag2,
       name: "Muse-Dev",
+      avatar: null,
       status: "suspended",
       suspended_reason: "anomaly",
       credential_method: "key",
@@ -182,6 +186,7 @@ export function createMockScreenApiClient(
     {
       agent_id: ag3,
       name: "Old-Bot",
+      avatar: null,
       status: "revoked",
       suspended_reason: null,
       credential_method: "key",
@@ -519,7 +524,11 @@ export function createMockScreenApiClient(
                   agent_name: a.name,
                 })),
             ],
-            approvals: approvals.slice(0, 5),
+            approvals: approvals.slice(0, 5).map((ap) => ({
+              ...ap,
+              agent_avatar:
+                agents.find((a) => a.name === ap.agent_name)?.avatar ?? null,
+            })),
             agents: agents.map((a) => {
               const latest = logs.find(
                 (l) => l.actor === "agent" && l.agent_id === a.agent_id,
@@ -537,6 +546,7 @@ export function createMockScreenApiClient(
               return {
                 agent_id: a.agent_id,
                 name: a.name,
+                avatar: a.avatar,
                 status: a.status,
                 suspended_reason: a.suspended_reason,
                 credential_method: a.credential_method,
@@ -571,7 +581,11 @@ export function createMockScreenApiClient(
           status: "ok",
           message_id: "A23",
           data: {
-            approvals: [...approvals],
+            approvals: approvals.map((ap) => ({
+              ...ap,
+              agent_avatar:
+                agents.find((a) => a.name === ap.agent_name)?.avatar ?? null,
+            })),
             about_agent: about?.agent_name ?? null,
           },
         };
@@ -620,6 +634,7 @@ export function createMockScreenApiClient(
         agents.push({
           agent_id: agentId,
           name: input.name,
+          avatar: null,
           status: "active",
           suspended_reason: null,
           credential_method: "key",
@@ -665,6 +680,36 @@ export function createMockScreenApiClient(
         agent.name = input.name;
         return { status: "ok", message_id: "I05" };
       }
+      case "set_agent_avatar": {
+        const input = SCREEN_API.set_agent_avatar.input.parse(rawInput);
+        const agent = agents.find((a) => a.agent_id === input.agent_id);
+        if (agent === undefined || agent.status === "revoked")
+          return { status: "not_found", message_id: "A07" };
+        if (input.avatar === null) {
+          agent.avatar = null;
+        } else if (input.avatar.kind === "provider") {
+          agent.avatar = {
+            kind: "provider",
+            provider: input.avatar.provider,
+          };
+        } else if (input.avatar.kind === "emoji") {
+          agent.avatar = {
+            kind: "emoji",
+            emoji: input.avatar.emoji,
+            color: input.avatar.color,
+          };
+        } else {
+          agent.avatar = {
+            kind: "image",
+            url: `/api/avatars/${agent.agent_id}?v=${clock.now()}`,
+          };
+        }
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: { avatar: agent.avatar },
+        };
+      }
       case "revoke_agent": {
         const input = SCREEN_API.revoke_agent.input.parse(rawInput);
         const agent = agents.find((a) => a.agent_id === input.agent_id);
@@ -698,7 +743,20 @@ export function createMockScreenApiClient(
           const row = agent.confirm_settings.find(
             (c) => c.service_id === input.value.service_id,
           );
-          if (row !== undefined) row.mode = input.value.mode;
+          if (row !== undefined) {
+            row.mode = input.value.mode;
+          } else {
+            const svcName =
+              addresses
+                .flatMap((a) => a.services)
+                .find((s) => s.service_id === input.value.service_id)?.name ??
+              "Service";
+            agent.confirm_settings.push({
+              service_id: input.value.service_id,
+              service: svcName,
+              mode: input.value.mode,
+            });
+          }
         } else if (input.item === "personal_sender") {
           agent.personal_senders = agent.personal_senders.filter(
             (p) => p.address_id !== input.value.address_id,
@@ -752,19 +810,153 @@ export function createMockScreenApiClient(
       }
       case "list_addresses": {
         const input = SCREEN_API.list_addresses.input.parse(rawInput);
-        const list =
-          input.agent_id === undefined
-            ? addresses
-            : addresses.filter(
-                (a) =>
-                  a.owner_agent_id === input.agent_id ||
-                  a.shared_with.some((s) => s.agent_id === input.agent_id),
-              );
+        let list: ScreenAddress[];
+        if (input.agent_id === undefined) {
+          list = addresses;
+        } else {
+          const own = addresses.filter(
+            (a) =>
+              a.owner_agent_id === input.agent_id ||
+              a.shared_with.some((s) => s.agent_id === input.agent_id),
+          );
+          if (input.include_personal === true) {
+            const seen = new Set(own.map((a) => a.address_id));
+            const personal = connections
+              .filter((c) => c.status !== "disconnected")
+              .filter((c) => !seen.has(c.address_id))
+              .map((c) => {
+                const existing = addresses.find(
+                  (a) => a.address_id === c.address_id,
+                );
+                if (existing !== undefined) return existing;
+                const synthetic: ScreenAddress = {
+                  address_id: c.address_id,
+                  address: c.address,
+                  kind: "personal",
+                  status: "active",
+                  paused_by: null,
+                  owner_agent_id: null,
+                  owner_agent_name: null,
+                  services: [],
+                  shared_with: [],
+                  created_at: toIso(clock.now()),
+                };
+                addresses.push(synthetic);
+                return synthetic;
+              });
+            list = [...own, ...personal];
+          } else {
+            list = own;
+          }
+        }
         return {
           status: "ok",
           message_id: "A23",
-          data: { addresses: list.map((a) => ({ ...a })) },
+          data: {
+            addresses: list.map((a) => ({
+              ...a,
+              services: a.services.map((s) => ({
+                ...s,
+                domains: [...s.domains],
+              })),
+              shared_with: [...a.shared_with],
+            })),
+          },
         };
+      }
+      case "add_address_service": {
+        const input = SCREEN_API.add_address_service.input.parse(rawInput);
+        const addr = addresses.find((a) => a.address_id === input.address_id);
+        const agent = agents.find((a) => a.agent_id === input.agent_id);
+        if (addr === undefined || agent === undefined)
+          return { status: "not_found", message_id: "A07" };
+        const existingSvc = addresses
+          .flatMap((a) => a.services)
+          .find(
+            (s) =>
+              s.service_id !== null &&
+              s.name !== null &&
+              s.name.toLowerCase() === input.name.toLowerCase(),
+          );
+        const serviceId = existingSvc?.service_id ?? newId(ServiceId);
+        const existingEntry = addr.services.find(
+          (s) => s.service_id === serviceId,
+        );
+        if (existingEntry !== undefined) {
+          existingEntry.domains = [
+            ...new Set([...existingEntry.domains, ...input.domains]),
+          ];
+          return {
+            status: "ok",
+            message_id: "I05",
+            data: { entry_id: existingEntry.entry_id, service_id: serviceId },
+          };
+        }
+        const entryId = newId(LedgerEntryId);
+        addr.services.push({
+          entry_id: entryId,
+          service_id: serviceId,
+          name: input.name,
+          source: "reported",
+          domains: [...input.domains],
+        });
+        if (!agent.confirm_settings.some((c) => c.service_id === serviceId)) {
+          agent.confirm_settings.push({
+            service_id: serviceId,
+            service: input.name,
+            mode: "always",
+          });
+        }
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: { entry_id: entryId, service_id: serviceId },
+        };
+      }
+      case "update_address_service": {
+        const input = SCREEN_API.update_address_service.input.parse(rawInput);
+        for (const addr of addresses) {
+          const svc = addr.services.find((s) => s.entry_id === input.entry_id);
+          if (svc !== undefined && svc.service_id !== null) {
+            svc.name = input.name;
+            svc.domains = [...input.domains];
+            for (const ag of agents) {
+              const conf = ag.confirm_settings.find(
+                (c) => c.service_id === svc.service_id,
+              );
+              if (conf !== undefined) conf.service = input.name;
+            }
+            return {
+              status: "ok",
+              message_id: "I05",
+              data: { entry_id: svc.entry_id, service_id: svc.service_id },
+            };
+          }
+        }
+        return { status: "not_found", message_id: "A07" };
+      }
+      case "remove_address_service": {
+        const input = SCREEN_API.remove_address_service.input.parse(rawInput);
+        for (const addr of addresses) {
+          const idx = addr.services.findIndex(
+            (s) => s.entry_id === input.entry_id,
+          );
+          if (idx !== -1) {
+            const removed = addr.services[idx];
+            if (removed?.source === "issued") {
+              addr.services[idx] = {
+                ...removed,
+                service_id: null,
+                name: null,
+                domains: [],
+              };
+            } else {
+              addr.services.splice(idx, 1);
+            }
+            return { status: "ok", message_id: "I05" };
+          }
+        }
+        return { status: "not_found", message_id: "A07" };
       }
       case "pause_address": {
         const input = SCREEN_API.pause_address.input.parse(rawInput);

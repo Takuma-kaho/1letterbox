@@ -29,13 +29,18 @@ export const AgentRow = z.object({
   last_used_at: z.number().int().nullable(),
   created_at: z.number().int(),
   revoked_at: z.number().int().nullable(),
+  avatar: z.string().nullable(),
 });
 export type AgentRow = z.infer<typeof AgentRow>;
 
-export function insertAgent(db: Db, row: AgentRow): void {
+export type NewAgentRow = Omit<AgentRow, "avatar"> & {
+  avatar?: string | null;
+};
+
+export function insertAgent(db: Db, row: NewAgentRow): void {
   db.run(
     `INSERT INTO agents (id, name, status, suspended_reason, links, auth_mails, daily_send_limit,
-      send_attachment, last_used_at, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      send_attachment, last_used_at, created_at, revoked_at, avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     row.name,
     row.status,
@@ -47,6 +52,7 @@ export function insertAgent(db: Db, row: AgentRow): void {
     row.last_used_at,
     row.created_at,
     row.revoked_at,
+    row.avatar ?? null,
   );
 }
 
@@ -63,6 +69,14 @@ export function listAgents(db: Db): AgentRow[] {
 
 export function renameAgent(db: Db, id: AgentId, name: string): boolean {
   return db.run("UPDATE agents SET name = ? WHERE id = ?", name, id) > 0;
+}
+
+export function setAgentAvatar(
+  db: Db,
+  id: AgentId,
+  avatar: string | null,
+): boolean {
+  return db.run("UPDATE agents SET avatar = ? WHERE id = ?", avatar, id) > 0;
 }
 
 /** Resume a suspended agent. Active and revoked agents are unchanged. */
