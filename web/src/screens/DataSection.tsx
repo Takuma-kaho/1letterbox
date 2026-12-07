@@ -1,8 +1,7 @@
 // The data management section of Settings: export everything to one file
 // encrypted with a password, and, in the danger zone at the bottom, delete
 // everything (C13, self-hosted only). The password is not kept anywhere.
-// See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」 and
-// docs/04_design/01_external/01_screen_layout.md「S07 設定（S06 メール連携・S08 通知・S09 履歴を統合）」
+// See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」
 import { Download, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { EXPORT_PASSWORD_MIN_LENGTH } from "../../../src/shared/config";
@@ -10,7 +9,6 @@ import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
-import { Text } from "../components/Text";
 import { saveFile } from "../lib/api";
 import { msg, t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
@@ -80,60 +78,74 @@ export function DataSection({
   }
 
   return (
-    <section className={styles.section}>
+    <div className={styles.section}>
       {error && <ErrorMessage message={msg(locale, "E02")} />}
-      <form
-        className={styles.block}
-        onSubmit={(event) => void handleExport(event)}
-      >
-        <Text variant="sectionTitle">{t(locale, "data.export")}</Text>
-        <Text variant="secondary" tone="secondary">
-          {t(locale, "data.exportNote")}
-        </Text>
-        <Input
-          type="password"
-          label={t(locale, "data.password")}
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setFieldError(null);
-          }}
-        />
-        <Input
-          type="password"
-          label={t(locale, "data.passwordAgain")}
-          value={again}
-          onChange={(e) => {
-            setAgain(e.target.value);
-            setFieldError(null);
-          }}
-          {...(fieldError === null ? {} : { error: fieldError })}
-        />
-        <Text variant="secondary" tone="secondary">
-          {t(locale, "data.passwordWarning")}
-        </Text>
-        <Button
-          type="submit"
-          variant="primary"
-          icon={<Download size={16} strokeWidth={1.75} />}
-          isLoading={exporting}
+
+      <section className={styles.group}>
+        <h3 className={styles.groupHeading}>{t(locale, "data.export")}</h3>
+        <form
+          className={styles.card}
+          onSubmit={(event) => void handleExport(event)}
         >
-          {t(locale, "data.exportButton")}
-        </Button>
-      </form>
-      <div className={styles.danger}>
-        <Text variant="sectionTitle">{t(locale, "data.dangerZone")}</Text>
-        <Text variant="secondary" tone="secondary">
-          {t(locale, "data.deleteAllNote")}
-        </Text>
-        <Button
-          variant="danger"
-          icon={<Trash2 size={16} strokeWidth={1.75} />}
-          onClick={() => setConfirmDelete(true)}
-        >
-          {t(locale, "data.deleteAll")}
-        </Button>
-      </div>
+          <p className={styles.note}>{t(locale, "data.exportNote")}</p>
+          <div className={styles.inputGrid}>
+            <Input
+              type="password"
+              label={t(locale, "data.password")}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setFieldError(null);
+              }}
+            />
+            <Input
+              type="password"
+              label={t(locale, "data.passwordAgain")}
+              value={again}
+              onChange={(e) => {
+                setAgain(e.target.value);
+                setFieldError(null);
+              }}
+              {...(fieldError === null ? {} : { error: fieldError })}
+            />
+          </div>
+          <p className={styles.hint}>{t(locale, "data.passwordWarning")}</p>
+          <div className={styles.actions}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              icon={<Download size={14} strokeWidth={1.75} />}
+              isLoading={exporting}
+            >
+              {t(locale, "data.exportButton")}
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <section className={styles.group}>
+        <h3 className={styles.dangerHeading}>{t(locale, "data.dangerZone")}</h3>
+        <div className={styles.dangerCard}>
+          <div className={styles.dangerCopy}>
+            <div className={styles.dangerTitle}>
+              {t(locale, "data.deleteAll")}
+            </div>
+            <p className={styles.dangerNote}>
+              {t(locale, "data.deleteAllNote")}
+            </p>
+          </div>
+          <Button
+            variant="danger"
+            size="sm"
+            icon={<Trash2 size={14} strokeWidth={1.75} />}
+            onClick={() => setConfirmDelete(true)}
+          >
+            {t(locale, "data.deleteAll")}
+          </Button>
+        </div>
+      </section>
+
       <ConfirmPopup
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
@@ -145,6 +157,6 @@ export function DataSection({
         tone="danger"
         isLoading={deleting}
       />
-    </section>
+    </div>
   );
 }

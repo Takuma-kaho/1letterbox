@@ -150,7 +150,15 @@
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Motion */
+  /* Motion & shared modal dimensions */
   --motion-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
   --motion-overlay: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-modal: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-pane: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --modal-panel-width: 840px;
+  --modal-panel-height: min(600px, 88vh);
+  --modal-command-width: 620px;
+  --modal-command-height: min(500px, 82vh);
+  --modal-compact-width: 520px;
+  --modal-compact-height: min(444px, 88vh);
 }

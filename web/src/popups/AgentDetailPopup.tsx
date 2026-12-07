@@ -47,6 +47,7 @@ import { AgentAvatar } from "../components/AgentAvatar";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { ModalShell } from "../components/ModalShell";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { Select } from "../components/Select";
 import { ServiceIcon } from "../components/ServiceIcon";
@@ -2134,454 +2135,440 @@ export function AgentDetailPopup({
   }
 
   return (
-    <div
-      className={styles.backdrop}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <ModalShell
+      open
+      onClose={onClose}
+      size="panel"
+      ariaLabelledBy={titleId}
+      closeOnEscape={false}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className={styles.dialog}
-      >
-        {agent === null ? (
-          <div className={styles.loadingWrap}>
-            <span id={titleId} className={styles.mutedCaption}>
-              {t(locale, "common.loading")}
-            </span>
-          </div>
-        ) : (
-          <>
-            {/* Persistent Top Agent Card Header */}
-            <header className={styles.header}>
-              <div className={styles.identity}>
-                <button
-                  type="button"
-                  disabled={isRevoked}
-                  aria-label={t(locale, "agent.avatar.title")}
-                  title={t(locale, "agent.avatar.title")}
-                  className={styles.avatarBtn}
-                  onClick={() => setPickerOpen(true)}
-                >
-                  <AgentAvatar
-                    name={agent.name}
-                    seed={agent.agent_id}
-                    avatar={agent.avatar}
-                    size="md"
-                  />
-                  {!isRevoked && (
-                    <>
-                      <span className={styles.avatarScrim} aria-hidden="true">
-                        <Camera size={15} strokeWidth={1.8} />
-                      </span>
-                      <span
-                        className={styles.avatarCornerBadge}
-                        aria-hidden="true"
-                      >
-                        <Pencil size={10} strokeWidth={1.9} />
-                      </span>
-                    </>
-                  )}
-                </button>
-
-                <div className={styles.identityCopy}>
-                  <div className={styles.nameRow}>
-                    {editingName ? (
-                      <>
-                        <input
-                          type="text"
-                          aria-label={t(locale, "agent.name")}
-                          value={nameInput}
-                          className={styles.nameInput}
-                          onChange={(e) => setNameInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              void saveName();
-                            } else if (e.key === "Escape") {
-                              setEditingName(false);
-                              setNameInput(agent.name);
-                            }
-                          }}
-                        />
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={
-                            nameInput.trim() === "" ||
-                            nameInput.trim() === agent.name
-                          }
-                          onClick={() => void saveName()}
-                        >
-                          {t(locale, "common.save")}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditingName(false);
-                            setNameInput(agent.name);
-                          }}
-                        >
-                          {t(locale, "common.cancel")}
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          disabled={isRevoked}
-                          title={t(locale, "agent.rename")}
-                          className={styles.nameBtn}
-                          onClick={() => setEditingName(true)}
-                        >
-                          <h2 id={titleId} className={styles.agentTitle}>
-                            {agent.name}
-                          </h2>
-                          {!isRevoked && (
-                            <Pencil
-                              size={12}
-                              strokeWidth={1.8}
-                              className={styles.nameEditIcon}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </button>
-                        {agent.status === "active" ? (
-                          <span className={styles.statusActive}>
-                            <span
-                              className={styles.statusDot}
-                              aria-hidden="true"
-                            />
-                            {codeLabel(locale, "agent_status", "active")}
-                          </span>
-                        ) : agent.status === "suspended" ? (
-                          <>
-                            <span className={styles.pillPaused}>
-                              {codeLabel(locale, "agent_status", "suspended")}
-                            </span>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => setConfirm({ kind: "resume" })}
-                            >
-                              {t(locale, "common.resume")}
-                            </Button>
-                          </>
-                        ) : (
-                          <span className={styles.pillMuted}>
-                            {codeLabel(locale, "agent_status", "revoked")}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  <div className={styles.metaLine}>
-                    <span>
-                      {codeLabel(
-                        locale,
-                        "credential_method",
-                        agent.credential_method,
-                      )}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {agent.last_used_at === null
-                        ? t(locale, "home.activity.none")
-                        : `${t(locale, "home.activity.lastUsed")} ${formatRelativeTime(
-                            agent.last_used_at,
-                            systemClock.now(),
-                            locale,
-                            t(locale, "time.justNow"),
-                          )}`}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {t(locale, "home.addressesCount", {
-                        count: String(addresses.length),
-                      })}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
+      {agent === null ? (
+        <div className={styles.loadingWrap}>
+          <span id={titleId} className={styles.mutedCaption}>
+            {t(locale, "common.loading")}
+          </span>
+        </div>
+      ) : (
+        <>
+          {/* Persistent Top Agent Card Header */}
+          <header className={styles.header}>
+            <div className={styles.identity}>
               <button
                 type="button"
-                aria-label={t(locale, "common.close")}
-                className={styles.closeBtn}
-                onClick={onClose}
+                disabled={isRevoked}
+                aria-label={t(locale, "agent.avatar.title")}
+                title={t(locale, "agent.avatar.title")}
+                className={styles.avatarBtn}
+                onClick={() => setPickerOpen(true)}
               >
-                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                <AgentAvatar
+                  name={agent.name}
+                  seed={agent.agent_id}
+                  avatar={agent.avatar}
+                  size="md"
+                />
+                {!isRevoked && (
+                  <>
+                    <span className={styles.avatarScrim} aria-hidden="true">
+                      <Camera size={15} strokeWidth={1.8} />
+                    </span>
+                    <span
+                      className={styles.avatarCornerBadge}
+                      aria-hidden="true"
+                    >
+                      <Pencil size={10} strokeWidth={1.9} />
+                    </span>
+                  </>
+                )}
               </button>
-            </header>
 
-            {/* Below Header: Left Sidebar + Right Settings Canvas */}
-            <div className={styles.split}>
-              <nav aria-label={agent.name} className={styles.sidebar}>
-                <div className={styles.navGroup}>
-                  <div className={styles.navGroupLabel}>
-                    {t(locale, "agent.tab.addresses")}
-                  </div>
-                  {addresses.length === 0 ? (
-                    <div className={styles.navEmpty}>
-                      {t(locale, "agent.address.empty")}
-                    </div>
+              <div className={styles.identityCopy}>
+                <div className={styles.nameRow}>
+                  {editingName ? (
+                    <>
+                      <input
+                        type="text"
+                        aria-label={t(locale, "agent.name")}
+                        value={nameInput}
+                        className={styles.nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void saveName();
+                          } else if (e.key === "Escape") {
+                            setEditingName(false);
+                            setNameInput(agent.name);
+                          }
+                        }}
+                      />
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={
+                          nameInput.trim() === "" ||
+                          nameInput.trim() === agent.name
+                        }
+                        onClick={() => void saveName()}
+                      >
+                        {t(locale, "common.save")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditingName(false);
+                          setNameInput(agent.name);
+                        }}
+                      >
+                        {t(locale, "common.cancel")}
+                      </Button>
+                    </>
                   ) : (
-                    <div className={styles.navList}>
-                      {addresses.map((addr) => {
-                        const navKey: NavKey = `addr:${addr.address_id}`;
-                        const active = activeNav === navKey;
-                        const isConn = addr.kind === "personal";
-                        const conn = isConn
-                          ? connections.find(
-                              (c) => c.address_id === addr.address_id,
-                            )
-                          : undefined;
-                        const serviceNames = addr.services
-                          .map((s) => s.name)
-                          .filter((n): n is string => n !== null);
-                        const subtitle = isConn
-                          ? conn !== undefined
-                            ? codeLabel(
-                                locale,
-                                "mail_service",
-                                conn.mail_service,
-                              )
-                            : t(locale, "approvals.connectedAccount")
-                          : serviceNames.length > 0
-                            ? serviceNames.join(", ")
-                            : t(locale, "agent.service.emptyShort");
-
-                        return (
-                          <button
-                            key={addr.address_id}
-                            type="button"
-                            aria-current={active ? "page" : undefined}
-                            className={cx(
-                              styles.navItem,
-                              active && styles.navItemActive,
-                            )}
-                            onClick={() => selectNav(navKey)}
+                    <>
+                      <button
+                        type="button"
+                        disabled={isRevoked}
+                        title={t(locale, "agent.rename")}
+                        className={styles.nameBtn}
+                        onClick={() => setEditingName(true)}
+                      >
+                        <h2 id={titleId} className={styles.agentTitle}>
+                          {agent.name}
+                        </h2>
+                        {!isRevoked && (
+                          <Pencil
+                            size={12}
+                            strokeWidth={1.8}
+                            className={styles.nameEditIcon}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                      {agent.status === "active" ? (
+                        <span className={styles.statusActive}>
+                          <span
+                            className={styles.statusDot}
+                            aria-hidden="true"
+                          />
+                          {codeLabel(locale, "agent_status", "active")}
+                        </span>
+                      ) : agent.status === "suspended" ? (
+                        <>
+                          <span className={styles.pillPaused}>
+                            {codeLabel(locale, "agent_status", "suspended")}
+                          </span>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setConfirm({ kind: "resume" })}
                           >
-                            <span
-                              className={cx(
-                                styles.navIcon,
-                                active && styles.navIconActive,
-                              )}
-                              aria-hidden="true"
-                            >
-                              {isConn ? (
-                                conn?.mail_service === "gmail" ? (
-                                  <ServiceIcon brand="gmail" bare size="sm" />
-                                ) : (
-                                  <Link2 size={14} strokeWidth={1.75} />
-                                )
-                              ) : (
-                                <Mail size={14} strokeWidth={1.75} />
-                              )}
-                            </span>
-                            <span className={styles.navCopy}>
-                              <span className={styles.navLabel}>
-                                {shortenAddress(addr.address)}
-                              </span>
-                              <span className={styles.navSub}>{subtitle}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                            {t(locale, "common.resume")}
+                          </Button>
+                        </>
+                      ) : (
+                        <span className={styles.pillMuted}>
+                          {codeLabel(locale, "agent_status", "revoked")}
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
 
-                <div className={styles.navGroup}>
-                  <div className={styles.navGroupLabel}>
-                    {t(locale, "nav.settings")}
-                  </div>
-                  <div className={styles.navList}>
-                    <button
-                      type="button"
-                      aria-current={
-                        activeNav === "sending" ? "page" : undefined
-                      }
-                      className={cx(
-                        styles.navItem,
-                        activeNav === "sending" && styles.navItemActive,
-                      )}
-                      onClick={() => selectNav("sending")}
-                    >
-                      <span
-                        className={cx(
-                          styles.navIcon,
-                          activeNav === "sending" && styles.navIconActive,
-                        )}
-                        aria-hidden="true"
-                      >
-                        <Send size={14} strokeWidth={1.75} />
-                      </span>
-                      <span className={styles.navLabel}>
-                        {t(locale, "agent.tab.sending")}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-current={
-                        activeNav === "security" ? "page" : undefined
-                      }
-                      className={cx(
-                        styles.navItem,
-                        activeNav === "security" && styles.navItemActive,
-                      )}
-                      onClick={() => selectNav("security")}
-                    >
-                      <span
-                        className={cx(
-                          styles.navIcon,
-                          activeNav === "security" && styles.navIconActive,
-                        )}
-                        aria-hidden="true"
-                      >
-                        <Shield size={14} strokeWidth={1.75} />
-                      </span>
-                      <span className={styles.navLabel}>
-                        {t(locale, "agent.nav.security")}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-current={activeNav === "manage" ? "page" : undefined}
-                      className={cx(
-                        styles.navItem,
-                        activeNav === "manage" && styles.navItemActive,
-                      )}
-                      onClick={() => selectNav("manage")}
-                    >
-                      <span
-                        className={cx(
-                          styles.navIcon,
-                          activeNav === "manage" && styles.navIconActive,
-                        )}
-                        aria-hidden="true"
-                      >
-                        <SlidersHorizontal size={14} strokeWidth={1.75} />
-                      </span>
-                      <span className={styles.navLabel}>
-                        {t(locale, "agent.nav.manage")}
-                      </span>
-                    </button>
-                  </div>
+                <div className={styles.metaLine}>
+                  <span>
+                    {codeLabel(
+                      locale,
+                      "credential_method",
+                      agent.credential_method,
+                    )}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {agent.last_used_at === null
+                      ? t(locale, "home.activity.none")
+                      : `${t(locale, "home.activity.lastUsed")} ${formatRelativeTime(
+                          agent.last_used_at,
+                          systemClock.now(),
+                          locale,
+                          t(locale, "time.justNow"),
+                        )}`}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {t(locale, "home.addressesCount", {
+                      count: String(addresses.length),
+                    })}
+                  </span>
                 </div>
-              </nav>
-
-              <main className={styles.content}>
-                {selectedAddress !== null
-                  ? renderAddressPane(selectedAddress)
-                  : activeNav === "sending"
-                    ? renderSendingPane()
-                    : activeNav === "security"
-                      ? renderSecurityPane()
-                      : renderManagePane()}
-              </main>
+              </div>
             </div>
 
-            <AgentAvatarPicker
-              open={pickerOpen}
-              agentName={agent.name}
-              agentSeed={agent.agent_id}
-              currentAvatar={agent.avatar}
-              saving={savingAvatar}
-              onClose={() => setPickerOpen(false)}
-              onSave={saveAvatar}
-            />
+            <button
+              type="button"
+              aria-label={t(locale, "common.close")}
+              className={styles.closeBtn}
+              onClick={onClose}
+            >
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </header>
 
-            <ConfirmPopup
-              open={confirm !== null}
-              title={
-                confirm === null
-                  ? ""
-                  : confirm.kind === "revoke"
-                    ? t(locale, "agent.revoke")
-                    : confirm.kind === "resume"
-                      ? t(locale, "common.resume")
-                      : confirm.kind === "show_auth"
-                        ? t(locale, "agent.viewRules.authMails")
-                        : confirm.kind === "delete_address"
-                          ? t(locale, "agent.address.delete")
-                          : confirm.kind === "transfer_address"
-                            ? t(locale, "agent.address.transferTitle")
-                            : confirm.kind === "allow_personal_send"
-                              ? t(locale, "agent.sending.personalAllow")
-                              : t(locale, "agent.sending.personalWiden")
-              }
-              message={
-                confirm === null
-                  ? ""
-                  : confirm.kind === "revoke"
-                    ? msg(locale, "C03", { agent: agent.name })
-                    : confirm.kind === "resume"
-                      ? msg(locale, "C10", {
-                          agent: agent.name,
-                          reason:
-                            agent.suspended_reason === null
-                              ? ""
-                              : codeLabel(
-                                  locale,
-                                  "suspended_reason",
-                                  agent.suspended_reason,
-                                ),
-                        })
-                      : confirm.kind === "show_auth"
-                        ? msg(locale, "C09", { agent: agent.name })
-                        : confirm.kind === "delete_address"
-                          ? msg(locale, "C01")
-                          : confirm.kind === "transfer_address"
-                            ? t(locale, "agent.address.transferConfirm", {
-                                address: confirm.address.address,
-                                agent: confirm.targetName,
+          {/* Below Header: Left Sidebar + Right Settings Canvas */}
+          <div className={styles.split}>
+            <nav aria-label={agent.name} className={styles.sidebar}>
+              <div className={styles.navGroup}>
+                <div className={styles.navGroupLabel}>
+                  {t(locale, "agent.tab.addresses")}
+                </div>
+                {addresses.length === 0 ? (
+                  <div className={styles.navEmpty}>
+                    {t(locale, "agent.address.empty")}
+                  </div>
+                ) : (
+                  <div className={styles.navList}>
+                    {addresses.map((addr) => {
+                      const navKey: NavKey = `addr:${addr.address_id}`;
+                      const active = activeNav === navKey;
+                      const isConn = addr.kind === "personal";
+                      const conn = isConn
+                        ? connections.find(
+                            (c) => c.address_id === addr.address_id,
+                          )
+                        : undefined;
+                      const serviceNames = addr.services
+                        .map((s) => s.name)
+                        .filter((n): n is string => n !== null);
+                      const subtitle = isConn
+                        ? conn !== undefined
+                          ? codeLabel(locale, "mail_service", conn.mail_service)
+                          : t(locale, "approvals.connectedAccount")
+                        : serviceNames.length > 0
+                          ? serviceNames.join(", ")
+                          : t(locale, "agent.service.emptyShort");
+
+                      return (
+                        <button
+                          key={addr.address_id}
+                          type="button"
+                          aria-current={active ? "page" : undefined}
+                          className={cx(
+                            styles.navItem,
+                            active && styles.navItemActive,
+                          )}
+                          onClick={() => selectNav(navKey)}
+                        >
+                          <span
+                            className={cx(
+                              styles.navIcon,
+                              active && styles.navIconActive,
+                            )}
+                            aria-hidden="true"
+                          >
+                            {isConn ? (
+                              conn?.mail_service === "gmail" ? (
+                                <ServiceIcon brand="gmail" bare size="sm" />
+                              ) : (
+                                <Link2 size={14} strokeWidth={1.75} />
+                              )
+                            ) : (
+                              <Mail size={14} strokeWidth={1.75} />
+                            )}
+                          </span>
+                          <span className={styles.navCopy}>
+                            <span className={styles.navLabel}>
+                              {shortenAddress(addr.address)}
+                            </span>
+                            <span className={styles.navSub}>{subtitle}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.navGroup}>
+                <div className={styles.navGroupLabel}>
+                  {t(locale, "nav.settings")}
+                </div>
+                <div className={styles.navList}>
+                  <button
+                    type="button"
+                    aria-current={activeNav === "sending" ? "page" : undefined}
+                    className={cx(
+                      styles.navItem,
+                      activeNav === "sending" && styles.navItemActive,
+                    )}
+                    onClick={() => selectNav("sending")}
+                  >
+                    <span
+                      className={cx(
+                        styles.navIcon,
+                        activeNav === "sending" && styles.navIconActive,
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Send size={14} strokeWidth={1.75} />
+                    </span>
+                    <span className={styles.navLabel}>
+                      {t(locale, "agent.tab.sending")}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-current={activeNav === "security" ? "page" : undefined}
+                    className={cx(
+                      styles.navItem,
+                      activeNav === "security" && styles.navItemActive,
+                    )}
+                    onClick={() => selectNav("security")}
+                  >
+                    <span
+                      className={cx(
+                        styles.navIcon,
+                        activeNav === "security" && styles.navIconActive,
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Shield size={14} strokeWidth={1.75} />
+                    </span>
+                    <span className={styles.navLabel}>
+                      {t(locale, "agent.nav.security")}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-current={activeNav === "manage" ? "page" : undefined}
+                    className={cx(
+                      styles.navItem,
+                      activeNav === "manage" && styles.navItemActive,
+                    )}
+                    onClick={() => selectNav("manage")}
+                  >
+                    <span
+                      className={cx(
+                        styles.navIcon,
+                        activeNav === "manage" && styles.navIconActive,
+                      )}
+                      aria-hidden="true"
+                    >
+                      <SlidersHorizontal size={14} strokeWidth={1.75} />
+                    </span>
+                    <span className={styles.navLabel}>
+                      {t(locale, "agent.nav.manage")}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </nav>
+
+            <main className={styles.content}>
+              {selectedAddress !== null
+                ? renderAddressPane(selectedAddress)
+                : activeNav === "sending"
+                  ? renderSendingPane()
+                  : activeNav === "security"
+                    ? renderSecurityPane()
+                    : renderManagePane()}
+            </main>
+          </div>
+
+          <AgentAvatarPicker
+            open={pickerOpen}
+            agentName={agent.name}
+            agentSeed={agent.agent_id}
+            currentAvatar={agent.avatar}
+            saving={savingAvatar}
+            onClose={() => setPickerOpen(false)}
+            onSave={saveAvatar}
+          />
+
+          <ConfirmPopup
+            open={confirm !== null}
+            title={
+              confirm === null
+                ? ""
+                : confirm.kind === "revoke"
+                  ? t(locale, "agent.revoke")
+                  : confirm.kind === "resume"
+                    ? t(locale, "common.resume")
+                    : confirm.kind === "show_auth"
+                      ? t(locale, "agent.viewRules.authMails")
+                      : confirm.kind === "delete_address"
+                        ? t(locale, "agent.address.delete")
+                        : confirm.kind === "transfer_address"
+                          ? t(locale, "agent.address.transferTitle")
+                          : confirm.kind === "allow_personal_send"
+                            ? t(locale, "agent.sending.personalAllow")
+                            : t(locale, "agent.sending.personalWiden")
+            }
+            message={
+              confirm === null
+                ? ""
+                : confirm.kind === "revoke"
+                  ? msg(locale, "C03", { agent: agent.name })
+                  : confirm.kind === "resume"
+                    ? msg(locale, "C10", {
+                        agent: agent.name,
+                        reason:
+                          agent.suspended_reason === null
+                            ? ""
+                            : codeLabel(
+                                locale,
+                                "suspended_reason",
+                                agent.suspended_reason,
+                              ),
+                      })
+                    : confirm.kind === "show_auth"
+                      ? msg(locale, "C09", { agent: agent.name })
+                      : confirm.kind === "delete_address"
+                        ? msg(locale, "C01")
+                        : confirm.kind === "transfer_address"
+                          ? t(locale, "agent.address.transferConfirm", {
+                              address: confirm.address.address,
+                              agent: confirm.targetName,
+                            })
+                          : confirm.kind === "allow_personal_send"
+                            ? msg(locale, "C11", {
+                                agent: agent.name,
+                                address: confirm.address,
                               })
-                            : confirm.kind === "allow_personal_send"
-                              ? msg(locale, "C11", {
-                                  agent: agent.name,
-                                  address: confirm.address,
-                                })
-                              : msg(locale, "C12", {
-                                  agent: agent.name,
-                                  address: confirm.address,
-                                })
-              }
-              confirmLabel={
-                confirm === null
-                  ? ""
-                  : confirm.kind === "revoke"
-                    ? msg(locale, "C03", undefined, "confirm")
-                    : confirm.kind === "resume"
-                      ? msg(locale, "C10", undefined, "confirm")
-                      : confirm.kind === "show_auth"
-                        ? msg(locale, "C09", undefined, "confirm")
-                        : confirm.kind === "delete_address"
-                          ? msg(locale, "C01", undefined, "confirm")
-                          : confirm.kind === "transfer_address"
-                            ? t(locale, "agent.address.transfer")
-                            : confirm.kind === "allow_personal_send"
-                              ? msg(locale, "C11", undefined, "confirm")
-                              : msg(locale, "C12", undefined, "confirm")
-              }
-              cancelLabel={t(locale, "common.cancel")}
-              tone={
-                confirm?.kind === "revoke" || confirm?.kind === "delete_address"
-                  ? "danger"
-                  : "primary"
-              }
-              onClose={() => setConfirm(null)}
-              onConfirm={() => void runConfirm()}
-            />
-          </>
-        )}
-      </div>
-    </div>
+                            : msg(locale, "C12", {
+                                agent: agent.name,
+                                address: confirm.address,
+                              })
+            }
+            confirmLabel={
+              confirm === null
+                ? ""
+                : confirm.kind === "revoke"
+                  ? msg(locale, "C03", undefined, "confirm")
+                  : confirm.kind === "resume"
+                    ? msg(locale, "C10", undefined, "confirm")
+                    : confirm.kind === "show_auth"
+                      ? msg(locale, "C09", undefined, "confirm")
+                      : confirm.kind === "delete_address"
+                        ? msg(locale, "C01", undefined, "confirm")
+                        : confirm.kind === "transfer_address"
+                          ? t(locale, "agent.address.transfer")
+                          : confirm.kind === "allow_personal_send"
+                            ? msg(locale, "C11", undefined, "confirm")
+                            : msg(locale, "C12", undefined, "confirm")
+            }
+            cancelLabel={t(locale, "common.cancel")}
+            tone={
+              confirm?.kind === "revoke" || confirm?.kind === "delete_address"
+                ? "danger"
+                : "primary"
+            }
+            onClose={() => setConfirm(null)}
+            onConfirm={() => void runConfirm()}
+          />
+        </>
+      )}
+    </ModalShell>
   );
 }

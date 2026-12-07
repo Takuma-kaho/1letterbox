@@ -1,6 +1,6 @@
-// The general section of Settings: the language, how long mail is kept, and
-// the logins in use. The language switches the screen at once. Shortening
-// the keep period asks first (C06), since mail past it is deleted at once.
+// The general section of Settings: language, mail retention period, and active
+// sign-in sessions, styled in hairline-grouped cards using the shared Select
+// dropdown component (matching MailScreen).
 // See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」
 import { CheckCircle2, LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -12,7 +12,7 @@ import { ConfirmPopup } from "../components/ConfirmPopup";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Select } from "../components/Select";
 import { StatusTag } from "../components/StatusTag";
-import { Text } from "../components/Text";
+import { cx } from "../components/cx";
 import { makeRequestKey } from "../lib/api";
 import { deviceLabel } from "../lib/device";
 import { codeLabel, msg, t } from "../lib/i18n";
@@ -126,68 +126,99 @@ export function GeneralSection({
   const retention = retentionOf(summary?.retention_days ?? null);
 
   return (
-    <section className={styles.section}>
+    <div className={styles.section}>
       {error && <ErrorMessage message={msg(locale, "E02")} />}
-      <div className={styles.block}>
-        <Text variant="sectionTitle">{t(locale, "general.language")}</Text>
-        <Select
-          ariaLabel={t(locale, "general.language")}
-          value={locale}
-          options={LOCALES.map((l) => ({
-            value: l,
-            label: codeLabel(locale, "locale", l),
-          }))}
-          onChange={(value) => void changeLocale(value)}
-        />
-      </div>
-      <div className={styles.block}>
-        <Text variant="sectionTitle">{t(locale, "general.retention")}</Text>
-        <Text variant="secondary" tone="secondary">
-          {t(locale, "general.retentionNote")}
-        </Text>
-        <Select
-          ariaLabel={t(locale, "general.retention")}
-          value={retention === null ? "" : String(retention)}
-          options={RETENTION_CHOICES.map((c) => ({
-            value: String(c),
-            label: t(locale, `general.retention.${c}`),
-          }))}
-          onChange={chooseRetention}
-          disabled={summary === null || busy}
-        />
-      </div>
-      <div className={styles.block}>
-        <Text variant="sectionTitle">{t(locale, "general.sessions")}</Text>
-        {sessions?.map((session) => (
-          <div key={session.session_id} className={styles.session}>
-            <div className={styles.sessionText}>
-              <span className={styles.device}>
-                {deviceLabel(session.device_name)}
-              </span>
-              <Text variant="secondary" tone="secondary">
-                {t(locale, "general.lastUsed", {
-                  at: formatDateTime(session.last_used_at),
-                })}
-              </Text>
+
+      <section className={styles.group}>
+        <div className={styles.groupLabel}>
+          {t(locale, "settings.section.general")}
+        </div>
+        <div className={styles.card}>
+          <div className={styles.settingRow}>
+            <div className={styles.settingCopy}>
+              <h3 className={styles.rowTitle}>
+                {t(locale, "general.language")}
+              </h3>
             </div>
-            {session.current && (
-              <StatusTag
-                tone="accent"
-                icon={<CheckCircle2 size={12} strokeWidth={1.75} />}
-                label={t(locale, "general.thisDevice")}
+            <div className={styles.selectWrap}>
+              <Select
+                ariaLabel={t(locale, "general.language")}
+                value={locale}
+                options={LOCALES.map((l) => ({
+                  value: l,
+                  label: codeLabel(locale, "locale", l),
+                }))}
+                onChange={(value) => void changeLocale(value)}
               />
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<LogOut size={14} strokeWidth={1.75} />}
-              onClick={() => void revoke(session)}
-            >
-              {t(locale, "general.signOut")}
-            </Button>
+            </div>
           </div>
-        ))}
-      </div>
+
+          <div className={cx(styles.settingRow, styles.rowDivider)}>
+            <div className={styles.settingCopy}>
+              <h3 className={styles.rowTitle}>
+                {t(locale, "general.retention")}
+              </h3>
+              <p className={styles.rowDesc}>
+                {t(locale, "general.retentionNote")}
+              </p>
+            </div>
+            <div className={styles.selectWrap}>
+              <Select
+                ariaLabel={t(locale, "general.retention")}
+                value={retention === null ? "" : String(retention)}
+                options={RETENTION_CHOICES.map((c) => ({
+                  value: String(c),
+                  label: t(locale, `general.retention.${c}`),
+                }))}
+                onChange={chooseRetention}
+                disabled={summary === null || busy}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.group}>
+        <h3 className={styles.groupHeading}>{t(locale, "general.sessions")}</h3>
+        <div className={styles.card}>
+          {sessions?.map((session, index) => (
+            <div
+              key={session.session_id}
+              className={cx(styles.sessionRow, index > 0 && styles.rowDivider)}
+            >
+              <div className={styles.sessionText}>
+                <div className={styles.deviceLine}>
+                  <span className={styles.device}>
+                    {deviceLabel(session.device_name)}
+                  </span>
+                  {session.current && (
+                    <StatusTag
+                      pill
+                      tone="accent"
+                      icon={<CheckCircle2 size={12} strokeWidth={1.75} />}
+                      label={t(locale, "general.thisDevice")}
+                    />
+                  )}
+                </div>
+                <span className={styles.lastUsed}>
+                  {t(locale, "general.lastUsed", {
+                    at: formatDateTime(session.last_used_at),
+                  })}
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<LogOut size={14} strokeWidth={1.75} />}
+                onClick={() => void revoke(session)}
+              >
+                {t(locale, "general.signOut")}
+              </Button>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <ConfirmPopup
         open={pendingRetention !== null}
         onClose={() => setPendingRetention(null)}
@@ -201,6 +232,6 @@ export function GeneralSection({
         tone="danger"
         isLoading={busy}
       />
-    </section>
+    </div>
   );
 }
