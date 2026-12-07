@@ -3,24 +3,56 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
 import {
   AlertTriangle,
-  CheckCircle2,
+  ArrowRight,
   ChevronRight,
+  Play,
   Plus,
-  ShieldAlert,
 } from "lucide-react";
 import { useState } from "react";
+import { systemClock } from "../../../src/shared/clock";
 import type { AgentSummary } from "../../../src/shared/screen-api";
+import { AgentAvatar } from "../components/AgentAvatar";
 import { Button } from "../components/Button";
-import { ConfirmPopup } from "../components/ConfirmPopup";
-import { CountBadge } from "../components/CountBadge";
 import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { Popup } from "../components/Popup";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
-import { codeLabel, msg, t } from "../lib/i18n";
+import { codeLabel, msg, t, type Locale } from "../lib/i18n";
+import { formatRelativeTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import styles from "./HomeScreen.module.css";
+
+function activitySummaryOf(
+  locale: Locale,
+  agent: AgentSummary,
+  nowMs: number,
+): { action: string; time: string | null; muted: boolean } {
+  const justNow = t(locale, "time.justNow");
+  if (agent.last_activity !== null) {
+    const { operation, result, at } = agent.last_activity;
+    const action =
+      operation === "send_mail" && result === "waiting_approval"
+        ? t(locale, "home.activity.op.send_mail_waiting")
+        : operation !== null
+          ? t(locale, `home.activity.op.${operation}`)
+          : t(locale, "home.activity.lastUsed");
+    return {
+      action,
+      time: formatRelativeTime(at, nowMs, locale, justNow),
+      muted: false,
+    };
+  }
+  if (agent.last_used_at !== null) {
+    return {
+      action: t(locale, "home.activity.lastUsed"),
+      time: formatRelativeTime(agent.last_used_at, nowMs, locale, justNow),
+      muted: false,
+    };
+  }
+  return { action: t(locale, "home.activity.none"), time: null, muted: true };
+}
 
 export type HomeScreenProps = {
   onOpenRegister: () => void;
@@ -37,6 +69,8 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
     showToast,
   } = useApp();
   const [resumeTarget, setResumeTarget] = useState<AgentSummary | null>(null);
+  const [addressListTarget, setAddressListTarget] =
+    useState<AgentSummary | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
 
   if (summary === null) {
@@ -182,74 +216,120 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
           <div className={styles.grid}>
             {activeAgents.map((agent) => {
               const isSuspended = agent.status === "suspended";
+              const primaryAddress = agent.addresses[0];
+              const extraAddressCount = Math.max(0, agent.addresses.length - 1);
+              const activity = activitySummaryOf(
+                locale,
+                agent,
+                systemClock.now(),
+              );
               return (
-                <div
-                  key={agent.agent_id}
-                  className={cx(
-                    styles.card,
-                    isSuspended && styles.cardSuspended,
-                  )}
-                >
-                  <button
-                    type="button"
-                    className={styles.cardBody}
-                    onClick={() => navigate(`/agents/${agent.agent_id}`)}
-                  >
-                    <div className={styles.cardTop}>
-                      <Text variant="sectionTitle" as="span">
-                        {agent.name}
-                      </Text>
-                      <StatusTag
-                        tone={isSuspended ? "danger" : "neutral"}
-                        icon={
-                          isSuspended ? (
-                            <ShieldAlert size={12} strokeWidth={1.75} />
-                          ) : (
-                            <CheckCircle2 size={12} strokeWidth={1.75} />
-                          )
-                        }
-                        label={codeLabel(locale, "agent_status", agent.status)}
-                      />
-                    </div>
-                    {isSuspended && agent.suspended_reason !== null && (
-                      <Text variant="caption" tone="danger">
-                        {codeLabel(
-                          locale,
-                          "suspended_reason",
-                          agent.suspended_reason,
-                        )}
-                      </Text>
+                <article key={agent.agent_id} className={styles.card}>
+                  <div
+                    className={cx(
+                      styles.cardUpper,
+                      isSuspended && styles.cardUpperWithAction,
                     )}
-                    <div className={styles.cardMeta}>
-                      <Text variant="caption" tone="muted">
-                        {codeLabel(
-                          locale,
-                          "credential_method",
-                          agent.credential_method,
-                        )}
-                      </Text>
-                      <Text variant="caption" tone="muted">
-                        {t(locale, "home.addressesCount", {
-                          count: agent.address_count,
-                        })}
-                      </Text>
-                      {agent.pending_approval_count > 0 && (
-                        <CountBadge count={agent.pending_approval_count} />
-                      )}
+                  >
+                    <div className={styles.cardHeader}>
+                      <AgentAvatar name={agent.name} size="lg" />
+                      <div className={styles.cardTitleBlock}>
+                        <button
+                          type="button"
+                          className={styles.cardMainButton}
+                          onClick={() => navigate(`/agents/${agent.agent_id}`)}
+                        >
+                          {agent.name}
+                        </button>
+                        <StatusTag
+                          pill
+                          tone={isSuspended ? "danger" : "success"}
+                          icon={
+                            <span
+                              className={cx(
+                                styles.statusDot,
+                                isSuspended
+                                  ? styles.statusDotDanger
+                                  : styles.statusDotSuccess,
+                              )}
+                            />
+                          }
+                          label={codeLabel(
+                            locale,
+                            "agent_status",
+                            agent.status,
+                          )}
+                        />
+                      </div>
                     </div>
-                  </button>
+
+                    <div className={styles.cardInfo}>
+                      <div className={styles.addressRow}>
+                        {primaryAddress !== undefined ? (
+                          <>
+                            <span className={styles.primaryAddress}>
+                              {primaryAddress}
+                            </span>
+                            {extraAddressCount > 0 && (
+                              <button
+                                type="button"
+                                className={styles.moreAddresses}
+                                aria-label={t(
+                                  locale,
+                                  "home.moreAddressesLabel",
+                                  { count: extraAddressCount },
+                                )}
+                                onClick={() => setAddressListTarget(agent)}
+                              >
+                                +{extraAddressCount}
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <span className={styles.noAddress}>
+                            {t(locale, "home.noAddress")}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={styles.activityBox}>
+                        <span
+                          className={cx(
+                            styles.activityAction,
+                            activity.muted && styles.activityActionMuted,
+                          )}
+                        >
+                          {activity.action}
+                        </span>
+                        {activity.time !== null && (
+                          <span className={styles.activityTime}>
+                            {activity.time}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
                   {isSuspended && (
                     <div className={styles.cardActions}>
                       <Button
-                        variant="primary"
+                        variant="secondary"
                         size="sm"
+                        className={styles.resumeButton ?? ""}
+                        icon={
+                          <Play
+                            size={13}
+                            fill="currentColor"
+                            strokeWidth={1.75}
+                          />
+                        }
                         onClick={() => setResumeTarget(agent)}
                       >
                         {t(locale, "common.resume")}
                       </Button>
                     </div>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
@@ -270,7 +350,7 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
                   <button
                     key={agent.agent_id}
                     type="button"
-                    className={cx(styles.card, styles.cardBody)}
+                    className={styles.revokedCard}
                     onClick={() => navigate(`/agents/${agent.agent_id}`)}
                   >
                     <Text variant="sectionTitle" as="span" tone="muted">
@@ -287,30 +367,96 @@ export function HomeScreen({ onOpenRegister }: HomeScreenProps) {
         )}
       </section>
 
-      <ConfirmPopup
+      <Popup
         open={resumeTarget !== null}
-        title={t(locale, "common.resume")}
-        message={
+        onClose={() => setResumeTarget(null)}
+        title={
           resumeTarget === null
             ? ""
-            : msg(locale, "C10", {
-                agent: resumeTarget.name,
-                reason:
-                  resumeTarget.suspended_reason === null
-                    ? ""
-                    : codeLabel(
-                        locale,
-                        "suspended_reason",
-                        resumeTarget.suspended_reason,
-                      ),
+            : t(locale, "home.resumePopup.title", { agent: resumeTarget.name })
+        }
+        size="sm"
+        closeLabel={t(locale, "common.cancel")}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setResumeTarget(null)}>
+              {t(locale, "common.cancel")}
+            </Button>
+            <Button variant="primary" onClick={() => void confirmResume()}>
+              {t(locale, "common.resume")}
+            </Button>
+          </>
+        }
+      >
+        {resumeTarget !== null && (
+          <div className={styles.resumePopupBody}>
+            <Text variant="secondary" tone="secondary">
+              {t(locale, "home.resumePopup.description")}
+            </Text>
+            {resumeTarget.suspended_reason !== null && (
+              <div className={styles.reasonBox}>
+                <span className={styles.reasonLabel}>
+                  {t(locale, "home.resumePopup.reasonLabel")}
+                </span>
+                <span className={styles.reasonValue}>
+                  {codeLabel(
+                    locale,
+                    "suspended_reason",
+                    resumeTarget.suspended_reason,
+                  )}
+                </span>
+                {resumeTarget.suspended_reason === "anomaly" && (
+                  <button
+                    type="button"
+                    className={styles.historyLink}
+                    onClick={() => {
+                      const targetId = resumeTarget.agent_id;
+                      setResumeTarget(null);
+                      navigate(`/settings?tab=activity&agent=${targetId}`);
+                    }}
+                  >
+                    <span>{t(locale, "home.resumePopup.viewHistory")}</span>
+                    <ArrowRight size={13} strokeWidth={1.75} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Popup>
+
+      <Popup
+        open={addressListTarget !== null}
+        onClose={() => setAddressListTarget(null)}
+        title={
+          addressListTarget === null
+            ? ""
+            : t(locale, "home.addressesPopupTitle", {
+                agent: addressListTarget.name,
               })
         }
-        confirmLabel={msg(locale, "C10", undefined, "confirm")}
-        cancelLabel={t(locale, "common.cancel")}
-        tone="primary"
-        onClose={() => setResumeTarget(null)}
-        onConfirm={() => void confirmResume()}
-      />
+        size="sm"
+        closeLabel={t(locale, "common.close")}
+        footer={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setAddressListTarget(null)}
+          >
+            {t(locale, "common.close")}
+          </Button>
+        }
+      >
+        {addressListTarget !== null && (
+          <ul className={styles.addressList}>
+            {addressListTarget.addresses.map((address) => (
+              <li key={address} className={styles.addressListItem}>
+                {address}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Popup>
     </div>
   );
 }

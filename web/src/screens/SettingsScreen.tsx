@@ -26,7 +26,13 @@ function sectionOf(tab: string | undefined): SettingsSection {
   return SETTINGS_SECTIONS.find((s) => s === tab) ?? "general";
 }
 
-export function SettingsScreen({ tab }: { tab?: string | undefined }) {
+export function SettingsScreen({
+  tab,
+  initialAgentId,
+}: {
+  tab?: string | undefined;
+  initialAgentId?: string | undefined;
+}) {
   const { locale, navigate } = useApp();
   const active = sectionOf(tab);
   const items = SETTINGS_SECTIONS.map((id) => ({
@@ -71,7 +77,9 @@ export function SettingsScreen({ tab }: { tab?: string | undefined }) {
           ) : active === "notifications" ? (
             <NotificationsSection />
           ) : active === "activity" ? (
-            <ActivitySection />
+            <ActivitySection
+              {...(initialAgentId !== undefined ? { initialAgentId } : {})}
+            />
           ) : (
             <DataSection />
           )}

@@ -178,7 +178,7 @@ describe("noticeMessage", () => {
     });
     expect(messages.stopped).toMatchObject({
       title: "接続を止めました",
-      body: "Museの接続を止めました（理由：90日使っていない）",
+      body: "Museの接続を止めました（理由：90日間利用がなかったため自動停止）",
       path: `/agents/${messages.agent}`,
     });
     expect(messages.quarantine).toMatchObject({

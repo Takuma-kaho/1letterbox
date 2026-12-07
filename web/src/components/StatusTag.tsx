@@ -5,12 +5,14 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 import styles from "./StatusTag.module.css";
 
-export type StatusTagTone = "neutral" | "accent" | "warning" | "danger";
+export type StatusTagTone =
+  "neutral" | "success" | "accent" | "warning" | "danger";
 
 export type StatusTagProps = {
   icon: ReactNode;
   label: string;
   tone?: StatusTagTone;
+  pill?: boolean;
   className?: string;
 };
 
@@ -18,10 +20,18 @@ export function StatusTag({
   icon,
   label,
   tone = "neutral",
+  pill = false,
   className,
 }: StatusTagProps) {
   return (
-    <span className={cx(styles.tag, styles[`tone_${tone}`], className)}>
+    <span
+      className={cx(
+        styles.tag,
+        styles[`tone_${tone}`],
+        pill && styles.pill,
+        className,
+      )}
+    >
       <span className={styles.icon} aria-hidden="true">
         {icon}
       </span>

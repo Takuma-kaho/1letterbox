@@ -223,6 +223,14 @@ export type ScreenNotificationTarget = z.infer<
   typeof ScreenNotificationTargetSchema
 >;
 
+/** Latest agent-initiated action shown on a Home card (no mail content or codes). */
+export const AgentActivitySchema = z.strictObject({
+  operation: z.enum(TOOL_NAMES).nullable(),
+  result: z.string(),
+  at: IsoDateTime,
+});
+export type AgentActivity = z.infer<typeof AgentActivitySchema>;
+
 /** One agent card on the Home screen (S10). */
 export const AgentSummarySchema = z.strictObject({
   agent_id: AgentId,
@@ -231,8 +239,10 @@ export const AgentSummarySchema = z.strictObject({
   suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
   credential_method: z.enum(CREDENTIAL_METHODS),
   address_count: z.number().int().nonnegative(),
+  addresses: z.array(z.string()),
   pending_approval_count: z.number().int().nonnegative(),
   last_used_at: IsoDateTime.nullable(),
+  last_activity: AgentActivitySchema.nullable(),
   created_at: IsoDateTime,
 });
 export type AgentSummary = z.infer<typeof AgentSummarySchema>;

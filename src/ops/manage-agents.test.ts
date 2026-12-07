@@ -82,6 +82,19 @@ describe("home and agent management operations", () => {
         { id: "W01" },
         { id: "W05", agent_id: t.agent.id, agent_name: t.agent.name },
       ]);
+      const mainSummary = summaryData.agents.find(
+        (a) => a.agent_id === t.agent.id,
+      );
+      const keySummary = summaryData.agents.find(
+        (a) => a.agent_id === data.agent_id,
+      );
+      expect(mainSummary?.addresses).toHaveLength(1);
+      expect(["create_address", "register_service"]).toContain(
+        mainSummary?.last_activity?.operation,
+      );
+      expect(keySummary?.addresses).toEqual([]);
+      expect(keySummary?.last_activity?.operation).toBe("list_my_logs");
+      expect(keySummary?.last_activity?.result).toBe("ok");
 
       const resumed = await t.userCall("resume_agent", {
         agent_id: t.agent.id,

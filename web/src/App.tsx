@@ -101,7 +101,12 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
           />
         )}
         {activeNav === "settings" && route.screen === "settings" && (
-          <SettingsScreen tab={route.tab} />
+          <SettingsScreen
+            tab={route.tab}
+            {...(route.agentId !== undefined
+              ? { initialAgentId: route.agentId }
+              : {})}
+          />
         )}
       </AppShell>
 

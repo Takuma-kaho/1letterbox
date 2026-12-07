@@ -9,7 +9,7 @@ afterEach(cleanup);
 const FIXED_CLOCK = { now: () => 1_796_350_000_000 };
 
 describe("HomeScreen", () => {
-  it("lists waiting approvals, quarantine link, and responsive agent cards with C10 resume", async () => {
+  it("lists waiting approvals, quarantine link, and floating agent cards with resume flow", async () => {
     const navigate = vi.fn();
     const onOpenRegister = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
@@ -23,8 +23,47 @@ describe("HomeScreen", () => {
     expect(await screen.findByText("Muse-Dev")).toBeDefined();
     expect(screen.getByText("1 quarantined mail(s)")).toBeDefined();
 
+    // Primary address and latest activity are visible on active cards.
+    expect(screen.getByText("shop-9c1d@agent.example.com")).toBeDefined();
+    expect(screen.getByText("Requested a code")).toBeDefined();
+
+    // Only the suspended card renders a Resume button.
+    const resumeButtons = screen.getAllByRole("button", { name: "Resume" });
+    expect(resumeButtons).toHaveLength(1);
+
+    // Opening the "+1" address popover lists all addresses without navigating.
+    const moreButtons = screen.getAllByRole("button", {
+      name: "Show 1 more addresses",
+    });
+    expect(moreButtons.length).toBeGreaterThan(0);
+    if (moreButtons[0] !== undefined) fireEvent.click(moreButtons[0]);
+    expect(screen.getByRole("dialog")).toBeDefined();
+    expect(screen.getByText("github-a8f2@agent.example.com")).toBeDefined();
+    expect(navigate).not.toHaveBeenCalled();
+    const closeBtn = screen.getAllByRole("button", { name: "Close" })[0];
+    expect(closeBtn).toBeDefined();
+    if (closeBtn !== undefined) fireEvent.click(closeBtn);
+
+    // Clicking the card navigates to the agent detail popup.
+    fireEvent.click(screen.getByRole("button", { name: "Muse-Main" }));
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/agents\//));
+    navigate.mockClear();
+
+    // Resume popup shows reason + history link for anomaly suspension.
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(screen.getByRole("dialog")).toBeDefined();
+    expect(
+      screen.getByText("Auto-suspended due to an unusual burst of activity"),
+    ).toBeDefined();
+    fireEvent.click(
+      screen.getByRole("button", { name: "View recent history" }),
+    );
+    expect(navigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/settings\?tab=activity&agent=/),
+    );
+
+    // Confirming Resume calls resume_agent and shows status toast.
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     const confirmBtn = screen.getAllByRole("button", { name: "Resume" })[1];
     expect(confirmBtn).toBeDefined();
     if (confirmBtn !== undefined) fireEvent.click(confirmBtn);
