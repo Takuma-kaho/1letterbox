@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -154,5 +155,37 @@ describe("router and AppShell", () => {
       await vi.advanceTimersByTimeAsync(SUMMARY_POLL_MS);
     });
     expect(summaryCalls).toBe(2);
+  });
+
+  it("marks the current screen's bottom tab and moves the mark when the screen changes", () => {
+    const navigate = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const shell = (activeNav: "home" | "mail" | "settings") => (
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <AppShell activeNav={activeNav} onOpenSearch={vi.fn()}>
+          <p>Content</p>
+        </AppShell>
+      </AppProvider>
+    );
+    const currentTabs = () =>
+      within(screen.getByRole("navigation", { name: "Mobile navigation" }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-current") === "page")
+        .map((b) => b.textContent);
+
+    const { rerender } = render(shell("home"));
+    expect(currentTabs()).toEqual([expect.stringContaining("Home")]);
+
+    rerender(shell("mail"));
+    expect(currentTabs()).toEqual([expect.stringContaining("Mail")]);
+
+    rerender(shell("settings"));
+    expect(currentTabs()).toEqual(["Settings"]);
+    fireEvent.click(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getByRole("button", { name: /Mail/ }),
+    );
+    expect(navigate).toHaveBeenCalledWith("/mail");
   });
 });
