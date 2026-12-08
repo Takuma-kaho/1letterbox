@@ -288,6 +288,9 @@
   },
   "screens": {
     "login.github": "Iniciar sesión con GitHub",
+    "login.subtitle": "Inicia sesión con la cuenta de GitHub del propietario",
+    "login.ownerOnly": "Solo propietario",
+    "consent.title": "Autorización del agente",
     "consent.allow": "Permitir",
     "consent.deny": "Denegar",
     "consent.loopback": "Se envía a una app de este dispositivo",

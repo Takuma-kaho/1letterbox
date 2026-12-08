@@ -63,6 +63,9 @@ describe("Web SPA delivery and routing priority", () => {
     expect(await manifest.json()).toMatchObject({ display: "standalone" });
     expect((await get("/logo.png")).status).toBe(200);
     expect((await get("/apple-touch-icon.png")).status).toBe(200);
+    expect((await get("/login-bg-desktop.jpg")).status).toBe(200);
+    expect((await get("/login-bg-tablet.jpg")).status).toBe(200);
+    expect((await get("/login-bg-mobile.jpg")).status).toBe(200);
     // Other top-level files are not served.
     expect((await get("/index.html")).status).toBe(404);
   });

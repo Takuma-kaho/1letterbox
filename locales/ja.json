@@ -288,6 +288,9 @@
   },
   "screens": {
     "login.github": "GitHubでログイン",
+    "login.subtitle": "持ち主の GitHub アカウントでログインしてください",
+    "login.ownerOnly": "オーナー専用",
+    "consent.title": "エージェント接続許可",
     "consent.allow": "許可する",
     "consent.deny": "拒否する",
     "consent.loopback": "この端末の中のアプリに送られます",
