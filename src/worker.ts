@@ -36,7 +36,9 @@ import {
 } from "./ops/login";
 import {
   findAttachmentForSessionInStore,
+  findMailRawKeyForHtmlInStore,
   type AttachmentLookupOutcome,
+  type MailHtmlLookupOutcome,
 } from "./ops/manage-mails";
 import {
   findAvatarForSessionInStore,
@@ -240,6 +242,10 @@ export class DataStore extends StoreBase {
       { db: this.db, clock: systemClock },
       input,
     );
+  }
+
+  findMailRawKeyForHtml(input: { mail_id: string }): MailHtmlLookupOutcome {
+    return findMailRawKeyForHtmlInStore({ db: this.db }, input);
   }
 
   findAvatarForSession(input: {

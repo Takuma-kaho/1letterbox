@@ -541,13 +541,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  padding: 7px 11px;
+  padding: 6px 8px 6px 11px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.subtleNoticeText {
+  flex: 1;
+  min-width: 0;
 }
 
 .warnIcon {
@@ -561,18 +565,41 @@
 }
 
 .inlineLinkBtn {
-  margin-left: auto;
-  padding: 0;
+  padding: 0 2px;
   border: 0;
   background: transparent;
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
 .inlineLinkBtn:hover {
   text-decoration: underline;
+}
+
+.noticeCloseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.noticeCloseBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .domainRow {

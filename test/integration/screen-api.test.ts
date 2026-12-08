@@ -222,6 +222,66 @@ describe("Stage 5 screen API end-to-end", () => {
     expect(readData.has_blocked_images).toBe(true);
     expect(readData.sanitized_html).not.toContain("<script");
     expect(readData.sanitized_html).not.toContain("<img");
+    expect(readData.html_frame_path).toMatch(
+      new RegExp(
+        `^/api/mail-html/${htmlMail.id}\\?images=0&exp=\\d+&sig=[0-9a-f]{64}$`,
+      ),
+    );
+
+    // Signed HTML mail frame serves sanitized HTML with its own independent CSP.
+    const framePath = readData.html_frame_path;
+    if (framePath === undefined || framePath === null) {
+      throw new Error("expected html_frame_path");
+    }
+    const htmlFrameRes = await exports.default.fetch(`${ORIGIN}${framePath}`);
+    expect(htmlFrameRes.status).toBe(200);
+    expect(htmlFrameRes.headers.get("Content-Type")).toBe(
+      "text/html; charset=utf-8",
+    );
+    expect(htmlFrameRes.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+    );
+    expect(htmlFrameRes.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(htmlFrameRes.headers.get("Cache-Control")).toBe("no-store");
+    const frameBody = await htmlFrameRes.text();
+    expect(frameBody).not.toContain("<script");
+    expect(frameBody).not.toContain("<img");
+
+    // Tampering with images=0 -> images=1 invalidates the HMAC signature.
+    const tamperedRes = await exports.default.fetch(
+      `${ORIGIN}${framePath.replace("images=0", "images=1")}`,
+    );
+    expect(tamperedRes.status).toBe(401);
+
+    const wrongHtmlMethod = await exports.default.fetch(
+      `${ORIGIN}${framePath}`,
+      { method: "POST" },
+    );
+    expect(wrongHtmlMethod.status).toBe(405);
+
+    // Opting in to external images returns a signed frame with img-src allowed.
+    const readWithImagesRes = await screenOp(cookie, "read_any_mail", {
+      mail_id: htmlMail.id,
+      allow_external_images: true,
+    });
+    const readWithImagesData = parseScreenData(
+      "read_any_mail",
+      SCREEN_API.read_any_mail.output,
+      await readWithImagesRes.json(),
+    );
+    const imgFramePath = readWithImagesData.html_frame_path;
+    if (imgFramePath === undefined || imgFramePath === null) {
+      throw new Error("expected html_frame_path with images");
+    }
+    const imgFrameRes = await exports.default.fetch(`${ORIGIN}${imgFramePath}`);
+    expect(imgFrameRes.status).toBe(200);
+    expect(imgFrameRes.headers.get("Content-Security-Policy")).toContain(
+      "img-src https: http:",
+    );
+    expect(await imgFrameRes.text()).toContain(
+      '<img src="https://img.example/a.png" alt="Badge">',
+    );
+
     expect(readData.attachments).toHaveLength(1);
     const attachment = readData.attachments[0];
     if (attachment === undefined) throw new Error("expected attachment");

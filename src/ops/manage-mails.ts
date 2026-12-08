@@ -4,9 +4,14 @@
 // See docs/04_design/01_external/04_crud.md「2-1」「2-2」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」「3-5. S05 隔離」
 import { z } from "zod";
-import type { Clock } from "../shared/clock";
+import { systemClock, type Clock } from "../shared/clock";
 import { CODE_TTL_MS } from "../shared/config";
-import { encryptSecret, importSecretKey } from "../shared/crypto";
+import {
+  encryptSecret,
+  importSecretKey,
+  signHmacHex,
+  verifyHmacHex,
+} from "../shared/crypto";
 import {
   AttachmentId,
   AuditLogId,
@@ -82,9 +87,108 @@ import type {
 } from "./operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MAIL_HTML_TOKEN_TTL_MS = 10 * 60 * 1000;
 const MailCursor = Cursor.pipe(
   z.object({ at: z.number().int(), id: AnyMailId }),
 );
+
+function mailHtmlTokenPayload(
+  mailId: string,
+  allowImages: boolean,
+  exp: number,
+): string {
+  return `mail-html:v1:${mailId}:${allowImages ? "1" : "0"}:${exp}`;
+}
+
+/**
+ * Signed same-origin path for rendering sanitized HTML mail inside a sandboxed
+ * iframe with its own independent CSP (so safe inline styles work while the
+ * outer SPA stays on `style-src 'self'`).
+ */
+export async function mailHtmlFramePath(
+  encryptionKey: string,
+  mailId: MailId,
+  allowImages: boolean,
+  clock: Clock = systemClock,
+): Promise<string> {
+  const exp = clock.now() + MAIL_HTML_TOKEN_TTL_MS;
+  const sig = await signHmacHex(
+    encryptionKey,
+    mailHtmlTokenPayload(mailId, allowImages, exp),
+  );
+  return `/api/mail-html/${mailId}?images=${allowImages ? "1" : "0"}&exp=${exp}&sig=${sig}`;
+}
+
+export type MailHtmlLookupOutcome =
+  { kind: "not_found" } | { kind: "ok"; raw_key: string };
+
+export type MailHtmlDownloadOutcome =
+  | { kind: "unauthorized" }
+  | { kind: "not_found" }
+  | { kind: "ok"; html: string; allow_images: boolean };
+
+/** Locate the R2 raw mail key for a signed HTML frame request inside DataStore. */
+export function findMailRawKeyForHtmlInStore(
+  deps: { db: Db },
+  input: { mail_id: string },
+): MailHtmlLookupOutcome {
+  const parsed = MailId.safeParse(input.mail_id);
+  if (!parsed.success) return { kind: "not_found" };
+  const mail = findMail(deps.db, parsed.data);
+  if (mail === null) return { kind: "not_found" };
+  return { kind: "ok", raw_key: mail.raw_key };
+}
+
+/** Verify a signed mail HTML frame token and return the sanitized HTML document. */
+export async function downloadMailHtml(
+  env: Env,
+  input: {
+    mail_id: string;
+    images: string | null;
+    exp: string | null;
+    sig: string | null;
+    clock?: Clock;
+  },
+): Promise<MailHtmlDownloadOutcome> {
+  if (input.images !== "0" && input.images !== "1") {
+    return { kind: "unauthorized" };
+  }
+  if (input.exp === null || !/^\d{1,16}$/.test(input.exp)) {
+    return { kind: "unauthorized" };
+  }
+  if (input.sig === null) return { kind: "unauthorized" };
+  const exp = Number(input.exp);
+  const now = (input.clock ?? systemClock).now();
+  if (!Number.isSafeInteger(exp) || exp < now) {
+    return { kind: "unauthorized" };
+  }
+  const allowImages = input.images === "1";
+  const valid = await verifyHmacHex(
+    env.ENCRYPTION_KEY,
+    mailHtmlTokenPayload(input.mail_id, allowImages, exp),
+    input.sig,
+  );
+  if (!valid) return { kind: "unauthorized" };
+
+  const lookup = await getDataStore(env).findMailRawKeyForHtml({
+    mail_id: input.mail_id,
+  });
+  if (lookup.kind !== "ok") return lookup;
+  const raw = await getFile(env.FILES, lookup.raw_key);
+  if (raw === null) return { kind: "not_found" };
+  const content = await parseMailContent(raw);
+  if (content.html === undefined || content.html === null) {
+    return { kind: "not_found" };
+  }
+  const sanitized = sanitizeMailHtml(content.html, {
+    allowExternalImages: allowImages,
+  });
+  return {
+    kind: "ok",
+    html: sanitized.html,
+    allow_images: allowImages,
+  };
+}
 
 function senderDomainOf(fromAddress: string): string {
   const at = fromAddress.lastIndexOf("@");
@@ -375,6 +479,7 @@ type PreparedMailBody = {
   mail_id: MailId;
   text: string | null;
   sanitized_html: string | null;
+  html_frame_path: string | null;
   has_blocked_images: boolean;
 } | null;
 
@@ -409,16 +514,26 @@ export const readAnyMail: OperationDefinition<
     const raw = await getFile(config.files, mail.raw_key);
     if (raw === null) return null;
     const content = await parseMailContent(raw);
+    const allowExternalImages = parsed.data.allow_external_images === true;
     const sanitized =
       content.html === undefined || content.html === null
         ? null
         : sanitizeMailHtml(content.html, {
-            allowExternalImages: parsed.data.allow_external_images === true,
+            allowExternalImages,
           });
+    const htmlFramePath =
+      sanitized === null
+        ? null
+        : await mailHtmlFramePath(
+            config.encryption_key,
+            mail.id,
+            allowExternalImages,
+          );
     return {
       mail_id: mail.id,
       text: content.text === "" ? null : content.text,
       sanitized_html: sanitized?.html ?? null,
+      html_frame_path: htmlFramePath,
       has_blocked_images: sanitized?.has_blocked_images ?? false,
     };
   },
@@ -469,6 +584,7 @@ export const readAnyMail: OperationDefinition<
           readable_agents: senderAgent === null ? [] : [senderAgent],
           text: outgoing.body,
           sanitized_html: null,
+          html_frame_path: null,
           has_blocked_images: false,
           attachments: listOutgoingAttachments(ctx.db, outgoing.id).map(
             (att) => ({
@@ -526,6 +642,7 @@ export const readAnyMail: OperationDefinition<
         : {
             text: mail.agent_text,
             sanitized_html: null,
+            html_frame_path: null,
             has_blocked_images: false,
           };
 
@@ -557,6 +674,7 @@ export const readAnyMail: OperationDefinition<
         })),
         text: body.text,
         sanitized_html: body.sanitized_html,
+        html_frame_path: body.html_frame_path,
         has_blocked_images: body.has_blocked_images,
         attachments: listAttachmentsByMail(ctx.db, mail.id).map((att) => ({
           attachment_id: att.id,

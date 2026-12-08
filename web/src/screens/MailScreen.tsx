@@ -14,6 +14,7 @@ import {
   Send,
   Shield,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   useCallback,
@@ -62,8 +63,34 @@ export type MailScreenProps = {
 };
 
 const SEARCH_DEBOUNCE_MS = 500;
+const DISMISSED_NOTICES_STORAGE_KEY = "1lb:dismissedMailNotices";
 const PLAIN_URL_RE = /(https?:\/\/[^\s<>"']+)/g;
 const TRAILING_PUNCT_RE = /[.,;:!?)}\]、。）」』】]+$/;
+
+function loadDismissedNotices(): ReadonlySet<string> {
+  try {
+    const raw = window.sessionStorage.getItem(DISMISSED_NOTICES_STORAGE_KEY);
+    if (raw === null) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed.filter((item): item is string => typeof item === "string"),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDismissedNotices(keys: ReadonlySet<string>): void {
+  try {
+    window.sessionStorage.setItem(
+      DISMISSED_NOTICES_STORAGE_KEY,
+      JSON.stringify([...keys]),
+    );
+  } catch {
+    // Ignore storage unavailability (e.g. private browsing restrictions).
+  }
+}
 
 type MailDetail = ScreenOutput<"read_any_mail">;
 
@@ -159,6 +186,9 @@ export function MailScreen({
   const [resolvingApproval, setResolvingApproval] = useState(false);
   const [allowRecipients, setAllowRecipients] = useState(false);
   const [togglingHidden, setTogglingHidden] = useState(false);
+  const [dismissedNotices, setDismissedNotices] = useState<ReadonlySet<string>>(
+    () => loadDismissedNotices(),
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreCoords, setMoreCoords] = useState<{
     top: number;
@@ -621,9 +651,39 @@ export function MailScreen({
     return `/mail/${mail.mail_id}?${params.toString()}`;
   }
 
+  const dismissNotice = useCallback((key: string) => {
+    setDismissedNotices((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      saveDismissedNotices(next);
+      return next;
+    });
+  }, []);
+
   const canDeleteDetail =
     detail !== null &&
     (detail.direction === "received" || detail.outgoing_status !== "waiting");
+
+  const unverifiedNoticeKey =
+    detail === null ? "" : `${detail.mail_id}:unverified`;
+  const blockedImagesNoticeKey =
+    detail === null ? "" : `${detail.mail_id}:blockedImages`;
+  const showUnverifiedNotice =
+    detail !== null &&
+    detail.direction === "received" &&
+    !detail.sender_verified &&
+    !dismissedNotices.has(unverifiedNoticeKey);
+  const showBlockedImagesNotice =
+    detail !== null &&
+    detail.has_blocked_images &&
+    !dismissedNotices.has(blockedImagesNoticeKey);
+  const showNoticeStack =
+    detail !== null &&
+    (detail.risk.length > 0 ||
+      showUnverifiedNotice ||
+      showBlockedImagesNotice ||
+      detail.candidate_services.length > 0);
 
   const pendingApproval = detail?.pending_approval ?? null;
   const allowableRecipients =
@@ -641,7 +701,7 @@ export function MailScreen({
           ariaLabel={t(locale, "nav.mail")}
           roleMode="tablist"
           variant="rect"
-          size="sm"
+          size="lg"
           options={tabOptions}
           value={tab}
           onChange={(nextTab) => {
@@ -1183,10 +1243,7 @@ export function MailScreen({
                 </div>
               )}
 
-              {(detail.direction === "received" && !detail.sender_verified) ||
-              detail.risk.length > 0 ||
-              detail.candidate_services.length > 0 ||
-              detail.has_blocked_images ? (
+              {showNoticeStack ? (
                 <div className={styles.noticeStack}>
                   {detail.risk.length > 0 && (
                     <div className={styles.rowTags}>
@@ -1201,20 +1258,30 @@ export function MailScreen({
                     </div>
                   )}
 
-                  {detail.direction === "received" &&
-                    !detail.sender_verified && (
-                      <div className={styles.subtleNotice}>
-                        <AlertTriangle
-                          size={13}
-                          strokeWidth={1.8}
-                          aria-hidden="true"
-                          className={styles.warnIcon}
-                        />
-                        <span>{msg(locale, "W03")}</span>
-                      </div>
-                    )}
+                  {showUnverifiedNotice && (
+                    <div className={styles.subtleNotice}>
+                      <AlertTriangle
+                        size={13}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className={styles.warnIcon}
+                      />
+                      <span className={styles.subtleNoticeText}>
+                        {msg(locale, "W03")}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={t(locale, "common.close")}
+                        title={t(locale, "common.close")}
+                        onClick={() => dismissNotice(unverifiedNoticeKey)}
+                        className={styles.noticeCloseBtn}
+                      >
+                        <X size={13} strokeWidth={1.8} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
 
-                  {detail.has_blocked_images && (
+                  {showBlockedImagesNotice && (
                     <div className={styles.subtleNotice}>
                       <Shield
                         size={13}
@@ -1222,13 +1289,24 @@ export function MailScreen({
                         aria-hidden="true"
                         className={styles.shieldIcon}
                       />
-                      <span>{t(locale, "mail.blockedImages")}</span>
+                      <span className={styles.subtleNoticeText}>
+                        {t(locale, "mail.blockedImages")}
+                      </span>
                       <button
                         type="button"
                         onClick={() => void loadDetail(detail.mail_id, true)}
                         className={styles.inlineLinkBtn}
                       >
                         {t(locale, "mail.showImages")}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t(locale, "common.close")}
+                        title={t(locale, "common.close")}
+                        onClick={() => dismissNotice(blockedImagesNoticeKey)}
+                        className={styles.noticeCloseBtn}
+                      >
+                        <X size={13} strokeWidth={1.8} aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -1262,7 +1340,11 @@ export function MailScreen({
                     sandbox="allow-popups allow-popups-to-escape-sandbox"
                     referrerPolicy="no-referrer"
                     title={t(locale, "mail.htmlFrameTitle")}
-                    srcDoc={detail.sanitized_html}
+                    {...(detail.html_frame_path !== undefined &&
+                    detail.html_frame_path !== null &&
+                    detail.html_frame_path !== ""
+                      ? { src: detail.html_frame_path }
+                      : { srcDoc: detail.sanitized_html })}
                     className={styles.htmlFrame}
                   />
                 ) : (
