@@ -1,13 +1,13 @@
 # Copy to .dev.vars for local runs. Never commit .dev.vars.
+# Run `npm run setup-secrets` to generate ENCRYPTION_KEY and both VAPID keys at once,
+# or `npm run setup-secrets:put` to upload them directly to your deployed Worker.
 GITHUB_CLIENT_SECRET=
-# Only to send from a personal Gmail address (stage 7).
+# Optional: only needed to send from a connected personal Gmail address.
 GOOGLE_CLIENT_SECRET=
-# 32 random bytes in base64, for encrypting codes and keys. Make one with:
-#   openssl rand -base64 32
+# Required: 32 random bytes in base64, for encrypting codes and keys.
+# Generate with `openssl rand -base64 32` or `npm run setup-secrets`.
 ENCRYPTION_KEY=
-# Only for browser notices (stage 8). The app's VAPID key pair, made with:
-#   npm run vapid-keys
-# For the deployed Worker, `npm run vapid-keys:put` makes them and puts them
-# in its secrets without showing them.
+# Optional: Web Push VAPID key pair for browser notifications.
+# Generate with `npm run setup-secrets` or `npm run vapid-keys`.
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
