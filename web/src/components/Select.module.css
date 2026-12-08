@@ -47,6 +47,19 @@
   border-color: var(--danger);
 }
 
+.valueMain,
+.optionMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
 .valueText {
   overflow: hidden;
   text-overflow: ellipsis;

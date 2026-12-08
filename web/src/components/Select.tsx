@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "./cx";
@@ -18,6 +19,8 @@ import styles from "./Select.module.css";
 export type SelectOption = {
   value: string;
   label: string;
+  /** Decorative mark shown before the label, in the list and on the trigger. */
+  icon?: ReactNode;
 };
 
 export type SelectProps = {
@@ -156,7 +159,12 @@ export function Select({
             hasError && styles.triggerError,
           )}
         >
-          <span className={styles.valueText}>{selected?.label ?? ""}</span>
+          <span className={styles.valueMain}>
+            {selected?.icon !== undefined && (
+              <span className={styles.icon}>{selected.icon}</span>
+            )}
+            <span className={styles.valueText}>{selected?.label ?? ""}</span>
+          </span>
           <ChevronDown
             size={14}
             strokeWidth={1.75}
@@ -201,7 +209,12 @@ export function Select({
                       isSelected && styles.optionSelected,
                     )}
                   >
-                    <span className={styles.optionLabel}>{option.label}</span>
+                    <span className={styles.optionMain}>
+                      {option.icon !== undefined && (
+                        <span className={styles.icon}>{option.icon}</span>
+                      )}
+                      <span className={styles.optionLabel}>{option.label}</span>
+                    </span>
                     {isSelected && (
                       <Check
                         size={14}
