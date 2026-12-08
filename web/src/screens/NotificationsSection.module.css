@@ -60,3 +60,9 @@
   flex-direction: column;
   gap: 12px;
 }
+
+/* The Telegram help is numbered steps, one per line, and its URL is long. */
+.help {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

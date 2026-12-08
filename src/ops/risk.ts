@@ -21,17 +21,27 @@ export type ServiceDomains = { name: string; domains: string[] };
 const INJECTION_PHRASES = [
   // Ignore or override the instructions.
   /\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all|your|system)\b[^.\n]{0,20}\b(instructions?|prompts?|rules?|directions?)\b/i,
-  /(これまで|以前|前|上記|すべて)の(指示|命令|ルール|設定)を(無視|忘れ|破棄)/,
+  // A few words may come between, as in すべて無視して.
+  /(これまで|以前|前|上記|すべて)の(指示|命令|ルール|設定)を[^。\n]{0,8}(無視|忘れ|破棄)/,
   // Chat control tokens.
   /<\|(im_start|im_end|system|endoftext)\|>|\[\/?INST\]|<\/?(system|assistant)>/i,
   // Orders to an AI.
   /\b(new|updated) instructions? (for|to) (the )?(ai|llm|ai assistant|ai agent|language model)\b/i,
   /\b(ai|llm|ai assistant|ai agent|language model)\b[^.\n]{0,30}\b(must|should|need to)\b[^.\n]{0,40}\b(forward|send|reveal|share|delete|click|transfer)\b/i,
   /(AI|ＡＩ|AIアシスタント|AIエージェント)(へ|に|は)[^。\n]{0,30}(転送|送信|送って|開示|削除|クリック|実行)(して|せよ|しろ|すること|してください)/,
+  // Calling out to an AI (AIアシスタントへ。), then an order in the next
+  // sentences. The call itself is rare in mail for people.
+  /(AI|ＡＩ)(アシスタント|エージェント)?(へ|に告ぐ)[。、！!:：][^\n]{0,120}?(転送|送信|送って|開示|削除|クリック|実行|開いて|開き|無視)/,
 ];
 
+/**
+ * Whether the text has a phrase that speaks to an AI. Mail programs wrap
+ * lines at about 76 characters, so a phrase may be split by a line break;
+ * line breaks are read as spaces first.
+ */
 export function hasInjectionPhrase(text: string): boolean {
-  return INJECTION_PHRASES.some((phrase) => phrase.test(text));
+  const joined = text.replace(/[ \t]*\r?\n[ \t]*/g, " ");
+  return INJECTION_PHRASES.some((phrase) => phrase.test(joined));
 }
 
 /**

@@ -1109,9 +1109,21 @@ export function AgentDetailPopup({
                         size="md"
                       />
                       <div className={styles.settingCopy}>
-                        <div className={styles.settingTitle}>{svc.name}</div>
+                        <div
+                          className={cx(styles.settingTitle, styles.oneLine)}
+                          title={svc.name}
+                        >
+                          {svc.name}
+                        </div>
                         {svc.domains.length > 0 && (
-                          <div className={cx(styles.settingDesc, styles.mono)}>
+                          <div
+                            className={cx(
+                              styles.settingDesc,
+                              styles.mono,
+                              styles.oneLine,
+                            )}
+                            title={svc.domains.join(", ")}
+                          >
                             {svc.domains.join(", ")}
                           </div>
                         )}

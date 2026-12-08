@@ -60,8 +60,9 @@
 }
 
 @media (max-width: 767px) {
+  /* Full-screen panels keep clear of the status bar and home indicator. */
   .backdrop {
-    padding: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
 
   .size_panel {

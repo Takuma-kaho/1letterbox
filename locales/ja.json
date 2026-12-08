@@ -111,7 +111,7 @@
       "confirm": "追加する"
     },
     "W09": {
-      "body": "連携アカウント（{address}）から送信されます"
+      "body": "このメールは、あなたの普段使いのアドレス（{address}）から、あなたの名前で送られます"
     },
     "C06": {
       "body": "期間を過ぎたメールは、すぐに消えます。変えますか？",
@@ -526,7 +526,7 @@
     "notifications.invalidWebhook": "DiscordのウェブフックのURLではありません",
     "notifications.botToken": "ボットのトークン",
     "notifications.chatId": "送り先のチャットID",
-    "notifications.telegramHelp": "@BotFatherで作ったボットのトークンと、通知を受け取るチャットのIDを入れてください。先に、そのチャットでボットに一度話しかけておいてください。",
+    "notifications.telegramHelp": "1. Telegramで @BotFather を開き、/newbot と送ってボットを作ります。返ってきたトークンを、下の「ボットのトークン」に入れます。\n2. 作ったボットを開いて、「開始」を押すか、何か一言送ります。\n3. ブラウザで https://api.telegram.org/bot<トークン>/getUpdates を開き、\"chat\":{\"id\": の後の数字を「送り先のチャットID」に入れます。",
     "notifications.invalidTelegram": "トークンか送り先の形が正しくありません",
     "time.justNow": "たった今",
     "home.noAddress": "アドレスなし",
@@ -652,6 +652,7 @@
     "register.headerExample": "認証ヘッダーの指定例",
     "common.clear": "クリア",
     "mail.noSubject": "（件名なし）",
+    "mail.hiddenCodeMark": "［コード］",
     "search.group.actions": "クイックアクション",
     "search.group.agents": "エージェント",
     "search.group.addresses": "アドレス・サービス",

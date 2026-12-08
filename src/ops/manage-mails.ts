@@ -74,7 +74,7 @@ import {
   overlapsOtherService,
 } from "../store/services";
 import { getUser } from "../store/users";
-import { findCode, findLoginLinks } from "./extract-codes";
+import { findLoginLinks, findMailCode } from "./extract-codes";
 import { Cursor, encodeCursor } from "./inputs";
 import { approvalItemOf } from "./list-approvals";
 import { checkSessionInStore } from "./login";
@@ -477,6 +477,11 @@ export const listAllMails: OperationDefinition<
 
 type PreparedMailBody = {
   mail_id: MailId;
+  /**
+   * The subject as it arrived. The stored one has its code hidden for
+   * agents; the user may see the code, so the screen shows this one.
+   */
+  subject: string;
   text: string | null;
   sanitized_html: string | null;
   html_frame_path: string | null;
@@ -531,6 +536,7 @@ export const readAnyMail: OperationDefinition<
           );
     return {
       mail_id: mail.id,
+      subject: content.subject,
       text: content.text === "" ? null : content.text,
       sanitized_html: sanitized?.html ?? null,
       html_frame_path: htmlFramePath,
@@ -640,6 +646,7 @@ export const readAnyMail: OperationDefinition<
       prepared !== null && prepared.mail_id === mail.id
         ? prepared
         : {
+            subject: mail.subject,
             text: mail.agent_text,
             sanitized_html: null,
             html_frame_path: null,
@@ -658,7 +665,7 @@ export const readAnyMail: OperationDefinition<
         cc: [],
         from: mail.from_address,
         sender_domain: senderDomain,
-        subject: mail.subject,
+        subject: body.subject,
         received_at: toIso(mail.received_at),
         delete_at: mail.delete_at === null ? null : toIso(mail.delete_at),
         kind: mail.kind,
@@ -773,7 +780,7 @@ export const releaseQuarantined: OperationDefinition<
     if (raw === null) return { mail_id: mail.id, codes: [] };
 
     const content = await parseMailContent(raw);
-    const code = findCode(`${content.subject}\n${content.text}`);
+    const code = findMailCode(content.subject, content.text);
     const loginLinks = findLoginLinks(
       content.text,
       content.links,

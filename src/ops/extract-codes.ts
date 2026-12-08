@@ -85,8 +85,9 @@ function halfWidth(text: string): string {
 /**
  * The first code near an auth word, or null. `value` is the code in ASCII;
  * `written` is as it stands in the text, so it can be hidden there.
+ * Before `digitsOnlyBefore` (the subject), only digits count as a code.
  */
-export function findCode(text: string): FoundCode | null {
+export function findCode(text: string, digitsOnlyBefore = 0): FoundCode | null {
   // Blank out URLs, keeping positions, so parts of a link are never a code.
   const plain = halfWidth(text).replace(URL_IN_TEXT, (url) =>
     " ".repeat(url.length),
@@ -108,7 +109,8 @@ export function findCode(text: string): FoundCode | null {
         c.value.length >= 4 &&
         c.value.length <= 8 &&
         /\d/.test(c.value) &&
-        !/^(19|20)\d{2}$/.test(c.value),
+        !/^(19|20)\d{2}$/.test(c.value) &&
+        (c.at >= digitsOnlyBefore || /^\d+$/.test(c.value)),
     )
     .sort((a, b) => a.at - b.at);
   for (const word of plain.matchAll(AUTH_WORDS)) {
@@ -123,6 +125,15 @@ export function findCode(text: string): FoundCode | null {
       return { value: found.value, written: found.written };
   }
   return null;
+}
+
+/**
+ * The code of a mail, from its subject and text. In the subject, only digits
+ * count: services put digit codes there, while a name with a number in it
+ * (SEC04, ST11, a ticket number) is common in subjects and is not a code.
+ */
+export function findMailCode(subject: string, text: string): FoundCode | null {
+  return findCode(`${subject}\n${text}`, subject.length);
 }
 
 /** Targets of the login links of a mail. Only for a verified sender. */

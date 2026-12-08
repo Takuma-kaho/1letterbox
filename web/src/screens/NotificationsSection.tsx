@@ -385,7 +385,11 @@ function AddTargetPopup({
         className={styles.form}
         onSubmit={(event) => void onSubmit(event)}
       >
-        <Text variant="secondary" tone="secondary">
+        <Text
+          variant="secondary"
+          tone="secondary"
+          className={styles.help ?? ""}
+        >
           {t(
             locale,
             kind === "telegram"

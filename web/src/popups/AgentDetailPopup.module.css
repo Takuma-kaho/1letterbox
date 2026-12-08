@@ -566,6 +566,15 @@
   font-family: var(--font-mono);
 }
 
+/* A service's name and its many sender domains stay on one line and are
+   cut short, so they never run under the confirm buttons beside them. The
+   whole text is in the title. */
+.oneLine {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .dangerText {
   color: var(--danger);
 }

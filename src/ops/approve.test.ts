@@ -62,7 +62,7 @@ describe("a tier 2 call by an agent", () => {
       result: {
         status: "ok",
         data: { address_id: outcome.addressId },
-        message_id: "A23",
+        message_id: "A30",
       },
     });
     expect(outcome.runs).toBe(1);
@@ -113,11 +113,11 @@ describe("calling again with request_id", () => {
       return { again, repeat, runs: t.state.runs };
     });
     expect(outcome.again).toMatchObject({
-      result: { status: "ok", message_id: "A23" },
+      result: { status: "ok", message_id: "A30" },
     });
     // The same request_key gets the same result, and does not run again.
     expect(outcome.repeat).toMatchObject({
-      result: { status: "ok", message_id: "A23" },
+      result: { status: "ok", message_id: "A30" },
     });
     expect(outcome.runs).toBe(1);
   });

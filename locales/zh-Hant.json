@@ -111,7 +111,7 @@
       "confirm": "新增"
     },
     "W09": {
-      "body": "將透過已連結的帳號（{address}）寄出。"
+      "body": "這封郵件將從你的個人地址（{address}）以你的名義寄出。"
     },
     "C06": {
       "body": "早於新期限的郵件會立即刪除。要變更嗎？",
@@ -526,7 +526,7 @@
     "notifications.invalidWebhook": "這不是 Discord 的 Webhook URL",
     "notifications.botToken": "機器人權杖",
     "notifications.chatId": "聊天 ID",
-    "notifications.telegramHelp": "請輸入用 @BotFather 建立的機器人權杖，以及接收通知的聊天 ID。請先在該聊天中傳一次訊息給機器人。",
+    "notifications.telegramHelp": "1. 在 Telegram 中開啟 @BotFather，傳送 /newbot 建立機器人。把它給你的權杖填到下面的機器人權杖中。\n2. 開啟新建的機器人，點「開始」，或傳給它任意一則訊息。\n3. 在瀏覽器中開啟 https://api.telegram.org/bot<權杖>/getUpdates，把 \"chat\":{\"id\": 後面的數字填到聊天 ID 中。",
     "notifications.invalidTelegram": "權杖或聊天 ID 的格式不正確",
     "time.justNow": "剛剛",
     "home.noAddress": "尚無地址",
@@ -652,6 +652,7 @@
     "register.headerExample": "驗證標頭範例",
     "common.clear": "清除",
     "mail.noSubject": "（無主旨）",
+    "mail.hiddenCodeMark": "［驗證碼］",
     "search.group.actions": "快速操作",
     "search.group.agents": "代理",
     "search.group.addresses": "地址與服務",

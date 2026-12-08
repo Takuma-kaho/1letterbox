@@ -111,7 +111,7 @@
       "confirm": "添加"
     },
     "W09": {
-      "body": "将通过已连接的账号（{address}）发送。"
+      "body": "这封邮件将从你的个人地址（{address}）以你的名义发送。"
     },
     "C06": {
       "body": "早于新期限的邮件会立即删除。要更改吗？",
@@ -526,7 +526,7 @@
     "notifications.invalidWebhook": "这不是 Discord 的 Webhook URL",
     "notifications.botToken": "机器人令牌",
     "notifications.chatId": "聊天 ID",
-    "notifications.telegramHelp": "请输入用 @BotFather 创建的机器人的令牌，以及接收通知的聊天 ID。请先在该聊天中给机器人发一次消息。",
+    "notifications.telegramHelp": "1. 在 Telegram 中打开 @BotFather，发送 /newbot 创建机器人。把它给你的令牌填到下面的机器人令牌中。\n2. 打开新建的机器人，点“开始”，或给它发任意一条消息。\n3. 在浏览器中打开 https://api.telegram.org/bot<令牌>/getUpdates，把 \"chat\":{\"id\": 后面的数字填到聊天 ID 中。",
     "notifications.invalidTelegram": "令牌或聊天 ID 的格式不正确",
     "time.justNow": "刚刚",
     "home.noAddress": "暂无地址",
@@ -652,6 +652,7 @@
     "register.headerExample": "认证请求头示例",
     "common.clear": "清除",
     "mail.noSubject": "（无主题）",
+    "mail.hiddenCodeMark": "［验证码］",
     "search.group.actions": "快捷操作",
     "search.group.agents": "智能体",
     "search.group.addresses": "地址与服务",

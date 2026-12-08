@@ -483,7 +483,7 @@ describe("send_mail operation and send approvals", () => {
       expect(recalled.kind).toBe("result");
       if (recalled.kind !== "result") return;
       expect(recalled.result.status).toBe("ok");
-      expect(recalled.result.message_id).toBe("A23");
+      expect(recalled.result.message_id).toBe("A30");
     });
   });
 

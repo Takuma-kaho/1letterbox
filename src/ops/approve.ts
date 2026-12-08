@@ -122,7 +122,7 @@ function approveOperation(
           endWaits(ctx, approval, "done", {
             status: "ok",
             data: { outgoing_id },
-            message_id: "A23",
+            message_id: "A30",
           });
           logDecision(ctx, approval, "approved", "ok");
           return { status: "ok", message_id: "I16" };
@@ -229,9 +229,23 @@ function runApprovedOperation(
   const result = operation.run(agentCtx, input, undefined);
   if (isWaiting(result)) throw new Error("An approved operation waited.");
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
-  endWaits(ctx, approval, "done", operation.storedResult(result));
+  endWaits(
+    ctx,
+    approval,
+    "done",
+    approvedResult(operation.storedResult(result)),
+  );
   logDecision(ctx, approval, "approved", result.status);
   return decided("approved");
+}
+
+/** An ok result of an approved call says that the user approved it (A30). */
+function approvedResult<T extends { status: string; message_id?: string }>(
+  result: T,
+): T {
+  return result.status === "ok" && result.message_id === "A23"
+    ? { ...result, message_id: "A30" }
+    : result;
 }
 
 /**
