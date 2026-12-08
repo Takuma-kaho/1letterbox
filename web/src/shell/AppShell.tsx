@@ -14,6 +14,30 @@ import styles from "./AppShell.module.css";
 
 export type ActiveNav = "home" | "mail" | "settings";
 
+type MobileTab = {
+  nav: ActiveNav;
+  to: string;
+  icon: typeof Home;
+  labelKey: string;
+};
+
+const MOBILE_TABS: readonly MobileTab[] = [
+  { nav: "home", to: "/", icon: Home, labelKey: "nav.home" },
+  { nav: "mail", to: "/mail", icon: Mail, labelKey: "nav.mail" },
+  {
+    nav: "settings",
+    to: "/settings",
+    icon: Settings,
+    labelKey: "nav.settings",
+  },
+];
+
+const MOBILE_THUMB_POSITION: Record<ActiveNav, string | undefined> = {
+  home: styles.thumbAtHome,
+  mail: styles.thumbAtMail,
+  settings: styles.thumbAtSettings,
+};
+
 export type AppShellProps = {
   activeNav: ActiveNav;
   onOpenSearch: () => void;
@@ -184,41 +208,30 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
       </main>
 
       <nav className={styles.mobileTabs} aria-label="Mobile navigation">
-        <button
-          type="button"
-          onClick={() => navigate("/")}
-          className={cx(
-            styles.mobileTab,
-            activeNav === "home" && styles.navActive,
-          )}
-        >
-          <Home size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>{t(locale, "nav.home")}</span>
-          <CountBadge count={pendingCount} />
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/mail")}
-          className={cx(
-            styles.mobileTab,
-            activeNav === "mail" && styles.navActive,
-          )}
-        >
-          <Mail size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>{t(locale, "nav.mail")}</span>
-          <CountBadge count={quarantinedCount} />
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/settings")}
-          className={cx(
-            styles.mobileTab,
-            activeNav === "settings" && styles.navActive,
-          )}
-        >
-          <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>{t(locale, "nav.settings")}</span>
-        </button>
+        {/* One highlight slides between the tabs instead of each tab painting
+            its own background, so moving between screens animates. */}
+        <span
+          aria-hidden="true"
+          className={cx(styles.mobileThumb, MOBILE_THUMB_POSITION[activeNav])}
+        />
+        {MOBILE_TABS.map((tab) => {
+          const active = activeNav === tab.nav;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.nav}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => navigate(tab.to)}
+              className={cx(styles.mobileTab, active && styles.mobileTabActive)}
+            >
+              <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>{t(locale, tab.labelKey)}</span>
+              {tab.nav === "home" && <CountBadge count={pendingCount} />}
+              {tab.nav === "mail" && <CountBadge count={quarantinedCount} />}
+            </button>
+          );
+        })}
       </nav>
     </div>
   );

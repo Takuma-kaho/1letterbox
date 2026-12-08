@@ -127,7 +127,35 @@
     border-top: 1px solid var(--border-default);
   }
 
+  /* The highlight sits under the three equal columns: 8px side padding and
+     4px gaps, so each step is one thumb width plus one gap. */
+  .mobileThumb {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 8px;
+    width: calc((100% - 16px - 8px) / 3);
+    border-radius: var(--radius-md);
+    background: var(--bg-active);
+    pointer-events: none;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .thumbAtHome {
+    transform: translateX(0);
+  }
+
+  .thumbAtMail {
+    transform: translateX(calc(100% + 4px));
+  }
+
+  .thumbAtSettings {
+    transform: translateX(calc(200% + 8px));
+  }
+
   .mobileTab {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -140,5 +168,22 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast);
+  }
+
+  .mobileTabActive {
+    color: var(--text-primary);
+  }
+
+  /* Hover only where a real pointer can hover, so a tapped tab on a phone
+     does not keep a stuck hover background. The current tab keeps the
+     sliding highlight instead of a hover background. */
+  @media (hover: hover) {
+    .mobileTab:hover:not(.mobileTabActive) {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
   }
 }
