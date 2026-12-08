@@ -288,6 +288,9 @@
   },
   "screens": {
     "login.github": "Entrar com o GitHub",
+    "login.subtitle": "Entre com a conta do GitHub do proprietário",
+    "login.ownerOnly": "Somente proprietário",
+    "consent.title": "Autorização do agente",
     "consent.allow": "Permitir",
     "consent.deny": "Negar",
     "consent.loopback": "Enviado a um app neste dispositivo",

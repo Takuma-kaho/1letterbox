@@ -23,6 +23,9 @@ const PUBLIC_FILES: ReadonlyMap<string, string> = new Map([
   ["/icon-192.png", "public, max-age=86400"],
   ["/icon-512.png", "public, max-age=86400"],
   ["/apple-touch-icon.png", "public, max-age=86400"],
+  ["/login-bg-desktop.jpg", "public, max-age=86400"],
+  ["/login-bg-tablet.jpg", "public, max-age=86400"],
+  ["/login-bg-mobile.jpg", "public, max-age=86400"],
 ]);
 
 /**

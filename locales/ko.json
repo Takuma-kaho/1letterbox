@@ -288,6 +288,9 @@
   },
   "screens": {
     "login.github": "GitHub로 로그인",
+    "login.subtitle": "소유자의 GitHub 계정으로 로그인하세요",
+    "login.ownerOnly": "소유자 전용",
+    "consent.title": "에이전트 연결 승인",
     "consent.allow": "허용",
     "consent.deny": "거부",
     "consent.loopback": "이 기기 안의 앱으로 보내집니다",

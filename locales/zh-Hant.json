@@ -288,6 +288,9 @@
   },
   "screens": {
     "login.github": "使用 GitHub 登入",
+    "login.subtitle": "請使用擁有者的 GitHub 帳號登入",
+    "login.ownerOnly": "僅限擁有者",
+    "consent.title": "代理連線授權",
     "consent.allow": "允許",
     "consent.deny": "拒絕",
     "consent.loopback": "將傳送到此裝置上的應用程式",
