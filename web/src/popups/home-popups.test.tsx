@@ -144,7 +144,7 @@ describe("Home popups", () => {
 
     expect(
       await screen.findByText(
-        "Will be sent from connected account (github-a8f2@agent.example.com).",
+        "This mail will be sent from your personal address (github-a8f2@agent.example.com), in your name.",
       ),
     ).toBeDefined();
     expect(screen.queryByRole("switch")).toBeNull();

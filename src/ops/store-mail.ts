@@ -24,7 +24,7 @@ import { insertAttachment, insertMail, mailExists } from "../store/mails";
 import { findSenderKind } from "../store/sender-kinds";
 import { findServiceIdByDomain } from "../store/services";
 import { getUser } from "../store/users";
-import { findCode, findLoginLinks, hideValues } from "./extract-codes";
+import { findLoginLinks, findMailCode, hideValues } from "./extract-codes";
 import { parseMailContent } from "./mail-content";
 import { findReplyTarget } from "./reply-match";
 import { riskOf } from "./risk";
@@ -67,7 +67,7 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
   const content = await parseMailContent(raw);
   const risk = riskOf(content, await store.servicesWithDomains());
 
-  const code = findCode(`${content.subject}\n${content.text}`);
+  const code = findMailCode(content.subject, content.text);
   const loginLinks = findLoginLinks(
     content.text,
     content.links,

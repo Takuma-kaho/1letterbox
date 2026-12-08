@@ -93,7 +93,10 @@ This generates `ENCRYPTION_KEY`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY` and
 2. Go to **Settings → Notifications** and add at least one notification target so you never miss approval requests:
    - **Browser (Web Push)**: click **Add this browser**. On iPhone / iPad, first tap **Share → Add to Home Screen**, open 1LetterBox from the Home Screen icon, and then click **Add this browser**.
    - **Discord**: paste a channel Webhook URL (**Channel Settings → Integrations → Webhooks**).
-   - **Telegram**: enter a bot token from `@BotFather` and the target Chat ID (message the bot once in that chat first).
+   - **Telegram**: follow these steps.
+     1. In Telegram, open `@BotFather` (https://t.me/BotFather) and send `/newbot` to make a bot. Put the token it gives you in **Bot token**.
+     2. Open your new bot and press **Start**, or send it any message.
+     3. In a browser, open `https://api.telegram.org/bot<token>/getUpdates` and put the number after `"chat":{"id":` in **Chat ID**.
    - Click **Try** to confirm notifications arrive.
 3. Return to **Home** and click **Register agent**:
    - **OAuth (Recommended)**: add `https://<your-worker-url>/mcp` as an MCP server URL in your agent client (Claude, Cursor, ChatGPT, etc.) and click **Allow** on the consent screen.

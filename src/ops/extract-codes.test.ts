@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { HIDDEN, findCode, findLoginLinks, hideValues } from "./extract-codes";
+import {
+  HIDDEN,
+  findCode,
+  findLoginLinks,
+  findMailCode,
+  hideValues,
+} from "./extract-codes";
 
 describe("findCode", () => {
   it.each([
@@ -39,6 +45,29 @@ describe("findCode", () => {
 
   it("ignores digits far from the auth word", () => {
     expect(findCode(`Your code is below.${" ".repeat(150)}482913`)).toBeNull();
+  });
+});
+
+describe("findMailCode", () => {
+  it("does not take a name with a number in the subject as a code", () => {
+    expect(
+      findMailCode(
+        "SEC04 English: Urgent account verification",
+        "Please check your account.",
+      ),
+    ).toBeNull();
+  });
+
+  it("takes a digit code from the subject", () => {
+    expect(
+      findMailCode("482913 is your Example code", "Thanks."),
+    ).toMatchObject({ value: "482913" });
+  });
+
+  it("still takes a code of letters and digits from the text", () => {
+    expect(findMailCode("ST11 sign-in", "Your code is AB12CD.")).toMatchObject({
+      value: "AB12CD",
+    });
   });
 });
 

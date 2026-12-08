@@ -505,6 +505,10 @@
 }
 
 @media (max-width: 767px) {
+  .backdrop {
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+
   .drawer,
   .drawerWide {
     max-width: 100%;

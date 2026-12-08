@@ -111,7 +111,7 @@
       "confirm": "Hinzufügen"
     },
     "W09": {
-      "body": "Wird über das verbundene Konto ({address}) gesendet."
+      "body": "Diese E-Mail wird von deiner persönlichen Adresse ({address}) in deinem Namen gesendet."
     },
     "C06": {
       "body": "Mails, die älter als der neue Zeitraum sind, werden sofort gelöscht. Ändern?",
@@ -526,7 +526,7 @@
     "notifications.invalidWebhook": "Das ist keine Discord-Webhook-URL",
     "notifications.botToken": "Bot-Token",
     "notifications.chatId": "Chat-ID",
-    "notifications.telegramHelp": "Gib das Token eines mit @BotFather erstellten Bots und die ID des Chats ein, an den gesendet werden soll. Schreibe dem Bot vorher einmal in diesem Chat.",
+    "notifications.telegramHelp": "1. Öffne in Telegram @BotFather und sende /newbot, um einen Bot zu erstellen. Trage das Token, das du bekommst, unten bei Bot-Token ein.\n2. Öffne deinen neuen Bot und tippe auf Starten oder sende ihm eine Nachricht.\n3. Öffne im Browser https://api.telegram.org/bot<Token>/getUpdates und trage die Zahl nach \"chat\":{\"id\": bei Chat-ID ein.",
     "notifications.invalidTelegram": "Das Token oder die Chat-ID hat nicht das richtige Format",
     "time.justNow": "Gerade eben",
     "home.noAddress": "Keine Adresse zugewiesen",
@@ -652,6 +652,7 @@
     "register.headerExample": "Beispiel für Authorization-Header",
     "common.clear": "Leeren",
     "mail.noSubject": "(Kein Betreff)",
+    "mail.hiddenCodeMark": "[Code]",
     "search.group.actions": "Schnellaktionen",
     "search.group.agents": "Agenten",
     "search.group.addresses": "Adressen & Dienste",

@@ -51,7 +51,11 @@ import {
   listAddressesForService,
   listAgentServicesAt,
 } from "../store/ledger-entries";
-import { findService, findServiceByName } from "../store/services";
+import {
+  findAgentServiceIdByDomain,
+  findService,
+  findServiceByName,
+} from "../store/services";
 import {
   hasViewRuleFor,
   isAddressInView,
@@ -190,15 +194,36 @@ export const getCode: OperationDefinition<Input, Output, CryptoKey> = {
 export function canStillGetCode(
   db: Db,
   agentId: AgentId,
-  code: Pick<GivableCodeRow, "address_id" | "service_id">,
+  code: Pick<GivableCodeRow, "address_id" | "service_id" | "from_address">,
 ): boolean {
   const address = findAddress(db, code.address_id);
   if (address === null || !canReach(db, agentId, address)) return false;
+  const serviceId = codeForAgent(db, agentId, code).service_id;
   return (
     address.kind !== "personal" ||
-    (code.service_id !== null &&
-      listAgentServicesAt(db, agentId, address.id).includes(code.service_id))
+    (serviceId !== null &&
+      listAgentServicesAt(db, agentId, address.id).includes(serviceId))
   );
+}
+
+/**
+ * The code with the service it is for, as this agent sees it. The service
+ * kept on the code is the first match of its sender domain over all
+ * services; when two services share a domain, that may be another agent's.
+ * A service the agent registered at the code's address with that domain
+ * comes first, so each agent gets the codes of its own ledger.
+ */
+export function codeForAgent<
+  T extends Pick<GivableCodeRow, "address_id" | "service_id" | "from_address">,
+>(db: Db, agentId: AgentId, code: T): T {
+  const domain = domainOf(code.from_address);
+  const own =
+    domain === ""
+      ? null
+      : findAgentServiceIdByDomain(db, agentId, code.address_id, domain);
+  return own === null || own === code.service_id
+    ? code
+    : { ...code, service_id: own };
 }
 
 /**
@@ -374,11 +399,13 @@ function givableCodes(
     scope.addresses.map((a) => a.id),
     since,
     now,
-  ).filter(
-    (code) =>
-      kinds.get(code.address_id) !== "personal" ||
-      canStillGetCode(db, scope.agentId, code),
-  );
+  )
+    .map((code) => codeForAgent(db, scope.agentId, code))
+    .filter(
+      (code) =>
+        kinds.get(code.address_id) !== "personal" ||
+        canStillGetCode(db, scope.agentId, code),
+    );
   const { selector } = scope;
   if (selector === null) return codes;
   if (selector.kind === "domain")
@@ -498,13 +525,14 @@ function give(
   ctx: OperationContext,
   code: GivableCodeRow,
   waitId: WaitId | null,
+  isApproved = false,
 ): OpResult<Output> {
   deleteCodesOfMail(ctx.db, code.mail_id);
   const received_at = toIso(code.received_at);
   const result: OpResult<Output> = {
     status: "ok",
     data: { kind: code.kind, received_at, sealed: code.value },
-    message_id: "A23",
+    message_id: isApproved ? "A30" : "A23",
   };
   if (waitId !== null) endWait(ctx.db, waitId, "done", stored(result));
   return result;
@@ -562,7 +590,7 @@ function resumeApproval(ctx: OperationContext, wait: WaitRow): Step<Output> {
     endWait(ctx.db, wait.id, "cancelled", ENDED_RESULTS.cancelled);
     return ENDED_RESULTS.cancelled;
   }
-  return give(ctx, code, wait.id);
+  return give(ctx, code, wait.id, true);
 }
 
 function waitingArrival(waitId: WaitId, scope: Scope, until: number): Waiting {

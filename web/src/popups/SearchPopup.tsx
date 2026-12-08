@@ -17,6 +17,7 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { cx } from "../components/cx";
 import { codeLabel, t } from "../lib/i18n";
+import { screenSubject } from "../lib/subject";
 import { formatRelativeTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import styles from "./SearchPopup.module.css";
@@ -578,7 +579,8 @@ export function SearchPopup({
                           <ServiceIcon name={mail.from} size="sm" />
                           <span className={styles.rowCopy}>
                             <span className={styles.rowTitle}>
-                              {mail.subject || t(locale, "mail.noSubject")}
+                              {screenSubject(locale, mail.subject) ||
+                                t(locale, "mail.noSubject")}
                             </span>
                             <span className={cx(styles.rowSub, styles.mono)}>
                               {mail.from}

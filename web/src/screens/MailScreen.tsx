@@ -5,6 +5,7 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」「3-5. S05 隔離」
 import {
   AlertTriangle,
+  ChevronLeft,
   Copy,
   Eye,
   EyeOff,
@@ -51,6 +52,7 @@ import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
 import { codeLabel, msg, t } from "../lib/i18n";
+import { screenSubject } from "../lib/subject";
 import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import styles from "./MailScreen.module.css";
@@ -696,7 +698,12 @@ export function MailScreen({
 
   return (
     <div className={styles.page}>
-      <div className={styles.toolbar}>
+      <div
+        className={cx(
+          styles.toolbar,
+          detail !== null && styles.toolbarHasDetail,
+        )}
+      >
         <SegmentedControl
           ariaLabel={t(locale, "nav.mail")}
           roleMode="tablist"
@@ -809,6 +816,11 @@ export function MailScreen({
                     }
                     setSelectedId(item.mail_id);
                     navigate(buildMailPath(item));
+                    // On a phone the opened mail replaces the list in the
+                    // same page, so start it at the top, not where the list
+                    // was scrolled to. Wide screens scroll each pane instead.
+                    if (window.matchMedia?.("(max-width: 767px)").matches)
+                      window.scrollTo({ top: 0 });
                   }}
                   className={cx(
                     styles.mailRow,
@@ -855,7 +867,7 @@ export function MailScreen({
                         unread && styles.rowSubjectUnread,
                       )}
                     >
-                      {item.subject}
+                      {screenSubject(locale, item.subject)}
                     </span>
                     <div className={styles.rowTags}>
                       {item.has_pending_approval === true && (
@@ -961,6 +973,7 @@ export function MailScreen({
                   <Button
                     variant="ghost"
                     size="sm"
+                    icon={<ChevronLeft size={15} strokeWidth={1.75} />}
                     onClick={() => setSelectedId(null)}
                   >
                     {t(locale, "mail.backToList")}

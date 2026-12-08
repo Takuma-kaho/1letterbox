@@ -5,9 +5,13 @@
   background: var(--bg-canvas);
 }
 
+/* The page reaches under the iPhone's status bar and home indicator
+   (viewport-fit=cover), so the bars keep clear of them with the safe-area
+   insets. The insets are 0 where there is nothing to keep clear of. */
 .topBar {
-  height: 50px;
-  padding: 0 16px;
+  height: calc(50px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0
+    max(16px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -112,7 +116,7 @@
   }
 
   .main {
-    padding-bottom: 60px;
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
   }
 
   .mobileTabs {
@@ -122,7 +126,9 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 4px;
-    padding: 6px 8px;
+    padding: 6px max(8px, env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
     background: var(--bg-surface);
     border-top: 1px solid var(--border-default);
   }
@@ -132,9 +138,15 @@
   .mobileThumb {
     position: absolute;
     top: 6px;
-    bottom: 6px;
-    left: 8px;
-    width: calc((100% - 16px - 8px) / 3);
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    width: calc(
+      (
+          100% - max(8px, env(safe-area-inset-left)) -
+            max(8px, env(safe-area-inset-right)) - 8px
+        ) /
+        3
+    );
     border-radius: var(--radius-md);
     background: var(--bg-active);
     pointer-events: none;

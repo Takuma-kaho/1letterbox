@@ -29,6 +29,10 @@ export const AGENT_MESSAGES = {
   A21: "Your connection is now stopped. Tell the user, so they can check it in the app.",
   A22: "There are more results. To see them, call again with `cursor` set to `next_cursor`.",
   A23: "Done. Continue with your task.",
+  // An ok result that waited for the user's approval. Without it, a call the
+  // server held until the user approved looks to the agent like one that
+  // needed no approval.
+  A30: "The user approved this. Done. Continue with your task.",
   // list_mails when verification mails are hidden from the agent. The hint
   // is conditional, so an agent summing up its mail does not ask for codes.
   A26: "Done. Verification mails are not listed here. If you need a verification code or login link, call get_code.",

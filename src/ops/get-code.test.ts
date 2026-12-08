@@ -14,15 +14,16 @@ import { addressRow } from "../../test/helpers/rows";
 import {
   AddressId,
   LedgerEntryId,
+  ServiceId,
   SessionId,
   ViewRuleId,
   newId,
   type AgentId,
-  type ServiceId,
 } from "../shared/ids";
 import { insertAddress } from "../store/addresses";
 import { findCode } from "../store/codes";
 import { insertLedgerEntry } from "../store/ledger-entries";
+import { insertService, insertServiceDomain } from "../store/services";
 import { insertViewRule } from "../store/view-rules";
 import { getCode } from "./get-code";
 import { importSecretKey } from "../shared/crypto";
@@ -256,6 +257,8 @@ describe("get_code, approval", () => {
       outcome.approvedAt + CODE_AFTER_APPROVAL_MS,
     );
     expect(dataOf(outcome.given)).toMatchObject({ value: "246810" });
+    // The agent is told the user approved it.
+    expect(outcome.given).toMatchObject({ result: { message_id: "A30" } });
   });
 
   it("gives the code within 10 minutes of the approval, and not 1 ms after", async () => {
@@ -373,6 +376,34 @@ describe("get_code, where it looks", () => {
       result: { status: "waiting_arrival" },
     });
     expect(dataOf(outcome.given)).toMatchObject({ value: "100002" });
+  });
+
+  it("gives a code at a personal address to the service the agent registered there, when another service matches the sender domain more closely", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db, { confirm: "none" });
+      const personal = personalAddress(db, t.agent.id, t.serviceId);
+      // Another agent's service whose domain is a closer match: the first
+      // match over all services would tie the code to it.
+      const other = newId(ServiceId);
+      insertService(db, { id: other, name: "Other", created_at: 1_000 });
+      insertServiceDomain(db, {
+        service_id: other,
+        domain: "mail.example.com",
+        added_at: 1_000,
+      });
+      const code = await t.addCode({
+        addressId: personal,
+        value: "100009",
+        from: "no-reply@mail.example.com",
+      });
+      return {
+        kept: code.service_id,
+        given: await t.getCode({ address_id: personal }),
+        other,
+      };
+    });
+    expect(outcome.kept).toBe(outcome.other);
+    expect(dataOf(outcome.given)).toMatchObject({ value: "100009" });
   });
 
   it("requires approval by default on a personal address even when the service is registered there", async () => {

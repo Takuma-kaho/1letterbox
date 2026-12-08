@@ -111,7 +111,7 @@
       "confirm": "Ajouter"
     },
     "W09": {
-      "body": "Sera envoyé depuis le compte connecté ({address})."
+      "body": "Cet e-mail sera envoyé depuis votre adresse personnelle ({address}), en votre nom."
     },
     "C06": {
       "body": "Les e-mails plus anciens que la nouvelle durée sont supprimés tout de suite. La modifier ?",
@@ -526,7 +526,7 @@
     "notifications.invalidWebhook": "Ce n’est pas une URL de webhook Discord",
     "notifications.botToken": "Jeton du bot",
     "notifications.chatId": "ID du chat",
-    "notifications.telegramHelp": "Saisissez le jeton d’un bot créé avec @BotFather et l’ID du chat où envoyer. Écrivez d’abord une fois au bot dans ce chat.",
+    "notifications.telegramHelp": "1. Dans Telegram, ouvrez @BotFather et envoyez /newbot pour créer un bot. Saisissez le jeton reçu dans Jeton du bot, ci-dessous.\n2. Ouvrez votre nouveau bot et appuyez sur Démarrer, ou envoyez-lui un message.\n3. Dans un navigateur, ouvrez https://api.telegram.org/bot<jeton>/getUpdates et saisissez le nombre qui suit \"chat\":{\"id\": dans ID du chat.",
     "notifications.invalidTelegram": "Le jeton ou l’ID du chat n’est pas au bon format",
     "time.justNow": "À l'instant",
     "home.noAddress": "Aucune adresse attribuée",
@@ -652,6 +652,7 @@
     "register.headerExample": "Exemple d'en-tête d'autorisation",
     "common.clear": "Effacer",
     "mail.noSubject": "(Sans objet)",
+    "mail.hiddenCodeMark": "[code]",
     "search.group.actions": "Actions rapides",
     "search.group.agents": "Agents",
     "search.group.addresses": "Adresses et services",

@@ -146,10 +146,12 @@
 | A21 | `ok`（`suspend_self`） | Your connection is now stopped. Tell the user, so they can check it in the app. | 接続を止めた。ユーザーに伝えて、アプリで確かめてもらう |
 | A22 | `ok`（一覧で、続きがあるとき） | There are more results. To see them, call again with `cursor` set to `next_cursor`. | 続きがある。`next_cursor` を `cursor` に入れて呼ぶと、続きが見られる |
 | A23 | `ok`（ほかのとき） | Done. Continue with your task. | できた。作業を続ける |
+| A30 | `ok`（ユーザーの承認を待ってからできたとき） | The user approved this. Done. Continue with your task. | ユーザーが承認した。できた。作業を続ける |
 | A26 | `ok`（`list_mails` で、認証メールを見せない設定のとき） | Done. Verification mails are not listed here. If you need a verification code or login link, call get_code. | できた。認証メールはここに出ない。認証コードやログイン用のリンクが要るなら、`get_code` を呼ぶ |
 | A27 | `ok`（`list_mails` で、認証メールを見せない設定で、続きがあるとき） | There are more results. To see them, call again with `cursor` set to `next_cursor`. Verification mails are not listed here. If you need a verification code or login link, call get_code. | A22 と A26 を合わせたもの |
 | A29 | `ok`（`list_mails` で、認証メールを見せない設定で、`get_code` で受け取れるコードがあるとき） | Done. A verification code or login link has arrived (see `codes_waiting`). Verification mails are not listed here. If you need it, call get_code with its `address_id`. | 認証コードかリンクが届いている。要るなら、その `address_id` を付けて `get_code` を呼ぶ |
 | A28 | `ok`（`create_address`） | Address created. After you sign up with it, call register_service with the service and the domains it sends mail from. To get a verification code or login link, call get_code. | アドレスを作った。登録したら、`register_service` でサービスと送信元のドメインを記録する。コードは `get_code` で受け取る |
 
 - A07は、範囲の外のものと、隔離したものにも同じ文を返す。あるかどうかを知らせないため
+- A30は、承認を待った呼び出しが、承認されて `ok` になったときに返す（`get_code`、`send_mail`、承認が要る設定の変更）。サーバーが呼び出しを止めたまま承認されると、エージェントからは、承認が要らなかった呼び出しと見分けられないため
 - A26、A27、A29の `get_code` への案内は「要るなら」と条件を付ける。メールの一覧をまとめるだけの作業で、頼まれていないコードを求めないようにするため

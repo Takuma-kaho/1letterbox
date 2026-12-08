@@ -111,7 +111,7 @@
       "confirm": "Add"
     },
     "W09": {
-      "body": "Will be sent from connected account ({address})."
+      "body": "This mail will be sent from your personal address ({address}), in your name."
     },
     "C06": {
       "body": "Mail older than the new period is deleted right away. Change it?",
@@ -526,7 +526,7 @@
     "notifications.invalidWebhook": "This is not a Discord webhook URL",
     "notifications.botToken": "Bot token",
     "notifications.chatId": "Chat ID",
-    "notifications.telegramHelp": "Enter the token of a bot made with @BotFather and the ID of the chat to send to. Message the bot in that chat once first.",
+    "notifications.telegramHelp": "1. In Telegram, open @BotFather and send /newbot to make a bot. Put the token it gives you in Bot token below.\n2. Open your new bot and press Start, or send it any message.\n3. In a browser, open https://api.telegram.org/bot<token>/getUpdates and put the number after \"chat\":{\"id\": in Chat ID.",
     "notifications.invalidTelegram": "The token or the chat ID is not in the right form",
     "time.justNow": "Just now",
     "home.noAddress": "No address assigned",
@@ -652,6 +652,7 @@
     "register.headerExample": "Authorization header example",
     "common.clear": "Clear",
     "mail.noSubject": "(No subject)",
+    "mail.hiddenCodeMark": "[code]",
     "search.group.actions": "Quick actions",
     "search.group.agents": "Agents",
     "search.group.addresses": "Addresses & services",

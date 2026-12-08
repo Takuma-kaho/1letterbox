@@ -1,7 +1,7 @@
 // The services table. Names are unique without regard to case.
 // See docs/04_design/02_internal/01_data_structure.md「3-10. `services`」
 import { z } from "zod";
-import { ServiceId, type AgentId } from "../shared/ids";
+import { ServiceId, type AddressId, type AgentId } from "../shared/ids";
 import type { Db } from "./db";
 
 export const ServiceRow = z.object({
@@ -39,6 +39,34 @@ export function findServiceIdByDomain(
       `SELECT service_id FROM service_domains
         WHERE domain = ? OR substr(?, -length(domain) - 1) = '.' || domain
         ORDER BY length(domain) DESC LIMIT 1`,
+      domain,
+      domain,
+    )?.service_id ?? null
+  );
+}
+
+/**
+ * Among the services one agent registered at one address, the one whose
+ * sender domains include this domain or a parent of it. The longest domain
+ * wins. Two services may share a domain, so the agent's own ledger decides
+ * which one a code is for, before the first match over all services.
+ */
+export function findAgentServiceIdByDomain(
+  db: Db,
+  agentId: AgentId,
+  addressId: AddressId,
+  domain: string,
+): ServiceId | null {
+  return (
+    db.first(
+      z.object({ service_id: ServiceId }),
+      `SELECT d.service_id FROM service_domains d
+        JOIN ledger_entries l ON l.service_id = d.service_id
+        WHERE l.agent_id = ? AND l.address_id = ?
+          AND (d.domain = ? OR substr(?, -length(d.domain) - 1) = '.' || d.domain)
+        ORDER BY length(d.domain) DESC, d.service_id LIMIT 1`,
+      agentId,
+      addressId,
       domain,
       domain,
     )?.service_id ?? null

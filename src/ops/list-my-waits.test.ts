@@ -333,7 +333,7 @@ describe("list_my_waits", () => {
     });
     expect(outcome.resumed).toMatchObject({
       kind: "result",
-      result: { status: "ok", message_id: "A23" },
+      result: { status: "ok", message_id: "A30" },
     });
     expect(outcome.userDenied).toMatchObject({
       kind: "result",

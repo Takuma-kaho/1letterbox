@@ -121,7 +121,7 @@ describe("send_mail from a personal address", () => {
       const again = resultOf(
         await t.agentCall("send_mail", { request_id: requestIdOf(first) }),
       );
-      expect(again).toMatchObject({ status: "ok", message_id: "A23" });
+      expect(again).toMatchObject({ status: "ok", message_id: "A30" });
 
       const outgoingId = z
         .object({ outgoing_id: OutgoingMailId })

@@ -30,6 +30,7 @@ import {
 } from "../store/outgoing-mails";
 import { listSendRules, unmatchedRecipients } from "../store/send-rules";
 import { findService } from "../store/services";
+import { codeForAgent } from "./get-code";
 import { screenAgentAvatarOf } from "./manage-agents";
 import type { OperationDefinition } from "./operation";
 
@@ -80,7 +81,8 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
   };
   if (row.kind === "code") {
     const codeId = CodeId.safeParse(row.target_id);
-    const code = codeId.success ? findGivableCode(db, codeId.data) : null;
+    const found = codeId.success ? findGivableCode(db, codeId.data) : null;
+    const code = found === null ? null : codeForAgent(db, row.agent_id, found);
     return {
       ...base,
       service:

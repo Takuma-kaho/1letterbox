@@ -278,7 +278,7 @@
 | `address_id` | TEXT | → `addresses`（届いたアドレス） |
 | `from_address` | TEXT | 送信元（小文字） |
 | `sender_verified` | INTEGER | |
-| `subject` | TEXT | 件名（コードとリンクを伏せたもの） |
+| `subject` | TEXT | 件名（コードとリンクを伏せたもの）。人間の画面の一覧では、伏せた所を短い印（「［コード］」）にして出す。開いたメールでは、R2の元のメールの件名を出す |
 | `agent_text` | TEXT | エージェントに渡す本文（伏せたもの） |
 | `raw_key` | TEXT | 元のメールの、ファイル置き場の中の場所 |
 | `message_id` | TEXT（空可） | |
@@ -312,7 +312,7 @@
 | `id` | TEXT | `cd_` |
 | `mail_id` | TEXT | → `mails` |
 | `address_id` | TEXT | 素早く引くため、メールから写しておく |
-| `service_id` | TEXT（空可） | 台帳にないサービスなら空 |
+| `service_id` | TEXT（空可） | 送信元のドメインで、全体から最初に当たったサービス。どれにも当たらなければ空。渡すときは、エージェントの台帳で決め直す（処理ロジック「6-1. 最初の呼び出し」） |
 | `kind` | TEXT | `code` / `link` |
 | `value` 🔒 | BLOB | |
 | `status` | TEXT | `pending` / `expired` |
