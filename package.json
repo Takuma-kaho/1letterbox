@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "dev:web": "vite",
+    "build": "npm run build:web",
     "build:web": "vite build",
     "deploy": "npm run build:web && wrangler deploy",
     "types": "wrangler types",
@@ -19,9 +20,42 @@
     "test:worker": "vitest run",
     "test:web": "vitest run --config vitest.web.config.ts",
     "test": "npm run test:worker && npm run test:web",
+    "setup-secrets": "node scripts/setup-secrets.mjs",
+    "setup-secrets:put": "node scripts/setup-secrets.mjs --json | wrangler secret bulk",
     "vapid-keys": "node scripts/vapid-keys.mjs",
     "vapid-keys:put": "node scripts/vapid-keys.mjs --json | wrangler secret bulk",
     "test:coverage": "vitest run --coverage && vitest run --config vitest.web.config.ts"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADDRESS_DOMAIN": {
+        "description": "Dedicated apex domain managed in Cloudflare for agent addresses (e.g. `example-agents.com`). Do not use a subdomain or a domain that already receives mail."
+      },
+      "ALLOWED_GITHUB_LOGIN": {
+        "description": "Your GitHub username. Only this account is allowed to sign in to the dashboard."
+      },
+      "GITHUB_CLIENT_ID": {
+        "description": "Client ID of your GitHub OAuth App. Create one at [GitHub OAuth Apps](https://github.com/settings/applications/new) after deploy, or leave blank and set it later."
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "description": "Client Secret of your GitHub OAuth App. Leave blank during initial deploy and set it after creating the OAuth App."
+      },
+      "ENCRYPTION_KEY": {
+        "description": "32 random bytes in base64 for encrypting codes and tokens. Generate with `openssl rand -base64 32` or `npm run setup-secrets`."
+      },
+      "VAPID_PUBLIC_KEY": {
+        "description": "Optional. Web Push VAPID public key for browser notifications. Generate with `npm run setup-secrets` or `npm run vapid-keys:put`."
+      },
+      "VAPID_PRIVATE_KEY": {
+        "description": "Optional. Web Push VAPID private key for browser notifications. Generate with `npm run setup-secrets` or `npm run vapid-keys:put`."
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "Optional. Google Cloud OAuth Client ID, only needed to send mail from a connected personal Gmail address."
+      },
+      "GOOGLE_CLIENT_SECRET": {
+        "description": "Optional. Google Cloud OAuth Client Secret, only needed to send mail from a connected personal Gmail address."
+      }
+    }
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.1",
