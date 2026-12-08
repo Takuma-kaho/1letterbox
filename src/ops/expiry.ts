@@ -1,6 +1,7 @@
 // The scheduled jobs: ending what passed its limit, and deleting what passed
 // its keep period. They run without a caller, outside runOperation.
 // See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
+import type { LatestRelease } from "../external/github";
 import {
   AGENT_INACTIVE_MS,
   AUDIT_LOG_RETENTION_MS,
@@ -8,8 +9,10 @@ import {
 } from "../shared/config";
 import type { Clock } from "../shared/clock";
 import { AuditLogId, newId } from "../shared/ids";
+import { errorNameOf, logEvent } from "../shared/logger";
 import type { Notice, Notifier } from "../shared/notice";
 import type { OpResult, WakeKey, Waiter } from "../shared/types";
+import { saveLatestRelease } from "../store/app-state";
 import { listOverdueApprovals } from "../store/approval-requests";
 import { listInactiveAgents, suspendAgent } from "../store/agents";
 import { deleteAuditLogsBefore, insertAuditLog } from "../store/audit-logs";
@@ -65,6 +68,8 @@ export type ScheduledDeps = {
   clock: Clock;
   waiter: Pick<Waiter, "wake">;
   notifier?: Notifier;
+  /** Daily upstream release check (I07). Omitted in tests that do not test it. */
+  checkLatestRelease?: () => Promise<LatestRelease | null>;
 };
 
 /** The jobs, run in the data store. Woken calls are woken after the write is kept. */
@@ -97,6 +102,18 @@ export async function runJobsInStore(
     files: deps.files,
     now,
   });
+  if (deps.checkLatestRelease !== undefined) {
+    try {
+      const latest = await deps.checkLatestRelease();
+      if (latest !== null) {
+        deps.db.transaction(() => {
+          saveLatestRelease(deps.db, latest, now);
+        });
+      }
+    } catch (error) {
+      logEvent("update_check_failed", { error_name: errorNameOf(error) });
+    }
+  }
 }
 
 /** Mails deleted per batch, so one batch stays small. */

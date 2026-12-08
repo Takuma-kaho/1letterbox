@@ -42,6 +42,7 @@ describe("Db.migrate", () => {
         "outgoing_mails",
         "outgoing_attachments",
         "audit_logs",
+        "app_state",
       ].sort(),
     );
   });

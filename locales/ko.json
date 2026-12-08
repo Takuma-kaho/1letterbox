@@ -51,6 +51,10 @@
     "I06": {
       "body": "이 키는 한 번만 표시됩니다. 지금 에이전트에게 전달해 주세요."
     },
+    "I07": {
+      "body": "새 버전이 있습니다.",
+      "action": "업데이트 방법"
+    },
     "I10": {
       "body": "{mail_service}에서 이 주소를 전달 주소로 추가해 주세요."
     },
@@ -680,6 +684,12 @@
     "mail.approval.codeDesc": "승인하면 이 메일의 인증 코드만 {agent}에게 전달됩니다",
     "mail.approval.sendTitle": "{agent}의 외부 발송이 승인 대기 중입니다",
     "mail.quarantine.title": "격리된 메일",
-    "mail.quarantine.desc": "허용하면 에이전트가 이 메일을 볼 수 있습니다"
+    "mail.quarantine.desc": "허용하면 에이전트가 이 메일을 볼 수 있습니다",
+    "general.version": "버전",
+    "general.upToDate": "최신 상태입니다",
+    "general.updateStepsTitle": "업데이트 방법",
+    "general.updateStep1": "GitHub 저장소에서 Actions → Sync with upstream으로 이동해 Run workflow를 누릅니다.",
+    "general.updateStep2": "동기화가 끝나면 Cloudflare가 자동으로 새 버전을 빌드해 배포합니다.",
+    "general.viewRelease": "릴리스 노트 보기"
   }
 }

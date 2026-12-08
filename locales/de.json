@@ -51,6 +51,10 @@
     "I06": {
       "body": "Dieser Schlüssel wird nur einmal angezeigt. Gib ihn jetzt deinem Agenten."
     },
+    "I07": {
+      "body": "Eine neue Version ist verfügbar.",
+      "action": "So aktualisierst du"
+    },
     "I10": {
       "body": "Füge diese Adresse in {mail_service} als Weiterleitungsadresse hinzu."
     },
@@ -680,6 +684,12 @@
     "mail.approval.codeDesc": "Mit der Genehmigung wird nur der Code aus dieser E-Mail an {agent} gegeben.",
     "mail.approval.sendTitle": "{agent} wartet auf Versandfreigabe",
     "mail.quarantine.title": "E-Mail in Quarantäne",
-    "mail.quarantine.desc": "Geben Sie sie frei, damit Agenten diese E-Mail lesen können."
+    "mail.quarantine.desc": "Geben Sie sie frei, damit Agenten diese E-Mail lesen können.",
+    "general.version": "Version",
+    "general.upToDate": "Aktuell",
+    "general.updateStepsTitle": "So aktualisierst du",
+    "general.updateStep1": "Öffne dein GitHub-Repository, gehe zu Actions → Sync with upstream und klicke auf Run workflow.",
+    "general.updateStep2": "Nach dem Abgleich baut und veröffentlicht Cloudflare automatisch die neue Version.",
+    "general.viewRelease": "Release-Hinweise ansehen"
   }
 }

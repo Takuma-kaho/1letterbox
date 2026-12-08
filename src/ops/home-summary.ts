@@ -10,6 +10,7 @@ import {
   MAIL_FAILED_WARN_MS,
 } from "../shared/config";
 import { pickLocale } from "../shared/i18n";
+import { APP_VERSION, isNewerVersion } from "../shared/version";
 import {
   SCREEN_API,
   type HomeWarning,
@@ -25,6 +26,7 @@ import {
   countPendingApprovalsByAgent,
   listPendingApprovals,
 } from "../store/approval-requests";
+import { getLatestRelease } from "../store/app-state";
 import type { Db } from "../store/db";
 import { listMailConnections } from "../store/mail-connections";
 import { countQuarantinedMails } from "../store/mails";
@@ -83,6 +85,15 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
     const pending = listPendingApprovals(ctx.db, ctx.now);
     const agents = listAgents(ctx.db);
     const user = getUser(ctx.db);
+    const latestRelease = getLatestRelease(ctx.db);
+    const updateAvailable =
+      latestRelease !== null &&
+      isNewerVersion(latestRelease.version, APP_VERSION)
+        ? {
+            latest_version: latestRelease.version,
+            release_url: latestRelease.url,
+          }
+        : null;
     return {
       status: "ok",
       data: {
@@ -142,6 +153,8 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
         locale: pickLocale(user?.locale ?? null),
         retention_days:
           user === null ? DEFAULT_RETENTION_DAYS : user.retention_days,
+        app_version: APP_VERSION,
+        update_available: updateAvailable,
       },
       message_id: "A23",
     };

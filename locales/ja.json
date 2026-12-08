@@ -51,6 +51,10 @@
     "I06": {
       "body": "この鍵は、今しか表示しません。エージェントに渡してください"
     },
+    "I07": {
+      "body": "新しい版があります",
+      "action": "更新のしかた"
+    },
     "I10": {
       "body": "{mail_service}の転送先に、このアドレスを足してください"
     },
@@ -680,6 +684,12 @@
     "mail.approval.codeDesc": "承認すると、このメールの認証コードのみ {agent} に渡されます",
     "mail.approval.sendTitle": "{agent} からの外部送信を承認待ち",
     "mail.quarantine.title": "隔離中のメール",
-    "mail.quarantine.desc": "許可するとエージェントが閲覧できるようになります"
+    "mail.quarantine.desc": "許可するとエージェントが閲覧できるようになります",
+    "general.version": "バージョン",
+    "general.upToDate": "最新の状態です",
+    "general.updateStepsTitle": "更新のしかた",
+    "general.updateStep1": "GitHub の自分のリポジトリで「Actions」→「Sync with upstream」→「Run workflow」を押します",
+    "general.updateStep2": "同期が終わると、Cloudflare が自動で新しい版をビルドして入れ替えます",
+    "general.viewRelease": "リリースノートを見る"
   }
 }
