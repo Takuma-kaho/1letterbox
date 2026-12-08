@@ -51,6 +51,10 @@
     "I06": {
       "body": "此金鑰只會顯示一次。請現在交給你的代理。"
     },
+    "I07": {
+      "body": "有新版本可用。",
+      "action": "更新方式"
+    },
     "I10": {
       "body": "請在{mail_service}中將此地址新增為轉寄地址。"
     },
@@ -680,6 +684,12 @@
     "mail.approval.codeDesc": "核准後只會將此郵件中的驗證碼提供給 {agent}",
     "mail.approval.sendTitle": "{agent} 的外部寄送正在等待核准",
     "mail.quarantine.title": "隔離中的郵件",
-    "mail.quarantine.desc": "放行後代理程式即可檢視此郵件"
+    "mail.quarantine.desc": "放行後代理程式即可檢視此郵件",
+    "general.version": "版本",
+    "general.upToDate": "已是最新",
+    "general.updateStepsTitle": "更新方式",
+    "general.updateStep1": "開啟你的 GitHub 儲存庫，前往 Actions → Sync with upstream，點擊 Run workflow。",
+    "general.updateStep2": "同步完成後，Cloudflare 會自動建置並部署新版本。",
+    "general.viewRelease": "檢視版本說明"
   }
 }

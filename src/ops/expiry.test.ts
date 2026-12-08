@@ -1,7 +1,7 @@
 // The scheduled jobs: what passed its limit ends, and what passed its keep
 // period is deleted, from the store and from R2. Made-up values only.
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { withDb } from "../../test/helpers/db";
 import { fakeNotifier } from "../../test/helpers/notifier";
@@ -27,6 +27,7 @@ import {
 } from "../shared/ids";
 import type { Notice } from "../shared/notice";
 import type { WakeKey } from "../shared/types";
+import { getLatestRelease } from "../store/app-state";
 import { insertAddress } from "../store/addresses";
 import { findAgent, insertAgent } from "../store/agents";
 import { findApproval, insertApproval } from "../store/approval-requests";
@@ -652,5 +653,86 @@ describe("notifyQuarantineEveryHour", () => {
     });
     expect(outcome.afterMinute).toBe(0);
     expect(outcome.notices).toMatchObject([{ kind: "quarantine", count: 1 }]);
+  });
+});
+
+describe("daily update check (I07)", () => {
+  it("stores a newer upstream release on the daily trigger, skips null, and swallows errors", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const outcome = await withDb(async (db) => {
+        const baseDeps = {
+          db,
+          files: env.FILES,
+          clock: new FakeClock(NOW),
+          waiter: { wake: () => {} },
+        };
+
+        // Non-daily triggers do not call checkLatestRelease.
+        let calls = 0;
+        await runJobsInStore(
+          {
+            ...baseDeps,
+            checkLatestRelease: () => {
+              calls += 1;
+              return Promise.resolve({
+                version: "1.1.0",
+                url: "https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.1.0",
+              });
+            },
+          },
+          { hourly: true, daily: false },
+        );
+        const callsOnHourly = calls;
+
+        // Daily run with null leaves app_state empty.
+        await runJobsInStore(
+          { ...baseDeps, checkLatestRelease: () => Promise.resolve(null) },
+          { hourly: true, daily: true },
+        );
+        const afterNull = getLatestRelease(db);
+
+        // Daily run with a release saves it.
+        await runJobsInStore(
+          {
+            ...baseDeps,
+            checkLatestRelease: () =>
+              Promise.resolve({
+                version: "1.1.0",
+                url: "https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.1.0",
+              }),
+          },
+          { hourly: true, daily: true },
+        );
+        const afterRelease = getLatestRelease(db);
+
+        // Daily run that fails logs update_check_failed and keeps the saved release.
+        await runJobsInStore(
+          {
+            ...baseDeps,
+            checkLatestRelease: () =>
+              Promise.reject(new Error("GitHub unavailable")),
+          },
+          { hourly: true, daily: true },
+        );
+        const afterError = getLatestRelease(db);
+
+        return { callsOnHourly, afterNull, afterRelease, afterError };
+      });
+
+      expect(outcome.callsOnHourly).toBe(0);
+      expect(outcome.afterNull).toBeNull();
+      expect(outcome.afterRelease).toEqual({
+        version: "1.1.0",
+        url: "https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.1.0",
+        checked_at: NOW,
+      });
+      expect(outcome.afterError).toEqual(outcome.afterRelease);
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('"event":"update_check_failed"'),
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 });

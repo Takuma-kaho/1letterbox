@@ -51,6 +51,10 @@
     "I06": {
       "body": "This key is shown only once. Give it to your agent now."
     },
+    "I07": {
+      "body": "A new version is available.",
+      "action": "How to update"
+    },
     "I10": {
       "body": "Add this address as a forwarding address in {mail_service}."
     },
@@ -680,6 +684,12 @@
     "mail.approval.codeDesc": "Approving shares only the code from this email with {agent}.",
     "mail.approval.sendTitle": "{agent} is waiting for send approval",
     "mail.quarantine.title": "Quarantined mail",
-    "mail.quarantine.desc": "Release it so agents can read this mail."
+    "mail.quarantine.desc": "Release it so agents can read this mail.",
+    "general.version": "Version",
+    "general.upToDate": "Up to date",
+    "general.updateStepsTitle": "How to update",
+    "general.updateStep1": "Open your GitHub repository, go to Actions → Sync with upstream, and click Run workflow.",
+    "general.updateStep2": "Once synced, Cloudflare automatically builds and deploys the new version.",
+    "general.viewRelease": "View release notes"
   }
 }

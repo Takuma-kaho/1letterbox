@@ -313,6 +313,16 @@ const V7 = [
   `ALTER TABLE outgoing_mails ADD COLUMN deleted_at INTEGER`,
 ];
 
+// Lightweight key-value state for non-user operational metadata such as the
+// daily upstream release check (I07). Excluded from FL2 exports.
+const V8 = [
+  `CREATE TABLE app_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
@@ -322,4 +332,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V5,
   V6,
   V7,
+  V8,
 ];

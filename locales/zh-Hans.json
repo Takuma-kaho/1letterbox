@@ -51,6 +51,10 @@
     "I06": {
       "body": "此密钥只显示一次。请现在交给你的代理。"
     },
+    "I07": {
+      "body": "有新版本可用。",
+      "action": "更新方法"
+    },
     "I10": {
       "body": "请在{mail_service}中将此地址添加为转发地址。"
     },
@@ -680,6 +684,12 @@
     "mail.approval.codeDesc": "批准后将仅把此邮件中的验证码提供给 {agent}",
     "mail.approval.sendTitle": "{agent} 的外部发送正在等待审批",
     "mail.quarantine.title": "隔离中的邮件",
-    "mail.quarantine.desc": "放行后智能体即可查看此邮件"
+    "mail.quarantine.desc": "放行后智能体即可查看此邮件",
+    "general.version": "版本",
+    "general.upToDate": "已是最新",
+    "general.updateStepsTitle": "更新方法",
+    "general.updateStep1": "打开你的 GitHub 仓库，进入 Actions → Sync with upstream，点击 Run workflow。",
+    "general.updateStep2": "同步完成后，Cloudflare 会自动构建并部署新版本。",
+    "general.viewRelease": "查看发行说明"
   }
 }

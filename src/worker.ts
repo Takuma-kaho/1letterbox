@@ -19,6 +19,7 @@ import { receiveEmail } from "./entry/email/receive-email";
 import { runScheduled } from "./entry/scheduled/run-scheduled";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import { cloudflareEmailSender } from "./external/email-service";
+import { fetchLatestRelease } from "./external/github";
 import { gmailSender } from "./external/google";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
@@ -73,6 +74,7 @@ import {
 import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
+import { UPSTREAM_REPO } from "./shared/version";
 import type { AddressId, MailConnectionId, MailId } from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
@@ -322,6 +324,7 @@ export class DataStore extends StoreBase {
         clock: systemClock,
         waiter: this.#waiters,
         notifier: this.#notifier(),
+        checkLatestRelease: () => fetchLatestRelease(UPSTREAM_REPO),
       },
       jobs,
     );

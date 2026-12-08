@@ -24,6 +24,7 @@ export type LogEvent =
   | "gmail_send_failed"
   | "arc_failed"
   | "scheduled_failed"
+  | "update_check_failed"
   | "export_failed"
   | "notice_failed";
 

@@ -51,6 +51,7 @@
 | `outgoing_mails` | 送るメール |
 | `outgoing_attachments` | 送るメールの添付ファイル |
 | `audit_logs` | 記録 |
+| `app_state` | 運用の小さな状態（新しい版の確認結果など。FL2書き出しの対象外） |
 
 - 最初の版では置かない表：`attachment_rules`（受け取った添付ファイルを渡す機能は後の版）、`devices`、`relay_queue`、`waitlist`（ホスティング版だけ）
 
@@ -376,6 +377,14 @@
 | `operation` | TEXT（空可） | 使ったツールの名前（エージェントがツールを使ったとき） |
 | `result` | TEXT | |
 | `target_id` | TEXT（空可） | 中身は載せない |
+
+### 3-26. `app_state`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `key` | TEXT | 主キー（例：`latest_release`） |
+| `value` | JSON | 値（例：`{ "version": "1.1.0", "url": "https://github.com/..." }`） |
+| `updated_at` | INTEGER | 最終更新日時 |
 
 ## 4. 索引
 

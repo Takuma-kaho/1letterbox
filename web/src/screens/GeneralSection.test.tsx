@@ -20,7 +20,12 @@ const CURRENT = newId(SessionId);
 const OTHER = newId(SessionId);
 
 /** A screen API with settings in memory, keeping the calls. */
-function fakeApi() {
+function fakeApi(
+  updateAvailable: {
+    latest_version: string;
+    release_url: string;
+  } | null = null,
+) {
   const state: { locale: "en" | "ja"; retention_days: number | null } = {
     locale: "en",
     retention_days: 90,
@@ -42,6 +47,8 @@ function fakeApi() {
             agents: [],
             locale: state.locale,
             retention_days: state.retention_days,
+            app_version: "1.0.0",
+            update_available: updateAvailable,
           },
         };
       if (operation === "list_sessions")
@@ -178,5 +185,32 @@ describe("GeneralSection", () => {
     expect(
       calls.filter((c) => c.operation === "revoke_session").map((c) => c.input),
     ).toEqual([{ session_id: OTHER }, { session_id: CURRENT }]);
+  });
+
+  it("shows the current version as up to date and displays I07 with update steps when a newer release exists", async () => {
+    const upToDate = fakeApi(null);
+    await renderGeneral(upToDate.api);
+    expect(screen.getByText("v1.0.0")).toBeTruthy();
+    expect(screen.getByText("Up to date")).toBeTruthy();
+    expect(screen.queryByText("A new version is available.")).toBeNull();
+
+    cleanup();
+
+    const outdated = fakeApi({
+      latest_version: "1.2.0",
+      release_url:
+        "https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.2.0",
+    });
+    await renderGeneral(outdated.api);
+    expect(screen.getByText("v1.2.0")).toBeTruthy();
+    expect(screen.getByText("A new version is available.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "How to update" }));
+    expect(screen.getByText(/Sync with upstream/)).toBeTruthy();
+    const releaseLink = screen.getByRole("link", {
+      name: "View release notes",
+    });
+    expect(releaseLink.getAttribute("href")).toBe(
+      "https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.2.0",
+    );
   });
 });

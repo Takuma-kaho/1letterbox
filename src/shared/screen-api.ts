@@ -562,6 +562,16 @@ export const SCREEN_API = {
       locale: z.enum(LOCALES),
       /** Days mail is kept. Null keeps it forever. */
       retention_days: z.number().int().positive().nullable(),
+      /** Installed app version (e.g. "1.0.0"). */
+      app_version: z.string().optional(),
+      /** Present when the daily release check found a newer stable version (I07). */
+      update_available: z
+        .strictObject({
+          latest_version: z.string(),
+          release_url: z.string(),
+        })
+        .nullable()
+        .optional(),
     }),
   },
   list_approvals: {
