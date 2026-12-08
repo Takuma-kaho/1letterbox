@@ -119,5 +119,6 @@ describe("signHmacHex and verifyHmacHex", () => {
     expect(await verifyHmacHex(keyA, "mail-html:v1:m_1:0:999999", "bad")).toBe(
       false,
     );
+    await expect(signHmacHex(randomKeyBase64(16), "payload")).rejects.toThrow();
   });
 });

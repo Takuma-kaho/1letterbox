@@ -8,15 +8,22 @@ const FORMAT_VERSION = 1;
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
 
-/** Load the AES-256-GCM key from its base64 form. Throws if it is not 32 bytes. */
-export async function importSecretKey(base64: string): Promise<CryptoKey> {
+function decodeSecretKeyBytes(base64: string): Uint8Array {
   const raw = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   if (raw.length !== KEY_BYTES)
     throw new Error("The secret key must be 32 bytes.");
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
-    "encrypt",
-    "decrypt",
-  ]);
+  return raw;
+}
+
+/** Load the AES-256-GCM key from its base64 form. Throws if it is not 32 bytes. */
+export async function importSecretKey(base64: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
+    "raw",
+    decodeSecretKeyBytes(base64),
+    "AES-GCM",
+    false,
+    ["encrypt", "decrypt"],
+  );
 }
 
 /**
@@ -90,12 +97,9 @@ export async function timingSafeEqualText(
 }
 
 async function importHmacKey(base64: string): Promise<CryptoKey> {
-  const raw = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  if (raw.length !== KEY_BYTES)
-    throw new Error("The secret key must be 32 bytes.");
   return crypto.subtle.importKey(
     "raw",
-    raw,
+    decodeSecretKeyBytes(base64),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
