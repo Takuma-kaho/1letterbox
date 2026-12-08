@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Input } from "./Input";
 import { Select } from "./Select";
@@ -45,6 +51,34 @@ describe("Form control primitives", () => {
     fireEvent.click(screen.getByRole("option", { name: "Promo" }));
     expect(onChange).toHaveBeenCalledWith("promo");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shows an option's icon in the list and on the trigger once selected", () => {
+    render(
+      <Select
+        ariaLabel="Agent"
+        value="agt_1"
+        options={[
+          { value: "", label: "All" },
+          {
+            value: "agt_1",
+            label: "Muse",
+            icon: <span data-testid="icon-muse" />,
+          },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Agent" });
+    expect(within(trigger).getByTestId("icon-muse")).toBeDefined();
+    fireEvent.click(trigger);
+    const option = screen.getByRole("option", { name: "Muse" });
+    expect(within(option).getByTestId("icon-muse")).toBeDefined();
+    expect(
+      within(screen.getByRole("option", { name: "All" })).queryByTestId(
+        "icon-muse",
+      ),
+    ).toBeNull();
   });
 
   it("toggles Switch with aria-checked", () => {

@@ -730,7 +730,18 @@ export function MailScreen({
                 value: "",
                 label: `${t(locale, "mail.filterAgent")}: ${t(locale, "common.all")}`,
               },
-              ...agents.map((a) => ({ value: a.agent_id, label: a.name })),
+              ...agents.map((a) => ({
+                value: a.agent_id,
+                label: a.name,
+                icon: (
+                  <AgentAvatar
+                    name={a.name}
+                    seed={a.agent_id}
+                    avatar={a.avatar}
+                    size="xs"
+                  />
+                ),
+              })),
             ]}
             onChange={setAgentFilter}
           />
