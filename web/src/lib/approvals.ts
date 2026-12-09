@@ -10,9 +10,26 @@ export function detailValue(
   return item.details.find((d) => d.name === name)?.value;
 }
 
-/** Whether approving directly from a 1-line Home row should open the drawer first. */
+/** Operations whose approval cannot be undone: the drawer marks them in red. */
+export function isIrreversibleOperation(item: ApprovalItem): boolean {
+  return (
+    item.operation === "delete_address" || item.operation === "disconnect_mail"
+  );
+}
+
+/**
+ * Whether approving directly from a 1-line Home row should open the drawer
+ * first: a send from a personal address, an unverified sender, an operation
+ * that needs the user to choose an agent, or one that cannot be undone.
+ * See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
+ */
 export function needsReviewBeforeApprove(item: ApprovalItem): boolean {
-  return item.from_personal === true || item.sender_verified === false;
+  return (
+    item.from_personal === true ||
+    item.sender_verified === false ||
+    item.agent_choices !== undefined ||
+    isIrreversibleOperation(item)
+  );
 }
 
 export function formatRemaining(ms: number): string {

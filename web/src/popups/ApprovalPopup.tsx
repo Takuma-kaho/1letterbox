@@ -12,6 +12,7 @@ import { Button } from "../components/Button";
 import { cx } from "../components/cx";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { Select } from "../components/Select";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Switch } from "../components/Switch";
@@ -23,6 +24,7 @@ import {
   detailValue,
   formatRemaining,
   formatRequestedAgo,
+  isIrreversibleOperation,
   needsReviewBeforeApprove,
 } from "../lib/approvals";
 import { msg, t } from "../lib/i18n";
@@ -48,6 +50,7 @@ export function ApprovalPopup({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowRecipients, setAllowRecipients] = useState(false);
+  const [chosenAgentId, setChosenAgentId] = useState("");
   const [narrowView, setNarrowView] = useState<"detail" | "list">("detail");
 
   const open = approvalId !== undefined;
@@ -102,9 +105,12 @@ export function ApprovalPopup({
   const current = approvals[index];
   const currentId = current?.approval_id;
 
+  const agentChoices = current?.agent_choices;
   useEffect(() => {
     setAllowRecipients(false);
-  }, [open, currentId]);
+    // Start from the agent the requesting agent named, if there is one.
+    setChosenAgentId(agentChoices?.find((c) => c.suggested)?.agent_id ?? "");
+  }, [open, currentId, agentChoices]);
 
   if (!open) return null;
 
@@ -122,6 +128,9 @@ export function ApprovalPopup({
         ? await api.call("approve", {
             approval_id: current.approval_id,
             ...(allowRecipients ? { allow_recipients: true } : {}),
+            ...(agentChoices !== undefined && chosenAgentId !== ""
+              ? { to_agent_id: chosenAgentId }
+              : {}),
           })
         : await api.call("reject", { approval_id: current.approval_id });
     setBusy(false);
@@ -591,7 +600,12 @@ export function ApprovalPopup({
                     )}
                   </div>
                 ) : (
-                  <div className={styles.infoCard}>
+                  <div
+                    className={cx(
+                      styles.infoCard,
+                      isIrreversibleOperation(current) && styles.infoCardDanger,
+                    )}
+                  >
                     <span className={styles.infoCardTitle}>
                       {approvalHeadline(locale, current)}
                     </span>
@@ -627,13 +641,76 @@ export function ApprovalPopup({
                           </span>
                         </div>
                       )}
-                      {current.details.map((d) => (
-                        <div key={d.name} className={styles.infoRow}>
-                          <span className={styles.infoLabel}>{d.name}:</span>
-                          <span className={styles.infoValue}>{d.value}</span>
-                        </div>
-                      ))}
+                      {current.details
+                        .filter(
+                          (d) =>
+                            agentChoices === undefined ||
+                            d.name !== "to_agent_name",
+                        )
+                        .map((d) => (
+                          <div key={d.name} className={styles.infoRow}>
+                            <span className={styles.infoLabel}>{d.name}:</span>
+                            <span className={styles.infoValue}>{d.value}</span>
+                          </div>
+                        ))}
                     </div>
+                    {agentChoices !== undefined &&
+                      current.operation !== null && (
+                        <div className={styles.agentChoice}>
+                          <Select
+                            label={t(
+                              locale,
+                              `approvals.chooseAgent.${current.operation}`,
+                            )}
+                            placeholder={t(
+                              locale,
+                              "approvals.chooseAgentPlaceholder",
+                            )}
+                            value={chosenAgentId}
+                            disabled={busy || isExpired}
+                            options={agentChoices.map((choice) => ({
+                              value: choice.agent_id,
+                              label: choice.suspended
+                                ? `${choice.name}（${t(locale, "approvals.agentSuspended")}）`
+                                : choice.name,
+                              icon: (
+                                <AgentAvatar
+                                  name={choice.name}
+                                  avatar={choice.avatar}
+                                  size="xs"
+                                />
+                              ),
+                            }))}
+                            onChange={setChosenAgentId}
+                          />
+                          {detailValue(current, "to_agent_name") !==
+                            undefined && (
+                            <Text variant="caption" tone="muted">
+                              {t(locale, "approvals.requestedAgent", {
+                                name:
+                                  detailValue(current, "to_agent_name") ?? "",
+                              })}
+                            </Text>
+                          )}
+                          {current.operation === "transfer_address" &&
+                            chosenAgentId !== "" && (
+                              <Text variant="caption" tone="muted">
+                                {t(locale, "approvals.transferNote", {
+                                  agent: current.agent_name,
+                                })}
+                              </Text>
+                            )}
+                        </div>
+                      )}
+                    {isIrreversibleOperation(current) &&
+                      current.operation !== null && (
+                        <span className={styles.irreversibleNote}>
+                          {t(
+                            locale,
+                            `approvals.irreversible.${current.operation}`,
+                          )}
+                        </span>
+                      )}
                   </div>
                 )}
               </div>
@@ -654,7 +731,10 @@ export function ApprovalPopup({
                   <Button
                     variant="primary"
                     isLoading={busy}
-                    disabled={isExpired}
+                    disabled={
+                      isExpired ||
+                      (agentChoices !== undefined && chosenAgentId === "")
+                    }
                     onClick={() => void decide("approve")}
                   >
                     {approveButtonLabel}
