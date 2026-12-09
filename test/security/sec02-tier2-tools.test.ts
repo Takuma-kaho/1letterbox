@@ -8,11 +8,13 @@ import {
   approvalHarness,
   onlyApprovalId,
   ownAddress,
+  requestIdOf,
 } from "../helpers/approvals";
 import { AGENT_OPERATIONS } from "../helpers/codes";
 import { withDb } from "../helpers/db";
 import { agentRow, userRow } from "../helpers/rows";
 import type { OperationOutcome } from "../../src/ops/run-operation";
+import { isAgentMessageId } from "../../src/shared/messages";
 import { SCREEN_API } from "../../src/shared/screen-api";
 import { findAddress, findAddressOwner } from "../../src/store/addresses";
 import { insertAgent } from "../../src/store/agents";
@@ -209,5 +211,53 @@ describe("SEC02 tier 2 tools of v2", () => {
       deleted: "ok",
       address: "deleted",
     });
+  });
+
+  it("SEC02 gives the agent its own message once the user approves", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      const connected = await t.userCall("connect_mail", {
+        address: "someone@personal.example",
+      });
+      if (connected.kind !== "result") throw new Error("Expected a result.");
+      const personalId = SCREEN_API.connect_mail.output.parse(
+        connected.result.data,
+      ).address_id;
+      const calls: [string, Record<string, unknown>][] = [
+        ["delete_address", { address_id: ownAddress(db, t.agent.id) }],
+        ["transfer_address", { address_id: ownAddress(db, t.agent.id) }],
+        ["share_address", { address_id: ownAddress(db, t.agent.id) }],
+        ["set_sender_kind", { sender: "news@example.com", kind: "promo" }],
+        ["change_retention", { days: 30 }],
+        ["disconnect_mail", { address_id: personalId }],
+      ];
+      const answers: { tool: string; status: string; message_id: string }[] =
+        [];
+      for (const [i, [tool, input]] of calls.entries()) {
+        const asked = await t.agentCall(tool, {
+          ...input,
+          request_key: `key-sec02-ok-${i}`,
+        });
+        await t.userCall("approve", {
+          approval_id: onlyApprovalId(db),
+          to_agent_id: t.other.id,
+        });
+        const again = await t.agentCall(tool, {
+          request_id: requestIdOf(asked),
+        });
+        if (again.kind !== "result") throw new Error("Expected a result.");
+        answers.push({
+          tool,
+          status: again.result.status,
+          message_id: again.result.message_id,
+        });
+      }
+      return answers;
+    });
+    for (const answer of outcome) {
+      expect(answer).toMatchObject({ status: "ok", message_id: "A30" });
+      expect(isAgentMessageId(answer.message_id)).toBe(true);
+    }
+    expect(outcome).toHaveLength(6);
   });
 });

@@ -31,9 +31,9 @@ const OPS = [
   getHomeSummary,
 ];
 
-async function setup(db: Db) {
+async function setup(db: Db, files: R2Bucket = env.FILES) {
   insertUser(db, userRow({ locale: "en", retention_days: 90 }));
-  return approvalHarness(db, OPS, undefined, undefined, { files: env.FILES });
+  return approvalHarness(db, OPS, undefined, undefined, { files });
 }
 
 function deleteAts(db: Db) {
@@ -128,6 +128,58 @@ describe("change_retention", () => {
     });
     expect(outcome.retention).toBeNull();
     expect(outcome.mails.map((m) => m.delete_at)).toEqual([null]);
+  });
+
+  it("deletes nothing while an agent's request to keep mail longer waits", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      const addressId = ownAddress(db, t.agent.id);
+      // Due, but not yet deleted by the daily job.
+      insertMail(db, mailRow({ address_id: addressId, delete_at: 5_000 }));
+      await t.agentCall("change_retention", {
+        days: "forever",
+        request_key: "key-retention-forever",
+      });
+      const whileWaiting = deleteAts(db).length;
+      await t.userCall("approve", { approval_id: onlyApprovalId(db) });
+      return { whileWaiting, after: deleteAts(db) };
+    });
+    expect(outcome.whileWaiting).toBe(1);
+    expect(outcome.after.map((m) => m.delete_at)).toEqual([null]);
+  });
+
+  it("keeps the change when deleting files fails, and leaves the mail to the daily job", async () => {
+    const outcome = await withDb(async (db) => {
+      const failing = new Proxy(env.FILES, {
+        get(target, name): unknown {
+          if (name === "delete")
+            return () => Promise.reject(new Error("The file store is down."));
+          const value: unknown = Reflect.get(target, name, target);
+          return value;
+        },
+      });
+      const t = await setup(db, failing);
+      const addressId = ownAddress(db, t.agent.id);
+      insertMail(
+        db,
+        mailRow({
+          address_id: addressId,
+          received_at: t.clock.now() - 10 * DAY,
+        }),
+      );
+      const result = await t.userCall("change_retention", {
+        days: 7,
+        request_key: "ui_key-retention-fail",
+      });
+      return {
+        result,
+        retention: getUser(db)?.retention_days,
+        left: deleteAts(db).length,
+      };
+    });
+    expect(outcome.result).toMatchObject({ result: { status: "ok" } });
+    expect(outcome.retention).toBe(7);
+    expect(outcome.left).toBe(1);
   });
 
   it("refuses a period that is not one of the choices", async () => {

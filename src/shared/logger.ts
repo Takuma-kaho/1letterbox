@@ -26,6 +26,7 @@ export type LogEvent =
   | "scheduled_failed"
   | "update_check_failed"
   | "export_failed"
+  | "retention_cleanup_failed"
   | "notice_failed";
 
 /** Error names that may be logged. Anything else is logged as "other". */
