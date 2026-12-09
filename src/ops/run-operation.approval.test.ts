@@ -10,6 +10,7 @@ import {
 } from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
 import { CALL_WAIT_MS, OPERATION_APPROVAL_TTL_MS } from "../shared/config";
+import { isAgentMessageId } from "../shared/messages";
 import type { AddressId } from "../shared/ids";
 import { findApproval } from "../store/approval-requests";
 import type { Db } from "../store/db";
@@ -99,10 +100,11 @@ describe("a tier 2 call by an agent", () => {
         },
         run(_ctx, input, prepared) {
           events.push(`run:${JSON.stringify(prepared)}`);
+          // A screen message, as operations the screen calls too end with.
           return {
             status: "ok",
             data: { address_id: input.address_id },
-            message_id: "A23",
+            message_id: "I05",
           };
         },
         afterCommit: (_env, step, prepared) => {
@@ -138,6 +140,9 @@ describe("a tier 2 call by an agent", () => {
     expect(outcome.after).toMatchObject({
       result: { status: "ok", message_id: "A30" },
     });
+    // The MCP answer refuses screen messages, so the agent must get its own.
+    if (outcome.after.kind !== "result") throw new Error("Expected a result.");
+    expect(isAgentMessageId(outcome.after.result.message_id)).toBe(true);
     expect(outcome.asked).toEqual([
       "prepare",
       'afterCommit:waiting:{"token":"prepared-value"}',

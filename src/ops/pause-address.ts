@@ -7,13 +7,20 @@
 // agent cannot take over a pause the user made and then resume it.
 // See docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」
+import { z } from "zod";
 import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
+import type { AddressId } from "../shared/ids";
 import {
   findAddress,
   isAddressOwner,
   pauseAddress as pauseRow,
   resumeAddress as resumeRow,
 } from "../store/addresses";
+import {
+  decideApproval,
+  listPendingApprovals,
+} from "../store/approval-requests";
+import { ENDED_RESULTS, endWaits } from "./approvals";
 import type { OperationContext, OperationDefinition } from "./operation";
 
 type Input = ParsedScreenInput<"pause_address">;
@@ -67,7 +74,27 @@ export const resumeAddress: OperationDefinition<Input, never> = {
   inScope: isInScope,
   run(ctx, input) {
     resumeRow(ctx.db, input.address_id);
+    cancelResumeApprovals(ctx, input.address_id);
     return { status: "ok", message_id: "A23" };
   },
   storedResult: (result) => result,
 };
+
+/**
+ * Once an address is resumed, pending requests to resume it have nothing left
+ * to do. Cancel them, so an old request cannot lift a later pause.
+ */
+function cancelResumeApprovals(
+  ctx: OperationContext,
+  addressId: AddressId,
+): void {
+  const named = z.object({ address_id: z.string() });
+  for (const approval of listPendingApprovals(ctx.db, ctx.now)) {
+    if (approval.operation !== "resume_address") continue;
+    const fields = named.safeParse(approval.operation_input);
+    if (!fields.success || fields.data.address_id !== addressId) continue;
+    if (decideApproval(ctx.db, approval.id, "cancelled", ctx.now)) {
+      endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
+    }
+  }
+}

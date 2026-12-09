@@ -47,6 +47,7 @@ import {
   type AfterCommitEnv,
   type OperationContext,
   type OperationDefinition,
+  type StoredResult,
 } from "./operation";
 import type { AnyOperation } from "./run-operation";
 import {
@@ -274,13 +275,13 @@ function runApprovedOperation(
   return decided("approved");
 }
 
-/** An ok result of an approved call says that the user approved it (A30). */
-function approvedResult<T extends { status: string; message_id?: string }>(
-  result: T,
-): T {
-  return result.status === "ok" && result.message_id === "A23"
-    ? { ...result, message_id: "A30" }
-    : result;
+/**
+ * An ok result of an approved call says that the user approved it (A30), to
+ * the agent. Operations the screen can call too end with a screen message
+ * (I05), which must never reach an agent.
+ */
+function approvedResult(result: StoredResult): StoredResult {
+  return result.status === "ok" ? { ...result, message_id: "A30" } : result;
 }
 
 /**

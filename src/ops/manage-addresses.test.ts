@@ -3,7 +3,9 @@ import { onlyApprovalId } from "../../test/helpers/approvals";
 import { codeSetup } from "../../test/helpers/codes";
 import { withDb } from "../../test/helpers/db";
 import { agentRow, mailRow } from "../../test/helpers/rows";
+import { z } from "zod";
 import { sha256Hex } from "../shared/crypto";
+import { ApprovalId } from "../shared/ids";
 import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
 import {
   findAddress,
@@ -120,6 +122,17 @@ describe("address and ledger management operations", () => {
         request_key: "key-before-delete",
       });
       const approvalId = onlyApprovalId(db);
+      // A request that names the address in its value, not at the top.
+      await t.agentCall("change_permission", {
+        item: "view_rule",
+        action: "add",
+        value: { address_id: t.addressId, mail_kind: "notice" },
+        request_key: "key-perm-before-delete",
+      });
+      const permissionApproval = db.first(
+        z.object({ id: ApprovalId }),
+        "SELECT id FROM approval_requests WHERE operation = 'change_permission'",
+      );
 
       const deleted = await t.userCall("delete_address", {
         address_id: t.addressId,
@@ -133,6 +146,11 @@ describe("address and ledger management operations", () => {
       expect(isRetiredAddress(db, await sha256Hex(addr.address))).toBe(true);
       expect(findMail(db, mail.id)?.hidden_from_agents).toBe(true);
       expect(findApproval(db, approvalId)?.status).toBe("cancelled");
+      expect(
+        permissionApproval === null
+          ? null
+          : findApproval(db, permissionApproval.id)?.status,
+      ).toBe("cancelled");
       expect(listLedgerEntriesByAddress(db, t.addressId)).toHaveLength(0);
 
       // Deleted address is omitted from list_addresses.
