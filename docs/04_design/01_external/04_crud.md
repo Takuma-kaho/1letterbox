@@ -1,7 +1,7 @@
 # CRUD図
 
 状態：たたき台
-最終更新：2026-12-04
+最終更新：2026-12-09
 
 ## 1. 目的・方針
 
@@ -80,7 +80,6 @@
 | エージェントの名前を変える | 3 | | `agents` | `agents` | |
 | 止められたエージェントを再開する | 3 | | `agents` | `agents` | |
 | エージェントを取り消す | 3 | | `agents` | `agents`、`approval_requests`（待っているものを取り消す）、`outgoing_mails`（承認待ちを取り消す） | `agent_credentials` |
-| サーバーでの処理を許す（ホスティング版） | 3 | | `services` | `services` | |
 | 待っている承認を見る | 3 | | `approval_requests`、`agents`、`codes`・`mails`（送信元と、確かめられたか。値は読まない）、`addresses`、`services`、`send_rules` | | |
 | 承認する／拒否する | 3 | `send_rules`（専用アドレスの送信承認で、次回から承認なしにする指定のとき） | `approval_requests`、`codes`、`attachments`、`outgoing_mails`、`outgoing_attachments`、`send_rules` | `approval_requests`、`outgoing_mails`（もう一度確かめて駄目なら、取り消した）、`codes`（承認したとき、期限を承認から10分にする）、`waits` | `codes`（拒否したとき） |
 | ログインする | 3 | `sessions`、`users`（ホスティング版で初めてのとき）、`devices`（ホスティング版）、`waitlist`（ホスティング版で、招待なしの人数を超えたとき） | `users` | `sessions` | |
@@ -97,14 +96,13 @@
 
 | 処理 | C | R | U | D |
 |---|---|---|---|---|
-| 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`relay_queue`（ホスティング版）、`audit_logs` | `users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`・`service_domains`（送信元のドメイン、怪しい印）、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
-| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`、`relay_queue`（ホスティング版）、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
+| 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`audit_logs` | `users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`・`service_domains`（送信元のドメイン、怪しい印）、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
+| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
 | メールを送る（承認の後も含む） | `audit_logs` | `outgoing_mails`、`outgoing_attachments`、`mail_connections`（普段使いのアドレスから送るとき） | `outgoing_mails`（送った／失敗、Message-ID）、`mail_connections`（送信のつながりが切れていると分かったとき） | |
 | 承認された操作を実行する | `audit_logs`。ほかは操作ごとに、2-1〜2-3と同じ | `approval_requests` | 操作ごとに、2-1〜2-3と同じ | 操作ごとに、2-1〜2-3と同じ |
 | 通知を送る | | `notification_targets`、`devices` | | |
 | おかしな動きを見つける | `audit_logs` | `audit_logs` | `agents`（止める） | |
-| 期限の処理（定期） | | すべての期限 | `approval_requests`（期限切れ）、`outgoing_mails`（期限切れ）、`codes`（期限切れ）、`waits`（期限切れ）、`agents`（90日使っていなければ止める） | `mails`、`attachments`、`codes`、`approval_requests`、`outgoing_mails`、`outgoing_attachments`、`audit_logs`、`sessions`、`relay_queue`、`request_keys`、`waits` |
-| 端末に届ける（ホスティング版） | | `relay_queue` | | `relay_queue`（端末が受け取ったら） |
+| 期限の処理（定期） | | すべての期限 | `approval_requests`（期限切れ）、`outgoing_mails`（期限切れ）、`codes`（期限切れ）、`waits`（期限切れ）、`agents`（90日使っていなければ止める） | `mails`、`attachments`、`codes`、`approval_requests`、`outgoing_mails`、`outgoing_attachments`、`audit_logs`、`sessions`、`request_keys`、`waits` |
 
 - 隔離したメールからは、受け取ったときに認証コードを取り出さない。人間が渡すと決めたときに取り出す
 - 止めたアドレスに届いたメールも、送信元の確認を通し、怪しい印を付ける
@@ -139,7 +137,6 @@
 | `outgoing_mails`、`outgoing_attachments` | メールを送る | 期限の処理 |
 | `audit_logs` | すべての操作、裏の処理 | 期限の処理 |
 | `devices` | ログインする | ログイン中の端末を取り消す |
-| `relay_queue` | 受け取る | 端末に届ける、期限の処理 |
 | `waitlist` | ログインする（招待なしの人数を超えたとき） | 招いた後も残す（状態を「招いた」にする）。アカウントを消すときに消す |
 
 ## 4. 専用アドレスの片付け方
