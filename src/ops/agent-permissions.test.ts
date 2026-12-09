@@ -552,6 +552,42 @@ describe("change_permission", () => {
     });
   });
 
+  it("lets an agent ask to widen reading of a service or address the user let it read, though not in its ledger", async () => {
+    await withDb(async (db) => {
+      const h = await setupPermissionsHarness(db);
+      // The user lets Muse read the other service and the other agent's address.
+      for (const value of [
+        { address_id: null, service_id: h.otherServiceId },
+        { address_id: h.otherDedicated.id, service_id: null },
+      ]) {
+        insertViewRule(db, {
+          id: newId(ViewRuleId),
+          agent_id: h.agent.id,
+          ...value,
+          sender: "boss@example.com",
+          mail_kind: null,
+          origin: "manual",
+          origin_id: null,
+          created_at: 0,
+        });
+      }
+      for (const [value, key] of [
+        [{ service_id: h.otherServiceId }, "perm-widen-svc-01"],
+        [{ address_id: h.otherDedicated.id }, "perm-widen-adr-01"],
+      ] as const) {
+        const res = await h.call("change_permission", {
+          item: "view_rule",
+          action: "add",
+          value,
+          request_key: key,
+        });
+        expect(res.kind === "result" && res.result).toMatchObject({
+          status: "waiting_approval",
+        });
+      }
+    });
+  });
+
   it("enforces SEC01 scope and rejects invalid actions or values with invalid_input (A08)", async () => {
     await withDb(async (db) => {
       const h = await setupPermissionsHarness(db);

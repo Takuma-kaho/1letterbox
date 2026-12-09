@@ -49,7 +49,7 @@ import {
 import {
   deleteViewRule,
   findViewRule,
-  hasSharedViewRule,
+  hasViewRuleNaming,
   insertViewRule,
 } from "../store/view-rules";
 import type { OperationDefinition } from "./operation";
@@ -341,7 +341,7 @@ export const changePermission: OperationDefinition<
           if (
             addr.kind === "dedicated" &&
             !isAddressOwner(ctx.db, agentId, addr.id) &&
-            !hasSharedViewRule(ctx.db, agentId, addr.id)
+            !hasViewRuleNaming(ctx.db, agentId, "address_id", addr.id)
           ) {
             return false;
           }
@@ -349,7 +349,14 @@ export const changePermission: OperationDefinition<
         if (
           input.value.service_id !== undefined &&
           !hasConfirmSetting(ctx.db, agentId, input.value.service_id) &&
-          !agentUsesService(ctx.db, agentId, input.value.service_id)
+          !agentUsesService(ctx.db, agentId, input.value.service_id) &&
+          // A service the user let it read, though not in its ledger.
+          !hasViewRuleNaming(
+            ctx.db,
+            agentId,
+            "service_id",
+            input.value.service_id,
+          )
         ) {
           return false;
         }
