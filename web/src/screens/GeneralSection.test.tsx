@@ -30,7 +30,11 @@ function fakeApi(
   const state: {
     locale: "en" | "ja";
     retention_days: number | null;
-    key: { repo: string; expires_at: string | null } | null;
+    key: {
+      repo: string;
+      expires_at: string | null;
+      legacy_sync: boolean;
+    } | null;
     run: {
       target_version: string;
       state: "running" | "failed" | "done";
@@ -104,7 +108,12 @@ function fakeApi(
         };
       if (operation === "set_update_key") {
         const { repo } = SCREEN_API.set_update_key.input.parse(input);
-        state.key = { repo, expires_at: "2027-12-09T00:00:00.000Z" };
+        // A copy made before v2 that still has the old sync workflow.
+        state.key = {
+          repo,
+          expires_at: "2027-12-09T00:00:00.000Z",
+          legacy_sync: true,
+        };
       }
       if (operation === "start_update" && updateAvailable !== null)
         state.run = {
@@ -277,6 +286,14 @@ describe("GeneralSection", () => {
       await Promise.resolve();
     });
     expect(await screen.findByText("me/1letterbox")).toBeTruthy();
+    // The old sync could be started with the key: the user is asked to delete it.
+    expect(
+      screen
+        .getByRole("link", { name: "Delete on GitHub" })
+        .getAttribute("href"),
+    ).toBe(
+      "https://github.com/me/1letterbox/delete/main/.github/workflows/sync-upstream.yml",
+    );
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Update" }));

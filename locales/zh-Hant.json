@@ -774,6 +774,8 @@
     "general.updateKeyNoExpiry": "無期限",
     "general.updateKeyReplace": "重新輸入",
     "general.updateKeyNeeded": "更新前請先輸入 GitHub 金鑰",
-    "general.addUpdateWorkflow": "新增 update.yml"
+    "general.addUpdateWorkflow": "新增 update.yml",
+    "general.legacySyncWarning": "此儲存庫中仍有不驗證簽章就匯入的舊同步（sync-upstream.yml）。更新金鑰可以啟動它，請將其刪除",
+    "general.legacySyncDelete": "在 GitHub 上刪除"
   }
 }

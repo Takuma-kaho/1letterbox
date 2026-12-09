@@ -33,6 +33,7 @@ import {
 const NEWER = "99.0.0";
 const RUN = {
   target_version: NEWER,
+  request: "req-made-up",
   started_at: 0,
   state: "running" as const,
   step: "fetch" as const,
@@ -53,27 +54,34 @@ function info(
 /** A GitHub that answers as told, and keeps what it was asked. */
 function fakeUpdater(answers: {
   check?: KeyCheck;
+  legacySync?: boolean;
   start?: boolean | "throw";
   run?: UpdateRunInfo | null;
 }) {
   const calls: string[] = [];
+  const requests: string[] = [];
   const updater: GitHubUpdater = {
     checkKey: (repo, token) => {
       calls.push(`check ${repo} ${token}`);
       return Promise.resolve(answers.check ?? { kind: "ok", expires_at: null });
     },
-    start: (repo, token, version) => {
+    hasLegacySync: (repo) => {
+      calls.push(`legacy ${repo}`);
+      return Promise.resolve(answers.legacySync ?? false);
+    },
+    start: (repo, token, version, request) => {
       calls.push(`start ${repo} ${token} ${version}`);
+      requests.push(request);
       return answers.start === "throw"
         ? Promise.reject(new Error("GitHub is down."))
         : Promise.resolve(answers.start ?? true);
     },
-    latestRun: (repo, token) => {
-      calls.push(`run ${repo} ${token}`);
+    latestRun: (repo, token, _since, request) => {
+      calls.push(`run ${repo} ${token} ${request}`);
       return Promise.resolve(answers.run ?? null);
     },
   };
-  return { updater, calls };
+  return { updater, calls, requests };
 }
 
 const OPS = [
@@ -186,7 +194,10 @@ describe("the update key", () => {
       const removed = await t.userCall("remove_update_key", {});
       return { saved, status, kept, removed, after: getUpdateKey(db) };
     });
-    expect(calls).toEqual([`check me/1letterbox ${TOKEN}`]);
+    expect(calls).toEqual([
+      `check me/1letterbox ${TOKEN}`,
+      "legacy me/1letterbox",
+    ]);
     expect(outcome.saved).toMatchObject({ result: { status: "ok" } });
     expect(outcome.status).toMatchObject({
       result: {
@@ -194,6 +205,7 @@ describe("the update key", () => {
           key: {
             repo: "me/1letterbox",
             expires_at: "2027-12-09T00:00:00.000Z",
+            legacy_sync: false,
           },
         },
       },
@@ -238,6 +250,20 @@ describe("the update key", () => {
     expect(answers.key).toBeNull();
   });
 
+  it("says when the copy still has the sync workflow made before v2", async () => {
+    const status = await withDb(async (db) => {
+      const t = await setup(db, fakeUpdater({ legacySync: true }).updater);
+      await t.userCall("set_update_key", {
+        repo: "me/1letterbox",
+        token: TOKEN,
+      });
+      return t.userCall("get_update_status", {});
+    });
+    expect(status).toMatchObject({
+      result: { data: { key: { legacy_sync: true } } },
+    });
+  });
+
   it("is warned about on Home within 30 days of its end", async () => {
     const DAY = 24 * 60 * 60 * 1000;
     const NOW = Date.UTC(2026, 10, 30);
@@ -271,7 +297,7 @@ describe("start_update and following it", () => {
       ["Fetch the release", "completed", "success"],
       ["Verify the signature", "completed", "failure"],
     ]);
-    const { updater, calls } = fakeUpdater({ run });
+    const { updater, calls, requests } = fakeUpdater({ run });
     const outcome = await withDb(async (db) => {
       const t = await setup(db, updater);
       await t.userCall("set_update_key", {
@@ -287,9 +313,13 @@ describe("start_update and following it", () => {
       return { started, running, status, notices: t.notices };
     });
     expect(calls).toContain(`start me/1letterbox ${TOKEN} v${NEWER}`);
+    // The run is read by the name of this start.
+    expect(requests).toHaveLength(1);
+    expect(calls).toContain(`run me/1letterbox ${TOKEN} ${requests[0]}`);
     expect(outcome.started).toMatchObject({ result: { status: "ok" } });
     expect(outcome.running).toMatchObject({
       target_version: NEWER,
+      request: requests[0],
       state: "running",
       step: "fetch",
     });

@@ -774,6 +774,8 @@
     "general.updateKeyNoExpiry": "Kein Ablauf",
     "general.updateKeyReplace": "Ersetzen",
     "general.updateKeyNeeded": "Geben Sie zum Aktualisieren zuerst den GitHub-Schlüssel ein.",
-    "general.addUpdateWorkflow": "update.yml hinzufügen"
+    "general.addUpdateWorkflow": "update.yml hinzufügen",
+    "general.legacySyncWarning": "Dieses Repository enthält noch die alte Synchronisierung (sync-upstream.yml), die Code ohne Prüfung der Signatur übernimmt. Der Update-Schlüssel kann sie starten, also lösche sie",
+    "general.legacySyncDelete": "Auf GitHub löschen"
   }
 }

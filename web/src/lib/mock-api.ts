@@ -549,7 +549,7 @@ export function createMockScreenApiClient(
 
   // One-click updates: a newer release, the key, and a run that moves one
   // step each time the screen asks.
-  let updateKey: { repo: string; expires_at: string | null } | null = null;
+  let updateKey: ScreenOutput<"get_update_status">["key"] = null;
   let updateRun: ScreenOutput<"get_update_status">["run"] = null;
   const MOCK_LATEST = { version: "2.1.0", release_url: "https://github.com/" };
 
@@ -580,6 +580,7 @@ export function createMockScreenApiClient(
         updateKey = {
           repo: input.repo,
           expires_at: new Date(clock.now() + 365 * 86_400_000).toISOString(),
+          legacy_sync: false,
         };
         return { status: "ok", message_id: "I05" };
       }

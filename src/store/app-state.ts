@@ -78,6 +78,8 @@ export type UpdateKeyState = z.infer<typeof UpdateKeyState>;
 /** The update the user started, and how far it got. */
 export const UpdateRunState = z.object({
   target_version: z.string(),
+  /** Names this start in the workflow run's name, to tell its run from others. */
+  request: z.string(),
   started_at: z.number().int(),
   state: z.enum(["running", "failed", "done"]),
   step: z.enum(UPDATE_STEPS),

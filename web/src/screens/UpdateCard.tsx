@@ -26,7 +26,9 @@ import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
 import general from "./GeneralSection.module.css";
 import styles from "./UpdateCard.module.css";
-import UPDATE_WORKFLOW from "../../../.github/workflows/update.yml?raw";
+// A copy of .github/workflows/update.yml kept with the screen: copies made
+// before v2 have no update.yml, and the build must not need one.
+import UPDATE_WORKFLOW from "../lib/update-workflow.yml?raw";
 
 type Status = ScreenOutput<"get_update_status">;
 
@@ -61,6 +63,15 @@ export function addWorkflowUrl(repo: string): string {
     value: UPDATE_WORKFLOW,
   });
   return `https://github.com/${repo.trim()}/new/main?${params.toString()}`;
+}
+
+/**
+ * GitHub's page to delete the sync workflow of copies made before v2. It
+ * takes upstream in without checking a signature, and the update key could
+ * start it.
+ */
+export function deleteLegacySyncUrl(repo: string): string {
+  return `https://github.com/${repo.trim()}/delete/main/.github/workflows/sync-upstream.yml`;
 }
 
 export function UpdateCard() {
@@ -319,6 +330,25 @@ export function UpdateCard() {
           </div>
         )}
       </div>
+
+      {key?.legacy_sync === true && !editingKey && (
+        <div className={styles.notice}>
+          <WarningBanner
+            message={t(locale, "general.legacySyncWarning")}
+            action={
+              <a
+                href={deleteLegacySyncUrl(key.repo)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={general.releaseLink}
+              >
+                <span>{t(locale, "general.legacySyncDelete")}</span>
+                <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            }
+          />
+        </div>
+      )}
 
       {askKey && (
         <div className={styles.keyForm}>

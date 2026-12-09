@@ -766,6 +766,7 @@ describe("following a running update", () => {
         db,
         {
           target_version: "99.0.0",
+          request: "req-made-up",
           started_at: clock.now(),
           state: "running",
           step: "fetch",
@@ -783,9 +784,15 @@ describe("following a running update", () => {
           encryption_key: TEST_ENCRYPTION_KEY,
           updater: {
             checkKey: () => Promise.reject(new Error("Not used.")),
+            hasLegacySync: () => Promise.reject(new Error("Not used.")),
             start: () => Promise.reject(new Error("Not used.")),
-            latestRun: (repo: string, token: string) => {
-              asked.push(`${repo} ${token}`);
+            latestRun: (
+              repo: string,
+              token: string,
+              _since: number,
+              request: string,
+            ) => {
+              asked.push(`${repo} ${token} ${request}`);
               return Promise.resolve({
                 status: "completed",
                 conclusion: "failure",
@@ -805,7 +812,9 @@ describe("following a running update", () => {
       await runJobsInStore(deps, { hourly: false, daily: false });
       return { asked, notices, run: getUpdateRun(db) };
     });
-    expect(outcome.asked).toEqual(["me/box github_pat_made_up_0123456789"]);
+    expect(outcome.asked).toEqual([
+      "me/box github_pat_made_up_0123456789 req-made-up",
+    ]);
     expect(outcome.run).toMatchObject({ state: "failed", step: "fetch" });
     expect(outcome.notices).toEqual([
       { kind: "update_failed", version: APP_VERSION },

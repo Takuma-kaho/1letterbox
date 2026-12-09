@@ -774,6 +774,8 @@
     "general.updateKeyNoExpiry": "Sin caducidad",
     "general.updateKeyReplace": "Cambiar",
     "general.updateKeyNeeded": "Introduce primero la clave de GitHub para actualizar.",
-    "general.addUpdateWorkflow": "Añadir update.yml"
+    "general.addUpdateWorkflow": "Añadir update.yml",
+    "general.legacySyncWarning": "Este repositorio aún tiene la sincronización antigua (sync-upstream.yml), que incorpora código sin comprobar su firma. La clave de actualización puede iniciarla, así que elimínala",
+    "general.legacySyncDelete": "Eliminar en GitHub"
   }
 }

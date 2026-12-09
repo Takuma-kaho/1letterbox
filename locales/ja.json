@@ -774,6 +774,8 @@
     "general.updateKeyNoExpiry": "期限なし",
     "general.updateKeyReplace": "入れ直す",
     "general.updateKeyNeeded": "更新するには、先に GitHub の鍵を入れてください",
-    "general.addUpdateWorkflow": "update.yml を足す"
+    "general.addUpdateWorkflow": "update.yml を足す",
+    "general.legacySyncWarning": "このリポジトリには、署名を確かめずに取り込む古い同期（sync-upstream.yml）が残っています。更新の鍵で動かせてしまうので、消してください",
+    "general.legacySyncDelete": "GitHub で消す"
   }
 }

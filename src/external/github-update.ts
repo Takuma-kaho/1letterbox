@@ -11,6 +11,11 @@ const API = "https://api.github.com";
 
 /** The workflow in the user's copy that takes a signed release in. */
 export const UPDATE_WORKFLOW = "update.yml";
+/**
+ * The sync workflow of copies made before v2. It takes upstream in without
+ * checking a signature, and the update key could start it.
+ */
+export const LEGACY_SYNC_WORKFLOW = "sync-upstream.yml";
 
 /** The steps of update.yml the app shows, by their names in the workflow. */
 export const UPDATE_STEP_NAMES = {
@@ -37,13 +42,27 @@ export type UpdateRunInfo = {
 
 export type GitHubUpdater = {
   checkKey(repo: string, token: string): Promise<KeyCheck>;
-  /** Start the update workflow. Whether GitHub took the request. */
-  start(repo: string, token: string, version: string): Promise<boolean>;
-  /** The latest run started at or after `since`, or null when there is none yet. */
+  /** Whether the copy still has the sync workflow of copies made before v2. */
+  hasLegacySync(repo: string, token: string): Promise<boolean>;
+  /**
+   * Start the update workflow. `request` names this start in the run's name,
+   * so its run is told from earlier ones. Whether GitHub took the request.
+   */
+  start(
+    repo: string,
+    token: string,
+    version: string,
+    request: string,
+  ): Promise<boolean>;
+  /**
+   * The run of the start named `request`, made at or after `since`, or null
+   * when it has not started yet.
+   */
   latestRun(
     repo: string,
     token: string,
     since: number,
+    request: string,
   ): Promise<UpdateRunInfo | null>;
 };
 
@@ -51,6 +70,7 @@ const Runs = z.object({
   workflow_runs: z.array(
     z.object({
       id: z.number().int(),
+      display_title: z.string(),
       status: z.string().nullable(),
       conclusion: z.string().nullable(),
       created_at: z.string(),
@@ -100,8 +120,8 @@ export function githubUpdater(fetchFn: typeof fetch = fetch): GitHubUpdater {
       headers: headers(token),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  const workflow = (repo: string) =>
-    `/repos/${repo}/actions/workflows/${UPDATE_WORKFLOW}`;
+  const workflow = (repo: string, name: string = UPDATE_WORKFLOW) =>
+    `/repos/${repo}/actions/workflows/${name}`;
   return {
     async checkKey(repo, token) {
       if (!REPO_PATTERN.test(repo)) return { kind: "invalid" };
@@ -116,11 +136,18 @@ export function githubUpdater(fetchFn: typeof fetch = fetch): GitHubUpdater {
       if (!response.ok) throw new Error("GitHub key check failed.");
       return { kind: "ok", expires_at: expiryOf(response) };
     },
-    async start(repo, token, version) {
+    async hasLegacySync(repo, token) {
+      if (!REPO_PATTERN.test(repo)) return false;
+      const response = await get(workflow(repo, LEGACY_SYNC_WORKFLOW), token);
+      if (response.status === 404) return false;
+      if (!response.ok) throw new Error("GitHub workflow check failed.");
+      return true;
+    },
+    async start(repo, token, version, request) {
       const response = await fetchFn(`${API}${workflow(repo)}/dispatches`, {
         method: "POST",
         headers: { ...headers(token), "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: "main", inputs: { version } }),
+        body: JSON.stringify({ ref: "main", inputs: { version, request } }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (response.status === 401 || response.status === 403) return false;
@@ -128,14 +155,17 @@ export function githubUpdater(fetchFn: typeof fetch = fetch): GitHubUpdater {
       if (!response.ok) throw new Error("GitHub workflow start failed.");
       return true;
     },
-    async latestRun(repo, token, since) {
+    async latestRun(repo, token, since, request) {
+      // GitHub's clock may differ from ours a little; the name tells the run.
       const created = new Date(since - 60_000).toISOString();
       const response = await get(
-        `${workflow(repo)}/runs?event=workflow_dispatch&per_page=1&created=>=${created}`,
+        `${workflow(repo)}/runs?event=workflow_dispatch&per_page=20&created=>=${created}`,
         token,
       );
       if (!response.ok) throw new Error("GitHub run request failed.");
-      const run = Runs.parse(await response.json()).workflow_runs[0];
+      const run = Runs.parse(await response.json()).workflow_runs.find((r) =>
+        r.display_title.includes(request),
+      );
       if (run === undefined) return null;
       const jobsResponse = await get(
         `/repos/${repo}/actions/runs/${run.id}/jobs`,

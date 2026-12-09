@@ -612,9 +612,18 @@ export const SCREEN_API = {
       latest: z
         .strictObject({ version: z.string(), release_url: z.string() })
         .nullable(),
-      /** The GitHub key for updates, never its value. */
+      /**
+       * The GitHub key for updates, never its value. legacy_sync: the copy
+       * still has the sync workflow of copies made before v2, which takes
+       * upstream in without checking a signature and which the key could
+       * start, so the user is asked to delete it.
+       */
       key: z
-        .strictObject({ repo: z.string(), expires_at: IsoDateTime.nullable() })
+        .strictObject({
+          repo: z.string(),
+          expires_at: IsoDateTime.nullable(),
+          legacy_sync: z.boolean(),
+        })
         .nullable(),
       /** The update last started, and how far it got. */
       run: z

@@ -774,6 +774,8 @@
     "general.updateKeyNoExpiry": "기한 없음",
     "general.updateKeyReplace": "다시 입력",
     "general.updateKeyNeeded": "업데이트하려면 먼저 GitHub 키를 입력하세요",
-    "general.addUpdateWorkflow": "update.yml 추가"
+    "general.addUpdateWorkflow": "update.yml 추가",
+    "general.legacySyncWarning": "이 저장소에는 서명을 확인하지 않고 가져오는 예전 동기화(sync-upstream.yml)가 남아 있습니다. 업데이트 키로 실행될 수 있으니 삭제하세요",
+    "general.legacySyncDelete": "GitHub에서 삭제"
   }
 }

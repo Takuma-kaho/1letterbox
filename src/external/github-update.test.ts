@@ -86,28 +86,44 @@ describe("githubUpdater", () => {
     const { fetchFn, calls } = fakeFetch({
       "/dispatches": () => new Response(null, { status: 204 }),
     });
-    expect(await githubUpdater(fetchFn).start("me/box", "t", "v2.1.0")).toBe(
-      true,
-    );
+    expect(
+      await githubUpdater(fetchFn).start("me/box", "t", "v2.1.0", "req1"),
+    ).toBe(true);
     expect(calls[0]).toMatchObject({
       method: "POST",
-      body: JSON.stringify({ ref: "main", inputs: { version: "v2.1.0" } }),
+      body: JSON.stringify({
+        ref: "main",
+        inputs: { version: "v2.1.0", request: "req1" },
+      }),
     });
     const refused = fakeFetch({
       "/dispatches": () => new Response(null, { status: 403 }),
     });
     expect(
-      await githubUpdater(refused.fetchFn).start("me/box", "t", "v2.1.0"),
+      await githubUpdater(refused.fetchFn).start(
+        "me/box",
+        "t",
+        "v2.1.0",
+        "req1",
+      ),
     ).toBe(false);
   });
 
-  it("reads the latest run with its steps", async () => {
+  it("reads the run of this start with its steps, not an earlier one", async () => {
     const { fetchFn } = fakeFetch({
       "/actions/workflows/update.yml/runs": () =>
         json({
           workflow_runs: [
             {
+              id: 6,
+              display_title: "Update 1LetterBox to v2.1.0 (req0)",
+              status: "completed",
+              conclusion: "failure",
+              created_at: "2026-12-09T00:00:00Z",
+            },
+            {
               id: 7,
+              display_title: "Update 1LetterBox to v2.1.0 (req1)",
               status: "in_progress",
               conclusion: null,
               created_at: "2026-12-09T00:00:00Z",
@@ -129,7 +145,9 @@ describe("githubUpdater", () => {
           ],
         }),
     });
-    expect(await githubUpdater(fetchFn).latestRun("me/box", "t", 0)).toEqual({
+    expect(
+      await githubUpdater(fetchFn).latestRun("me/box", "t", 0, "req1"),
+    ).toEqual({
       status: "in_progress",
       conclusion: null,
       steps: [
@@ -143,8 +161,31 @@ describe("githubUpdater", () => {
     const none = fakeFetch({
       "/actions/workflows/update.yml/runs": () => json({ workflow_runs: [] }),
     });
-    expect(await githubUpdater(none.fetchFn).latestRun("me/box", "t", 0)).toBe(
-      null,
+    expect(
+      await githubUpdater(none.fetchFn).latestRun("me/box", "t", 0, "req1"),
+    ).toBe(null);
+  });
+
+  it("tells whether the copy still has the sync workflow made before v2", async () => {
+    const legacy = fakeFetch({
+      "/actions/workflows/sync-upstream.yml": () => json({ id: 2 }),
+    });
+    expect(
+      await githubUpdater(legacy.fetchFn).hasLegacySync("me/box", "t"),
+    ).toBe(true);
+    const none = fakeFetch({});
+    expect(await githubUpdater(none.fetchFn).hasLegacySync("me/box", "t")).toBe(
+      false,
     );
+    expect(
+      await githubUpdater(none.fetchFn).hasLegacySync("not a repo", "t"),
+    ).toBe(false);
+    const down = fakeFetch({
+      "/actions/workflows/sync-upstream.yml": () =>
+        new Response(null, { status: 500 }),
+    });
+    await expect(
+      githubUpdater(down.fetchFn).hasLegacySync("me/box", "t"),
+    ).rejects.toThrow();
   });
 });

@@ -4,9 +4,14 @@
 # The key cannot write code: this workflow only takes in a version that the
 # upstream release workflow signed, so a leaked key can only update to an
 # official version. Cloudflare Workers Builds deploys once main moves.
-# The step names are read by the app to show the progress: keep them.
+# The step names and the run name are read by the app to show the progress:
+# keep them. A copy keeps this file as it was added (GitHub does not let
+# workflows change workflow files), so its inputs must not change.
+# A copy made before v2 adds this file once, then runs it from Actions with
+# the version to take in.
 # See docs/04_design/01_external/08_setup_operation.md「4-1. セルフホスト版」.
 name: Update 1LetterBox
+run-name: Update 1LetterBox to ${{ inputs.version }} (${{ inputs.request || 'by hand' }})
 
 on:
   workflow_dispatch:
@@ -14,6 +19,11 @@ on:
       version:
         description: "Release tag to take in (v1.2.3)"
         required: true
+        type: string
+      request:
+        description: "Set by the app to find this run. Leave empty."
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -75,7 +85,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           target="refs/upstream/$VERSION"
           if git merge-base --is-ancestor "$target" HEAD; then
-            echo "Already up to date with $VERSION."
+            # The copy has it, but the app still runs an older version: the
+            # last build failed. An empty commit makes Cloudflare build again.
+            echo "Already has $VERSION; asking Cloudflare to build again."
+            git commit --allow-empty -m "chore: build $VERSION again"
+            git push origin "HEAD:${GITHUB_REF}"
             exit 0
           fi
           if git merge-base HEAD "$target" >/dev/null 2>&1; then

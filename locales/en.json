@@ -774,6 +774,8 @@
     "general.updateKeyNoExpiry": "No expiry",
     "general.updateKeyReplace": "Replace",
     "general.updateKeyNeeded": "Enter the GitHub key first to update.",
-    "general.addUpdateWorkflow": "Add update.yml"
+    "general.addUpdateWorkflow": "Add update.yml",
+    "general.legacySyncWarning": "This repository still has the old sync (sync-upstream.yml), which takes code in without checking its signature. The update key can start it, so delete it",
+    "general.legacySyncDelete": "Delete on GitHub"
   }
 }

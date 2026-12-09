@@ -26,6 +26,7 @@ import {
   type ParsedScreenInput,
   type ScreenOutput,
 } from "../shared/screen-api";
+import { randomPart } from "../shared/ids";
 import { toIso } from "../shared/time";
 import { APP_VERSION, isNewerVersion } from "../shared/version";
 import {
@@ -61,6 +62,13 @@ export const UPDATE_KEY_WARNING_MS = 30 * DAY;
 
 /** The workflow's run, or undefined when GitHub could not be asked now. */
 type RunInfo = UpdateRunInfo | null | undefined;
+
+/** What the status reads from GitHub before the transaction. */
+type StatusPrepared = {
+  info: RunInfo;
+  /** Whether the copy still has the old sync workflow; null when unknown. */
+  legacy_sync: boolean | null;
+};
 
 /**
  * The next state of a running update from what GitHub says. A version at
@@ -169,7 +177,12 @@ export async function readUpdateRun(
   const token = await tokenOf(key, encryptionKey);
   if (token === null) return undefined;
   try {
-    return await updater.latestRun(key.repo, token, run.started_at);
+    return await updater.latestRun(
+      key.repo,
+      token,
+      run.started_at,
+      run.request,
+    );
   } catch (error) {
     logEvent("update_check_failed", { error_name: errorNameOf(error) });
     return undefined;
@@ -178,7 +191,33 @@ export async function readUpdateRun(
 
 type StatusOutput = ScreenOutput<"get_update_status">;
 
-function statusOf(db: Db, run: UpdateRunState | null): StatusOutput {
+/**
+ * Whether the copy still has the sync workflow of copies made before v2,
+ * which the key could start. Asked only while no update runs.
+ */
+async function readLegacySync(
+  db: Db,
+  encryptionKey: string,
+  updater: GitHubUpdater | undefined,
+): Promise<boolean | null> {
+  const key = getUpdateKey(db);
+  if (key === null || updater === undefined) return null;
+  if (getUpdateRun(db)?.state === "running") return null;
+  const token = await tokenOf(key, encryptionKey);
+  if (token === null) return null;
+  try {
+    return await updater.hasLegacySync(key.repo, token);
+  } catch (error) {
+    logEvent("update_check_failed", { error_name: errorNameOf(error) });
+    return null;
+  }
+}
+
+function statusOf(
+  db: Db,
+  run: UpdateRunState | null,
+  legacySync: boolean | null,
+): StatusOutput {
   const latest = getLatestRelease(db);
   const key = getUpdateKey(db);
   return {
@@ -193,6 +232,7 @@ function statusOf(db: Db, run: UpdateRunState | null): StatusOutput {
         : {
             repo: key.repo,
             expires_at: key.expires_at === null ? null : toIso(key.expires_at),
+            legacy_sync: legacySync === true,
           },
     run:
       run === null
@@ -209,7 +249,7 @@ function statusOf(db: Db, run: UpdateRunState | null): StatusOutput {
 export const getUpdateStatus: OperationDefinition<
   ParsedScreenInput<"get_update_status">,
   StatusOutput,
-  RunInfo
+  StatusPrepared
 > = {
   name: "get_update_status",
   actors: ["user"],
@@ -218,13 +258,28 @@ export const getUpdateStatus: OperationDefinition<
   writes: true,
   tier: () => 3,
   inScope: () => true,
-  prepare: (config, _raw, db) =>
-    db === undefined
-      ? Promise.resolve(undefined)
-      : readUpdateRun(db, config.encryption_key, config.github_updater),
-  run(ctx, _input, info) {
-    const run = advanceUpdate(ctx, info);
-    return { status: "ok", data: statusOf(ctx.db, run), message_id: "I05" };
+  async prepare(config, _raw, db) {
+    if (db === undefined) return { info: undefined, legacy_sync: null };
+    return {
+      info: await readUpdateRun(
+        db,
+        config.encryption_key,
+        config.github_updater,
+      ),
+      legacy_sync: await readLegacySync(
+        db,
+        config.encryption_key,
+        config.github_updater,
+      ),
+    };
+  },
+  run(ctx, _input, prepared) {
+    const run = advanceUpdate(ctx, prepared.info);
+    return {
+      status: "ok",
+      data: statusOf(ctx.db, run, prepared.legacy_sync),
+      message_id: "I05",
+    };
   },
   storedResult: (result) => ({
     status: result.status,
@@ -311,7 +366,7 @@ export const removeUpdateKey: OperationDefinition<
 };
 
 type StartPrepared =
-  | { kind: "started"; version: string }
+  | { kind: "started"; version: string; request: string }
   | { kind: "refused" }
   | { kind: "nothing" }
   | { kind: "unreachable" };
@@ -345,6 +400,7 @@ export const startUpdate: OperationDefinition<
           ctx.db,
           {
             target_version: prepared.version,
+            request: prepared.request,
             started_at: ctx.now,
             state: "running",
             step: "fetch",
@@ -369,14 +425,16 @@ async function startWorkflow(
   const key = getUpdateKey(db);
   const token = key === null ? null : await tokenOf(key, config.encryption_key);
   if (key === null || token === null) return { kind: "refused" };
+  const request = randomPart(16);
   try {
     const started = await config.github_updater.start(
       key.repo,
       token,
       `v${latest.version}`,
+      request,
     );
     return started
-      ? { kind: "started", version: latest.version }
+      ? { kind: "started", version: latest.version, request }
       : { kind: "refused" };
   } catch (error) {
     logEvent("update_check_failed", { error_name: errorNameOf(error) });
