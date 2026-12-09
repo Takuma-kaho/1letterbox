@@ -173,6 +173,12 @@ export type OperationDefinition<I, O, P = undefined> = {
    */
   resume?(ctx: OperationContext, wait: WaitRow): Step<O>;
   /**
+   * Check a kept result again before a repeated request_key gets it, when
+   * what it gives can be taken back, such as a file the agent may no longer
+   * have. Runs inside the transaction. Without it, the kept result is given.
+   */
+  replay?(ctx: OperationContext, input: I, first: StoredResult): Step<O>;
+  /**
    * Async external work (such as R2 writes or sending mail) scheduled after
    * the first transaction commits and before waiting or returning.
    */

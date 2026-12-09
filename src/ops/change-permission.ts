@@ -42,7 +42,7 @@ import {
   upsertConfirmSetting,
 } from "../store/confirm-settings";
 import {
-  listAttachmentRules,
+  findAttachmentRuleFor,
   upsertAttachmentRule,
 } from "../store/attachment-rules";
 import { agentUsesService } from "../store/ledger-entries";
@@ -447,11 +447,11 @@ export const changePermission: OperationDefinition<
           : 2;
       }
       case "attachment": {
-        // Without a rule for the sender, its files are asked for.
+        // Compared with the rule that applies to the sender now: its own,
+        // else its domain's. Without one, its files are asked for.
         const current =
-          listAttachmentRules(ctx.db, agent.id).find(
-            (rule) => rule.sender === input.value.sender,
-          )?.mode ?? "ask";
+          findAttachmentRuleFor(ctx.db, agent.id, input.value.sender)?.mode ??
+          "ask";
         return ATTACHMENT_MODE_RANK[input.value.mode] <=
           ATTACHMENT_MODE_RANK[current]
           ? 1

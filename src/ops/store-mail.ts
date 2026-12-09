@@ -180,7 +180,7 @@ export function storeReceivedMailInStore(
           : job.received_at + retentionDays * DAY_MS,
     });
     for (const file of record.attachments)
-      insertAttachment(db, { ...file, mail_id: job.mail_id });
+      insertAttachment(db, { ...file, mail_id: job.mail_id, checked: true });
     // Codes are only kept from mail that is not quarantined.
     if (quarantine !== null) return;
     const domain = record.from.slice(record.from.lastIndexOf("@") + 1);

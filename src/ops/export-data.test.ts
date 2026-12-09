@@ -72,6 +72,7 @@ async function seed(db: Db, prefix: string) {
     size: 3,
     content_key: `${prefix}/m/${attachmentId}`,
     blocked: null,
+    checked: true,
   });
   await env.FILES.put(`${prefix}/m/${attachmentId}`, "pdf");
   await putCode(db, {

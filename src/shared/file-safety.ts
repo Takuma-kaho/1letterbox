@@ -176,6 +176,9 @@ function ascii(text: string): number[] {
 }
 
 /** What the content is, from its first bytes, or null when not known. */
+/** How many first bytes blockOf needs to know what the content is. */
+export const SNIFF_BYTES = 16;
+
 function magicOf(bytes: Uint8Array): Magic | null {
   if (
     startsWith(bytes, ascii("MZ")) ||

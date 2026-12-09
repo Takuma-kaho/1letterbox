@@ -40,7 +40,13 @@ async function setup(db: Db, config: Partial<OperationConfig> = {}) {
   const prefix = `usr_${randomPart(16)}`;
   /** A mail to the agent's address, with files. */
   const mailWith = async (
-    files: { name: string; type: string; bytes: Uint8Array }[],
+    files: {
+      name: string;
+      type: string;
+      bytes: Uint8Array;
+      /** False for a file kept before v2, not checked yet. */
+      checked?: boolean;
+    }[],
     overrides: Partial<MailRow> = {},
   ) => {
     const mail = mailRow({
@@ -62,6 +68,7 @@ async function setup(db: Db, config: Partial<OperationConfig> = {}) {
         size: file.bytes.length,
         content_key: key,
         blocked: null,
+        checked: file.checked ?? true,
       });
       ids.push(id);
     }
@@ -116,6 +123,78 @@ describe("get_attachment", () => {
       },
     });
     expect(inlineContent(outcome.again)).toBe("%PDF-1.7 made-up");
+  });
+
+  it("gives the file again to a call again only while the agent may still have it", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      const { ids } = await t.mailWith([pdf]);
+      const id = ids[0] ?? AttachmentId.parse("a_none");
+      const first = await t.get(id, "key-again-0001");
+      await t.userCall("approve", { approval_id: onlyApprovalId(db) });
+      const recall = { request_id: requestIdOf(first) };
+      const given = await t.agentCall("get_attachment", recall);
+      const repeated = await t.get(id, "key-again-0001");
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "attachment",
+        action: "set",
+        value: { sender: "billing@shop.example", mode: "withhold" },
+      });
+      return {
+        given,
+        repeated,
+        recalledAfter: await t.agentCall("get_attachment", recall),
+        repeatedAfter: await t.get(id, "key-again-0001"),
+      };
+    });
+    expect(inlineContent(outcome.given)).toBe("%PDF-1.7 made-up");
+    expect(inlineContent(outcome.repeated)).toBe("%PDF-1.7 made-up");
+    for (const after of [outcome.recalledAfter, outcome.repeatedAfter]) {
+      expect(resultOf(after)).toEqual({
+        status: "not_found",
+        message_id: "A07",
+      });
+    }
+  });
+
+  it("checks a file kept before v2 when it is first asked for", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      await t.userCall("change_agent_permission", {
+        agent_id: t.agent.id,
+        item: "attachment",
+        action: "set",
+        value: { sender: "@shop.example", mode: "provide" },
+      });
+      const old = await t.mailWith([
+        { ...pdf, checked: false },
+        {
+          name: "report.pdf",
+          type: "application/pdf",
+          bytes: EXE,
+          checked: false,
+        },
+      ]);
+      const [genuine, renamed] = old.ids;
+      if (genuine === undefined || renamed === undefined)
+        throw new Error("Expected two files.");
+      const given = await t.get(genuine, "key-old-0001");
+      const withheld = await t.get(renamed, "key-old-0002");
+      const rows = db.all(
+        z.object({ blocked: z.string().nullable(), checked: z.number() }),
+        "SELECT blocked, checked FROM attachments ORDER BY name",
+      );
+      return { given, withheld, rows };
+    });
+    expect(inlineContent(outcome.given)).toBe("%PDF-1.7 made-up");
+    expect(outcome.withheld).toMatchObject({
+      result: { status: "file_not_allowed", message_id: "A31" },
+    });
+    expect(outcome.rows).toEqual([
+      { blocked: null, checked: 1 },
+      { blocked: "executable", checked: 1 },
+    ]);
   });
 
   it("asks once for all files of one mail", async () => {
@@ -319,13 +398,21 @@ describe("change_permission for received files", () => {
         value: { sender: "@shop.example", mode: "provide" },
         request_key: "key-perm-2",
       });
+      // Asking for one sender of a withheld domain is looser too.
+      const looserSender = await t.agentCall("change_permission", {
+        item: "attachment",
+        action: "set",
+        value: { sender: "promo@ads.example", mode: "ask" },
+        request_key: "key-perm-3",
+      });
       const permissions = await t.agentCall("get_my_permissions", {});
-      return { stricter, looser, permissions };
+      return { stricter, looser, looserSender, permissions };
     });
     expect(outcome.stricter).toMatchObject({ result: { status: "ok" } });
-    expect(outcome.looser).toMatchObject({
-      result: { status: "waiting_approval" },
-    });
+    for (const looser of [outcome.looser, outcome.looserSender])
+      expect(looser).toMatchObject({
+        result: { status: "waiting_approval" },
+      });
     expect(outcome.permissions).toMatchObject({
       result: {
         data: {
@@ -366,6 +453,14 @@ describe("send_mail with a received file", () => {
         value: { sender: "@shop.example", mode: "provide" },
       });
       const asked = await t.mailWith([pdf], { sender_verified: false });
+      const renamed = await t.mailWith([
+        {
+          name: "invoice.pdf",
+          type: "application/pdf",
+          bytes: EXE,
+          checked: false,
+        },
+      ]);
       const send = (attachmentId: AttachmentId | undefined, key: string) =>
         t.agentCall("send_mail", {
           from_address_id: t.addressId,
@@ -380,14 +475,15 @@ describe("send_mail with a received file", () => {
       const forwarded = await send(given.ids[0], "key-send-1");
       const refused = await send(asked.ids[0], "key-send-2");
       const unknown = await send(newId(AttachmentId), "key-send-3");
+      const harmful = await send(renamed.ids[0], "key-send-4");
       const names = db.all(
         z.object({ name: z.string(), size: z.number() }),
         "SELECT name, size FROM outgoing_attachments",
       );
-      return { forwarded, refused, unknown, names };
+      return { forwarded, refused, unknown, harmful, names };
     });
     expect(outcome.forwarded).toMatchObject({ result: { status: "ok" } });
-    for (const refused of [outcome.refused, outcome.unknown])
+    for (const refused of [outcome.refused, outcome.unknown, outcome.harmful])
       expect(refused).toMatchObject({
         result: { status: "not_found", message_id: "A07" },
       });

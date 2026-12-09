@@ -26,6 +26,7 @@ describe("read_mail", () => {
         size: 4,
         content_key: "k",
         blocked: null,
+        checked: true,
       });
       return [
         await caller.call("read_mail", { mail_id: mail.id }),

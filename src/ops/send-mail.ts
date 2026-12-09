@@ -7,7 +7,7 @@
 // See docs/04_design/02_internal/03_processing_logic.md「7. メールを送る（`send_mail`）」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」「3-7. 送るメールの添付ファイル」
 import { z } from "zod";
-import { isBlockedAttachment } from "../shared/file-safety";
+import { blockOf, isBlockedAttachment } from "../shared/file-safety";
 import type {
   OutgoingEmailAttachment,
   OutgoingEmailPayload,
@@ -45,7 +45,12 @@ import {
   expireSending,
   findMailConnectionByAddress,
 } from "../store/mail-connections";
-import { findAttachment, findMail, findVisibleMail } from "../store/mails";
+import {
+  findAttachment,
+  findMail,
+  findVisibleMail,
+  markAttachmentChecked,
+} from "../store/mails";
 import {
   countSentRecipientsSince,
   findOutgoingMail,
@@ -203,9 +208,14 @@ function forwardedFile(
     file === null ? null : findVisibleMail(ctx.db, agentId, file.mail_id);
   const bytes = carrier.forwarded?.get(attachmentId);
   if (file === null || mail === null || bytes === undefined) return notFound;
+  // A file kept before v2 is checked now, once, before it is sent on.
+  const checked = file.checked
+    ? file
+    : { ...file, blocked: blockOf(file.name, file.type, bytes), checked: true };
+  if (!file.checked) markAttachmentChecked(ctx.db, file.id, checked.blocked);
   const access = attachmentAccess(
     { db: ctx.db, agentId, mail, now: ctx.now },
-    file,
+    checked,
   );
   return access.status === "provided"
     ? { name: file.name, type: file.type, bytes }

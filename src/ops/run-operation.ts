@@ -497,9 +497,11 @@ function runChecked(
       return invalidInput("request_key");
     if (stored !== null) {
       const first = storedResultOf(stored.result);
-      return first.request_id === undefined
+      if (first.request_id !== undefined)
+        return resumeRecall(ctx, operation, first.request_id);
+      return operation.replay === undefined
         ? first
-        : resumeRecall(ctx, operation, first.request_id);
+        : operation.replay(ctx, input, first);
     }
   }
 

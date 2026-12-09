@@ -9,6 +9,8 @@
 //      suspicious signs are asked for even when the rule gives files, as the
 //      rule is about a sender that could otherwise be faked.
 //   5. "provide" gives, "ask" asks.
+// A file kept before v2 whose content was not checked yet is never given:
+// get_attachment and send_mail check it first (markAttachmentChecked).
 // See docs/04_design/02_internal/03_processing_logic.md「6-4. 受け取った添付ファイルを渡す（`get_attachment`）」
 import type { AttachmentStatus } from "../shared/codes";
 import { isArchive, isBlockedAttachment } from "../shared/file-safety";
@@ -35,7 +37,7 @@ export type AttachmentAccess =
 
 export function attachmentAccess(
   scope: AttachmentScope,
-  file: Pick<AttachmentRow, "name" | "type" | "blocked">,
+  file: Pick<AttachmentRow, "name" | "type" | "blocked" | "checked">,
 ): AttachmentAccess {
   if (file.blocked !== null || isBlockedAttachment(file.name, file.type))
     return { status: "withheld", reason: "blocked" };
@@ -43,6 +45,7 @@ export function attachmentAccess(
     findAttachmentRuleFor(scope.db, scope.agentId, scope.mail.from_address)
       ?.mode ?? "ask";
   if (mode === "withhold") return { status: "withheld", reason: "rule" };
+  if (!file.checked) return { status: "needs_approval" };
   if (
     findAttachmentApproval(
       scope.db,

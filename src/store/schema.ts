@@ -326,7 +326,8 @@ const V8 = [
 // v2: how received attachments are given to agents. A rule is per agent and
 // sender (an address or @domain). A received file that must never be given
 // (an executable, or content that does not match its name) is marked when
-// stored; files stored before this are checked when they are asked for.
+// stored. Files stored before this are not checked yet (checked = 0): they
+// are checked when an agent asks for them, before anything is given.
 const V9 = [
   `CREATE TABLE attachment_rules (
     id TEXT PRIMARY KEY,
@@ -337,6 +338,7 @@ const V9 = [
   )`,
   `CREATE UNIQUE INDEX attachment_rules_one_per_sender ON attachment_rules (agent_id, sender)`,
   `ALTER TABLE attachments ADD COLUMN blocked TEXT`,
+  `ALTER TABLE attachments ADD COLUMN checked INTEGER NOT NULL DEFAULT 0`,
 ];
 
 /** Migrations in order. The store applies the ones it has not applied yet. */

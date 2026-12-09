@@ -30,10 +30,12 @@ import {
   insertApproval,
 } from "../store/approval-requests";
 import type { Db } from "../store/db";
-import { getFile } from "../store/files";
+import { blockOf, SNIFF_BYTES } from "../shared/file-safety";
+import { getFile, getFileHead } from "../store/files";
 import {
   findAttachment,
   findVisibleMail,
+  markAttachmentChecked,
   type AttachmentRow,
   type MailRow,
 } from "../store/mails";
@@ -62,11 +64,15 @@ type Output = {
   size: number;
 };
 
-/** Where the file of the call is kept, read before the transaction. */
-type Prepared = Pick<
-  AttachmentRow,
-  "id" | "name" | "type" | "size" | "content_key"
-> | null;
+/**
+ * Where the file of the call is kept, read before the transaction. For a
+ * file kept before v2 that was not checked yet, its first bytes too.
+ */
+type Prepared =
+  | (Pick<AttachmentRow, "id" | "name" | "type" | "size" | "content_key"> & {
+      head: Uint8Array | null;
+    })
+  | null;
 
 /** The file and its mail, when the agent may read the mail. */
 function fileOf(
@@ -94,28 +100,38 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
   // The file is found by its ID, or through the wait of a call again with
   // request_id. Nothing here says whether the agent may have it: run and
   // resume decide that, and finish only gives the file of an ok result.
-  prepare(_config, rawInput, db) {
-    if (db === undefined) return Promise.resolve(null);
+  async prepare(config, rawInput, db) {
+    if (db === undefined) return null;
     const id = attachmentIdOf(db, rawInput);
     const file = id === null ? null : findAttachment(db, id);
-    return Promise.resolve(
-      file === null
+    if (file === null) return null;
+    const head =
+      file.checked || config.files === undefined
         ? null
-        : {
-            id: file.id,
-            name: file.name,
-            type: file.type,
-            size: file.size,
-            content_key: file.content_key,
-          },
-    );
+        : await getFileHead(config.files, file.content_key, SNIFF_BYTES);
+    return {
+      id: file.id,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      content_key: file.content_key,
+      head,
+    };
   },
-  run(ctx, input) {
+  run(ctx, input, prepared) {
     if (ctx.actor.type !== "agent")
       return { status: "not_available", message_id: "A18" };
     const agentId = ctx.actor.agent_id;
     const found = fileOf(ctx.db, agentId, input.attachment_id);
     if (found === null) return { status: "not_found", message_id: "A07" };
+    // A file kept before v2 is checked now, once, before anything else.
+    if (!found.file.checked) {
+      const head = prepared?.id === found.file.id ? prepared.head : null;
+      if (head === null) return { status: "not_found", message_id: "A07" };
+      const blocked = blockOf(found.file.name, found.file.type, head);
+      markAttachmentChecked(ctx.db, found.file.id, blocked);
+      found.file = { ...found.file, blocked, checked: true };
+    }
     const access = attachmentAccess(
       { db: ctx.db, agentId, mail: found.mail, now: ctx.now },
       found.file,
@@ -136,14 +152,21 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
     switch (wait.status) {
       case "waiting_approval":
         return resumeApproval(ctx, wait);
-      case "waiting_arrival":
       case "done":
+        return stillGiven(ctx, wait.agent_id, keptResult(wait.result));
+      case "waiting_arrival":
       case "not_arrived":
       case "expired":
       case "rejected":
       case "cancelled":
         return keptResult(wait.result);
     }
+  },
+  // A call again gets the file only while the agent may still have it.
+  replay(ctx, _input, first) {
+    if (ctx.actor.type !== "agent")
+      return { status: "not_available", message_id: "A18" };
+    return stillGiven(ctx, ctx.actor.agent_id, keptResult(first));
   },
   async finish(config, result, prepared) {
     const data = result.data;
@@ -219,6 +242,26 @@ function attachmentIdOf(db: Db, rawInput: unknown): AttachmentId | null {
   if (wait === null || wait.tool !== "get_attachment") return null;
   const kept = Input.safeParse(wait.input);
   return kept.success ? kept.data.attachment_id : null;
+}
+
+/**
+ * A result given before, when the agent may still have the file now: the
+ * mail is still in its reach and the rules and approvals still give the
+ * file. Otherwise the file is not given again (8-3).
+ */
+function stillGiven(
+  ctx: OperationContext,
+  agentId: AgentId,
+  kept: OpResult<Output>,
+): OpResult<Output> {
+  if (kept.status !== "ok" || kept.data === undefined) return kept;
+  const found = fileOf(ctx.db, agentId, kept.data.attachment_id);
+  if (found === null) return ENDED_RESULTS.cancelled;
+  const access = attachmentAccess(
+    { db: ctx.db, agentId, mail: found.mail, now: ctx.now },
+    found.file,
+  );
+  return access.status === "provided" ? kept : ENDED_RESULTS.cancelled;
 }
 
 function given(file: AttachmentRow, isApproved: boolean): OpResult<Output> {
