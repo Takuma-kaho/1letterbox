@@ -100,6 +100,12 @@ export type OperationConfig = {
   notifier?: Notifier;
   /** The app's public key for browser notices (VAPID), when it has one. */
   web_push_key?: string;
+  /**
+   * How received files are given to agents: in the tool result ("inline",
+   * the default) or as a short-lived link ("url"). Files too large for the
+   * result are always given as a link.
+   */
+  attachment_delivery?: "inline" | "url";
 };
 
 /** Context for async work that runs outside SQLite transactions after commit. */

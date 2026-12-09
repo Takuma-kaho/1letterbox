@@ -6,15 +6,17 @@
 //   so they do not reach the agent another way. A mail with a risk label
 //   never gives links, whatever the agent's link setting.
 // - risk is outside mail_content, since the sender did not write it.
-// - Received attachments are listed but not given in this version
-//   (withheld): giving them comes in a later version.
+// - Received attachments are listed with whether get_attachment gives them
+//   (provided), asks the user (needs_approval), or never does (withheld).
 // See docs/04_design/01_external/06_data_exchange.md「3-3. メールを読んだ結果」
 import { z } from "zod";
 import { MailId } from "../shared/ids";
 import { AGENT_MESSAGES } from "../shared/messages";
 import { toIso } from "../shared/time";
+import type { AttachmentStatus } from "../shared/codes";
 import { findAgent } from "../store/agents";
 import { findVisibleMail, listAttachmentsByMail } from "../store/mails";
+import { attachmentAccess } from "./attachment-access";
 import type { OperationDefinition } from "./operation";
 
 const Input = z.strictObject({ mail_id: MailId });
@@ -39,7 +41,7 @@ type Output = {
       name: string;
       type: string;
       size: number;
-      status: "withheld";
+      status: AttachmentStatus;
     }[];
   };
 };
@@ -95,7 +97,10 @@ export const readMail: OperationDefinition<Input, Output> = {
             name: file.name,
             type: file.type,
             size: file.size,
-            status: "withheld" as const,
+            status: attachmentAccess(
+              { db: ctx.db, agentId: agent.id, mail, now: ctx.now },
+              file,
+            ).status,
           })),
         },
       },

@@ -153,6 +153,18 @@ describe("/mcp", () => {
             annotations: { readOnlyHint: false },
           },
           {
+            name: "get_attachment",
+            inputSchema: {
+              type: "object",
+              properties: {
+                attachment_id: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
             name: "send_mail",
             inputSchema: {
               type: "object",

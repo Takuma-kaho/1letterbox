@@ -134,6 +134,9 @@
 | A10 | `rate_limited` | Too many calls. Wait {seconds} seconds before calling again. | 呼び出しが多すぎる。{seconds}秒待ってから呼ぶ |
 | A11 | `file_too_large` | The file is too large. Keep it under {limit}. | ファイルが大きすぎる。{limit}より小さくする |
 | A12 | `file_not_allowed` | This file type cannot be attached. | この種類のファイルは付けられない |
+| A31 | `file_not_allowed`（`get_attachment` で、どの設定でも渡さないファイル） | This file is not given to agents, as it may be harmful. Ask the user to open it in the app if needed. | 害があるかもしれないので渡さない。要るなら、アプリで開いてもらう |
+| A32 | `file_not_allowed`（`get_attachment` で、ユーザーが渡さないと決めた送信元） | The user does not give you files from this sender. Ask the user if you need this file. | この送信元のファイルは渡さない設定。要るならユーザーに頼む |
+| A33 | `ok`（`get_attachment` で、リンクで渡したとき） | Download the file from `url` before `url_expires_at`. The link works only until then. | `url_expires_at` までに `url` から受け取る |
 | A17 | `address_limit` | The address limit has been reached. Ask the user before creating more. | 発行できる数の上限に達した。増やす前にユーザーに確かめる |
 | A18 | `not_available` | Agents cannot do this action. Ask the user to do it on the screen. | エージェントからはできない操作。ユーザーに画面からしてもらう |
 | A20 | `monthly_limit` | The monthly sending limit for this plan has been reached. Tell the user. Do not ask for approval to send it. | このプランの月に送れる数の上限に達した。ユーザーに伝える。送るための承認は頼まない |
@@ -151,5 +154,5 @@
 | A28 | `ok`（`create_address`） | Address created. After you sign up with it, call register_service with the service and the domains it sends mail from. To get a verification code or login link, call get_code. | アドレスを作った。登録したら、`register_service` でサービスと送信元のドメインを記録する。コードは `get_code` で受け取る |
 
 - A07は、範囲の外のものと、隔離したものにも同じ文を返す。あるかどうかを知らせないため
-- A30は、承認を待った呼び出しが、承認されて `ok` になったときに返す（`get_code`、`send_mail`、承認が要る設定の変更）。サーバーが呼び出しを止めたまま承認されると、エージェントからは、承認が要らなかった呼び出しと見分けられないため
+- A30は、承認を待った呼び出しが、承認されて `ok` になったときに返す（`get_code`、`get_attachment`、`send_mail`、承認が要る設定の変更）。サーバーが呼び出しを止めたまま承認されると、エージェントからは、承認が要らなかった呼び出しと見分けられないため
 - A26、A27、A29の `get_code` への案内は「要るなら」と条件を付ける。メールの一覧をまとめるだけの作業で、頼まれていないコードを求めないようにするため

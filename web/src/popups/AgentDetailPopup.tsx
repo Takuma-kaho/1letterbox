@@ -20,7 +20,9 @@ import {
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { systemClock } from "../../../src/shared/clock";
 import {
+  ATTACHMENT_MODES,
   MAIL_KINDS,
+  type AttachmentMode,
   type ConfirmMode,
   type LinkMode,
   type MailKind,
@@ -36,6 +38,7 @@ import {
   type LedgerEntryId,
 } from "../../../src/shared/ids";
 import {
+  AttachmentSender,
   SendRuleRecipient,
   ServiceDomainInput,
   type AgentAvatarInput,
@@ -202,6 +205,11 @@ export function AgentDetailPopup({
   );
 
   // Dedicated sending policy form
+  const [addingAttachmentSender, setAddingAttachmentSender] = useState(false);
+  const [attachmentSenderInput, setAttachmentSenderInput] = useState("");
+  const [attachmentSenderError, setAttachmentSenderError] = useState<
+    string | null
+  >(null);
   const [addingDedRecipient, setAddingDedRecipient] = useState(false);
   const [dedRecipientInput, setDedRecipientInput] = useState("");
   const [dedRecipientError, setDedRecipientError] = useState<string | null>(
@@ -676,6 +684,46 @@ export function AgentDetailPopup({
       setDedRecipientInput("");
       setAddingDedRecipient(false);
       showToast({ message: msg(locale, res.result.message_id) });
+      await load();
+    }
+  }
+
+  async function setAttachmentRule(sender: string, mode: AttachmentMode) {
+    if (validId === null) return;
+    const res = await api.call("change_agent_permission", {
+      agent_id: validId,
+      item: "attachment",
+      action: "set",
+      value: { sender, mode },
+    });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({ message: msg(locale, "I05") });
+      await load();
+    }
+  }
+
+  async function addAttachmentRule() {
+    const parsed = AttachmentSender.safeParse(attachmentSenderInput);
+    if (!parsed.success) {
+      setAttachmentSenderError(t(locale, "agent.sending.recipientInvalid"));
+      return;
+    }
+    setAttachmentSenderError(null);
+    await setAttachmentRule(parsed.data, "provide");
+    setAttachmentSenderInput("");
+    setAddingAttachmentSender(false);
+  }
+
+  async function removeAttachmentRule(sender: string) {
+    if (validId === null) return;
+    const res = await api.call("change_agent_permission", {
+      agent_id: validId,
+      item: "attachment",
+      action: "remove",
+      value: { sender },
+    });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({ message: msg(locale, "I05") });
       await load();
     }
   }
@@ -2019,6 +2067,124 @@ export function AgentDetailPopup({
                 }}
               />
             </div>
+          </div>
+        </section>
+
+        <section className={styles.section}>
+          <h3 className={styles.sectionHeading}>
+            {t(locale, "agent.security.attachmentsTitle")}
+          </h3>
+          <div className={styles.card}>
+            <div className={styles.chipSection}>
+              <div className={styles.chipSectionHead}>
+                <div>
+                  <div className={styles.settingTitle}>
+                    {t(locale, "agent.security.attachmentRules")}
+                  </div>
+                  <div className={styles.settingDesc}>
+                    {t(locale, "agent.security.attachmentRulesDesc")}
+                  </div>
+                </div>
+                {!addingAttachmentSender && !isRevoked && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setAddingAttachmentSender(true)}
+                  >
+                    <Plus size={12} strokeWidth={2} aria-hidden="true" />
+                    <span>{t(locale, "agent.security.addSender")}</span>
+                  </Button>
+                )}
+              </div>
+
+              {addingAttachmentSender && (
+                <div className={styles.inlineAddStack}>
+                  <div className={styles.inlineAddBar}>
+                    <input
+                      type="text"
+                      className={cx(
+                        styles.textInput,
+                        styles.mono,
+                        styles.flexGrow,
+                      )}
+                      aria-label={t(locale, "agent.security.sender")}
+                      placeholder={t(
+                        locale,
+                        "agent.sending.recipientPlaceholder",
+                      )}
+                      value={attachmentSenderInput}
+                      onChange={(e) => {
+                        setAttachmentSenderInput(e.target.value);
+                        if (attachmentSenderError !== null) {
+                          setAttachmentSenderError(null);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void addAttachmentRule();
+                        }
+                      }}
+                    />
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={attachmentSenderInput.trim() === ""}
+                      onClick={() => void addAttachmentRule()}
+                    >
+                      {t(locale, "common.add")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setAddingAttachmentSender(false);
+                        setAttachmentSenderError(null);
+                      }}
+                    >
+                      {t(locale, "common.close")}
+                    </Button>
+                  </div>
+                  {attachmentSenderError !== null && (
+                    <ErrorMessage message={attachmentSenderError} />
+                  )}
+                </div>
+              )}
+            </div>
+            {agent.attachment_rules.map((rule) => (
+              <div
+                key={rule.sender}
+                className={cx(styles.settingRow, styles.rowDivider)}
+              >
+                <div className={cx(styles.settingTitle, styles.mono)}>
+                  {rule.sender}
+                </div>
+                <div className={styles.ruleControls}>
+                  <SegmentedControl
+                    ariaLabel={rule.sender}
+                    disabled={isRevoked}
+                    value={rule.mode}
+                    onChange={(mode) =>
+                      void setAttachmentRule(rule.sender, mode)
+                    }
+                    options={ATTACHMENT_MODES.map((mode) => ({
+                      value: mode,
+                      label: codeLabel(locale, "attachment_mode", mode),
+                    }))}
+                  />
+                  {!isRevoked && (
+                    <button
+                      type="button"
+                      aria-label={t(locale, "common.remove")}
+                      className={styles.chipRemove}
+                      onClick={() => void removeAttachmentRule(rule.sender)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 

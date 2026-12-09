@@ -30,6 +30,12 @@ export const CODE_APPROVAL_TTL_MS = 10 * MINUTE;
 export const OPERATION_APPROVAL_TTL_MS = HOUR;
 /** How long an outgoing mail approval request stays open. */
 export const SEND_APPROVAL_TTL_MS = 24 * HOUR;
+/** A request for received files waits as long as a send: the user may be away. */
+export const ATTACHMENT_APPROVAL_TTL_MS = 24 * HOUR;
+/** Received files up to this size go in the tool result; larger ones as a link. */
+export const ATTACHMENT_INLINE_MAX_BYTES = 10 * 1024 * 1024;
+/** How long a link to a received file works. */
+export const FILE_LINK_TTL_MS = 10 * MINUTE;
 /** How long a code stays usable after it is approved. */
 export const CODE_AFTER_APPROVAL_MS = 10 * MINUTE;
 /** How long a screen login lasts after its last use. */

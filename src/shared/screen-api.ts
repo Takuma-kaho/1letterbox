@@ -36,6 +36,7 @@ import {
   RESULT_STATUSES,
   RISK_REASONS,
   SEND_ATTACHMENT_MODES,
+  ATTACHMENT_MODES,
   SEND_STATUSES,
   SEND_RULE_SCOPES,
   SUSPENDED_REASONS,
@@ -164,6 +165,15 @@ export const SendRuleRecipient = z
     { message: "Must be an email address or @domain." },
   );
 
+/** A sender of received files: an email address or @domain, in lower case. */
+export const AttachmentSender = SendRuleRecipient;
+
+/** The rules for received files from one sender. */
+export const ScreenAttachmentRuleSchema = z.strictObject({
+  sender: z.string(),
+  mode: z.enum(ATTACHMENT_MODES),
+});
+
 /** One email address, in lower case. */
 export const EmailAddressInput = z
   .string()
@@ -239,6 +249,11 @@ export const ApprovalItemSchema = z.strictObject({
   from_personal: z.boolean().optional(),
   /** For a dedicated-address send: recipients not yet in send_rules that approval can add. */
   allowable_recipients: z.array(z.string()).optional(),
+  /**
+   * For received files from a verified sender: the sender approve's
+   * allow_sender would give files from without asking.
+   */
+  allowable_sender: z.string().optional(),
   operation: z.enum(TOOL_NAMES).nullable(),
   /** What the operation would do: its input, without request_key. */
   details: z.array(z.strictObject({ name: z.string(), value: z.string() })),
@@ -536,6 +551,21 @@ export const ChangeAgentPermissionInput = z.union([
     action: z.literal("set"),
     value: z.strictObject({ mode: z.enum(SEND_ATTACHMENT_MODES) }),
   }),
+  z.strictObject({
+    agent_id: AgentId,
+    item: z.literal("attachment"),
+    action: z.literal("set"),
+    value: z.strictObject({
+      sender: AttachmentSender,
+      mode: z.enum(ATTACHMENT_MODES),
+    }),
+  }),
+  z.strictObject({
+    agent_id: AgentId,
+    item: z.literal("attachment"),
+    action: z.literal("remove"),
+    value: z.strictObject({ sender: AttachmentSender }),
+  }),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -559,6 +589,8 @@ const ApproveInput = z.strictObject({
   allow_recipients: z.boolean().optional(),
   /** transfer_address and share_address: the agent the user chose. */
   to_agent_id: AgentId.optional(),
+  /** Received files: give files from this sender without asking from now on. */
+  allow_sender: z.boolean().optional(),
 });
 const AddressWriteInput = z.strictObject({
   address_id: AddressId,
@@ -635,6 +667,8 @@ export const SCREEN_API = {
       ),
       daily_send_limit: z.number().int(),
       send_attachment: z.enum(SEND_ATTACHMENT_MODES),
+      /** How received files are given, per sender. Others are asked for. */
+      attachment_rules: z.array(ScreenAttachmentRuleSchema),
     }),
   },
   rename_agent: {

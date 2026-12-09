@@ -126,6 +126,10 @@
       "body": "{agent} está pedindo um código de login do {service}",
       "private_body": "{agent} está pedindo um código de login"
     },
+    "N02": {
+      "title": "Aprovação necessária",
+      "body": "{agent} está pedindo um anexo"
+    },
     "N03": {
       "title": "Aprovação necessária",
       "body": "{agent} quer enviar um e-mail"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "Visíveis",
     "send_attachment_mode.always": "Sempre exige aprovação",
     "send_attachment_mode.within_range": "Sem aprovação dentro das regras de envio",
+    "attachment_mode.withhold": "Não entregar",
+    "attachment_mode.ask": "Perguntar sempre",
+    "attachment_mode.provide": "Entregar",
     "outgoing_status.waiting": "Aguardando aprovação",
     "outgoing_status.sent": "Enviado",
     "outgoing_status.rejected": "Recusado",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "Só verificados",
     "agent.security.authMailsDesc": "Desativado por padrão (códigos continuam acessíveis)",
     "agent.security.globalRulesTitle": "Regras globais de leitura",
+    "agent.security.attachmentsTitle": "Anexos recebidos",
+    "agent.security.attachmentRules": "Por remetente",
+    "agent.security.attachmentRulesDesc": "Arquivos de outros remetentes são confirmados a cada vez. Executáveis e arquivos cujo conteúdo não corresponde ao nome nunca são entregues.",
+    "agent.security.addSender": "Adicionar remetente",
+    "agent.security.sender": "Remetente (endereço ou @domínio)",
+    "approvals.kind.attachment": "Anexo",
+    "approvals.headline.attachment": "Entregar anexos: {subject}",
+    "approvals.attachment.title": "Entregar anexos",
+    "approvals.attachment.mail": "E-mail",
+    "approvals.attachment.from": "De",
+    "approvals.allowSender": "Entregar os arquivos deste remetente a partir de agora",
+    "approvals.allowSenderDesc": "Os arquivos de {sender} serão entregues sem confirmação. Arquivos compactados como zip continuarão sendo confirmados a cada vez.",
     "agent.manage.connectionTitle": "Detalhes da conexão",
     "agent.manage.method": "Método",
     "agent.manage.createdAt": "Registrado",

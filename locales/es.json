@@ -126,6 +126,10 @@
       "body": "{agent} pide un código de inicio de sesión de {service}",
       "private_body": "{agent} pide un código de inicio de sesión"
     },
+    "N02": {
+      "title": "Se necesita aprobación",
+      "body": "{agent} solicita un archivo adjunto"
+    },
     "N03": {
       "title": "Se necesita aprobación",
       "body": "{agent} quiere enviar un correo"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "Visibles",
     "send_attachment_mode.always": "Siempre requiere aprobación",
     "send_attachment_mode.within_range": "Sin aprobación dentro de las reglas de envío",
+    "attachment_mode.withhold": "No entregar",
+    "attachment_mode.ask": "Preguntar cada vez",
+    "attachment_mode.provide": "Entregar",
     "outgoing_status.waiting": "Esperando aprobación",
     "outgoing_status.sent": "Enviado",
     "outgoing_status.rejected": "Rechazado",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "Solo verificados",
     "agent.security.authMailsDesc": "Desactivado por defecto (los códigos siguen disponibles)",
     "agent.security.globalRulesTitle": "Reglas globales de lectura",
+    "agent.security.attachmentsTitle": "Archivos adjuntos recibidos",
+    "agent.security.attachmentRules": "Por remitente",
+    "agent.security.attachmentRulesDesc": "Los archivos de otros remitentes se consultan cada vez. Nunca se entregan ejecutables ni archivos cuyo contenido no coincide con su nombre.",
+    "agent.security.addSender": "Añadir remitente",
+    "agent.security.sender": "Remitente (dirección o @dominio)",
+    "approvals.kind.attachment": "Archivo adjunto",
+    "approvals.headline.attachment": "Entregar adjuntos: {subject}",
+    "approvals.attachment.title": "Entregar adjuntos",
+    "approvals.attachment.mail": "Correo",
+    "approvals.attachment.from": "De",
+    "approvals.allowSender": "Entregar desde ahora los archivos de este remitente",
+    "approvals.allowSenderDesc": "Los archivos de {sender} se entregarán sin preguntar. Los archivos comprimidos como zip se seguirán consultando cada vez.",
     "agent.manage.connectionTitle": "Detalles de conexión",
     "agent.manage.method": "Método",
     "agent.manage.createdAt": "Registrado",

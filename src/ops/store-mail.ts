@@ -28,6 +28,8 @@ import { findLoginLinks, findMailCode, hideValues } from "./extract-codes";
 import { parseMailContent } from "./mail-content";
 import { findReplyTarget } from "./reply-match";
 import { riskOf } from "./risk";
+import type { AttachmentBlock } from "../shared/codes";
+import { blockOf } from "../shared/file-safety";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -48,6 +50,7 @@ export type MailRecord = {
     type: string;
     size: number;
     content_key: string;
+    blocked: AttachmentBlock | null;
   }[];
   codes: { kind: "code" | "link"; value: ArrayBuffer }[];
 };
@@ -102,6 +105,7 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
         type: file.type,
         size: file.bytes.length,
         content_key: contentKey,
+        blocked: blockOf(file.name, file.type, file.bytes),
       };
     }),
   );

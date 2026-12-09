@@ -162,6 +162,11 @@ export function approvalHeadline(locale: Locale, item: ApprovalItem): string {
       ? t(locale, "approvals.headline.send", { subject })
       : t(locale, "approvals.headline.sendNoSubject");
   }
+  if (item.kind === "attachment") {
+    return t(locale, "approvals.headline.attachment", {
+      subject: detailValue(item, "subject")?.trim() ?? "",
+    });
+  }
   if (item.kind === "code") {
     return item.service !== null && item.service !== ""
       ? t(locale, "approvals.headline.code", { service: item.service })
@@ -200,6 +205,9 @@ export function approvalSubline(item: ApprovalItem): string {
   }
   if (item.kind === "code") {
     return item.address ?? item.service ?? "";
+  }
+  if (item.kind === "attachment") {
+    return detailValue(item, "from") ?? item.address ?? "";
   }
   return item.address ?? item.service ?? "";
 }

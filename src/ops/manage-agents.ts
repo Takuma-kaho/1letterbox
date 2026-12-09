@@ -3,6 +3,11 @@
 // resume_agent, and change_agent_permission (stage 5 permissions only).
 // See docs/04_design/01_external/04_crud.md「2-3. 権限と設定」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-7. S03 エージェント」
+import {
+  deleteAttachmentRule,
+  listAttachmentRules,
+  upsertAttachmentRule,
+} from "../store/attachment-rules";
 import { z } from "zod";
 import type { Clock } from "../shared/clock";
 import {
@@ -364,6 +369,10 @@ export const getAgent: OperationDefinition<
         personal_senders: listPersonalSendersForAgent(ctx.db, agent.id),
         daily_send_limit: agent.daily_send_limit,
         send_attachment: agent.send_attachment,
+        attachment_rules: listAttachmentRules(ctx.db, agent.id).map((rule) => ({
+          sender: rule.sender,
+          mode: rule.mode,
+        })),
       },
       message_id: "A23",
     };
@@ -628,6 +637,24 @@ export const changeAgentPermission: OperationDefinition<
     if (input.item === "links") {
       setAgentLinks(ctx.db, input.agent_id, input.value.mode);
       recordUserSetting(ctx, input.agent_id, "links_changed");
+      return { status: "ok", message_id: "I05" };
+    }
+    if (input.item === "attachment") {
+      if (input.action === "remove") {
+        if (!deleteAttachmentRule(ctx.db, input.agent_id, input.value.sender))
+          return { status: "not_found", message_id: "A07" };
+      } else {
+        upsertAttachmentRule(
+          ctx.db,
+          {
+            agent_id: input.agent_id,
+            sender: input.value.sender,
+            mode: input.value.mode,
+          },
+          ctx.now,
+        );
+      }
+      recordUserSetting(ctx, input.agent_id, "attachment_rule_changed");
       return { status: "ok", message_id: "I05" };
     }
     upsertConfirmSetting(ctx.db, {

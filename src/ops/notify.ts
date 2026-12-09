@@ -141,6 +141,8 @@ export function noticeMessage(
           path,
         );
       if (approval.kind === "operation") return message("N04", { agent }, path);
+      if (approval.kind === "attachment")
+        return message("N02", { agent }, path);
       const outgoingId = OutgoingMailId.safeParse(approval.target_id);
       const outgoing = outgoingId.success
         ? findOutgoingMail(db, outgoingId.data)

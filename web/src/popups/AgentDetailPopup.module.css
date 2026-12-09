@@ -979,3 +979,11 @@
     transition: none;
   }
 }
+
+/* A received-file rule: its mode and the remove button, side by side. */
+.ruleControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

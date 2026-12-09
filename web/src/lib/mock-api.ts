@@ -12,6 +12,7 @@ import type {
   MailStatus,
   OutgoingStatus,
   RiskReason,
+  AttachmentMode,
   SendAttachmentMode,
   SuspendedReason,
 } from "../../../src/shared/codes";
@@ -70,6 +71,7 @@ type MockAgent = {
   personal_senders: { address_id: AddressId; address: string }[];
   daily_send_limit: number;
   send_attachment: SendAttachmentMode;
+  attachment_rules: { sender: string; mode: AttachmentMode }[];
 };
 
 type MockOutgoingMail = {
@@ -166,6 +168,7 @@ export function createMockScreenApiClient(
       personal_senders: [],
       daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
       send_attachment: "always",
+      attachment_rules: [],
     },
     {
       agent_id: ag2,
@@ -186,6 +189,7 @@ export function createMockScreenApiClient(
       personal_senders: [],
       daily_send_limit: 10,
       send_attachment: "always",
+      attachment_rules: [],
     },
     {
       agent_id: ag3,
@@ -204,6 +208,7 @@ export function createMockScreenApiClient(
       personal_senders: [],
       daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
       send_attachment: "always",
+      attachment_rules: [],
     },
   ];
 
@@ -714,7 +719,8 @@ export function createMockScreenApiClient(
           send_rules: [],
           personal_senders: [],
           daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
-          send_attachment: "always",
+          send_attachment: "within_range",
+          attachment_rules: [],
         });
         return {
           status: "ok",
@@ -736,6 +742,7 @@ export function createMockScreenApiClient(
             confirm_settings: [...agent.confirm_settings],
             send_rules: [...agent.send_rules],
             personal_senders: [...agent.personal_senders],
+            attachment_rules: [...agent.attachment_rules],
           },
         };
       }
@@ -852,6 +859,17 @@ export function createMockScreenApiClient(
           agent.view_rules = agent.view_rules.filter(
             (r) => r.rule_id !== input.value.rule_id,
           );
+        } else if (input.item === "attachment") {
+          const sender = input.value.sender;
+          agent.attachment_rules = agent.attachment_rules.filter(
+            (r) => r.sender !== sender,
+          );
+          if (input.action === "set") {
+            agent.attachment_rules.push({ sender, mode: input.value.mode });
+            agent.attachment_rules.sort((a, b) =>
+              a.sender.localeCompare(b.sender),
+            );
+          }
         } else {
           const ruleId = newId(ViewRuleId);
           const addr = addresses.find(

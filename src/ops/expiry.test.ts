@@ -392,6 +392,7 @@ describe("deleteMailsPastRetention", () => {
         type: "text/plain",
         size: 4,
         content_key: `${prefix}/due/a`,
+        blocked: null,
       });
       addCodeFor(db, due.id, s.address.id);
       const sentDue = newId(OutgoingMailId);

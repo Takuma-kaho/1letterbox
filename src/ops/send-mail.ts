@@ -7,6 +7,7 @@
 // See docs/04_design/02_internal/03_processing_logic.md「7. メールを送る（`send_mail`）」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」「3-7. 送るメールの添付ファイル」
 import { z } from "zod";
+import { isBlockedAttachment } from "../shared/file-safety";
 import type {
   OutgoingEmailAttachment,
   OutgoingEmailPayload,
@@ -21,6 +22,7 @@ import {
   AddressId,
   AgentId,
   ApprovalId,
+  AttachmentId,
   MailId,
   OutgoingAttachmentId,
   OutgoingMailId,
@@ -43,7 +45,7 @@ import {
   expireSending,
   findMailConnectionByAddress,
 } from "../store/mail-connections";
-import { findMail, findVisibleMail } from "../store/mails";
+import { findAttachment, findMail, findVisibleMail } from "../store/mails";
 import {
   countSentRecipientsSince,
   findOutgoingMail,
@@ -61,11 +63,17 @@ import {
   listSendRulesForPersonalAddress,
   type SendRuleRow,
 } from "../store/send-rules";
+import type { OpResult } from "../shared/types";
 import { getUser } from "../store/users";
 import { insertWait } from "../store/waits";
 import { buildMime } from "./build-mime";
 import { SEND_SECRET_CONTEXT } from "./connect-sending";
-import type { AfterCommitEnv, OperationDefinition } from "./operation";
+import { attachmentAccess } from "./attachment-access";
+import type {
+  AfterCommitEnv,
+  OperationContext,
+  OperationDefinition,
+} from "./operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RECIPIENTS = 50;
@@ -77,60 +85,6 @@ const ATTACHMENT_LIMIT_LABEL = "18MB";
 const EMAIL_PATTERN =
   /^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/;
 
-const BLOCKED_EXTENSIONS = new Set([
-  ".exe",
-  ".bat",
-  ".cmd",
-  ".com",
-  ".msi",
-  ".msp",
-  ".scr",
-  ".pif",
-  ".vbs",
-  ".vbe",
-  ".js",
-  ".jse",
-  ".wsf",
-  ".wsh",
-  ".ps1",
-  ".psm1",
-  ".sh",
-  ".bash",
-  ".zsh",
-  ".csh",
-  ".app",
-  ".dmg",
-  ".pkg",
-  ".jar",
-  ".dll",
-  ".so",
-  ".dylib",
-  ".cpl",
-  ".hta",
-  ".lnk",
-  ".reg",
-  ".inf",
-  ".apk",
-  ".deb",
-  ".rpm",
-  ".elf",
-  ".bin",
-]);
-
-const BLOCKED_MIME_TYPES = new Set([
-  "application/x-msdownload",
-  "application/x-msdos-program",
-  "application/x-executable",
-  "application/x-sh",
-  "application/x-bat",
-  "application/x-dosexec",
-  "application/vnd.microsoft.portable-executable",
-  "application/java-archive",
-  "application/x-apple-diskimage",
-  "application/javascript",
-  "text/javascript",
-]);
-
 const EmailAddressInput = z
   .string()
   .trim()
@@ -140,7 +94,7 @@ const EmailAddressInput = z
     { message: "Must be a valid email address." },
   );
 
-const OutgoingAttachmentInput = z.strictObject({
+const UploadedAttachmentInput = z.strictObject({
   name: z
     .string()
     .trim()
@@ -155,6 +109,16 @@ const OutgoingAttachmentInput = z.strictObject({
     .refine((v) => !v.includes("\r") && !v.includes("\n")),
   content_base64: z.string(),
 });
+
+/** A file the agent got with get_attachment, forwarded by its ID. */
+const ForwardedAttachmentInput = z.strictObject({
+  attachment_id: AttachmentId,
+});
+
+const OutgoingAttachmentInput = z.union([
+  UploadedAttachmentInput,
+  ForwardedAttachmentInput,
+]);
 
 export const SendMailInput = z
   .strictObject({
@@ -192,6 +156,11 @@ type DecodedAttachment = {
 };
 
 type SendMailCarrier = {
+  /**
+   * The content of received files the call forwards, read before the
+   * transaction. run checks that the agent may have each one.
+   */
+  forwarded?: Map<AttachmentId, Uint8Array>;
   uploads?: DecodedAttachment[];
   direct?: {
     outgoing_id: OutgoingMailId;
@@ -200,14 +169,47 @@ type SendMailCarrier = {
   };
 };
 
-/** Whether the attachment extension or MIME type is an executable we refuse to send. */
-export function isBlockedAttachment(name: string, type: string): boolean {
-  const mime = type.split(";")[0]?.trim().toLowerCase() ?? "";
-  if (BLOCKED_MIME_TYPES.has(mime)) return true;
-  const cleaned = name.trim().toLowerCase();
-  const dot = cleaned.lastIndexOf(".");
-  if (dot !== -1 && BLOCKED_EXTENSIONS.has(cleaned.slice(dot))) return true;
-  return false;
+type AttachedFile = { name: string; type: string; bytes: Uint8Array };
+
+/** A file the agent sends itself: executables are refused. */
+function uploadedFile(
+  file: z.output<typeof UploadedAttachmentInput>,
+): AttachedFile | OpResult<never> {
+  if (isBlockedAttachment(file.name, file.type))
+    return { status: "file_not_allowed", message_id: "A12" };
+  const bytes = decodeBase64Strict(file.content_base64);
+  if (bytes === null)
+    return {
+      status: "invalid_input",
+      message_id: "A08",
+      message_params: { field: "attachments" },
+    };
+  return { name: file.name, type: file.type, bytes };
+}
+
+/**
+ * A received file the agent forwards: only one get_attachment would give it
+ * now. Anything else looks as if it does not exist (data exchange 3-7).
+ */
+function forwardedFile(
+  ctx: OperationContext,
+  agentId: AgentId,
+  attachmentId: AttachmentId,
+  carrier: SendMailCarrier,
+): AttachedFile | OpResult<never> {
+  const notFound = { status: "not_found", message_id: "A07" } as const;
+  const file = findAttachment(ctx.db, attachmentId);
+  const mail =
+    file === null ? null : findVisibleMail(ctx.db, agentId, file.mail_id);
+  const bytes = carrier.forwarded?.get(attachmentId);
+  if (file === null || mail === null || bytes === undefined) return notFound;
+  const access = attachmentAccess(
+    { db: ctx.db, agentId, mail, now: ctx.now },
+    file,
+  );
+  return access.status === "provided"
+    ? { name: file.name, type: file.type, bytes }
+    : notFound;
 }
 
 /** Decode standard base64 strictly, returning null for malformed input. */
@@ -481,7 +483,25 @@ export const sendMail: OperationDefinition<
     }
     return true;
   },
-  prepare: () => Promise.resolve({}),
+  async prepare(config, rawInput, db) {
+    const ids = z
+      .object({
+        attachments: z.array(z.unknown()).optional(),
+      })
+      .safeParse(rawInput);
+    if (!ids.success || db === undefined || config.files === undefined)
+      return {};
+    const forwarded = new Map<AttachmentId, Uint8Array>();
+    for (const item of ids.data.attachments ?? []) {
+      const parsed = ForwardedAttachmentInput.safeParse(item);
+      if (!parsed.success) continue;
+      const file = findAttachment(db, parsed.data.attachment_id);
+      if (file === null) continue;
+      const bytes = await getFile(config.files, file.content_key);
+      if (bytes !== null) forwarded.set(file.id, bytes);
+    }
+    return { forwarded };
+  },
   run(ctx, input, carrier) {
     if (ctx.actor.type !== "agent") {
       return { status: "not_available", message_id: "A18" };
@@ -504,18 +524,13 @@ export const sendMail: OperationDefinition<
     const outgoingId = newId(OutgoingMailId);
     const decodedAttachments: DecodedAttachment[] = [];
     let totalBytes = 0;
-    for (const file of input.attachments) {
-      if (isBlockedAttachment(file.name, file.type)) {
-        return { status: "file_not_allowed", message_id: "A12" };
-      }
-      const bytes = decodeBase64Strict(file.content_base64);
-      if (bytes === null) {
-        return {
-          status: "invalid_input",
-          message_id: "A08",
-          message_params: { field: "attachments" },
-        };
-      }
+    for (const item of input.attachments) {
+      const file =
+        "attachment_id" in item
+          ? forwardedFile(ctx, agent.id, item.attachment_id, carrier)
+          : uploadedFile(item);
+      if ("status" in file) return file;
+      const { bytes } = file;
       totalBytes += bytes.length;
       if (totalBytes > OUTGOING_ATTACHMENTS_MAX_BYTES) {
         return {

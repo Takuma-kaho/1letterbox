@@ -126,6 +126,10 @@
       "body": "{agent} is asking for a sign-in code from {service}",
       "private_body": "{agent} is asking for a sign-in code"
     },
+    "N02": {
+      "title": "Approval needed",
+      "body": "{agent} is asking for an attachment"
+    },
     "N03": {
       "title": "Approval needed",
       "body": "{agent} wants to send an email"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "Shown",
     "send_attachment_mode.always": "Always require approval",
     "send_attachment_mode.within_range": "No approval within send rules",
+    "attachment_mode.withhold": "Withhold",
+    "attachment_mode.ask": "Ask each time",
+    "attachment_mode.provide": "Give",
     "outgoing_status.waiting": "Waiting approval",
     "outgoing_status.sent": "Sent",
     "outgoing_status.rejected": "Rejected",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "Verified only",
     "agent.security.authMailsDesc": "Off by default (codes remain available via code tool)",
     "agent.security.globalRulesTitle": "Cross-address read rules",
+    "agent.security.attachmentsTitle": "Received attachments",
+    "agent.security.attachmentRules": "By sender",
+    "agent.security.attachmentRulesDesc": "Files from other senders are asked for each time. Executables and files whose content does not match their name are never given.",
+    "agent.security.addSender": "Add sender",
+    "agent.security.sender": "Sender (address or @domain)",
+    "approvals.kind.attachment": "Attachment",
+    "approvals.headline.attachment": "Give attachments: {subject}",
+    "approvals.attachment.title": "Give attachments",
+    "approvals.attachment.mail": "Mail",
+    "approvals.attachment.from": "From",
+    "approvals.allowSender": "Give files from this sender from now on",
+    "approvals.allowSenderDesc": "Files from {sender} will be given without asking. Archives such as zip files are still asked for each time.",
     "agent.manage.connectionTitle": "Connection details",
     "agent.manage.method": "Method",
     "agent.manage.createdAt": "Registered",

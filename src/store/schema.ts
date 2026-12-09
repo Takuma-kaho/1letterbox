@@ -323,6 +323,22 @@ const V8 = [
   )`,
 ];
 
+// v2: how received attachments are given to agents. A rule is per agent and
+// sender (an address or @domain). A received file that must never be given
+// (an executable, or content that does not match its name) is marked when
+// stored; files stored before this are checked when they are asked for.
+const V9 = [
+  `CREATE TABLE attachment_rules (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    sender TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX attachment_rules_one_per_sender ON attachment_rules (agent_id, sender)`,
+  `ALTER TABLE attachments ADD COLUMN blocked TEXT`,
+];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
@@ -333,4 +349,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V6,
   V7,
   V8,
+  V9,
 ];

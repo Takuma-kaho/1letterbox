@@ -4,6 +4,7 @@
 // docs/04_design/02_internal/03_processing_logic.md「4. 見せる範囲の判定」
 import { z } from "zod";
 import {
+  ATTACHMENT_BLOCKS,
   MAIL_KINDS,
   MAIL_STATUSES,
   QUARANTINE_REASONS,
@@ -99,18 +100,21 @@ export const AttachmentRow = z.object({
   type: z.string(),
   size: z.number().int(),
   content_key: z.string(),
+  /** Why the file is never given; null when it may be or was not checked yet. */
+  blocked: z.enum(ATTACHMENT_BLOCKS).nullable(),
 });
 export type AttachmentRow = z.infer<typeof AttachmentRow>;
 
 export function insertAttachment(db: Db, row: AttachmentRow): void {
   db.run(
-    "INSERT INTO attachments (id, mail_id, name, type, size, content_key) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO attachments (id, mail_id, name, type, size, content_key, blocked) VALUES (?, ?, ?, ?, ?, ?, ?)",
     row.id,
     row.mail_id,
     row.name,
     row.type,
     row.size,
     row.content_key,
+    row.blocked,
   );
 }
 

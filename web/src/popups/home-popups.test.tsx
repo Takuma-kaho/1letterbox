@@ -236,6 +236,74 @@ describe("Home popups", () => {
     ]);
   });
 
+  it("shows the files of a mail and can give the sender's files from now on", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const originalCall = api.call.bind(api);
+    const approveInputs: unknown[] = [];
+    vi.spyOn(api, "call").mockImplementation(async (op, input) => {
+      if (op === "approve") approveInputs.push(input);
+      const outcome = await originalCall(op, input);
+      if (
+        op === "list_approvals" &&
+        outcome.kind === "result" &&
+        outcome.result.data !== undefined &&
+        "approvals" in outcome.result.data
+      ) {
+        const first = outcome.result.data.approvals[0];
+        if (first === undefined) return outcome;
+        return {
+          kind: "result",
+          result: {
+            ...outcome.result,
+            data: {
+              ...outcome.result.data,
+              approvals: [
+                {
+                  ...first,
+                  kind: "attachment",
+                  operation: null,
+                  service: null,
+                  sender_verified: true,
+                  allowable_sender: "boss@example.com",
+                  details: [
+                    { name: "from", value: "boss@example.com" },
+                    { name: "subject", value: "November invoice" },
+                    { name: "attachments", value: "invoice.pdf (182000 B)" },
+                  ],
+                },
+              ],
+            },
+          },
+        };
+      }
+      return outcome;
+    });
+
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <ApprovalPopup
+          approvalId="req_0000000000000001"
+          onClose={vi.fn()}
+          clock={FIXED_CLOCK}
+        />
+      </AppProvider>,
+    );
+
+    expect(await screen.findByText("Give attachments")).toBeDefined();
+    expect(screen.getByText("November invoice")).toBeDefined();
+    expect(screen.getByText("invoice.pdf (182000 B)")).toBeDefined();
+    fireEvent.click(
+      screen.getByRole("switch", {
+        name: "Give files from this sender from now on",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("status")).toBeDefined();
+    expect(approveInputs).toEqual([
+      { approval_id: "req_0000000000000001", allow_sender: true },
+    ]);
+  });
+
   it("shows E06 and removes the decided item when approved sending fails", async () => {
     const navigate = vi.fn();
     const onClose = vi.fn();

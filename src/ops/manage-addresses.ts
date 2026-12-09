@@ -12,6 +12,7 @@ import {
   AuditLogId,
   CodeId,
   LedgerEntryId,
+  MailId,
   OutgoingMailId,
   ServiceId,
   ViewRuleId,
@@ -60,7 +61,11 @@ import {
   updateLedgerEntryService,
 } from "../store/ledger-entries";
 import { listMailConnections } from "../store/mail-connections";
-import { hideMailsByAddress, updateMailsKindBySender } from "../store/mails";
+import {
+  findMail,
+  hideMailsByAddress,
+  updateMailsKindBySender,
+} from "../store/mails";
 import { deleteSenderKind, upsertSenderKind } from "../store/sender-kinds";
 import {
   deleteServiceIfUnused,
@@ -127,6 +132,12 @@ function approvalMatchesAddress(
     const parsed = CodeId.safeParse(approval.target_id);
     return (
       parsed.success && findCode(db, parsed.data)?.address_id === addressId
+    );
+  }
+  if (approval.kind === "attachment") {
+    const parsed = MailId.safeParse(approval.target_id);
+    return (
+      parsed.success && findMail(db, parsed.data)?.address_id === addressId
     );
   }
   if (approval.kind === "send") {
