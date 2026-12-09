@@ -46,6 +46,8 @@ async function setup(db: Db, config: Partial<OperationConfig> = {}) {
       bytes: Uint8Array;
       /** False for a file kept before v2, not checked yet. */
       checked?: boolean;
+      /** The size kept for it, when not the length of its bytes. */
+      size?: number;
     }[],
     overrides: Partial<MailRow> = {},
   ) => {
@@ -65,7 +67,7 @@ async function setup(db: Db, config: Partial<OperationConfig> = {}) {
         mail_id: mail.id,
         name: file.name,
         type: file.type,
-        size: file.bytes.length,
+        size: file.size ?? file.bytes.length,
         content_key: key,
         blocked: null,
         checked: file.checked ?? true,
@@ -476,17 +478,33 @@ describe("send_mail with a received file", () => {
       const refused = await send(asked.ids[0], "key-send-2");
       const unknown = await send(newId(AttachmentId), "key-send-3");
       const harmful = await send(renamed.ids[0], "key-send-4");
+      // Two files that together pass the limit, by the sizes kept for them.
+      const big = await t.mailWith([
+        { ...pdf, size: 10 * 1024 * 1024 },
+        { ...pdf, name: "b.pdf", size: 10 * 1024 * 1024 },
+      ]);
+      const tooLarge = await t.agentCall("send_mail", {
+        from_address_id: t.addressId,
+        to: ["someone@partner.example"],
+        subject: "Invoices",
+        body: "Here they are.",
+        attachments: big.ids.map((id) => ({ attachment_id: id })),
+        request_key: "key-send-5",
+      });
       const names = db.all(
         z.object({ name: z.string(), size: z.number() }),
         "SELECT name, size FROM outgoing_attachments",
       );
-      return { forwarded, refused, unknown, harmful, names };
+      return { forwarded, refused, unknown, harmful, tooLarge, names };
     });
     expect(outcome.forwarded).toMatchObject({ result: { status: "ok" } });
     for (const refused of [outcome.refused, outcome.unknown, outcome.harmful])
       expect(refused).toMatchObject({
         result: { status: "not_found", message_id: "A07" },
       });
+    expect(outcome.tooLarge).toMatchObject({
+      result: { status: "file_too_large", message_id: "A11" },
+    });
     expect(outcome.names).toEqual([{ name: "invoice.pdf", size: PDF.length }]);
   });
 });

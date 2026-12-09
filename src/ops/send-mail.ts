@@ -166,6 +166,11 @@ type SendMailCarrier = {
    * transaction. run checks that the agent may have each one.
    */
   forwarded?: Map<AttachmentId, Uint8Array>;
+  /**
+   * Received files not read, because with the files before them they would
+   * pass the size limit. Their stored size says so without reading them.
+   */
+  overLimit?: Set<AttachmentId>;
   uploads?: DecodedAttachment[];
   direct?: {
     outgoing_id: OutgoingMailId;
@@ -192,6 +197,12 @@ function uploadedFile(
   return { name: file.name, type: file.type, bytes };
 }
 
+const tooLarge = {
+  status: "file_too_large",
+  message_id: "A11",
+  message_params: { limit: ATTACHMENT_LIMIT_LABEL },
+} as const satisfies OpResult<never>;
+
 /**
  * A received file the agent forwards: only one get_attachment would give it
  * now. Anything else looks as if it does not exist (data exchange 3-7).
@@ -207,7 +218,11 @@ function forwardedFile(
   const mail =
     file === null ? null : findVisibleMail(ctx.db, agentId, file.mail_id);
   const bytes = carrier.forwarded?.get(attachmentId);
-  if (file === null || mail === null || bytes === undefined) return notFound;
+  if (file === null || mail === null) return notFound;
+  // Files before it in the call were checked first and may be sent, so the
+  // limit is what stops this one. Its size is shown with its mail anyway.
+  if (carrier.overLimit?.has(attachmentId) === true) return tooLarge;
+  if (bytes === undefined) return notFound;
   // A file kept before v2 is checked now, once, before it is sent on.
   const checked = file.checked
     ? file
@@ -502,15 +517,22 @@ export const sendMail: OperationDefinition<
     if (!ids.success || db === undefined || config.files === undefined)
       return {};
     const forwarded = new Map<AttachmentId, Uint8Array>();
+    const overLimit = new Set<AttachmentId>();
+    let total = 0;
     for (const item of ids.data.attachments ?? []) {
       const parsed = ForwardedAttachmentInput.safeParse(item);
       if (!parsed.success) continue;
       const file = findAttachment(db, parsed.data.attachment_id);
       if (file === null) continue;
+      total += file.size;
+      if (total > OUTGOING_ATTACHMENTS_MAX_BYTES) {
+        overLimit.add(file.id);
+        continue;
+      }
       const bytes = await getFile(config.files, file.content_key);
       if (bytes !== null) forwarded.set(file.id, bytes);
     }
-    return { forwarded };
+    return { forwarded, overLimit };
   },
   run(ctx, input, carrier) {
     if (ctx.actor.type !== "agent") {
@@ -542,13 +564,7 @@ export const sendMail: OperationDefinition<
       if ("status" in file) return file;
       const { bytes } = file;
       totalBytes += bytes.length;
-      if (totalBytes > OUTGOING_ATTACHMENTS_MAX_BYTES) {
-        return {
-          status: "file_too_large",
-          message_id: "A11",
-          message_params: { limit: ATTACHMENT_LIMIT_LABEL },
-        };
-      }
+      if (totalBytes > OUTGOING_ATTACHMENTS_MAX_BYTES) return tooLarge;
       const attId = newId(OutgoingAttachmentId);
       decodedAttachments.push({
         id: attId,
