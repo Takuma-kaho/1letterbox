@@ -32,8 +32,8 @@
 | # | すること | 自動か手か | 目安 |
 |---|---|---|---|
 | 1 | GitHubのページで、導入のボタンを押す。自分のCloudflareとGitHubに、コピーが作られる。管理画面のURLも、ここで決まる | 自動 | 3分 |
-| 2 | 専用アドレスに使うドメイン（`ADDRESS_DOMAIN`）と、ログインできるGitHubアカウント（`ALLOWED_GITHUB_LOGIN`）を入れる。ドメインは、本プロダクトだけに使うドメイン（例：`example-agents.com`）。サブドメインは使わない | 手 | 2分 |
-| 3 | 秘密情報を暗号化する鍵と、ブラウザの通知の鍵を作る（`npm run setup-secrets:put` または `openssl rand -base64 32`） | 手（用意したコマンド1回でまとめて作れる） | 2分 |
+| 2 | 導入のボタンの設定の画面で、専用アドレスに使うドメイン（`ADDRESS_DOMAIN`）と、ログインできるGitHubアカウント（`ALLOWED_GITHUB_LOGIN`）を入れる。ドメインは、本プロダクトだけに使うドメイン（例：`example-agents.com`）。サブドメインは使わない。この画面では、すべての欄が必須のため、あとで決まる値と使わない値には、仮の値（`unset`）を入れ、あとで上書きする | 手 | 2分 |
+| 3 | 秘密情報を暗号化する鍵を、2の画面で入れる（`openssl rand -base64 32`）。ブラウザの通知の鍵は、入れた後に作って入れる（`npm run vapid-keys:put`） | 手（用意したコマンド1回で作って入れられる） | 2分 |
 | 4 | メールの受け取りを有効にして、そのドメインのすべてのアドレス宛てのメール（Catch-all）を本プロダクトのWorkerに回す | 手（ドメインのDNS設定はCloudflareが自動で行う） | 3分 |
 | 5 | GitHubのログイン連携（OAuth App）を作って、その値をCloudflareに入れる（`GITHUB_CLIENT_ID` と、秘密情報の `GITHUB_CLIENT_SECRET`）。連携に入れる戻り先のURLは、1で決まった管理画面のURLに `/auth/github/callback` を付けたもので、画面で示す | 手（画面で案内する） | 10分 |
 | 6 | 管理画面を開いて、ログインする | 手 | 2分 |

@@ -31,38 +31,40 @@ A self-hosted mailbox for AI agents, running entirely on your own Cloudflare acc
 
 ## Quick Setup (~30 minutes)
 
-### Step 1: Deploy to Cloudflare (~3 min)
+### Step 1: Deploy to Cloudflare (~5 min)
 
 1. Click the **Deploy to Cloudflare** button at the top of this page.
 2. Sign in to Cloudflare and authorize GitHub. Cloudflare will:
    - Clone this repository into your GitHub account.
    - Provision the Worker (`1letterbox`), Durable Object (`DataStore`), KV namespace (`OAUTH_KV`), R2 bucket (`1letterbox-files`), Queue (`1letterbox-mail`), and web assets (`npm run build`).
    - Give you your dashboard URL: `https://1letterbox.<your-subdomain>.workers.dev`.
-3. When prompted during deployment — or afterwards under **Cloudflare Dashboard → Workers & Pages → `1letterbox` → Settings → Variables and Secrets** — set:
-   - `ADDRESS_DOMAIN`: your dedicated apex domain (e.g. `example-agents.com`)
-   - `ALLOWED_GITHUB_LOGIN`: your GitHub username (only this account can sign in)
+3. Fill in the setup page as below and click **Deploy**. Every field on this page is required, so enter the placeholder `unset` for values you get later or don't use:
 
-> You can leave `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` blank during the first deploy and fill them in at Step 4 once you know your Worker URL.
+| Field | Value |
+|---|---|
+| `ADDRESS_DOMAIN` | Your dedicated apex domain (e.g. `example-agents.com`) |
+| `ALLOWED_GITHUB_LOGIN` | Your GitHub username (only this account can sign in) |
+| `ENCRYPTION_KEY` | The output of `openssl rand -base64 32` run on your machine |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `unset` (replaced in Step 4) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `unset` (replaced in Step 2) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `unset` (replace them only if you send from your personal Gmail address; until then, don't click **Connect sending** in Settings) |
 
-### Step 2: Set Encryption and Notification Secrets (~2 min)
+> When you install a second copy in the same Cloudflare account, the setup page preselects the first copy's KV namespace, R2 bucket, and Queue (`1letterbox-files`, `1letterbox-mail`, and so on). Keeping them would share storage with the first copy, so rename the Worker and choose **Create new** with different names for the KV namespace, R2 bucket, and Queue.
 
-1LetterBox requires `ENCRYPTION_KEY` (32 random bytes in base64) to encrypt stored verification codes and tokens. Browser push notifications also use a VAPID key pair (`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`).
+### Step 2: Set the Browser Notification Keys (~2 min)
 
-**Option A — Upload all three keys directly via CLI (recommended):**
-
-Clone your new repository locally and run:
+Browser push notifications use a VAPID key pair (`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`). Clone your new repository locally and run (run `npx wrangler login` first if you haven't used wrangler before):
 
 ```bash
 npm ci
-npm run setup-secrets:put
+npm run vapid-keys:put
 ```
 
-This generates `ENCRYPTION_KEY`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY` and uploads them straight into Cloudflare Secrets via `wrangler secret bulk` without printing secret values to your terminal.
+This generates the key pair and uploads it straight into Cloudflare Secrets via `wrangler secret bulk`, replacing the `unset` placeholders from Step 1, without printing secret values to your terminal.
 
-**Option B — Paste into the Cloudflare Dashboard:**
+> If you renamed the Worker in Step 1, pass its name: `npm run vapid-keys:put -- --name <worker-name>`. Otherwise the keys go to `1letterbox`, the name in `wrangler.jsonc`.
 
-- Generate `ENCRYPTION_KEY` with `openssl rand -base64 32` (or run `npm run setup-secrets` to print all three `KEY=value` lines).
-- Add them as **Secrets** under **Workers & Pages → `1letterbox` → Settings → Variables and Secrets**.
+To use the dashboard instead, run `npm run vapid-keys` and paste the two values under **Workers & Pages → `1letterbox` → Settings → Variables and Secrets**.
 
 ### Step 3: Enable Email Routing Catch-All (~3 min)
 
@@ -81,11 +83,11 @@ This generates `ENCRYPTION_KEY`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY` and
 2. Fill in the form using your Worker URL from Step 1:
    - **Application name**: `1LetterBox`
    - **Homepage URL**: `https://<your-worker-url>`
-   - **Authorization callback URL**: `https://<your-worker-url>/auth/github/callback`
+   - **Authorization callback URL** (shown as **Redirect URI** on newer forms): `https://<your-worker-url>/auth/github/callback`
 3. Click **Register application**, then click **Generate a new client secret**.
-4. In Cloudflare Dashboard (**Workers & Pages → `1letterbox` → Settings → Variables and Secrets**), add:
-   - `GITHUB_CLIENT_ID` (Variable or Secret)
-   - `GITHUB_CLIENT_SECRET` (Secret)
+4. In Cloudflare Dashboard (**Workers & Pages → `1letterbox` → Settings → Variables and Secrets**), replace the `unset` placeholders from Step 1 and click **Deploy** to apply them:
+   - `GITHUB_CLIENT_ID`: the OAuth App's Client ID
+   - `GITHUB_CLIENT_SECRET`: the client secret you generated
 
 ### Step 5: Sign In, Configure Notifications, and Connect an Agent (~10 min)
 
@@ -174,6 +176,24 @@ git push origin main
 
 - **Full encrypted export**: Open **Settings → Data** to download an AES-256 password-encrypted `.zip` archive containing agents, addresses, ledger, mail, attachments, and activity history (verification codes, API keys, and OAuth tokens are excluded). Open with an AES-capable unzip tool.
 - **Database recovery**: Durable Objects SQLite supports point-in-time recovery in Cloudflare.
+
+---
+
+## Uninstalling
+
+1. Optionally export your data under **Settings → Data**, then click **Delete all data**.
+2. Delete the Cloudflare Worker, Queue, and R2 bucket in this order. A Worker can't be deleted while it consumes a Queue, and a Queue can't be deleted while a Worker uses it. The R2 bucket can be deleted once step 1 has emptied it:
+
+```bash
+npx wrangler queues consumer remove 1letterbox-mail 1letterbox
+npx wrangler delete --name 1letterbox
+npx wrangler queues delete 1letterbox-mail
+npx wrangler r2 bucket delete 1letterbox-files
+```
+
+3. Delete the KV namespace used for `OAUTH_KV` under **Storage & Databases → KV**.
+4. In your dedicated domain's **Email → Email Routing**, remove the catch-all rule that sends mail to the Worker.
+5. Delete the GitHub OAuth App and your cloned repository. If you connected your personal Gmail, stop the Gmail forwarding, and if you also connected sending, revoke the app's access in your Google account.
 
 ---
 

@@ -31,38 +31,40 @@
 
 ## かんたん導入手順（目安：約 30 分）
 
-### 手順 1：Cloudflare にデプロイする（約 3 分）
+### 手順 1：Cloudflare にデプロイする（約 5 分）
 
 1. このページ上部の **Deploy to Cloudflare** ボタンを押します。
 2. Cloudflare にログインし、GitHub 連携を許可します。Cloudflare が自動で以下を行います：
    - あなたの GitHub アカウントにこのリポジトリを複製
    - Worker（`1letterbox`）、Durable Object（`DataStore`）、KV（`OAUTH_KV`）、R2 バケット（`1letterbox-files`）、Queue（`1letterbox-mail`）の作成と Web 画面のビルド（`npm run build`）
    - 管理画面 URL の発行（`https://1letterbox.<あなたのサブドメイン>.workers.dev`）
-3. デプロイ画面（またはデプロイ後の **Cloudflare ダッシュボード → Workers & Pages → `1letterbox` → Settings → Variables and Secrets**）で、次の 2 つを設定します：
-   - `ADDRESS_DOMAIN`：専用ドメイン（例：`example-agents.com`）
-   - `ALLOWED_GITHUB_LOGIN`：管理画面にログインを許す、あなたの GitHub ユーザー名
+3. 設定画面で次のように入力し、**デプロイ** を押します。この画面では、すべての欄が必須です。あとで決まる値や使わない値には、仮の値 `unset` を入れてください：
 
-> `GITHUB_CLIENT_ID` と `GITHUB_CLIENT_SECRET` は初回デプロイ時は空欄のままで構いません（管理画面 URL が確定する手順 4 で設定します）。
+| 欄 | 入れるもの |
+|---|---|
+| `ADDRESS_DOMAIN` | 専用ドメイン（例：`example-agents.com`） |
+| `ALLOWED_GITHUB_LOGIN` | 管理画面にログインを許す、あなたの GitHub ユーザー名 |
+| `ENCRYPTION_KEY` | 手元で `openssl rand -base64 32` を実行して出た値 |
+| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | `unset`（手順 4 で上書きします） |
+| `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` | `unset`（手順 2 で上書きします） |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | `unset`（普段使いの Gmail から送るときだけ、あとで上書きします。それまでは、設定画面の「送信をつなぐ」を押さないでください） |
 
-### 手順 2：暗号化鍵と通知鍵を設定する（約 2 分）
+> 同じ Cloudflare アカウントに 2 つ目を入れるときは、設定画面の KV・R2 バケット・Queue に、1 つ目のもの（`1letterbox-files`、`1letterbox-mail` など）が初めから選ばれています。そのまま進めると 1 つ目と同じ置き場を使うため、Worker の名前を変え、KV・R2・Queue もすべて「新規作成」で別の名前にしてください。
 
-認証コードやトークンの暗号化に必要な `ENCRYPTION_KEY`（32 バイトのランダム値・base64）と、ブラウザ通知用の VAPID 鍵ペア（`VAPID_PUBLIC_KEY`・`VAPID_PRIVATE_KEY`、任意）を設定します。
+### 手順 2：ブラウザ通知の鍵を設定する（約 2 分）
 
-**方法 A — CLI でまとめて作成・登録する（おすすめ）：**
-
-複製された自分のリポジトリを手元にクローンして次を実行します：
+ブラウザ通知（Web Push）には、VAPID 鍵ペア（`VAPID_PUBLIC_KEY`・`VAPID_PRIVATE_KEY`）が要ります。複製された自分のリポジトリを手元にクローンして、次を実行します（初めて wrangler を使うときは、先に `npx wrangler login`）：
 
 ```bash
 npm ci
-npm run setup-secrets:put
+npm run vapid-keys:put
 ```
 
-`ENCRYPTION_KEY`・`VAPID_PUBLIC_KEY`・`VAPID_PRIVATE_KEY` の 3 つを生成し、画面に秘密値を表示せずに `wrangler secret bulk` で Cloudflare の Secrets へ直接登録します。
+鍵ペアを作り、画面に秘密値を表示せずに `wrangler secret bulk` で Cloudflare の Secrets へ直接登録します（手順 1 の `unset` を上書きします）。
 
-**方法 B — Cloudflare ダッシュボードから貼り付ける：**
+> 手順 1 で Worker の名前を変えた場合は、`npm run vapid-keys:put -- --name <Worker の名前>` のように名前を付けてください。付けないと、`wrangler.jsonc` に書かれた `1letterbox` に登録されます。
 
-- `openssl rand -base64 32` で `ENCRYPTION_KEY` を生成（または `npm run setup-secrets` で 3 つまとめて出力）します。
-- **Workers & Pages → `1letterbox` → Settings → Variables and Secrets** に **Secret** として登録します。
+ダッシュボードで入れる場合は、`npm run vapid-keys` で出た 2 つの値を、**Workers & Pages → `1letterbox` → Settings → Variables and Secrets** で上書きします。
 
 ### 手順 3：Email Routing のキャッチオールを有効にする（約 3 分）
 
@@ -81,11 +83,11 @@ npm run setup-secrets:put
 2. 手順 1 で決まった管理画面 URL を使って以下を入力します：
    - **Application name**：`1LetterBox`
    - **Homepage URL**：`https://<あなたのWorkerのURL>`
-   - **Authorization callback URL**：`https://<あなたのWorkerのURL>/auth/github/callback`
+   - **Authorization callback URL**（画面によっては **Redirect URI**）：`https://<あなたのWorkerのURL>/auth/github/callback`
 3. **Register application** を押し、続けて **Generate a new client secret** を押してシークレットを発行します。
-4. Cloudflare ダッシュボード（**Workers & Pages → `1letterbox` → Settings → Variables and Secrets**）に次を設定します：
-   - `GITHUB_CLIENT_ID`（Variable または Secret）
-   - `GITHUB_CLIENT_SECRET`（Secret）
+4. Cloudflare ダッシュボード（**Workers & Pages → `1letterbox` → Settings → Variables and Secrets**）で、手順 1 で `unset` にした次の 2 つを上書きし、**デプロイ** を押して反映します：
+   - `GITHUB_CLIENT_ID`：OAuth App の Client ID
+   - `GITHUB_CLIENT_SECRET`：発行したシークレット
 
 ### 手順 5：ログイン・通知設定・最初のエージェント登録（約 10 分）
 
@@ -174,6 +176,24 @@ git push origin main
 
 - **暗号化エクスポート**：**設定 → データ管理** から、エージェント・アドレス・台帳・メール・添付ファイル・履歴をまとめた AES-256 パスワード付き zip ファイルを書き出せます（認証コード・接続キー・OAuth トークンなどの秘密情報は含まれません）。AES 暗号化対応の解凍アプリで開いてください。
 - **データベース復旧**：Cloudflare Durable Objects（SQLite）の時点復元機能も利用できます。
+
+---
+
+## 使うのをやめるとき
+
+1. 必要なら **設定 → データ管理** で書き出してから、**すべてのデータを消す** を押します。
+2. Cloudflare の Worker・Queue・R2 を、次の順に消します。Worker は Queue の受け手のままでは消せず、Queue は Worker が使っているあいだは消せません。R2 バケットは、1 で中身を消してあれば消せます：
+
+```bash
+npx wrangler queues consumer remove 1letterbox-mail 1letterbox
+npx wrangler delete --name 1letterbox
+npx wrangler queues delete 1letterbox-mail
+npx wrangler r2 bucket delete 1letterbox-files
+```
+
+3. KV（`OAUTH_KV` に使った名前空間）を、**Storage & Databases → KV** から消します。
+4. 専用ドメインの **Email → Email Routing** で、Worker に回していたキャッチオールのルールを外します。
+5. GitHub の OAuth App と、複製されたリポジトリを消します。普段使いの Gmail をつないでいた場合は、Gmail の転送を止め、送信もつないでいたら Google アカウントの許可も取り消します。
 
 ---
 
