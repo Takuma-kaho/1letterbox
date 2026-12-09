@@ -143,6 +143,37 @@ describe("list_approvals", () => {
     ]);
   });
 
+  it("marks no agent when more than one has the name the agent gave", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      insertAgent(db, agentRow({ name: "Muse" }));
+      insertAgent(db, agentRow({ name: "muse" }));
+      await t.agentCall("share_address", {
+        address_id: t.addressId,
+        to_agent_name: "Muse",
+        request_key: "key-share-01",
+      });
+      return t.userCall("list_approvals", {});
+    });
+    const approvals = z
+      .object({
+        result: z.object({
+          data: z.object({
+            approvals: z.array(
+              z.object({
+                agent_choices: z.array(z.object({ suggested: z.boolean() })),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(outcome).result.data.approvals;
+    expect(approvals[0]?.agent_choices.map((c) => c.suggested)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it("is for the user only", async () => {
     const outcome = await withDb(async (db) => {
       const t = await codeSetup(db);

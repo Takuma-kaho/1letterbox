@@ -232,7 +232,9 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
 
 /**
  * The agents an address can go to (not revoked, not its owner), with the one
- * the requesting agent named marked. Names are compared ignoring case.
+ * the requesting agent named marked. Names are compared ignoring case. Names
+ * may repeat, so when more than one agent has the name, none is marked and
+ * the user chooses.
  */
 function agentChoices(
   db: Db,
@@ -241,15 +243,19 @@ function agentChoices(
 ): NonNullable<ApprovalItem["agent_choices"]> {
   const ownerId = findAddressOwner(db, addressId);
   const wanted = namedAgent?.trim().toLowerCase() ?? null;
-  return listAgents(db)
-    .filter((agent) => agent.status !== "revoked" && agent.id !== ownerId)
-    .map((agent) => ({
-      agent_id: agent.id,
-      name: agent.name,
-      avatar: screenAgentAvatarOf(agent.id, agent.avatar),
-      suspended: agent.status === "suspended",
-      suggested: wanted !== null && agent.name.trim().toLowerCase() === wanted,
-    }));
+  const agents = listAgents(db).filter(
+    (agent) => agent.status !== "revoked" && agent.id !== ownerId,
+  );
+  const isNamed = (name: string) =>
+    wanted !== null && name.trim().toLowerCase() === wanted;
+  const onlyOne = agents.filter((agent) => isNamed(agent.name)).length === 1;
+  return agents.map((agent) => ({
+    agent_id: agent.id,
+    name: agent.name,
+    avatar: screenAgentAvatarOf(agent.id, agent.avatar),
+    suspended: agent.status === "suspended",
+    suggested: onlyOne && isNamed(agent.name),
+  }));
 }
 
 function formatDetailValue(value: unknown): string {

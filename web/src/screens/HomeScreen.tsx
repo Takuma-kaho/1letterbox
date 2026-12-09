@@ -28,6 +28,7 @@ import {
   approvalSubline,
   formatRemaining,
   needsReviewBeforeApprove,
+  suggestedAgent,
 } from "../lib/approvals";
 import { codeLabel, msg, t, type Locale } from "../lib/i18n";
 import { formatRelativeTime } from "../lib/time";
@@ -149,9 +150,16 @@ export function HomeScreen({
 
   async function quickDecide(item: ApprovalItem, op: "approve" | "reject") {
     setBusyApprovalId(item.approval_id);
+    const suggested = suggestedAgent(item);
     const outcome =
       op === "approve"
-        ? await api.call("approve", { approval_id: item.approval_id })
+        ? await api.call("approve", {
+            approval_id: item.approval_id,
+            // A transfer or share approved here goes to the agent the row names.
+            ...(suggested === undefined
+              ? {}
+              : { to_agent_id: suggested.agent_id }),
+          })
         : await api.call("reject", { approval_id: item.approval_id });
     setBusyApprovalId(null);
     if (outcome.kind !== "result") {

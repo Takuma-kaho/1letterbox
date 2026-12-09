@@ -18,17 +18,27 @@ export function isIrreversibleOperation(item: ApprovalItem): boolean {
 }
 
 /**
+ * The agent a transfer or share goes to when approved from a Home row: the
+ * one the requesting agent named, when exactly one agent has that name.
+ */
+export function suggestedAgent(
+  item: ApprovalItem,
+): NonNullable<ApprovalItem["agent_choices"]>[number] | undefined {
+  return item.agent_choices?.find((choice) => choice.suggested);
+}
+
+/**
  * Whether approving directly from a 1-line Home row should open the drawer
- * first: a send from a personal address, an unverified sender, an operation
- * that needs the user to choose an agent, or one that cannot be undone.
+ * first: a send from a personal address, an unverified sender, or a transfer
+ * or share whose agent the user still has to choose. Everything else is
+ * approved in place, as the row says what it does.
  * See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
  */
 export function needsReviewBeforeApprove(item: ApprovalItem): boolean {
   return (
     item.from_personal === true ||
     item.sender_verified === false ||
-    item.agent_choices !== undefined ||
-    isIrreversibleOperation(item)
+    (item.agent_choices !== undefined && suggestedAgent(item) === undefined)
   );
 }
 
@@ -65,6 +75,25 @@ export function approvalHeadline(locale: Locale, item: ApprovalItem): string {
     return item.service !== null && item.service !== ""
       ? t(locale, "approvals.headline.code", { service: item.service })
       : t(locale, "approvals.kind.code");
+  }
+  if (item.operation === "change_retention") {
+    const days = detailValue(item, "days");
+    if (days !== undefined) {
+      return t(locale, "approvals.headline.change_retention", {
+        period: t(locale, `general.retention.${days}`),
+      });
+    }
+  }
+  if (
+    item.operation === "transfer_address" ||
+    item.operation === "share_address"
+  ) {
+    const agent = suggestedAgent(item);
+    if (agent !== undefined) {
+      return t(locale, `approvals.headline.${item.operation}`, {
+        agent: agent.name,
+      });
+    }
   }
   if (item.operation !== null) {
     return t(locale, `home.activity.op.${item.operation}`);

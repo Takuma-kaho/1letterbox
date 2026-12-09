@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ApprovalId } from "../../../src/shared/ids";
+import { AgentId, ApprovalId } from "../../../src/shared/ids";
 import type { ApprovalItem } from "../../../src/shared/screen-api";
-import { isIrreversibleOperation, needsReviewBeforeApprove } from "./approvals";
+import {
+  approvalHeadline,
+  isIrreversibleOperation,
+  needsReviewBeforeApprove,
+} from "./approvals";
 
 function operationItem(
   operation: ApprovalItem["operation"],
@@ -22,30 +26,65 @@ function operationItem(
   };
 }
 
+function choice(name: string, suggested: boolean) {
+  return {
+    agent_id: AgentId.parse(`agt_${name.padEnd(16, "0")}`),
+    name,
+    avatar: null,
+    suspended: false,
+    suggested,
+  };
+}
+
 describe("approval rows on Home", () => {
-  it("opens the drawer for operations that need a choice or cannot be undone", () => {
+  it("opens the drawer only when the user still has to choose the agent", () => {
     expect(
       needsReviewBeforeApprove(
-        operationItem("transfer_address", { agent_choices: [] }),
+        operationItem("transfer_address", {
+          agent_choices: [choice("muse", false), choice("other", false)],
+        }),
       ),
     ).toBe(true);
-    expect(needsReviewBeforeApprove(operationItem("delete_address"))).toBe(
-      true,
-    );
-    expect(needsReviewBeforeApprove(operationItem("disconnect_mail"))).toBe(
-      true,
-    );
+    expect(
+      needsReviewBeforeApprove(
+        operationItem("share_address", {
+          agent_choices: [choice("muse", true), choice("other", false)],
+        }),
+      ),
+    ).toBe(false);
   });
 
-  it("keeps quick approval for other operations", () => {
-    expect(needsReviewBeforeApprove(operationItem("resume_address"))).toBe(
-      false,
-    );
-    expect(needsReviewBeforeApprove(operationItem("change_retention"))).toBe(
-      false,
-    );
+  it("approves in place what the row says, even what cannot be undone", () => {
+    for (const operation of [
+      "resume_address",
+      "change_retention",
+      "delete_address",
+      "disconnect_mail",
+    ] as const) {
+      expect(needsReviewBeforeApprove(operationItem(operation))).toBe(false);
+    }
+    expect(isIrreversibleOperation(operationItem("delete_address"))).toBe(true);
     expect(isIrreversibleOperation(operationItem("set_sender_kind"))).toBe(
       false,
     );
+  });
+
+  it("says in the row the period and the agent the change goes to", () => {
+    expect(
+      approvalHeadline(
+        "ja",
+        operationItem("change_retention", {
+          details: [{ name: "days", value: "1" }],
+        }),
+      ),
+    ).toBe("メールを残す期間を変更：1日");
+    expect(
+      approvalHeadline(
+        "ja",
+        operationItem("transfer_address", {
+          agent_choices: [choice("muse", true)],
+        }),
+      ),
+    ).toBe("アドレスをmuseに引き継ぎ");
   });
 });
