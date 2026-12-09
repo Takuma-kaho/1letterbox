@@ -33,7 +33,7 @@
 | 台帳に登録したものを外す | `unregister_service` | 1 |
 | アドレスを止める／再開する（自分で止めたもの） | `pause_address`／`resume_address` | 1 |
 | 人間が止めたアドレスを再開する | `resume_address` | 2 |
-| アドレスを消す | `delete_address` | 1（共有していないもの）／2（共有しているもの） |
+| アドレスを消す | `delete_address` | 1（ほかのエージェントが読んでいないもの）／2（ほかのエージェントが読んでいるもの） |
 | 別のエージェントに引き継ぐ | `transfer_address` | 2 |
 | 別のエージェントと共有する | `share_address` | 2 |
 | 共有をやめる | `unshare_address` | 1 |

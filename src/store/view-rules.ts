@@ -106,6 +106,28 @@ export function hasViewRuleNaming(
   );
 }
 
+/**
+ * Whether an agent other than the given one (not revoked) reads the address
+ * through any of its view rules: shared to it, or given by the user.
+ */
+export function isAddressReadByOthers(
+  db: Db,
+  addressId: AddressId,
+  exceptAgentId: AgentId | null,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found FROM view_rules vr
+        JOIN agents a ON a.id = vr.agent_id
+        WHERE vr.address_id = ? AND a.status != 'revoked' AND vr.agent_id IS NOT ?
+        LIMIT 1`,
+      addressId,
+      exceptAgentId,
+    ) !== null
+  );
+}
+
 export function hasSharedViewRule(
   db: Db,
   agentId: AgentId,

@@ -78,6 +78,7 @@ import {
   deleteViewRulesByAddress,
   hasSharedViewRule,
   insertViewRule,
+  isAddressReadByOthers,
   listSharedAgentsForAddress,
   transferAddressViewRules,
 } from "../store/view-rules";
@@ -526,11 +527,17 @@ export const deleteAddress: OperationDefinition<
   recall: true,
   input: SCREEN_API.delete_address.input,
   writes: true,
-  // An agent deletes its own address that no other agent uses right away, as
-  // it made it without approval. A shared one needs the user's approval, as
-  // the other agents lose it too.
+  // An agent deletes its own address that no other agent reads right away, as
+  // it made it without approval. One another agent reads (shared to it, or
+  // given to it by the user) needs the user's approval, as it loses it too.
   tier: (ctx, input) =>
-    listSharedAgentsForAddress(ctx.db, input.address_id).length === 0 ? 1 : 2,
+    isAddressReadByOthers(
+      ctx.db,
+      input.address_id,
+      ctx.actor.type === "agent" ? ctx.actor.agent_id : null,
+    )
+      ? 2
+      : 1,
   inScope: (ctx, input) =>
     isDedicatedLive(ctx.db, input.address_id) !== null &&
     (ctx.actor.type === "user" ||

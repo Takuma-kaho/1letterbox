@@ -22,7 +22,8 @@ import type { Db } from "../../src/store/db";
 import { findMailConnectionByAddress } from "../../src/store/mail-connections";
 import { findSenderKind } from "../../src/store/sender-kinds";
 import { getUser, insertUser } from "../../src/store/users";
-import { hasSharedViewRule } from "../../src/store/view-rules";
+import { ViewRuleId, newId } from "../../src/shared/ids";
+import { hasSharedViewRule, insertViewRule } from "../../src/store/view-rules";
 
 function statusOf(outcome: OperationOutcome): string {
   if (outcome.kind !== "result") throw new Error("Expected a result.");
@@ -284,5 +285,29 @@ describe("SEC02 tier 2 tools of v2", () => {
       result: { status: "ok", message_id: "A23" },
     });
     expect(outcome.address).toBe("deleted");
+  });
+
+  it("SEC02 asks the user before deleting an address the user let another agent read", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      insertViewRule(db, {
+        id: newId(ViewRuleId),
+        agent_id: t.other.id,
+        address_id: t.addressId,
+        sender: null,
+        service_id: null,
+        mail_kind: null,
+        origin: "manual",
+        origin_id: null,
+        created_at: 0,
+      });
+      const result = await t.agentCall("delete_address", {
+        address_id: t.addressId,
+        request_key: "key-delete-read",
+      });
+      return { result, address: findAddress(db, t.addressId)?.status };
+    });
+    expect(statusOf(outcome.result)).toBe("waiting_approval");
+    expect(outcome.address).toBe("active");
   });
 });
