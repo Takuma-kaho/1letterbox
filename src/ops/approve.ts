@@ -44,6 +44,7 @@ import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
 import { canStillGetCode } from "./get-code";
 import {
   isWaiting,
+  type AfterCommitEnv,
   type OperationContext,
   type OperationDefinition,
 } from "./operation";
@@ -69,11 +70,8 @@ type ApproveCarrier = {
     from_address: string;
   };
   prepared?: unknown;
-  operationAfterCommit?: {
-    operation: AnyOperation;
-    step: OpResult<unknown>;
-    prepared: unknown;
-  };
+  /** The approved operation's afterCommit, with its result and prepared value. */
+  operationAfterCommit?: (env: AfterCommitEnv) => Promise<unknown>;
 };
 
 /** Finds an operation by name, to run an approved one. */
@@ -133,14 +131,7 @@ function approveOperation(
     },
     async afterCommit(env, step, carrier) {
       if (carrier.operationAfterCommit !== undefined) {
-        const {
-          operation,
-          step: opStep,
-          prepared,
-        } = carrier.operationAfterCommit;
-        if (operation.afterCommit !== undefined) {
-          await operation.afterCommit(env, opStep, prepared);
-        }
+        await carrier.operationAfterCommit(env);
         return step;
       }
       if (carrier.send === undefined) return step;
@@ -269,11 +260,9 @@ function runApprovedOperation(
   const result = operation.run(agentCtx, input, carrier.prepared);
   if (isWaiting(result)) throw new Error("An approved operation waited.");
   if (operation.afterCommit !== undefined) {
-    carrier.operationAfterCommit = {
-      operation,
-      step: result,
-      prepared: carrier.prepared,
-    };
+    const afterCommit = operation.afterCommit.bind(operation);
+    const prepared = carrier.prepared;
+    carrier.operationAfterCommit = (env) => afterCommit(env, result, prepared);
   }
   endWaits(
     ctx,

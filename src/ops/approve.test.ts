@@ -10,6 +10,7 @@ import {
   requestIdOf,
 } from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
+import { decisionOperations } from "./approve";
 import { AuditLogId, ApprovalId, newId } from "../shared/ids";
 import { insertAuditLog, listAuditLogsByAgent } from "../store/audit-logs";
 import type { Db } from "../store/db";
@@ -124,6 +125,25 @@ describe("calling again with request_id", () => {
 });
 
 describe("approve and reject", () => {
+  it("prepares nothing for an input that is not an approve input, or without the store", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      const [approve] = decisionOperations(() => undefined);
+      if (approve?.prepare === undefined) throw new Error("No prepare.");
+      const config = t.deps.config;
+      return {
+        invalid: await t.userCall("approve", { approval_id: "nope" }),
+        noStore: await approve.prepare(config, {}, undefined),
+        badInput: await approve.prepare(config, { approval_id: 1 }, db),
+      };
+    });
+    expect(outcome.invalid).toMatchObject({
+      result: { status: "invalid_input" },
+    });
+    expect(outcome.noStore).toEqual({});
+    expect(outcome.badInput).toEqual({});
+  });
+
   it("returns not_found for a request that does not exist", async () => {
     const outcome = await withDb(async (db) => {
       const t = await setup(db);
