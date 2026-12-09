@@ -63,9 +63,16 @@ export const UPDATE_KEY_WARNING_MS = 30 * DAY;
 /** The workflow's run, or undefined when GitHub could not be asked now. */
 type RunInfo = UpdateRunInfo | null | undefined;
 
+/**
+ * What GitHub said about the run of one start (named by its request), read
+ * before the transaction. Undefined when GitHub could not be asked.
+ */
+export type RunReading =
+  { request: string; info: UpdateRunInfo | null } | undefined;
+
 /** What the status reads from GitHub before the transaction. */
 type StatusPrepared = {
-  info: RunInfo;
+  reading: RunReading;
   /** Whether the copy still has the old sync workflow; null when unknown. */
   legacy_sync: boolean | null;
 };
@@ -130,11 +137,14 @@ export function progressOf(
  */
 export function advanceUpdate(
   ctx: Pick<OperationContext, "db" | "now" | "notify">,
-  info: RunInfo,
+  reading: RunReading,
   appVersion: string = APP_VERSION,
 ): UpdateRunState | null {
   const run = getUpdateRun(ctx.db);
   if (run === null || run.state !== "running") return run;
+  // The user may have started again since GitHub was asked: what it said
+  // about another start says nothing about this one.
+  const info = reading?.request === run.request ? reading.info : undefined;
   const next = progressOf(run, info, ctx.now, appVersion);
   if (next.state !== run.state || next.step !== run.step) {
     saveUpdateRun(ctx.db, next, ctx.now);
@@ -161,15 +171,15 @@ async function tokenOf(
 }
 
 /**
- * Ask GitHub how far the running update got. Null when the workflow has not
- * started yet; undefined when there is nothing to ask or GitHub could not
- * be asked.
+ * Ask GitHub how far the running update got, for its start. The info is
+ * null when the workflow has not started yet; the reading is undefined when
+ * there is nothing to ask or GitHub could not be asked.
  */
 export async function readUpdateRun(
   db: Db,
   encryptionKey: string,
   updater: GitHubUpdater | undefined,
-): Promise<RunInfo> {
+): Promise<RunReading> {
   const run = getUpdateRun(db);
   const key = getUpdateKey(db);
   if (run?.state !== "running" || key === null || updater === undefined)
@@ -177,12 +187,15 @@ export async function readUpdateRun(
   const token = await tokenOf(key, encryptionKey);
   if (token === null) return undefined;
   try {
-    return await updater.latestRun(
-      key.repo,
-      token,
-      run.started_at,
-      run.request,
-    );
+    return {
+      request: run.request,
+      info: await updater.latestRun(
+        key.repo,
+        token,
+        run.started_at,
+        run.request,
+      ),
+    };
   } catch (error) {
     logEvent("update_check_failed", { error_name: errorNameOf(error) });
     return undefined;
@@ -259,9 +272,9 @@ export const getUpdateStatus: OperationDefinition<
   tier: () => 3,
   inScope: () => true,
   async prepare(config, _raw, db) {
-    if (db === undefined) return { info: undefined, legacy_sync: null };
+    if (db === undefined) return { reading: undefined, legacy_sync: null };
     return {
-      info: await readUpdateRun(
+      reading: await readUpdateRun(
         db,
         config.encryption_key,
         config.github_updater,
@@ -274,7 +287,7 @@ export const getUpdateStatus: OperationDefinition<
     };
   },
   run(ctx, _input, prepared) {
-    const run = advanceUpdate(ctx, prepared.info);
+    const run = advanceUpdate(ctx, prepared.reading);
     return {
       status: "ok",
       data: statusOf(ctx.db, run, prepared.legacy_sync),

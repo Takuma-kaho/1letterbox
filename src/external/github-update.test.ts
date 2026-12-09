@@ -52,6 +52,19 @@ describe("githubUpdater", () => {
     expect(calls[0]?.url).toBe(
       "https://api.github.com/repos/me/box/actions/workflows/update.yml",
     );
+    // It asks to start on a ref no branch can have, so nothing starts.
+    expect(calls[1]).toMatchObject({ method: "POST" });
+    expect(calls[1]?.body).toContain('"ref":"~1letterbox-key-check"');
+  });
+
+  it("refuses a key that may read workflows but not start them", async () => {
+    const { fetchFn } = fakeFetch({
+      "/actions/workflows/update.yml": () => json({ id: 1 }),
+      "/dispatches": () => new Response(null, { status: 403 }),
+    });
+    expect(await githubUpdater(fetchFn).checkKey("me/box", "t")).toEqual({
+      kind: "invalid",
+    });
   });
 
   it("tells a key GitHub refuses from a copy without the workflow", async () => {

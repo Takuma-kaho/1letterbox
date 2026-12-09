@@ -21,6 +21,7 @@ import type { Db } from "../store/db";
 import { insertUser } from "../store/users";
 import { getHomeSummary } from "./home-summary";
 import {
+  advanceUpdate,
   UPDATE_START_TIMEOUT_MS,
   UPDATE_TIMEOUT_MS,
   getUpdateStatus,
@@ -175,6 +176,33 @@ describe("progressOf", () => {
         "1.0.0",
       ),
     ).toMatchObject({ state: "failed", step: "fetch" });
+  });
+});
+
+describe("advanceUpdate", () => {
+  it("does not take what GitHub said about an earlier start for this one", async () => {
+    const failed = info("completed", "failure", [
+      ["Fetch the release", "completed", "failure"],
+    ]);
+    const outcome = await withDb((db) => {
+      const notices: unknown[] = [];
+      const ctx = { db, now: 1_000, notify: (n: unknown) => notices.push(n) };
+      saveUpdateRun(db, { ...RUN, request: "req-again" }, 0);
+      const stale = advanceUpdate(
+        ctx,
+        { request: "req-made-up", info: failed },
+        "1.0.0",
+      );
+      const current = advanceUpdate(
+        ctx,
+        { request: "req-again", info: failed },
+        "1.0.0",
+      );
+      return Promise.resolve({ stale, current, notices });
+    });
+    expect(outcome.stale).toMatchObject({ state: "running", step: "fetch" });
+    expect(outcome.current).toMatchObject({ state: "failed", step: "fetch" });
+    expect(outcome.notices).toHaveLength(1);
   });
 });
 

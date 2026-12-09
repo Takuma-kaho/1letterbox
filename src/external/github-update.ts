@@ -17,6 +17,9 @@ export const UPDATE_WORKFLOW = "update.yml";
  */
 export const LEGACY_SYNC_WORKFLOW = "sync-upstream.yml";
 
+/** A ref no branch can have ("~" is not allowed in Git refs). */
+const KEY_CHECK_REF = "~1letterbox-key-check";
+
 /** The steps of update.yml the app shows, by their names in the workflow. */
 export const UPDATE_STEP_NAMES = {
   fetch: "Fetch the release",
@@ -134,6 +137,21 @@ export function githubUpdater(fetchFn: typeof fetch = fetch): GitHubUpdater {
       if (response.status === 401 || response.status === 403)
         return { kind: "invalid" };
       if (!response.ok) throw new Error("GitHub key check failed.");
+      // A key that may only read workflows cannot start one. Asked to start
+      // on a ref no branch can have, GitHub refuses such a key (403) and
+      // starts nothing for any key. Other answers are taken as able to start:
+      // [Update] says so if it cannot.
+      const probe = await fetchFn(`${API}${workflow(repo)}/dispatches`, {
+        method: "POST",
+        headers: { ...headers(token), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: KEY_CHECK_REF,
+          inputs: { version: "v0.0.0" },
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (probe.status === 401 || probe.status === 403)
+        return { kind: "invalid" };
       return { kind: "ok", expires_at: expiryOf(response) };
     },
     async hasLegacySync(repo, token) {
