@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { githubUpdater } from "./github-update";
+import { expiryOf, githubUpdater } from "./github-update";
 
 type Call = { url: string; method: string; body: string | null };
 
@@ -65,6 +65,23 @@ describe("githubUpdater", () => {
     expect(await githubUpdater(fetchFn).checkKey("me/box", "t")).toEqual({
       kind: "invalid",
     });
+  });
+
+  it("reads when the key expires in both forms GitHub writes it", () => {
+    const at = (value: string) =>
+      expiryOf(
+        new Response(null, {
+          headers: { "github-authentication-token-expiration": value },
+        }),
+      );
+    expect(at("2026-12-16 13:05:00 UTC")).toBe(
+      Date.parse("2026-12-16T13:05:00Z"),
+    );
+    expect(at("2026-12-16 22:05:00 +0900")).toBe(
+      Date.parse("2026-12-16T13:05:00Z"),
+    );
+    expect(at("soon")).toBeNull();
+    expect(expiryOf(new Response(null))).toBeNull();
   });
 
   it("tells a key GitHub refuses from a copy without the workflow", async () => {

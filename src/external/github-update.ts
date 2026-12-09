@@ -106,14 +106,25 @@ function headers(token: string): HeadersInit {
   };
 }
 
-/** When the key stops working, from the header GitHub adds to answers. */
-function expiryOf(response: Response): number | null {
+/**
+ * When the key stops working, from the header GitHub adds to answers:
+ * "2027-12-09 10:00:00 UTC" or "2027-12-09 10:00:00 +0900". No header: the
+ * key never expires.
+ */
+export function expiryOf(response: Response): number | null {
   const header = response.headers.get("github-authentication-token-expiration");
   if (header === null) return null;
-  // As "2027-12-09 10:00:00 +0900".
-  const at = Date.parse(
-    header.replace(" ", "T").replace(/ ([+-]\d{2})(\d{2})$/, "$1:$2"),
-  );
+  const match =
+    /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (UTC|[+-]\d{4})$/.exec(
+      header.trim(),
+    );
+  if (match === null) return null;
+  const [, date, time, zone] = match;
+  const offset =
+    zone === "UTC" || zone === undefined
+      ? "Z"
+      : `${zone.slice(0, 3)}:${zone.slice(3)}`;
+  const at = Date.parse(`${date}T${time}${offset}`);
   return Number.isNaN(at) ? null : at;
 }
 
