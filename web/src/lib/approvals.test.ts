@@ -87,4 +87,77 @@ describe("approval rows on Home", () => {
       ),
     ).toBe("アドレスをmuseに引き継ぎ");
   });
+
+  it("says in the row the new value of a permission or sender kind, or opens the drawer", () => {
+    const permission = (
+      details: Record<string, string>,
+      extra: Partial<ApprovalItem> = {},
+    ) =>
+      operationItem("change_permission", {
+        address: null,
+        details: Object.entries(details).map(([name, value]) => ({
+          name,
+          value,
+        })),
+        ...extra,
+      });
+    const cases: [ApprovalItem, string][] = [
+      [
+        permission({ item: "daily_send_limit", action: "set", limit: "50" }),
+        "1日に送れる数を変更：50",
+      ],
+      [
+        permission({
+          item: "send_rule",
+          action: "add",
+          recipient: "@example.com",
+        }),
+        "自動承認する宛先を追加：@example.com",
+      ],
+      [
+        permission({ item: "links", action: "set", mode: "all" }),
+        "メール内リンクの受け渡しを変更：すべて",
+      ],
+      [
+        permission(
+          { item: "confirm", action: "set", mode: "none" },
+          { service: "GitHub" },
+        ),
+        "GitHub の認証コードを変更：自動承認",
+      ],
+      [
+        permission(
+          {
+            item: "view_rule",
+            action: "add",
+            sender: "boss@example.com",
+            mail_kind: "notice",
+          },
+          { address: "shop@agent.example.com" },
+        ),
+        "読めるメールを追加：shop@agent.example.com / boss@example.com / お知らせ",
+      ],
+      [
+        operationItem("set_sender_kind", {
+          details: [
+            { name: "sender", value: "news@example.com" },
+            { name: "kind", value: "personal" },
+          ],
+        }),
+        "news@example.com の種類を変更：やり取り",
+      ],
+    ];
+    for (const [item, headline] of cases) {
+      expect(approvalHeadline("ja", item)).toBe(headline);
+      expect(needsReviewBeforeApprove(item)).toBe(false);
+    }
+    for (const item of [
+      permission({ item: "daily_send_limit", action: "set" }),
+      permission({ item: "confirm", action: "set", mode: "none" }),
+      permission({ item: "view_rule", action: "add" }),
+      operationItem("set_sender_kind"),
+    ]) {
+      expect(needsReviewBeforeApprove(item)).toBe(true);
+    }
+  });
 });
