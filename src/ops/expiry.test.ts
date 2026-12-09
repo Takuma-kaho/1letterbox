@@ -27,7 +27,15 @@ import {
 } from "../shared/ids";
 import type { Notice } from "../shared/notice";
 import type { WakeKey } from "../shared/types";
-import { getLatestRelease } from "../store/app-state";
+import {
+  getLatestRelease,
+  getUpdateRun,
+  saveUpdateKey,
+  saveUpdateRun,
+} from "../store/app-state";
+import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
+import { encryptSecret, importSecretKey } from "../shared/crypto";
+import { APP_VERSION } from "../shared/version";
 import { insertAddress } from "../store/addresses";
 import { findAgent, insertAgent } from "../store/agents";
 import { findApproval, insertApproval } from "../store/approval-requests";
@@ -736,5 +744,71 @@ describe("daily update check (I07)", () => {
     } finally {
       logSpy.mockRestore();
     }
+  });
+});
+
+describe("following a running update", () => {
+  it("follows the update every minute and tells the user once when it fails", async () => {
+    const outcome = await withDb(async (db) => {
+      const { notifier, notices } = fakeNotifier();
+      const clock = new FakeClock();
+      const sealed = btoa(
+        String.fromCharCode(
+          ...(await encryptSecret(
+            await importSecretKey(TEST_ENCRYPTION_KEY),
+            "github_pat_made_up_0123456789",
+            "app_state.update_key",
+          )),
+        ),
+      );
+      saveUpdateKey(db, { repo: "me/box", sealed, expires_at: null }, 0);
+      saveUpdateRun(
+        db,
+        {
+          target_version: "99.0.0",
+          started_at: clock.now(),
+          state: "running",
+          step: "fetch",
+        },
+        0,
+      );
+      const asked: string[] = [];
+      const deps = {
+        db,
+        files: env.FILES,
+        clock,
+        waiter: { wake: () => {} },
+        notifier,
+        updates: {
+          encryption_key: TEST_ENCRYPTION_KEY,
+          updater: {
+            checkKey: () => Promise.reject(new Error("Not used.")),
+            start: () => Promise.reject(new Error("Not used.")),
+            latestRun: (repo: string, token: string) => {
+              asked.push(`${repo} ${token}`);
+              return Promise.resolve({
+                status: "completed",
+                conclusion: "failure",
+                steps: [
+                  {
+                    name: "Fetch the release",
+                    status: "completed",
+                    conclusion: "failure",
+                  },
+                ],
+              });
+            },
+          },
+        },
+      };
+      await runJobsInStore(deps, { hourly: false, daily: false });
+      await runJobsInStore(deps, { hourly: false, daily: false });
+      return { asked, notices, run: getUpdateRun(db) };
+    });
+    expect(outcome.asked).toEqual(["me/box github_pat_made_up_0123456789"]);
+    expect(outcome.run).toMatchObject({ state: "failed", step: "fetch" });
+    expect(outcome.notices).toEqual([
+      { kind: "update_failed", version: APP_VERSION },
+    ]);
   });
 });

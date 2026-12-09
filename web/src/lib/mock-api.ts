@@ -48,9 +48,11 @@ import {
   type ScreenMailConnection,
   type ScreenMailItem,
   type ScreenNotificationTarget,
+  type ScreenOutput,
   type ScreenSendRule,
   type ScreenViewRule,
 } from "../../../src/shared/screen-api";
+import { APP_VERSION } from "../../../src/shared/version";
 import { toIso } from "../../../src/shared/time";
 import { parseScreenResult, type ScreenApiClient } from "./api";
 
@@ -545,8 +547,54 @@ export function createMockScreenApiClient(
     };
   };
 
+  // One-click updates: a newer release, the key, and a run that moves one
+  // step each time the screen asks.
+  let updateKey: { repo: string; expires_at: string | null } | null = null;
+  let updateRun: ScreenOutput<"get_update_status">["run"] = null;
+  const MOCK_LATEST = { version: "2.1.0", release_url: "https://github.com/" };
+
   function run(operation: keyof typeof SCREEN_API, rawInput: unknown): unknown {
     switch (operation) {
+      case "get_update_status": {
+        if (updateRun?.state === "running") {
+          const steps = ["fetch", "verify", "deploy"] as const;
+          const next = steps.indexOf(updateRun.step) + 1;
+          updateRun =
+            next < steps.length
+              ? { ...updateRun, step: steps[next] ?? "deploy" }
+              : { ...updateRun, state: "done" };
+        }
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: {
+            current_version: APP_VERSION,
+            latest: MOCK_LATEST,
+            key: updateKey,
+            run: updateRun,
+          },
+        };
+      }
+      case "set_update_key": {
+        const input = SCREEN_API.set_update_key.input.parse(rawInput);
+        updateKey = {
+          repo: input.repo,
+          expires_at: new Date(clock.now() + 365 * 86_400_000).toISOString(),
+        };
+        return { status: "ok", message_id: "I05" };
+      }
+      case "remove_update_key":
+        updateKey = null;
+        return { status: "ok", message_id: "I05" };
+      case "start_update":
+        if (updateKey === null)
+          return { status: "invalid_input", message_id: "E08" };
+        updateRun = {
+          target_version: MOCK_LATEST.version,
+          state: "running",
+          step: "fetch",
+        };
+        return { status: "ok", message_id: "I05" };
       case "get_home_summary": {
         const quarantinedCount = mails.filter(
           (m) => m.status === "quarantined",

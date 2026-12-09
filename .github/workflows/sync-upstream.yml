@@ -51,10 +51,8 @@ jobs:
             exit 0
           fi
 
-          if git merge-base --is-ancestor HEAD FETCH_HEAD; then
-            git merge --ff-only FETCH_HEAD
-          elif git merge-base HEAD FETCH_HEAD >/dev/null 2>&1; then
-            git merge --no-edit FETCH_HEAD
+          if git merge-base HEAD FETCH_HEAD >/dev/null 2>&1; then
+            git merge --no-commit --no-ff FETCH_HEAD
           else
             # Initial sync for repositories created as a single snapshot commit:
             # pull upstream code while preserving the user's wrangler.jsonc bindings.
@@ -62,7 +60,9 @@ jobs:
             if git cat-file -e HEAD:wrangler.jsonc 2>/dev/null; then
               git checkout HEAD -- wrangler.jsonc
             fi
-            git commit -m "chore: sync with upstream $UPSTREAM_REF"
           fi
-
+          # GITHUB_TOKEN may not change workflow files (GitHub refuses the
+          # push), so the copy keeps its own.
+          git restore --source=HEAD --staged --worktree -- .github/workflows
+          git commit -m "chore: sync with upstream $UPSTREAM_REF"
           git push origin "HEAD:${GITHUB_REF}"

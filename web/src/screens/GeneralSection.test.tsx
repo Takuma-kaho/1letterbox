@@ -11,6 +11,7 @@ import { SCREEN_API } from "../../../src/shared/screen-api";
 import { parseScreenResult, type ScreenApiClient } from "../lib/api";
 import { AppProvider } from "../shell/AppContext";
 import { GeneralSection } from "./GeneralSection";
+import { addWorkflowUrl } from "./UpdateCard";
 
 afterEach(() => {
   cleanup();
@@ -26,9 +27,20 @@ function fakeApi(
     release_url: string;
   } | null = null,
 ) {
-  const state: { locale: "en" | "ja"; retention_days: number | null } = {
+  const state: {
+    locale: "en" | "ja";
+    retention_days: number | null;
+    key: { repo: string; expires_at: string | null } | null;
+    run: {
+      target_version: string;
+      state: "running" | "failed" | "done";
+      step: "fetch" | "verify" | "deploy";
+    } | null;
+  } = {
     locale: "en",
     retention_days: 90,
+    key: null,
+    run: null,
   };
   const calls: { operation: string; input: unknown }[] = [];
   const api: ScreenApiClient = {
@@ -72,6 +84,33 @@ function fakeApi(
               },
             ],
           },
+        };
+      if (operation === "get_update_status")
+        raw = {
+          status: "ok",
+          message_id: "I05",
+          data: {
+            current_version: "1.0.0",
+            latest:
+              updateAvailable === null
+                ? null
+                : {
+                    version: updateAvailable.latest_version,
+                    release_url: updateAvailable.release_url,
+                  },
+            key: state.key,
+            run: state.run,
+          },
+        };
+      if (operation === "set_update_key") {
+        const { repo } = SCREEN_API.set_update_key.input.parse(input);
+        state.key = { repo, expires_at: "2027-12-09T00:00:00.000Z" };
+      }
+      if (operation === "start_update" && updateAvailable !== null)
+        state.run = {
+          target_version: updateAvailable.latest_version,
+          state: "running",
+          step: "verify",
         };
       if (operation === "change_locale") state.locale = "ja";
       if (operation === "change_retention") {
@@ -187,7 +226,7 @@ describe("GeneralSection", () => {
     ).toEqual([{ session_id: OTHER }, { session_id: CURRENT }]);
   });
 
-  it("shows the current version as up to date and displays I07 with update steps when a newer release exists", async () => {
+  it("shows the current version as up to date, and updates with one press once the key is in", async () => {
     const upToDate = fakeApi(null);
     await renderGeneral(upToDate.api);
     expect(screen.getByText("v1.0.0")).toBeTruthy();
@@ -204,13 +243,65 @@ describe("GeneralSection", () => {
     await renderGeneral(outdated.api);
     expect(screen.getByText("v1.2.0")).toBeTruthy();
     expect(screen.getByText("A new version is available.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "How to update" }));
-    expect(screen.getByText(/Sync with upstream/)).toBeTruthy();
-    const releaseLink = screen.getByRole("link", {
-      name: "View release notes",
+    expect(
+      screen
+        .getByRole("link", { name: "View release notes" })
+        .getAttribute("href"),
+    ).toBe("https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.2.0");
+    const update = screen.getByRole("button", { name: "Update" });
+    expect(update.hasAttribute("disabled")).toBe(true);
+    expect(
+      screen.getByText("Enter the GitHub key first to update."),
+    ).toBeTruthy();
+
+    // The page to create the key is filled in: a year, Actions only.
+    fireEvent.change(screen.getByLabelText("Repository (owner/name)"), {
+      target: { value: "me/1letterbox" },
     });
-    expect(releaseLink.getAttribute("href")).toBe(
-      "https://github.com/Takuma-kaho/1letterbox/releases/tag/v1.2.0",
+    const create = new URL(
+      screen
+        .getByRole("link", { name: "Create the key on GitHub" })
+        .getAttribute("href") ?? "",
     );
+    expect(create.pathname).toBe("/settings/personal-access-tokens/new");
+    expect(Object.fromEntries(create.searchParams)).toMatchObject({
+      target_name: "me",
+      expires_in: "365",
+      actions: "write",
+    });
+    fireEvent.change(screen.getByLabelText("Key"), {
+      target: { value: "github_pat_made_up_0123456789" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("me/1letterbox")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Update" }));
+      await Promise.resolve();
+    });
+    expect(
+      await screen.findByText(
+        "Updating. You can close this screen; it keeps going.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Check the signature")).toBeTruthy();
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+    expect(outdated.calls.map((c) => c.operation)).toEqual(
+      expect.arrayContaining(["set_update_key", "start_update"]),
+    );
+  });
+});
+
+describe("update links", () => {
+  it("opens GitHub's page to add update.yml, filled in", () => {
+    const url = new URL(addWorkflowUrl("me/1letterbox"));
+    expect(url.pathname).toBe("/me/1letterbox/new/main");
+    expect(url.searchParams.get("filename")).toBe(
+      ".github/workflows/update.yml",
+    );
+    expect(url.searchParams.get("value")).toContain("name: Update 1LetterBox");
   });
 });

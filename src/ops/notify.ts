@@ -172,6 +172,12 @@ export function noticeMessage(
       );
     case "send_disconnected":
       return message("N10", {}, "/settings?tab=connections");
+    case "update_failed":
+      return message(
+        "N11",
+        { version: notice.version },
+        "/settings?tab=general",
+      );
   }
 }
 

@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "有新版本可用。",
-      "action": "更新方式"
+      "action": "更新"
     },
     "I10": {
       "body": "請在{mail_service}中將此地址新增為轉寄地址。"
@@ -161,6 +161,27 @@
     "W10": {
       "body": "有{count}封郵件無法處理。原始郵件已保留。",
       "action": "查看紀錄"
+    },
+    "I17": {
+      "body": "已更新到 v{version}"
+    },
+    "E07": {
+      "body": "更新未完成。目前版本（v{version}）繼續運作",
+      "action": "重試"
+    },
+    "E08": {
+      "body": "此金鑰無法開始更新。請檢查儲存庫名稱與金鑰權限（Actions：讀寫）"
+    },
+    "E09": {
+      "body": "此儲存庫還沒有更新工作流程（update.yml）。請用［新增 update.yml］在 GitHub 上新增後，重新輸入金鑰"
+    },
+    "W11": {
+      "body": "用於更新的 GitHub 金鑰將在 {days} 天後到期",
+      "action": "重新輸入金鑰"
+    },
+    "N11": {
+      "title": "更新未完成",
+      "body": "目前版本（v{version}）繼續運作"
     }
   },
   "codes": {
@@ -733,9 +754,26 @@
     "mail.quarantine.desc": "放行後代理程式即可檢視此郵件",
     "general.version": "版本",
     "general.upToDate": "已是最新",
-    "general.updateStepsTitle": "更新方式",
-    "general.updateStep1": "開啟你的 GitHub 儲存庫，前往 Actions → Sync with upstream，點擊 Run workflow。",
-    "general.updateStep2": "同步完成後，Cloudflare 會自動建置並部署新版本。",
-    "general.viewRelease": "檢視版本說明"
+    "general.viewRelease": "檢視版本說明",
+    "general.updateRunning": "正在更新。關閉此頁面也會繼續",
+    "general.updating": "更新中…",
+    "general.update.step.fetch": "取得新版本",
+    "general.update.step.verify": "驗證簽章",
+    "general.update.step.deploy": "在 Cloudflare 上建置並替換",
+    "general.update.done": "完成",
+    "general.update.running": "進行中",
+    "general.update.waiting": "等待",
+    "general.update.failed": "已停止",
+    "general.updateKey": "用於更新的 GitHub 金鑰",
+    "general.updateKeyDesc": "為你的一個儲存庫建立僅含 Actions（讀寫）權限、效期一年的細粒度權杖。此金鑰無法修改程式碼",
+    "general.updateKeyCreate": "在 GitHub 上建立金鑰",
+    "general.updateKeyRepoNote": "在該頁面的「Only select repositories」中選擇你的儲存庫",
+    "general.updateKeyRepo": "儲存庫（owner/name）",
+    "general.updateKeyToken": "金鑰",
+    "general.updateKeyExpires": "到 {date}",
+    "general.updateKeyNoExpiry": "無期限",
+    "general.updateKeyReplace": "重新輸入",
+    "general.updateKeyNeeded": "更新前請先輸入 GitHub 金鑰",
+    "general.addUpdateWorkflow": "新增 update.yml"
   }
 }

@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { githubUpdater } from "./github-update";
+
+type Call = { url: string; method: string; body: string | null };
+
+/** A fetch that answers by path, and keeps the calls. */
+function fakeFetch(answers: Record<string, () => Response>) {
+  const calls: Call[] = [];
+  const fetchFn: typeof fetch = (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    calls.push({
+      url,
+      method: init?.method ?? "GET",
+      body: typeof init?.body === "string" ? init.body : null,
+    });
+    const path = new URL(url).pathname;
+    const answer = Object.entries(answers).find(([p]) => path.endsWith(p));
+    return Promise.resolve(
+      answer === undefined ? new Response(null, { status: 404 }) : answer[1](),
+    );
+  };
+  return { fetchFn, calls };
+}
+
+const json = (value: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(value), {
+    status: 200,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+
+describe("githubUpdater", () => {
+  it("checks the key and reads when it expires", async () => {
+    const { fetchFn, calls } = fakeFetch({
+      "/actions/workflows/update.yml": () =>
+        json(
+          { id: 1 },
+          {
+            "github-authentication-token-expiration":
+              "2027-12-09 10:00:00 +0900",
+          },
+        ),
+    });
+    expect(await githubUpdater(fetchFn).checkKey("me/box", "t")).toEqual({
+      kind: "ok",
+      expires_at: Date.parse("2027-12-09T01:00:00Z"),
+    });
+    expect(calls[0]?.url).toBe(
+      "https://api.github.com/repos/me/box/actions/workflows/update.yml",
+    );
+  });
+
+  it("tells a key GitHub refuses from a copy without the workflow", async () => {
+    const refused = fakeFetch({
+      "/actions/workflows/update.yml": () =>
+        new Response(null, { status: 401 }),
+    });
+    expect(
+      await githubUpdater(refused.fetchFn).checkKey("me/box", "t"),
+    ).toEqual({ kind: "invalid" });
+    const noWorkflow = fakeFetch({ "/repos/me/box": () => json({}) });
+    expect(
+      await githubUpdater(noWorkflow.fetchFn).checkKey("me/box", "t"),
+    ).toEqual({ kind: "no_workflow" });
+    const unseen = fakeFetch({});
+    expect(await githubUpdater(unseen.fetchFn).checkKey("me/box", "t")).toEqual(
+      { kind: "invalid" },
+    );
+    expect(
+      await githubUpdater(unseen.fetchFn).checkKey("not a repo", "t"),
+    ).toEqual({ kind: "invalid" });
+    const down = fakeFetch({
+      "/actions/workflows/update.yml": () =>
+        new Response(null, { status: 500 }),
+    });
+    await expect(
+      githubUpdater(down.fetchFn).checkKey("me/box", "t"),
+    ).rejects.toThrow();
+  });
+
+  it("starts the workflow on main with the version", async () => {
+    const { fetchFn, calls } = fakeFetch({
+      "/dispatches": () => new Response(null, { status: 204 }),
+    });
+    expect(await githubUpdater(fetchFn).start("me/box", "t", "v2.1.0")).toBe(
+      true,
+    );
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ ref: "main", inputs: { version: "v2.1.0" } }),
+    });
+    const refused = fakeFetch({
+      "/dispatches": () => new Response(null, { status: 403 }),
+    });
+    expect(
+      await githubUpdater(refused.fetchFn).start("me/box", "t", "v2.1.0"),
+    ).toBe(false);
+  });
+
+  it("reads the latest run with its steps", async () => {
+    const { fetchFn } = fakeFetch({
+      "/actions/workflows/update.yml/runs": () =>
+        json({
+          workflow_runs: [
+            {
+              id: 7,
+              status: "in_progress",
+              conclusion: null,
+              created_at: "2026-12-09T00:00:00Z",
+            },
+          ],
+        }),
+      "/actions/runs/7/jobs": () =>
+        json({
+          jobs: [
+            {
+              steps: [
+                {
+                  name: "Fetch the release",
+                  status: "completed",
+                  conclusion: "success",
+                },
+              ],
+            },
+          ],
+        }),
+    });
+    expect(await githubUpdater(fetchFn).latestRun("me/box", "t", 0)).toEqual({
+      status: "in_progress",
+      conclusion: null,
+      steps: [
+        {
+          name: "Fetch the release",
+          status: "completed",
+          conclusion: "success",
+        },
+      ],
+    });
+    const none = fakeFetch({
+      "/actions/workflows/update.yml/runs": () => json({ workflow_runs: [] }),
+    });
+    expect(await githubUpdater(none.fetchFn).latestRun("me/box", "t", 0)).toBe(
+      null,
+    );
+  });
+});

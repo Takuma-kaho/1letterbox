@@ -385,7 +385,7 @@
 
 | 項目 | 型 | 中身 |
 |---|---|---|
-| `key` | TEXT | 主キー（例：`latest_release`） |
+| `key` | TEXT | 主キー（`latest_release`：新しい版の確認結果、`update_key`：更新に使うGitHubの鍵（リポジトリ、暗号化した鍵、期限）、`update_run`：始めた更新（頼んだ版、始めた日時、状態、手順）） |
 | `value` | JSON | 値（例：`{ "version": "1.1.0", "url": "https://github.com/..." }`） |
 | `updated_at` | INTEGER | 最終更新日時 |
 

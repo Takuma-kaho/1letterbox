@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "Hay una nueva versión disponible.",
-      "action": "Cómo actualizar"
+      "action": "Actualizar"
     },
     "I10": {
       "body": "Añade esta dirección como dirección de reenvío en {mail_service}."
@@ -161,6 +161,27 @@
     "W10": {
       "body": "No se pudieron procesar {count} correo(s) recibido(s). El correo original se conserva.",
       "action": "Ver historial"
+    },
+    "I17": {
+      "body": "Actualizado a v{version}"
+    },
+    "E07": {
+      "body": "La actualización no terminó. Sigue funcionando v{version}.",
+      "action": "Reintentar"
+    },
+    "E08": {
+      "body": "Esta clave no puede iniciar una actualización. Comprueba el nombre del repositorio y el permiso de la clave (Actions: lectura y escritura)."
+    },
+    "E09": {
+      "body": "Este repositorio aún no tiene el flujo de actualización (update.yml). Añádelo en GitHub con [Añadir update.yml] y vuelve a introducir la clave."
+    },
+    "W11": {
+      "body": "La clave de GitHub para actualizaciones caduca en {days} días",
+      "action": "Cambiar clave"
+    },
+    "N11": {
+      "title": "La actualización no terminó",
+      "body": "Sigue funcionando v{version}"
     }
   },
   "codes": {
@@ -733,9 +754,26 @@
     "mail.quarantine.desc": "Libéralo para que los agentes puedan leerlo.",
     "general.version": "Versión",
     "general.upToDate": "Actualizado",
-    "general.updateStepsTitle": "Cómo actualizar",
-    "general.updateStep1": "Abre tu repositorio en GitHub, ve a Actions → Sync with upstream y pulsa Run workflow.",
-    "general.updateStep2": "Al sincronizarse, Cloudflare compila y despliega automáticamente la nueva versión.",
-    "general.viewRelease": "Ver notas de la versión"
+    "general.viewRelease": "Ver notas de la versión",
+    "general.updateRunning": "Actualizando. Puedes cerrar esta pantalla; seguirá en curso.",
+    "general.updating": "Actualizando…",
+    "general.update.step.fetch": "Obtener la nueva versión",
+    "general.update.step.verify": "Comprobar la firma",
+    "general.update.step.deploy": "Compilar y desplegar en Cloudflare",
+    "general.update.done": "Hecho",
+    "general.update.running": "En curso",
+    "general.update.waiting": "En espera",
+    "general.update.failed": "Detenido",
+    "general.updateKey": "Clave de GitHub para actualizaciones",
+    "general.updateKeyDesc": "Crea un token detallado solo para tu repositorio, solo con Actions (lectura y escritura), válido un año. No puede cambiar el código.",
+    "general.updateKeyCreate": "Crear la clave en GitHub",
+    "general.updateKeyRepoNote": "En esa página, elige tu repositorio en \"Only select repositories\".",
+    "general.updateKeyRepo": "Repositorio (owner/name)",
+    "general.updateKeyToken": "Clave",
+    "general.updateKeyExpires": "Hasta {date}",
+    "general.updateKeyNoExpiry": "Sin caducidad",
+    "general.updateKeyReplace": "Cambiar",
+    "general.updateKeyNeeded": "Introduce primero la clave de GitHub para actualizar.",
+    "general.addUpdateWorkflow": "Añadir update.yml"
   }
 }

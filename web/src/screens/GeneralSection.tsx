@@ -2,17 +2,11 @@
 // sign-in sessions, styled in hairline-grouped cards using the shared Select
 // dropdown component (matching MailScreen).
 // See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」
-import {
-  ArrowUpCircle,
-  CheckCircle2,
-  ExternalLink,
-  LogOut,
-} from "lucide-react";
+import { CheckCircle2, LogOut } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { RETENTION_DAY_CHOICES } from "../../../src/shared/config";
 import { LOCALES } from "../../../src/shared/i18n";
 import type { ScreenOutput } from "../../../src/shared/screen-api";
-import { APP_VERSION } from "../../../src/shared/version";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -24,6 +18,7 @@ import { deviceLabel } from "../lib/device";
 import { codeLabel, msg, t } from "../lib/i18n";
 import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
+import { UpdateCard } from "./UpdateCard";
 import styles from "./GeneralSection.module.css";
 
 type Retention = (typeof RETENTION_DAY_CHOICES)[number] | "forever";
@@ -61,7 +56,6 @@ export function GeneralSection({
     null,
   );
   const [busy, setBusy] = useState(false);
-  const [showUpdateGuide, setShowUpdateGuide] = useState(false);
 
   const loadSessions = useCallback(async () => {
     const outcome = await api.call("list_sessions", {});
@@ -131,8 +125,6 @@ export function GeneralSection({
   }
 
   const retention = retentionOf(summary?.retention_days ?? null);
-  const currentVersion = summary?.app_version ?? APP_VERSION;
-  const updateAvailable = summary?.update_available ?? null;
 
   return (
     <div className={styles.section}>
@@ -231,58 +223,7 @@ export function GeneralSection({
       <section className={styles.group}>
         <h3 className={styles.groupHeading}>{t(locale, "general.version")}</h3>
         <div className={styles.card}>
-          <div className={styles.settingRow}>
-            <div className={styles.settingCopy}>
-              <div className={styles.versionLine}>
-                <span className={styles.versionValue}>v{currentVersion}</span>
-                {updateAvailable !== null ? (
-                  <StatusTag
-                    pill
-                    tone="accent"
-                    icon={<ArrowUpCircle size={12} strokeWidth={1.75} />}
-                    label={`v${updateAvailable.latest_version}`}
-                  />
-                ) : (
-                  <span className={styles.upToDate}>
-                    {t(locale, "general.upToDate")}
-                  </span>
-                )}
-              </div>
-              {updateAvailable !== null && (
-                <p className={styles.rowDesc}>{msg(locale, "I07")}</p>
-              )}
-            </div>
-            {updateAvailable !== null && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowUpdateGuide((open) => !open)}
-              >
-                {msg(locale, "I07", undefined, "action")}
-              </Button>
-            )}
-          </div>
-
-          {updateAvailable !== null && showUpdateGuide && (
-            <div className={cx(styles.updateGuide, styles.rowDivider)}>
-              <p className={styles.guideTitle}>
-                {t(locale, "general.updateStepsTitle")}
-              </p>
-              <ol className={styles.guideSteps}>
-                <li>{t(locale, "general.updateStep1")}</li>
-                <li>{t(locale, "general.updateStep2")}</li>
-              </ol>
-              <a
-                href={updateAvailable.release_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.releaseLink}
-              >
-                <span>{t(locale, "general.viewRelease")}</span>
-                <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-              </a>
-            </div>
-          )}
+          <UpdateCard />
         </div>
       </section>
 

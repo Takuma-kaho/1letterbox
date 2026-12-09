@@ -4,6 +4,12 @@ import { decisionOperations } from "./approve";
 import { changePermission } from "./change-permission";
 import { createAddress } from "./create-address";
 import { getAttachment } from "./get-attachment";
+import {
+  getUpdateStatus,
+  removeUpdateKey,
+  setUpdateKey,
+  startUpdate,
+} from "./update";
 import { getCode } from "./get-code";
 import { getMyPermissions } from "./get-my-permissions";
 import { getHomeSummary } from "./home-summary";
@@ -105,6 +111,10 @@ const DEFINITIONS: readonly AnyOperation[] = [
 export const OPERATIONS: OperationRegistry = new Map(
   [
     ...DEFINITIONS,
+    getUpdateStatus,
+    setUpdateKey,
+    removeUpdateKey,
+    startUpdate,
     listApprovals,
     getHomeSummary,
     registerAgent,

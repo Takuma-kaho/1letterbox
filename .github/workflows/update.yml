@@ -1,0 +1,96 @@
+# Take in a signed release of 1LetterBox. The app starts this workflow when
+# the user presses [Update] in Settings, with a key that may only start
+# workflows (fine-grained token, Actions: read and write, this repository).
+# The key cannot write code: this workflow only takes in a version that the
+# upstream release workflow signed, so a leaked key can only update to an
+# official version. Cloudflare Workers Builds deploys once main moves.
+# The step names are read by the app to show the progress: keep them.
+# See docs/04_design/01_external/08_setup_operation.md「4-1. セルフホスト版」.
+name: Update 1LetterBox
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag to take in (v1.2.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: Takuma-kaho/1letterbox
+
+jobs:
+  update:
+    # Do not run against the upstream repository itself.
+    if: github.repository != 'Takuma-kaho/1letterbox'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a release tag: $VERSION"
+            exit 1
+          fi
+          gh release download "$VERSION" --repo "$UPSTREAM_REPO" \
+            --pattern release-manifest.json --dir "$RUNNER_TEMP"
+          git fetch --no-tags "https://github.com/$UPSTREAM_REPO.git" \
+            "refs/tags/$VERSION:refs/upstream/$VERSION"
+      - name: Verify the signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          manifest="$RUNNER_TEMP/release-manifest.json"
+          # Signed by the upstream release workflow, through Sigstore.
+          gh attestation verify "$manifest" --repo "$UPSTREAM_REPO" \
+            --signer-workflow "$UPSTREAM_REPO/.github/workflows/release.yml"
+          # The manifest names the tag, its commit, and its tree: the code
+          # taken in must be exactly that.
+          commit="$(git rev-parse "refs/upstream/$VERSION^{commit}")"
+          tree="$(git rev-parse "refs/upstream/$VERSION^{tree}")"
+          test "$(jq -r .tag "$manifest")" = "$VERSION"
+          test "$(jq -r .commit "$manifest")" = "$commit"
+          test "$(jq -r .tree "$manifest")" = "$tree"
+      - name: Update the copy
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          target="refs/upstream/$VERSION"
+          if git merge-base --is-ancestor "$target" HEAD; then
+            echo "Already up to date with $VERSION."
+            exit 0
+          fi
+          if git merge-base HEAD "$target" >/dev/null 2>&1; then
+            git merge --no-commit --no-ff "$target"
+          else
+            # A copy made as a single snapshot commit: take the release in,
+            # keeping the user's wrangler.jsonc bindings.
+            git merge --no-commit --allow-unrelated-histories -X theirs "$target"
+            if git cat-file -e HEAD:wrangler.jsonc 2>/dev/null; then
+              git checkout HEAD -- wrangler.jsonc
+            fi
+          fi
+          # This workflow's token may not change workflow files (GitHub
+          # refuses the push), so the copy keeps its own. A release that
+          # changes them says so in its notes.
+          git restore --source=HEAD --staged --worktree -- .github/workflows
+          git commit -m "chore: update to $VERSION"
+          git push origin "HEAD:${GITHUB_REF}"

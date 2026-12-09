@@ -66,7 +66,10 @@ export const SCREEN_MESSAGE_IDS = [
   "I13",
   "I14",
   "I16",
+  "E02",
   "E06",
+  "E08",
+  "E09",
   "W08",
 ] as const;
 export type ScreenMessageId = (typeof SCREEN_MESSAGE_IDS)[number];
