@@ -7,7 +7,7 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認」 and
 // docs/04_design/01_external/04_crud.md「2-3. 権限と設定」
 import { z } from "zod";
-import { AddressId, CodeId, OutgoingMailId } from "../shared/ids";
+import { AddressId, CodeId, OutgoingMailId, ServiceId } from "../shared/ids";
 import {
   SCREEN_API,
   type ApprovalItem,
@@ -155,26 +155,69 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
     .record(z.string(), z.unknown())
     .safeParse(row.operation_input);
   const fields = input.success ? input.data : {};
-  const addressId = AddressId.safeParse(fields.address_id);
+  const nested = z.record(z.string(), z.unknown()).safeParse(fields.value);
+  const nestedFields = nested.success ? nested.data : null;
+
+  const addressId = AddressId.safeParse(
+    fields.address_id ?? nestedFields?.address_id,
+  );
+  const addressRow = addressId.success ? findAddress(db, addressId.data) : null;
+  const serviceId = ServiceId.safeParse(
+    fields.service_id ?? nestedFields?.service_id,
+  );
+  const resolvedService =
+    typeof fields.service === "string"
+      ? fields.service
+      : serviceId.success
+        ? (findService(db, serviceId.data)?.name ?? null)
+        : null;
+
+  const details: { name: string; value: string }[] = [];
+  // Security design 5-3: show when the user paused an address on resume approval.
+  if (
+    row.operation === "resume_address" &&
+    addressRow !== null &&
+    addressRow.paused_at !== null
+  ) {
+    details.push({ name: "paused_at", value: toIso(addressRow.paused_at) });
+  }
+  for (const [name, value] of Object.entries(fields)) {
+    if (
+      [
+        "request_key",
+        "service",
+        "service_id",
+        "address_id",
+        "address",
+      ].includes(name)
+    ) {
+      continue;
+    }
+    if (name === "value" && nestedFields !== null) {
+      for (const [subName, subValue] of Object.entries(nestedFields)) {
+        if (subValue === undefined) continue;
+        if (subName === "address_id" && addressRow !== null) continue;
+        if (subName === "service_id" && resolvedService !== null) continue;
+        details.push({ name: subName, value: formatDetailValue(subValue) });
+      }
+      continue;
+    }
+    if (value === undefined) continue;
+    details.push({ name, value: formatDetailValue(value) });
+  }
+
   return {
     ...base,
-    service: typeof fields.service === "string" ? fields.service : null,
-    address: addressId.success
-      ? (findAddress(db, addressId.data)?.address ?? null)
-      : typeof fields.address === "string"
-        ? fields.address
-        : null,
+    service: resolvedService,
+    address:
+      addressRow?.address ??
+      (typeof fields.address === "string" ? fields.address : null),
     sender_verified: null,
-    details: Object.entries(fields)
-      .filter(
-        ([name]) =>
-          !["request_key", "service", "address_id", "address"].includes(name),
-      )
-      .map(([name, value]) => ({
-        name,
-        value: Array.isArray(value)
-          ? value.map(String).join(", ")
-          : String(value),
-      })),
+    details,
   };
+}
+
+function formatDetailValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(String).join(", ");
+  return String(value);
 }

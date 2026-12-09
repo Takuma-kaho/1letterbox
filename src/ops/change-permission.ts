@@ -1,9 +1,9 @@
 // change_permission: lets an agent narrow its own permissions immediately
-// (tier 1). Widening permissions is tier 2 (or tier 3 for personal_sender and
-// personal send_rules) and returns not_available (A18) in v1, because the
+// (tier 1) or ask the user to widen them (tier 2). Adding personal_sender or
+// personal send_rules stays human-only (tier 3, not_available), because the
 // server — never the agent — decides the tier.
 // See docs/04_design/01_external/06_data_exchange.md「3-9. 権限を変える（`change_permission`）」 and
-// docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」「4. 最初の版の範囲」
+// docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
 import { z } from "zod";
 import {
   AUTH_MAIL_MODES,
@@ -14,8 +14,16 @@ import {
   SEND_RULE_SCOPES,
 } from "../shared/codes";
 import { DAILY_SEND_LIMIT_MAX, DAILY_SEND_LIMIT_MIN } from "../shared/config";
-import { AddressId, SendRuleId, ServiceId, ViewRuleId } from "../shared/ids";
+import {
+  AddressId,
+  SendRuleId,
+  ServiceId,
+  ViewRuleId,
+  newId,
+} from "../shared/ids";
 import { RequestKey } from "../shared/inputs";
+import { NormalisedSender, SendRuleRecipient } from "../shared/screen-api";
+import { findAddress, isAddressOwner } from "../store/addresses";
 import {
   findAgent,
   setAgentAuthMails,
@@ -33,8 +41,17 @@ import {
   stopPersonalSender,
   hasPersonalSender,
 } from "../store/personal-senders";
-import { deleteSendRule, findSendRule } from "../store/send-rules";
-import { deleteViewRule, findViewRule } from "../store/view-rules";
+import {
+  deleteSendRule,
+  findSendRule,
+  insertSendRule,
+} from "../store/send-rules";
+import {
+  deleteViewRule,
+  findViewRule,
+  hasSharedViewRule,
+  insertViewRule,
+} from "../store/view-rules";
 import type { OperationDefinition } from "./operation";
 
 const CHANGE_PERMISSION_ITEMS = [
@@ -52,7 +69,7 @@ const RemoveViewRuleValue = z.strictObject({ rule_id: ViewRuleId });
 const AddViewRuleValue = z
   .strictObject({
     address_id: AddressId.optional(),
-    sender: z.string().trim().min(1).max(320).optional(),
+    sender: NormalisedSender.optional(),
     service_id: ServiceId.optional(),
     mail_kind: z.enum(MAIL_KINDS).optional(),
   })
@@ -66,11 +83,15 @@ const AddViewRuleValue = z
   );
 
 const RemoveSendRuleValue = z.strictObject({ rule_id: SendRuleId });
-const AddSendRuleValue = z.strictObject({
-  scope: z.enum(SEND_RULE_SCOPES).default("dedicated"),
-  address_id: AddressId.optional(),
-  recipient: z.string().trim().min(1).max(320),
-});
+const AddSendRuleValue = z
+  .strictObject({
+    scope: z.enum(SEND_RULE_SCOPES).default("dedicated"),
+    address_id: AddressId.optional(),
+    recipient: SendRuleRecipient,
+  })
+  .refine((v) => v.scope !== "dedicated" || v.address_id === undefined, {
+    message: "Dedicated send rules do not take address_id.",
+  });
 
 const PersonalSenderValue = z.strictObject({ address_id: AddressId });
 const LinksValue = z.strictObject({ mode: z.enum(LINK_MODES) });
@@ -195,7 +216,7 @@ const ChangePermissionInput = z
     value: z
       .record(z.string(), z.unknown())
       .describe(
-        "Depends on item/action: view_rule or send_rule remove -> { rule_id }; personal_sender remove -> { address_id }; links -> { mode: 'verified_only' | 'all' }; auth_mails -> { mode: 'hidden' | 'shown' }; daily_send_limit -> { limit: 1..500 }; send_attachment -> { mode: 'always' | 'within_range' }; confirm -> { service_id, mode: 'always' | 'none' }.",
+        "Depends on item/action: view_rule add -> { address_id?, sender?, service_id?, mail_kind? }; view_rule or send_rule remove -> { rule_id }; send_rule add (dedicated only) -> { scope?: 'dedicated', recipient }; personal_sender remove -> { address_id }; links -> { mode: 'verified_only' | 'all' }; auth_mails -> { mode: 'hidden' | 'shown' }; daily_send_limit -> { limit: 1..500 }; send_attachment -> { mode: 'always' | 'within_range' }; confirm -> { service_id, mode: 'always' | 'none' }.",
       ),
     request_key: RequestKey,
   })
@@ -302,16 +323,38 @@ export const changePermission: OperationDefinition<
 > = {
   name: "change_permission",
   actors: ["agent"],
+  approvable: true,
+  recall: true,
   input: ChangePermissionInput,
   writes: true,
   inScope(ctx, input) {
     if (ctx.actor.type !== "agent") return false;
     const agentId = ctx.actor.agent_id;
     switch (input.item) {
-      case "view_rule":
-        return input.action === "add"
-          ? true
-          : findViewRule(ctx.db, agentId, input.value.rule_id) !== null;
+      case "view_rule": {
+        if (input.action === "remove") {
+          return findViewRule(ctx.db, agentId, input.value.rule_id) !== null;
+        }
+        if (input.value.address_id !== undefined) {
+          const addr = findAddress(ctx.db, input.value.address_id);
+          if (addr === null || addr.status === "deleted") return false;
+          if (
+            addr.kind === "dedicated" &&
+            !isAddressOwner(ctx.db, agentId, addr.id) &&
+            !hasSharedViewRule(ctx.db, agentId, addr.id)
+          ) {
+            return false;
+          }
+        }
+        if (
+          input.value.service_id !== undefined &&
+          !hasConfirmSetting(ctx.db, agentId, input.value.service_id) &&
+          !agentUsesService(ctx.db, agentId, input.value.service_id)
+        ) {
+          return false;
+        }
+        return true;
+      }
       case "send_rule": {
         if (input.action === "add") return true;
         const rule = findSendRule(ctx.db, input.value.rule_id);
@@ -381,13 +424,35 @@ export const changePermission: OperationDefinition<
           deleteViewRule(ctx.db, agentId, input.value.rule_id);
           return { status: "ok", message_id: "A23" };
         }
-        return { status: "not_available", message_id: "A18" };
+        insertViewRule(ctx.db, {
+          id: newId(ViewRuleId),
+          agent_id: agentId,
+          address_id: input.value.address_id ?? null,
+          sender: input.value.sender ?? null,
+          service_id: input.value.service_id ?? null,
+          mail_kind: input.value.mail_kind ?? null,
+          origin: "manual",
+          origin_id: null,
+          created_at: ctx.now,
+        });
+        return { status: "ok", message_id: "A23" };
       case "send_rule":
         if (input.action === "remove") {
           deleteSendRule(ctx.db, agentId, input.value.rule_id);
           return { status: "ok", message_id: "A23" };
         }
-        return { status: "not_available", message_id: "A18" };
+        if (input.value.scope !== "dedicated") {
+          return { status: "not_available", message_id: "A18" };
+        }
+        insertSendRule(ctx.db, {
+          id: newId(SendRuleId),
+          agent_id: agentId,
+          scope: "dedicated",
+          address_id: null,
+          recipient: input.value.recipient,
+          created_at: ctx.now,
+        });
+        return { status: "ok", message_id: "A23" };
       case "personal_sender":
         if (input.action === "remove") {
           stopPersonalSender(ctx.db, agentId, input.value.address_id);

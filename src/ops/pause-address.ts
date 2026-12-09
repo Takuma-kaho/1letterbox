@@ -1,8 +1,8 @@
 // pause_address and resume_address: stop and restart receiving mail at a
 // dedicated address. Mail that comes while paused is quarantined, so it is not
 // given to agents unless the user releases it.
-// An agent may resume only an address it paused itself. One the user paused
-// needs the user's approval (tier 2), which is not_available in this version.
+// An agent may resume an address it paused itself right away (tier 1). One the
+// user paused needs the user's approval (tier 2).
 // Pausing an address that is already paused keeps who paused it first, so an
 // agent cannot take over a pause the user made and then resume it.
 // See docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」 and
@@ -53,6 +53,8 @@ export const pauseAddress: OperationDefinition<Input, never> = {
 export const resumeAddress: OperationDefinition<Input, never> = {
   name: "resume_address",
   actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.resume_address.input,
   writes: true,
   // Tier 2 only for an address in scope, so the answer for another agent's

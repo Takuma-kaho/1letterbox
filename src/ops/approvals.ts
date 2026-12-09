@@ -54,7 +54,7 @@ export function requestApproval(
   operation: AnyOperation,
   input: unknown,
 ): Waiting {
-  if (ctx.actor.type !== "agent" || operation.prepare !== undefined)
+  if (ctx.actor.type !== "agent")
     throw new Error("This call cannot be approved.");
   const tool = operation.name;
   if (!isToolName(tool)) throw new Error("Only tools can be approved.");
@@ -85,7 +85,6 @@ export function requestApproval(
     started_at: ctx.now,
     expires_at: expiresAt,
   });
-  // TODO(#51): send the approval notice (N04).
   return waitingFor(waitId, expiresAt);
 }
 

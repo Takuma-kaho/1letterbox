@@ -68,6 +68,12 @@ type ApproveCarrier = {
     outgoing_id: OutgoingMailId;
     from_address: string;
   };
+  prepared?: unknown;
+  operationAfterCommit?: {
+    operation: AnyOperation;
+    step: OpResult<unknown>;
+    prepared: unknown;
+  };
 };
 
 /** Finds an operation by name, to run an approved one. */
@@ -89,13 +95,31 @@ function approveOperation(
     writes: true,
     tier: () => 3,
     inScope: (ctx, input) => findApproval(ctx.db, input.approval_id) !== null,
-    prepare: () => Promise.resolve({}),
+    async prepare(config, rawInput, db) {
+      if (db === undefined) return {};
+      const parsed = SCREEN_API.approve.input.safeParse(rawInput);
+      if (!parsed.success) return {};
+      const approval = findApproval(db, parsed.data.approval_id);
+      if (
+        approval === null ||
+        approval.status !== "pending" ||
+        approval.kind !== "operation" ||
+        approval.operation === null
+      ) {
+        return {};
+      }
+      const operation = lookup(approval.operation);
+      if (operation?.prepare === undefined) return {};
+      return {
+        prepared: await operation.prepare(config, approval.operation_input, db),
+      };
+    },
     run(ctx, input, carrier) {
       const approval = pendingApproval(ctx, input);
       if (!("id" in approval)) return approval;
       switch (approval.kind) {
         case "operation":
-          return runApprovedOperation(ctx, approval, lookup);
+          return runApprovedOperation(ctx, approval, lookup, carrier);
         case "code":
           return approveCode(ctx, approval);
         case "send":
@@ -108,6 +132,17 @@ function approveOperation(
       }
     },
     async afterCommit(env, step, carrier) {
+      if (carrier.operationAfterCommit !== undefined) {
+        const {
+          operation,
+          step: opStep,
+          prepared,
+        } = carrier.operationAfterCommit;
+        if (operation.afterCommit !== undefined) {
+          await operation.afterCommit(env, opStep, prepared);
+        }
+        return step;
+      }
       if (carrier.send === undefined) return step;
       const { approval, outgoing_id, from_address } = carrier.send;
       const outcome = await deliverOutgoingMail(env, outgoing_id);
@@ -208,6 +243,7 @@ function runApprovedOperation(
   ctx: OperationContext,
   approval: ApprovalRow,
   lookup: OperationLookup,
+  carrier: ApproveCarrier,
 ): OpResult<never> {
   const operation =
     approval.operation === null ? undefined : lookup(approval.operation);
@@ -226,9 +262,19 @@ function runApprovedOperation(
     return cancel(ctx, approval, "I13");
   if (!operation.inScope(agentCtx, input)) return cancel(ctx, approval, "I14");
 
-  const result = operation.run(agentCtx, input, undefined);
-  if (isWaiting(result)) throw new Error("An approved operation waited.");
+  // Mark this request approved before running, so operations that cancel other
+  // pending approvals on the same address (delete_address, transfer_address)
+  // never cancel the request being approved right now.
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  const result = operation.run(agentCtx, input, carrier.prepared);
+  if (isWaiting(result)) throw new Error("An approved operation waited.");
+  if (operation.afterCommit !== undefined) {
+    carrier.operationAfterCommit = {
+      operation,
+      step: result,
+      prepared: carrier.prepared,
+    };
+  }
   endWaits(
     ctx,
     approval,

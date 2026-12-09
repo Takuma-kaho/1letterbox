@@ -1,5 +1,5 @@
 // The operations that exist in this version, by name.
-// See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
+// See docs/04_design/01_external/10_operation_list.md「4. 版ごとの範囲」
 import { decisionOperations } from "./approve";
 import { changePermission } from "./change-permission";
 import { createAddress } from "./create-address";

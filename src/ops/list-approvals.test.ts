@@ -52,6 +52,54 @@ describe("list_approvals", () => {
     expect(JSON.stringify(outcome.listed)).not.toContain("key-more-domains");
   });
 
+  it("shows paused_at for resume_address and unpacks nested change_permission values", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      await t.userCall("pause_address", {
+        address_id: t.addressId,
+        request_key: "key-pause-01",
+      });
+      await t.agentCall("resume_address", {
+        address_id: t.addressId,
+        request_key: "key-resume-01",
+      });
+      await t.agentCall("change_permission", {
+        item: "view_rule",
+        action: "add",
+        value: { address_id: t.addressId, mail_kind: "notice" },
+        request_key: "key-perm-01",
+      });
+      return t.userCall("list_approvals", {});
+    });
+    const approvals = z
+      .object({
+        result: z.object({
+          data: z.object({
+            approvals: z.array(
+              z.object({
+                operation: z.string().nullable(),
+                details: z.array(
+                  z.object({ name: z.string(), value: z.string() }),
+                ),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(outcome).result.data.approvals;
+    const byOperation = (name: string) =>
+      approvals.find((a) => a.operation === name);
+    expect(byOperation("resume_address")?.details.map((d) => d.name)).toContain(
+      "paused_at",
+    );
+    expect(byOperation("change_permission")?.details).toEqual([
+      { name: "item", value: "view_rule" },
+      { name: "action", value: "add" },
+      { name: "mail_kind", value: "notice" },
+    ]);
+    expect(JSON.stringify(outcome)).not.toContain("[object Object]");
+  });
+
   it("is for the user only", async () => {
     const outcome = await withDb(async (db) => {
       const t = await codeSetup(db);

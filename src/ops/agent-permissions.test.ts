@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { onlyApprovalId, requestIdOf } from "../../test/helpers/approvals";
 import { FakeClock } from "../../test/helpers/clock";
 import { withDb } from "../../test/helpers/db";
 import {
@@ -15,6 +16,7 @@ import {
   PersonalSenderId,
   SendRuleId,
   ServiceId,
+  SessionId,
   ViewRuleId,
   newId,
 } from "../shared/ids";
@@ -39,9 +41,18 @@ import {
   hasPersonalSender,
   insertPersonalSender,
 } from "../store/personal-senders";
-import { findSendRule, insertSendRule } from "../store/send-rules";
+import {
+  findSendRule,
+  insertSendRule,
+  listSendRules,
+} from "../store/send-rules";
 import { insertService } from "../store/services";
-import { findViewRule, insertViewRule } from "../store/view-rules";
+import { insertSession } from "../store/sessions";
+import {
+  findViewRule,
+  insertViewRule,
+  listViewRulesByAgent,
+} from "../store/view-rules";
 import { RateLimiter } from "./rate-limiter";
 import { OPERATIONS } from "./registry";
 import { executeOperation } from "./run-operation";
@@ -64,14 +75,23 @@ async function setupPermissionsHarness(db: Db) {
   });
 
   const dedicated = addressRow({ address: "muse@agent.example.com" });
+  const otherDedicated = addressRow({ address: "other@agent.example.com" });
   const personal = addressRow({ kind: "personal", address: "me@gmail.com" });
   const otherPersonal = addressRow({
     kind: "personal",
     address: "other@gmail.com",
   });
-  for (const addr of [dedicated, personal, otherPersonal]) {
+  for (const addr of [dedicated, otherDedicated, personal, otherPersonal]) {
     insertAddress(db, addr);
   }
+  insertLedgerEntry(db, {
+    id: newId(LedgerEntryId),
+    agent_id: other.id,
+    address_id: otherDedicated.id,
+    service_id: null,
+    source: "issued",
+    registered_at: clock.now(),
+  });
 
   const serviceId = newId(ServiceId);
   const otherServiceId = newId(ServiceId);
@@ -180,10 +200,28 @@ async function setupPermissionsHarness(db: Db) {
     waiter: new FakeWaiter(clock),
   };
 
+  const sessionToken = "perm-session-token-0123456789";
+  insertSession(db, {
+    id: newId(SessionId),
+    token_hash: await sha256Hex(sessionToken),
+    device_name: "Test",
+    last_used_at: 0,
+    expires_at: Number.MAX_SAFE_INTEGER,
+  });
+
   const call = (operation: string, input: unknown) =>
     executeOperation(deps, {
       channel: "mcp",
       credential: { method: "key", key },
+      operation,
+      input,
+    });
+  const userCall = (operation: string, input: unknown) =>
+    executeOperation(deps, {
+      channel: "api",
+      session_token: sessionToken,
+      origin: "https://app.example",
+      host_origin: "https://app.example",
       operation,
       input,
     });
@@ -192,6 +230,7 @@ async function setupPermissionsHarness(db: Db) {
     agent,
     other,
     dedicated,
+    otherDedicated,
     personal,
     otherPersonal,
     serviceId,
@@ -202,6 +241,7 @@ async function setupPermissionsHarness(db: Db) {
     ownPersonalSendRuleId,
     otherSendRuleId,
     call,
+    userCall,
   };
 }
 
@@ -366,7 +406,7 @@ describe("change_permission", () => {
     });
   });
 
-  it("refuses widening permissions with not_available (A18) in v1 (SEC02)", async () => {
+  it("requires user approval to widen tier 2 permissions, applies them on approve, and keeps personal sending tier 3 (SEC02)", async () => {
     await withDb(async (db) => {
       const h = await setupPermissionsHarness(db);
       // Tighten first so every single-value call below is a widening attempt.
@@ -380,19 +420,8 @@ describe("change_permission", () => {
         mode: "always",
       });
 
-      const wideningCalls = [
-        {
-          item: "view_rule",
-          action: "add",
-          value: { mail_kind: "notice" },
-          request_key: "perm-wide-0001",
-        },
-        {
-          item: "send_rule",
-          action: "add",
-          value: { scope: "dedicated", recipient: "@other.example" },
-          request_key: "perm-wide-0002",
-        },
+      // Personal sending widening remains human-only (tier 3 -> not_available).
+      for (const input of [
         {
           item: "send_rule",
           action: "add",
@@ -401,13 +430,34 @@ describe("change_permission", () => {
             address_id: h.personal.id,
             recipient: "@other.example",
           },
-          request_key: "perm-wide-0003",
+          request_key: "perm-wide-personal-01",
         },
         {
           item: "personal_sender",
           action: "add",
           value: { address_id: h.personal.id },
-          request_key: "perm-wide-0004",
+          request_key: "perm-wide-personal-02",
+        },
+      ]) {
+        const res = await h.call("change_permission", input);
+        expect(res.kind === "result" && res.result).toMatchObject({
+          status: "not_available",
+          message_id: "A18",
+        });
+      }
+
+      const tier2WideningCalls = [
+        {
+          item: "view_rule",
+          action: "add",
+          value: { address_id: h.dedicated.id, mail_kind: "notice" },
+          request_key: "perm-wide-0001",
+        },
+        {
+          item: "send_rule",
+          action: "add",
+          value: { scope: "dedicated", recipient: "@other.example" },
+          request_key: "perm-wide-0002",
         },
         {
           item: "links",
@@ -441,13 +491,64 @@ describe("change_permission", () => {
         },
       ];
 
-      for (const input of wideningCalls) {
-        const res = await h.call("change_permission", input);
-        expect(res.kind === "result" && res.result).toMatchObject({
-          status: "not_available",
-          message_id: "A18",
+      const viewRulesBefore = listViewRulesByAgent(db, h.agent.id).length;
+      const sendRulesBefore = listSendRules(db, h.agent.id, "dedicated").length;
+
+      for (const input of tier2WideningCalls) {
+        const waited = await h.call("change_permission", input);
+        expect(waited.kind === "result" && waited.result).toMatchObject({
+          status: "waiting_approval",
+          message_id: "A02",
+        });
+        const approvalId = onlyApprovalId(db);
+        const approved = await h.userCall("approve", {
+          approval_id: approvalId,
+        });
+        expect(approved).toMatchObject({
+          result: { status: "ok", message_id: "I02" },
+        });
+        const resumed = await h.call("change_permission", {
+          request_id: requestIdOf(waited),
+        });
+        expect(resumed).toMatchObject({
+          result: { status: "ok", message_id: "A30" },
         });
       }
+
+      expect(listViewRulesByAgent(db, h.agent.id)).toHaveLength(
+        viewRulesBefore + 1,
+      );
+      expect(listSendRules(db, h.agent.id, "dedicated")).toHaveLength(
+        sendRulesBefore + 1,
+      );
+      expect(confirmModeOf(db, h.agent.id, h.serviceId)).toBe("none");
+      expect(findAgent(db, h.agent.id)).toMatchObject({
+        links: "all",
+        auth_mails: "shown",
+        daily_send_limit: 11,
+        send_attachment: "within_range",
+      });
+    });
+  });
+
+  it("does not apply widened permissions when rejected", async () => {
+    await withDb(async (db) => {
+      const h = await setupPermissionsHarness(db);
+      setAgentLinks(db, h.agent.id, "verified_only");
+      const waited = await h.call("change_permission", {
+        item: "links",
+        action: "set",
+        value: { mode: "all" },
+        request_key: "perm-reject-01",
+      });
+      await h.userCall("reject", { approval_id: onlyApprovalId(db) });
+      const resumed = await h.call("change_permission", {
+        request_id: requestIdOf(waited),
+      });
+      expect(resumed).toMatchObject({
+        result: { status: "rejected", message_id: "A04" },
+      });
+      expect(findAgent(db, h.agent.id)?.links).toBe("verified_only");
     });
   });
 
@@ -486,6 +587,18 @@ describe("change_permission", () => {
           action: "set",
           value: { service_id: h.otherServiceId, mode: "always" },
           request_key: "perm-sec01-005",
+        },
+        {
+          item: "view_rule",
+          action: "add",
+          value: { address_id: h.otherDedicated.id },
+          request_key: "perm-sec01-006",
+        },
+        {
+          item: "view_rule",
+          action: "add",
+          value: { service_id: h.otherServiceId },
+          request_key: "perm-sec01-007",
         },
       ];
       for (const input of outOfScopeCalls) {
@@ -557,6 +670,22 @@ describe("change_permission", () => {
           action: "add",
           value: {},
           request_key: "perm-bad-0010",
+        },
+        {
+          item: "send_rule",
+          action: "add",
+          value: { scope: "dedicated", recipient: "not-an-address" },
+          request_key: "perm-bad-0011",
+        },
+        {
+          item: "send_rule",
+          action: "add",
+          value: {
+            scope: "dedicated",
+            address_id: h.dedicated.id,
+            recipient: "@example.com",
+          },
+          request_key: "perm-bad-0012",
         },
       ];
       for (const input of badInputs) {
