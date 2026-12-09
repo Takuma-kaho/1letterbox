@@ -40,7 +40,7 @@ const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
   list_my_waits:
     "List your recent approval and arrival waits with their request_id and status, newest first. Use this if you lost a request_id before calling the original tool again with only request_id.",
   delete_address:
-    "Delete one of your addresses. It can never be used again. The user must approve.",
+    "Delete one of your addresses, with its mail. It can never be used again. Deleting an address shared with other agents needs the user's approval.",
   transfer_address:
     "Hand over one of your addresses to another agent. The user must approve and chooses the agent.",
   share_address:

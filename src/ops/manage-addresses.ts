@@ -526,7 +526,11 @@ export const deleteAddress: OperationDefinition<
   recall: true,
   input: SCREEN_API.delete_address.input,
   writes: true,
-  tier: () => 2,
+  // An agent deletes its own address that no other agent uses right away, as
+  // it made it without approval. A shared one needs the user's approval, as
+  // the other agents lose it too.
+  tier: (ctx, input) =>
+    listSharedAgentsForAddress(ctx.db, input.address_id).length === 0 ? 1 : 2,
   inScope: (ctx, input) =>
     isDedicatedLive(ctx.db, input.address_id) !== null &&
     (ctx.actor.type === "user" ||
@@ -579,7 +583,10 @@ export const deleteAddress: OperationDefinition<
     }
 
     recordAddressChange(ctx, addr.id, ownerId, "address_deleted");
-    return { status: "ok", message_id: "I05" };
+    return {
+      status: "ok",
+      message_id: ctx.actor.type === "agent" ? "A23" : "I05",
+    };
   },
   storedResult: (result) => result,
 };

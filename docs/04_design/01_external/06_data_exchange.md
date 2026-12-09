@@ -49,7 +49,7 @@
 |---|---|---|---|
 | アドレスを止める | `pause_address` | `address_id` | `status` |
 | アドレスを再開する | `resume_address` | `address_id` | `status` |
-| アドレスを消す | `delete_address` | `address_id` | `status`（承認が要る） |
+| アドレスを消す | `delete_address` | `address_id` | `status`（共有しているアドレスは承認が要る） |
 | 引き継ぐ | `transfer_address` | `address_id`、`to_agent_name`（省略できる） | `status`（承認が要る） |
 | 共有する | `share_address` | `address_id`、`to_agent_name`（省略できる） | `status`（承認が要る） |
 | 共有をやめる | `unshare_address` | `address_id` | `status` |

@@ -425,8 +425,9 @@ function givableCodes(
 /**
  * Whether the user must approve this code (processing logic 6-1, step 4):
  * - Unverified senders and mails with suspicious signs always require approval.
- * - Personal addresses require a service in the agent's ledger and a "none"
- *   confirm mode (defaulting to "always").
+ * - Personal addresses require a service in the agent's ledger (registering
+ *   it needs the user's approval) and a "none" confirm mode, which a
+ *   registered service has unless the user set it to "always".
  * - Exclusive dedicated addresses (owned by the agent and not shared) pass
  *   verified, low-risk codes without approval unless explicitly set to "always".
  * - Shared dedicated addresses require ledger membership and a "none" confirm mode.

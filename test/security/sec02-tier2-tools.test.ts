@@ -35,7 +35,16 @@ async function setup(db: Db) {
   const other = agentRow({ name: "Other" });
   insertAgent(db, other);
   const addressId = ownAddress(db, t.agent.id);
-  return { ...t, other, addressId };
+  // An address of the agent that the other agent uses too.
+  const sharedAddress = async () => {
+    const id = ownAddress(db, t.agent.id);
+    await t.userCall("share_agent_address", {
+      address_id: id,
+      to_agent_id: other.id,
+    });
+    return id;
+  };
+  return { ...t, other, addressId, sharedAddress };
 }
 
 describe("SEC02 tier 2 tools of v2", () => {
@@ -51,8 +60,9 @@ describe("SEC02 tier 2 tools of v2", () => {
       ).address_id;
       const retention = getUser(db)?.retention_days;
 
+      const sharedId = await t.sharedAddress();
       const calls: [string, Record<string, unknown>][] = [
-        ["delete_address", { address_id: t.addressId }],
+        ["delete_address", { address_id: sharedId }],
         ["transfer_address", { address_id: t.addressId }],
         ["share_address", { address_id: t.addressId, to_agent_name: "Other" }],
         ["set_sender_kind", { sender: "news@example.com", kind: "promo" }],
@@ -224,7 +234,7 @@ describe("SEC02 tier 2 tools of v2", () => {
         connected.result.data,
       ).address_id;
       const calls: [string, Record<string, unknown>][] = [
-        ["delete_address", { address_id: ownAddress(db, t.agent.id) }],
+        ["delete_address", { address_id: await t.sharedAddress() }],
         ["transfer_address", { address_id: ownAddress(db, t.agent.id) }],
         ["share_address", { address_id: ownAddress(db, t.agent.id) }],
         ["set_sender_kind", { sender: "news@example.com", kind: "promo" }],
@@ -259,5 +269,20 @@ describe("SEC02 tier 2 tools of v2", () => {
       expect(isAgentMessageId(answer.message_id)).toBe(true);
     }
     expect(outcome).toHaveLength(6);
+  });
+
+  it("SEC02 lets the agent delete its own address that no other agent uses at once", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await setup(db);
+      const result = await t.agentCall("delete_address", {
+        address_id: t.addressId,
+        request_key: "key-delete-own",
+      });
+      return { result, address: findAddress(db, t.addressId)?.status };
+    });
+    expect(outcome.result).toMatchObject({
+      result: { status: "ok", message_id: "A23" },
+    });
+    expect(outcome.address).toBe("deleted");
   });
 });

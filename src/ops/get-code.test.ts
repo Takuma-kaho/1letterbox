@@ -406,11 +406,23 @@ describe("get_code, where it looks", () => {
     expect(dataOf(outcome.given)).toMatchObject({ value: "100009" });
   });
 
-  it("requires approval by default on a personal address even when the service is registered there", async () => {
+  it("gives a verified code on a personal address once the service is registered there", async () => {
     const outcome = await withDb(async (db) => {
       const t = await codeSetup(db);
       const personal = personalAddress(db, t.agent.id, t.serviceId);
       await t.addCode({ addressId: personal, value: "100003" });
+      return t.getCode({ address_id: personal });
+    });
+    expect(outcome).toMatchObject({
+      result: { status: "ok", data: { value: "100003" } },
+    });
+  });
+
+  it("still asks on a personal address when the user set the service to always", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db, { confirm: "always" });
+      const personal = personalAddress(db, t.agent.id, t.serviceId);
+      await t.addCode({ addressId: personal, value: "100004" });
       return t.getCode({ address_id: personal });
     });
     expect(outcome).toMatchObject({
