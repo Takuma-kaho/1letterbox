@@ -53,7 +53,7 @@
 | `audit_logs` | 記録 |
 | `app_state` | 運用の小さな状態（新しい版の確認結果など。FL2書き出しの対象外） |
 
-- 最初の版では置かない表：`attachment_rules`（受け取った添付ファイルを渡す機能は後の版）、`devices`、`waitlist`（ホスティング版だけ）
+- 最初の版では置かない表：`attachment_rules`（受け取った添付ファイルを渡す機能は後の版）、`devices`、`address_routes`、`waitlist`（ホスティング版だけ）
 
 ## 3. 表ごとの項目
 

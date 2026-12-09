@@ -26,7 +26,7 @@
 
 | 操作 | 段階 | C | R | U | D |
 |---|---|---|---|---|---|
-| アドレスを発行する | 1 | `addresses`、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
+| アドレスを発行する | 1 | `addresses`、`address_routes`（ホスティング版）、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
 | 台帳に登録する（自分の専用アドレス） | 1（すでに送信元のドメインがあるサービスか、ほかのエージェントが使っているサービスに、送信元のドメインを増やすときと、ほかのサービスのドメインと重なるドメインを足すときは2） | `services`（なければ）、`ledger_entries`（その組の行がなければ）、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か、その組の行がもうあるか。ほかのエージェントが使っているか）、`services`、`service_domains`、`view_rules`・`confirm_settings`（ほかのエージェントが使っているか） |  | |
 | 台帳に登録する（普段使いのアドレス） | 2 | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`services` |  | |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | 3 | `service_domains` | `mails`、`ledger_entries`（そのアドレスの台帳のサービス）、`services` | `codes`（そのドメインからそのアドレスに届いた、渡す前のコードを、そのサービスのものにする） | |
@@ -34,7 +34,7 @@
 | 台帳を見る | 1 | | `ledger_entries`、`view_rules`（共有されたアドレス）、`addresses`、`services`、`agents` | | |
 | すべてのアドレスを見る（`list_addresses`） | 3 | | `addresses`、`ledger_entries`、`services`、`service_domains`、`view_rules`、`agents` | | |
 | アドレスを止める／再開する（エージェントが止めたものを再開する：1。人間が止めたものを再開する：2） | 1／2 | | `addresses`、`ledger_entries`（持ち主か） | `addresses`（状態、止めた人） | |
-| アドレスを消す | 2 | `retired_addresses` | `addresses`、`ledger_entries` | `addresses`（状態を「消した」にする）、`mails`（エージェントに見せないようにする）、`approval_requests`（そのアドレスの待っているものを取り消す）、`outgoing_mails`（そのアドレスから送る、承認待ちのものを取り消す） | `ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（持ち主のエージェントの、そのアドレスで使ったサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ）、`view_rules`（そのアドレスの分）、`codes`（そのアドレスの分） |
+| アドレスを消す | 2 | `retired_addresses` | `addresses`、`ledger_entries` | `addresses`（状態を「消した」にする）、`mails`（エージェントに見せないようにする）、`approval_requests`（そのアドレスの待っているものを取り消す）、`outgoing_mails`（そのアドレスから送る、承認待ちのものを取り消す） | `address_routes`（ホスティング版）、`ledger_entries`、`services`（使う行が他になければ）、`confirm_settings`（持ち主のエージェントの、そのアドレスで使ったサービスの分。そのエージェントが、他のアドレスでそのサービスを使っていなければ）、`view_rules`（そのアドレスの分）、`codes`（そのアドレスの分） |
 | 引き継ぐ | 2 | | `ledger_entries` | `ledger_entries`、`view_rules`（持ち主が読める決まりを、新しいエージェントに移す）、`approval_requests`・`outgoing_mails`（前のエージェントの、そのアドレスの承認待ちを取り消す） | `view_rules`（前のエージェントの、そのアドレスの分の残り。ほかのエージェントへの共有は残す） |
 | 共有する | 2 | `view_rules` | `ledger_entries` | | |
 | 共有をやめる | 1 | | `view_rules`、`ledger_entries` | | `view_rules` |
@@ -64,10 +64,10 @@
 | 自分の待ち中の依頼を見る | 1 | | `waits`、`approval_requests` | | |
 | 保持期間を変える | 2 | | `users` | `users` | |
 | 言語を変える | 3 | | `users` | `users` | |
-| 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `personal_senders`・`send_rules`（そのアドレスの分） |
-| 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い）、`view_rules`（初めてつなぐアドレスのとき。取り消していないすべてのエージェントが、そのアドレスのメールを読める決まり） | `mail_connections`（前に外したもの）、`agents` | `mail_connections`（つなぎ直すとき） | |
+| 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `address_routes`（ホスティング版）、`personal_senders`、`send_rules`（そのアドレスの分） |
+| 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い）、`address_routes`（ホスティング版）、`view_rules`（初めてつなぐアドレスのとき。取り消していないすべてのエージェントが、そのアドレスのメールを読める決まり） | `mail_connections`（前に外したもの）、`agents` | `mail_connections`（つなぎ直すとき） | |
 | 送信をつなぐ／つなぎ直す／外す（普段使いのアドレス） | 3 | | `mail_connections` | `mail_connections`（送り方、送るための鍵、つないだアカウントのアドレス、送信のつながりの状態。外すときは、鍵を消す） | `personal_senders`・`send_rules`（外すとき、そのアドレスの分） |
-| 転送用のアドレスを作り直す | 3 | | `mail_connections` | `mail_connections` | |
+| 転送用のアドレスを作り直す | 3 | `address_routes`（ホスティング版） | `mail_connections` | `mail_connections` | `address_routes`（ホスティング版。古いアドレス） |
 | 通知の設定 | 3 | `notification_targets` | `notification_targets` | `notification_targets` | `notification_targets` |
 | 通知先を試す | 3 | | `notification_targets` | | |
 | ホームのまとめを見る | 3 | | `approval_requests`、`mails`、`agents`、`notification_targets`、`mail_connections`（警告を出すか） | | |
@@ -96,8 +96,8 @@
 
 | 処理 | C | R | U | D |
 |---|---|---|---|---|
-| 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`audit_logs` | `users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`・`service_domains`（送信元のドメイン、怪しい印）、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
-| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`、`audit_logs` | `users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
+| 専用アドレスのメールを受け取る | `mails`、`attachments`、`codes`（隔離しないとき）、`audit_logs` | `address_routes`（ホスティング版）、`users`（保持期間、言葉）、`addresses`（止めたか、誰が止めたか）、`retired_addresses`（消したアドレスか）、`services`・`service_domains`（送信元のドメイン、怪しい印）、`outgoing_mails`（送ったメールへの返信か）、`sender_kinds`、`notification_targets` | | |
+| 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`、`audit_logs` | `address_routes`（ホスティング版）、`users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
 | メールを送る（承認の後も含む） | `audit_logs` | `outgoing_mails`、`outgoing_attachments`、`mail_connections`（普段使いのアドレスから送るとき） | `outgoing_mails`（送った／失敗、Message-ID）、`mail_connections`（送信のつながりが切れていると分かったとき） | |
 | 承認された操作を実行する | `audit_logs`。ほかは操作ごとに、2-1〜2-3と同じ | `approval_requests` | 操作ごとに、2-1〜2-3と同じ | 操作ごとに、2-1〜2-3と同じ |
 | 通知を送る | | `notification_targets`、`devices` | | |
@@ -137,6 +137,7 @@
 | `outgoing_mails`、`outgoing_attachments` | メールを送る | 期限の処理 |
 | `audit_logs` | すべての操作、裏の処理 | 期限の処理 |
 | `devices` | ログインする | ログイン中の端末を取り消す |
+| `address_routes` | アドレスを発行する、普段使いのメールをつなぐ、転送用のアドレスを作り直す | アドレスを消す、普段使いのメールとの接続を外す、転送用のアドレスを作り直す、アカウントを消す |
 | `waitlist` | ログインする（招待なしの人数を超えたとき） | 招いた後も残す（状態を「招いた」にする）。アカウントを消すときに消す |
 
 ## 4. 専用アドレスの片付け方
