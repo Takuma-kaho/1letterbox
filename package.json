@@ -35,25 +35,25 @@
         "description": "Your GitHub username. Only this account is allowed to sign in to the dashboard."
       },
       "GITHUB_CLIENT_ID": {
-        "description": "Client ID of your GitHub OAuth App. Create one at [GitHub OAuth Apps](https://github.com/settings/applications/new) after deploy, or leave blank and set it later."
+        "description": "Client ID of your GitHub OAuth App. Enter `unset` for now and replace it after creating the OAuth App at [GitHub OAuth Apps](https://github.com/settings/applications/new) (README Step 4)."
       },
       "GITHUB_CLIENT_SECRET": {
-        "description": "Client Secret of your GitHub OAuth App. Leave blank during initial deploy and set it after creating the OAuth App."
+        "description": "Client Secret of your GitHub OAuth App. Enter `unset` for now and replace it after creating the OAuth App (README Step 4)."
       },
       "ENCRYPTION_KEY": {
-        "description": "32 random bytes in base64 for encrypting codes and tokens. Generate with `openssl rand -base64 32` or `npm run setup-secrets`."
+        "description": "32 random bytes in base64 for encrypting codes and tokens. Generate with `openssl rand -base64 32`."
       },
       "VAPID_PUBLIC_KEY": {
-        "description": "Optional. Web Push VAPID public key for browser notifications. Generate with `npm run setup-secrets` or `npm run vapid-keys:put`."
+        "description": "Web Push VAPID public key for browser notifications. Enter `unset` for now and set the key pair with `npm run vapid-keys:put` after deploy (README Step 2)."
       },
       "VAPID_PRIVATE_KEY": {
-        "description": "Optional. Web Push VAPID private key for browser notifications. Generate with `npm run setup-secrets` or `npm run vapid-keys:put`."
+        "description": "Web Push VAPID private key for browser notifications. Enter `unset` for now and set the key pair with `npm run vapid-keys:put` after deploy (README Step 2)."
       },
       "GOOGLE_CLIENT_ID": {
-        "description": "Optional. Google Cloud OAuth Client ID, only needed to send mail from a connected personal Gmail address."
+        "description": "Optional. Google Cloud OAuth Client ID, only needed to send mail from a connected personal Gmail address. Enter `unset` if you don't use it."
       },
       "GOOGLE_CLIENT_SECRET": {
-        "description": "Optional. Google Cloud OAuth Client Secret, only needed to send mail from a connected personal Gmail address."
+        "description": "Optional. Google Cloud OAuth Client Secret, only needed to send mail from a connected personal Gmail address. Enter `unset` if you don't use it."
       }
     }
   },
