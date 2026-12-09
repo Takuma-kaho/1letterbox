@@ -240,6 +240,69 @@ describe("/mcp", () => {
             },
             annotations: { readOnlyHint: true },
           },
+          {
+            name: "delete_address",
+            inputSchema: {
+              type: "object",
+              properties: { address_id: {}, request_key: {}, request_id: {} },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "transfer_address",
+            inputSchema: {
+              type: "object",
+              properties: {
+                address_id: {},
+                to_agent_name: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "share_address",
+            inputSchema: {
+              type: "object",
+              properties: {
+                address_id: {},
+                to_agent_name: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "set_sender_kind",
+            inputSchema: {
+              type: "object",
+              properties: {
+                sender: {},
+                kind: {},
+                request_key: {},
+                request_id: {},
+              },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "change_retention",
+            inputSchema: {
+              type: "object",
+              properties: { days: {}, request_key: {}, request_id: {} },
+            },
+            annotations: { readOnlyHint: false },
+          },
+          {
+            name: "disconnect_mail",
+            inputSchema: {
+              type: "object",
+              properties: { address_id: {}, request_key: {}, request_id: {} },
+            },
+            annotations: { readOnlyHint: false },
+          },
         ],
       },
     });

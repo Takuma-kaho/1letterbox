@@ -1048,8 +1048,8 @@ export function createMockScreenApiClient(
         addresses = addresses.filter((a) => a.address_id !== input.address_id);
         return { status: "ok", message_id: "I05" };
       }
-      case "transfer_address": {
-        const input = SCREEN_API.transfer_address.input.parse(rawInput);
+      case "transfer_agent_address": {
+        const input = SCREEN_API.transfer_agent_address.input.parse(rawInput);
         const addr = addresses.find((a) => a.address_id === input.address_id);
         const target = agents.find((a) => a.agent_id === input.to_agent_id);
         if (addr === undefined || target === undefined)
@@ -1058,8 +1058,8 @@ export function createMockScreenApiClient(
         addr.owner_agent_name = target.name;
         return { status: "ok", message_id: "I05" };
       }
-      case "share_address": {
-        const input = SCREEN_API.share_address.input.parse(rawInput);
+      case "share_agent_address": {
+        const input = SCREEN_API.share_agent_address.input.parse(rawInput);
         const addr = addresses.find((a) => a.address_id === input.address_id);
         const target = agents.find((a) => a.agent_id === input.to_agent_id);
         if (addr === undefined || target === undefined)

@@ -45,6 +45,7 @@ import { canStillGetCode } from "./get-code";
 import {
   isWaiting,
   type AfterCommitEnv,
+  type ApproverChoice,
   type OperationContext,
   type OperationDefinition,
   type StoredResult,
@@ -118,7 +119,11 @@ function approveOperation(
       if (!("id" in approval)) return approval;
       switch (approval.kind) {
         case "operation":
-          return runApprovedOperation(ctx, approval, lookup, carrier);
+          return runApprovedOperation(ctx, approval, lookup, carrier, {
+            ...(input.to_agent_id === undefined
+              ? {}
+              : { to_agent_id: input.to_agent_id }),
+          });
         case "code":
           return approveCode(ctx, approval);
         case "send":
@@ -236,6 +241,7 @@ function runApprovedOperation(
   approval: ApprovalRow,
   lookup: OperationLookup,
   carrier: ApproveCarrier,
+  choice: ApproverChoice,
 ): OpResult<never> {
   const operation =
     approval.operation === null ? undefined : lookup(approval.operation);
@@ -245,7 +251,20 @@ function runApprovedOperation(
   // must give the same value, so a tier 2 operation's input schema may only
   // normalize (trim, lower case, remove repeats), never change the type of a
   // field. A schema that does would fail here, before anything runs.
-  const input = operation.input.parse(approval.operation_input);
+  const parsed = operation.input.parse(approval.operation_input);
+  // What the user must choose is checked first, so a missing or wrong choice
+  // leaves the request pending for the user to choose again.
+  const input =
+    operation.withApproverChoice === undefined
+      ? parsed
+      : operation.withApproverChoice(ctx.db, parsed, choice);
+  if (input === null) {
+    return {
+      status: "invalid_input",
+      message_id: "A08",
+      message_params: { field: "to_agent_id" },
+    };
+  }
   const agentCtx: OperationContext = {
     ...ctx,
     actor: { type: "agent", agent_id: approval.agent_id, credential_id: null },

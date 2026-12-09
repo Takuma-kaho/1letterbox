@@ -32,8 +32,8 @@ import {
   listAddresses,
   removeAddressService,
   setSenderKind,
-  shareAddress,
-  transferAddress,
+  shareAgentAddress,
+  transferAgentAddress,
   unshareAgentAddress,
   updateAddressService,
 } from "./manage-addresses";
@@ -73,6 +73,7 @@ import { sendMail } from "./send-mail";
 import { suspendSelf } from "./suspend-self";
 import { unregisterService } from "./unregister-service";
 import { unshareAddress } from "./unshare-address";
+import { shareAddress, transferAddress } from "./hand-over-address";
 
 const DEFINITIONS: readonly AnyOperation[] = [
   createAddress,
@@ -91,6 +92,12 @@ const DEFINITIONS: readonly AnyOperation[] = [
   suspendSelf,
   listMyLogs,
   listMyWaits,
+  deleteAddress,
+  transferAddress,
+  shareAddress,
+  setSenderKind,
+  changeRetention,
+  disconnectMail,
 ];
 
 export const OPERATIONS: OperationRegistry = new Map(
@@ -109,11 +116,9 @@ export const OPERATIONS: OperationRegistry = new Map(
     addAddressService,
     updateAddressService,
     removeAddressService,
-    deleteAddress,
-    transferAddress,
-    shareAddress,
+    transferAgentAddress,
+    shareAgentAddress,
     unshareAgentAddress,
-    setSenderKind,
     listAllMails,
     readAnyMail,
     deleteMailOp,
@@ -126,13 +131,11 @@ export const OPERATIONS: OperationRegistry = new Map(
     listMailConnections,
     connectMail,
     regenerateForwardAddress,
-    disconnectMail,
     disconnectSending,
     allowPersonalSender,
     addPersonalSendRule,
     listLogs,
     changeLocale,
-    changeRetention,
     listSessions,
     revokeSession,
     exportData,

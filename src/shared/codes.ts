@@ -224,7 +224,7 @@ export const MAIL_STAGES = ["verify", "store", "notify"] as const;
 export type MailStage = (typeof MAIL_STAGES)[number];
 
 // The tools listed for agents in this version.
-// See docs/04_design/02_internal/02_external_interface.md「3-3. 最初の版で出すツール」
+// See docs/04_design/02_internal/02_external_interface.md「3-3. 最初の版で出すツール」「3-5. 次の版で出すツール」
 export const TOOL_NAMES = [
   "create_address",
   "register_service",
@@ -242,14 +242,21 @@ export const TOOL_NAMES = [
   "suspend_self",
   "list_my_logs",
   "list_my_waits",
+  "delete_address",
+  "transfer_address",
+  "share_address",
+  "set_sender_kind",
+  "change_retention",
+  "disconnect_mail",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-// Operations only a person can run in v1, from the screen API. They are never
-// listed as tools in v1. Note: delete_address, transfer_address, share_address,
-// and set_sender_kind also become tier-2 agent tools in v2; at that point their
-// input shapes will be aligned with the tool schemas or split into user-only
-// names. Only operations up to stage 7 are listed so far.
+// Operations only a person can run, from the screen API. They are never listed
+// as tools. Tools a person can also run from the screen (pause_address,
+// delete_address, set_sender_kind, change_retention, disconnect_mail and
+// others) share the tool's input shape and are listed in TOOL_NAMES only.
+// Transferring and sharing take an agent chosen by the user, so the screen
+// has its own names for them (transfer_agent_address, share_agent_address).
 // See docs/04_design/01_external/10_operation_list.md「2. 操作の一覧」 and
 // docs/04_design/02_internal/04_screen_detail.md「2-3. 人間だけの操作の名前」
 export const USER_OPERATION_NAMES = [
@@ -268,11 +275,9 @@ export const USER_OPERATION_NAMES = [
   "add_address_service",
   "update_address_service",
   "remove_address_service",
-  "delete_address",
-  "transfer_address",
-  "share_address",
+  "transfer_agent_address",
+  "share_agent_address",
   "unshare_agent_address",
-  "set_sender_kind",
   "list_all_mails",
   "read_any_mail",
   "delete_mail",
@@ -285,13 +290,11 @@ export const USER_OPERATION_NAMES = [
   "list_mail_connections",
   "connect_mail",
   "regenerate_forward_address",
-  "disconnect_mail",
   "disconnect_sending",
   "allow_personal_sender",
   "add_personal_send_rule",
   "list_logs",
   "change_locale",
-  "change_retention",
   "list_sessions",
   "revoke_session",
   "export_data",

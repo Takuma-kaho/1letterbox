@@ -67,10 +67,12 @@ export const changeRetention: OperationDefinition<
   never
 > = {
   name: "change_retention",
-  actors: ["user"],
+  actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.change_retention.input,
   writes: true,
-  // Tier 2 when agents get this tool (next version).
+  // It changes the period for every agent, so an agent needs the user's approval.
   tier: () => 2,
   inScope: () => true,
   run(ctx, input) {

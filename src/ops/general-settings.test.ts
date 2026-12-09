@@ -2,7 +2,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { approvalHarness, ownAddress } from "../../test/helpers/approvals";
+import {
+  approvalHarness,
+  onlyApprovalId,
+  ownAddress,
+} from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
 import { mailRow, userRow } from "../../test/helpers/rows";
 import { SessionId, newId, randomPart } from "../shared/ids";
@@ -137,15 +141,32 @@ describe("change_retention", () => {
     expect(outcome).toMatchObject({ result: { status: "invalid_input" } });
   });
 
-  it("is not a tool an agent can call in this version", async () => {
+  it("waits for the user's approval when an agent asks, then changes the period", async () => {
     const outcome = await withDb(async (db) => {
       const t = await setup(db);
-      return t.agentCall("change_retention", {
+      const before = getUser(db)?.retention_days;
+      const asked = await t.agentCall("change_retention", {
         days: 1,
         request_key: "key-retention-agent",
       });
+      const whileWaiting = getUser(db)?.retention_days;
+      const approved = await t.userCall("approve", {
+        approval_id: onlyApprovalId(db),
+      });
+      return {
+        asked,
+        approved,
+        before,
+        whileWaiting,
+        after: getUser(db)?.retention_days,
+      };
     });
-    expect(outcome).toMatchObject({ result: { status: "not_available" } });
+    expect(outcome.asked).toMatchObject({
+      result: { status: "waiting_approval", message_id: "A02" },
+    });
+    expect(outcome.whileWaiting).toBe(outcome.before);
+    expect(outcome.approved).toMatchObject({ result: { status: "ok" } });
+    expect(outcome.after).toBe(1);
   });
 });
 

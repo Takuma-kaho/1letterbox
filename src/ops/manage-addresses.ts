@@ -1,6 +1,8 @@
-// Human-only address & ledger management operations for S02 (Addresses tab in
-// S03 + cross-agent search popup): list_addresses, delete_address,
-// transfer_address, share_address, unshare_agent_address, and set_sender_kind.
+// Address & ledger management operations for S02 (Addresses tab in S03 +
+// cross-agent search popup): list_addresses, delete_address,
+// transfer_agent_address, share_agent_address, unshare_agent_address, and
+// set_sender_kind. delete_address and set_sender_kind are also agent tools
+// that wait for the user's approval (tier 2).
 // See docs/04_design/01_external/04_crud.md「2-1. アドレスと台帳」「4」「5」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-6. S02 台帳」
 import { z } from "zod";
@@ -24,6 +26,7 @@ import {
   type ScreenOutput,
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
+import type { OpResult } from "../shared/types";
 import {
   findAddress,
   findAddressOwner,
@@ -85,7 +88,7 @@ import type {
   OperationDefinition,
 } from "./operation";
 
-function recordAddressChange(
+export function recordAddressChange(
   ctx: OperationContext,
   targetId: string | null,
   agentId: AgentId | null,
@@ -103,7 +106,10 @@ function recordAddressChange(
   });
 }
 
-function isDedicatedLive(db: Db, addressId: AddressId): AddressRow | null {
+export function isDedicatedLive(
+  db: Db,
+  addressId: AddressId,
+): AddressRow | null {
   const row = findAddress(db, addressId);
   if (row === null || row.kind !== "dedicated" || row.status === "deleted") {
     return null;
@@ -515,11 +521,16 @@ export const deleteAddress: OperationDefinition<
   PreparedDelete
 > = {
   name: "delete_address",
-  actors: ["user"],
+  actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.delete_address.input,
   writes: true,
-  tier: () => 3,
-  inScope: (ctx, input) => isDedicatedLive(ctx.db, input.address_id) !== null,
+  tier: () => 2,
+  inScope: (ctx, input) =>
+    isDedicatedLive(ctx.db, input.address_id) !== null &&
+    (ctx.actor.type === "user" ||
+      isAddressOwner(ctx.db, ctx.actor.agent_id, input.address_id)),
   async prepare(
     _config: OperationConfig,
     rawInput?: unknown,
@@ -573,133 +584,142 @@ export const deleteAddress: OperationDefinition<
   storedResult: (result) => result,
 };
 
-export const transferAddress: OperationDefinition<
-  ParsedScreenInput<"transfer_address">,
+/**
+ * Whether an address can go to this agent: an agent that is not revoked and
+ * is not the address's owner.
+ */
+export function isAddressTarget(
+  db: Db,
+  addressId: AddressId,
+  toAgentId: AgentId,
+): boolean {
+  const target = findAgent(db, toAgentId);
+  return (
+    target !== null &&
+    target.status !== "revoked" &&
+    findAddressOwner(db, addressId) !== target.id
+  );
+}
+
+/**
+ * Move a dedicated address, with its ledger entries and read rules, from its
+ * owner to another agent. Approvals and waiting mail of the old owner on it
+ * are cancelled.
+ */
+export function moveAddress(
+  ctx: OperationContext,
+  addressId: AddressId,
+  toAgentId: AgentId,
+): OpResult<never> {
+  const ownerId = findAddressOwner(ctx.db, addressId);
+  if (ownerId === null) return { status: "not_found", message_id: "A07" };
+
+  cancelAddressApprovals(ctx, addressId, ownerId);
+  ctx.db.run(
+    "UPDATE outgoing_mails SET status = 'cancelled' WHERE from_address_id = ? AND agent_id = ? AND status = 'waiting'",
+    addressId,
+    ownerId,
+  );
+
+  const entries = listLedgerEntriesByAddress(ctx.db, addressId);
+  const ownerEntries = entries.filter((e) => e.agent_id === ownerId);
+  const movedServices = new Set<ServiceIdType>();
+
+  // Move the issued row first so any conflicting reported row on to_agent_id is replaced cleanly.
+  const sorted = [...ownerEntries].sort((a, b) =>
+    a.source === "issued" && b.source !== "issued"
+      ? -1
+      : b.source === "issued" && a.source !== "issued"
+        ? 1
+        : 0,
+  );
+  for (const entry of sorted) {
+    if (entry.service_id !== null) {
+      movedServices.add(entry.service_id);
+      const existingTarget = findLedgerEntryFor(
+        ctx.db,
+        toAgentId,
+        addressId,
+        entry.service_id,
+      );
+      if (existingTarget !== null) {
+        if (entry.source === "issued") {
+          deleteLedgerEntry(ctx.db, existingTarget.id);
+          updateLedgerEntryAgent(ctx.db, entry.id, toAgentId);
+        } else {
+          deleteLedgerEntry(ctx.db, entry.id);
+        }
+        continue;
+      }
+    }
+    updateLedgerEntryAgent(ctx.db, entry.id, toAgentId);
+  }
+
+  transferAddressViewRules(ctx.db, addressId, ownerId, toAgentId);
+  for (const serviceId of movedServices) {
+    if (!agentUsesService(ctx.db, ownerId, serviceId)) {
+      deleteConfirmSetting(ctx.db, ownerId, serviceId);
+    }
+  }
+
+  recordAddressChange(ctx, addressId, toAgentId, "address_transferred");
+  return { status: "ok", message_id: "I05" };
+}
+
+/** Let another agent read the mail at a dedicated address. */
+export function shareAddressWith(
+  ctx: OperationContext,
+  addressId: AddressId,
+  toAgentId: AgentId,
+): OpResult<never> {
+  if (!hasSharedViewRule(ctx.db, toAgentId, addressId)) {
+    insertViewRule(ctx.db, {
+      id: newId(ViewRuleId),
+      agent_id: toAgentId,
+      address_id: addressId,
+      sender: null,
+      service_id: null,
+      mail_kind: null,
+      origin: "shared",
+      origin_id: null,
+      created_at: ctx.now,
+    });
+  }
+  recordAddressChange(ctx, addressId, toAgentId, "address_shared");
+  return { status: "ok", message_id: "I05" };
+}
+
+export const transferAgentAddress: OperationDefinition<
+  ParsedScreenInput<"transfer_agent_address">,
   never
 > = {
-  name: "transfer_address",
+  name: "transfer_agent_address",
   actors: ["user"],
-  input: SCREEN_API.transfer_address.input,
+  input: SCREEN_API.transfer_agent_address.input,
   writes: true,
   tier: () => 3,
-  inScope(ctx, input) {
-    if (isDedicatedLive(ctx.db, input.address_id) === null) return false;
-    const ownerId = findAddressOwner(ctx.db, input.address_id);
-    const target = findAgent(ctx.db, input.to_agent_id);
-    return (
-      ownerId !== null &&
-      target !== null &&
-      target.status !== "revoked" &&
-      ownerId !== target.id
-    );
-  },
-  run(ctx, input) {
-    const ownerId = findAddressOwner(ctx.db, input.address_id);
-    if (ownerId === null) return { status: "not_found", message_id: "A07" };
-
-    cancelAddressApprovals(ctx, input.address_id, ownerId);
-    ctx.db.run(
-      "UPDATE outgoing_mails SET status = 'cancelled' WHERE from_address_id = ? AND agent_id = ? AND status = 'waiting'",
-      input.address_id,
-      ownerId,
-    );
-
-    const entries = listLedgerEntriesByAddress(ctx.db, input.address_id);
-    const ownerEntries = entries.filter((e) => e.agent_id === ownerId);
-    const movedServices = new Set<ServiceIdType>();
-
-    // Move the issued row first so any conflicting reported row on to_agent_id is replaced cleanly.
-    const sorted = [...ownerEntries].sort((a, b) =>
-      a.source === "issued" && b.source !== "issued"
-        ? -1
-        : b.source === "issued" && a.source !== "issued"
-          ? 1
-          : 0,
-    );
-    for (const entry of sorted) {
-      if (entry.service_id !== null) {
-        movedServices.add(entry.service_id);
-        const existingTarget = findLedgerEntryFor(
-          ctx.db,
-          input.to_agent_id,
-          input.address_id,
-          entry.service_id,
-        );
-        if (existingTarget !== null) {
-          if (entry.source === "issued") {
-            deleteLedgerEntry(ctx.db, existingTarget.id);
-            updateLedgerEntryAgent(ctx.db, entry.id, input.to_agent_id);
-          } else {
-            deleteLedgerEntry(ctx.db, entry.id);
-          }
-          continue;
-        }
-      }
-      updateLedgerEntryAgent(ctx.db, entry.id, input.to_agent_id);
-    }
-
-    transferAddressViewRules(
-      ctx.db,
-      input.address_id,
-      ownerId,
-      input.to_agent_id,
-    );
-    for (const serviceId of movedServices) {
-      if (!agentUsesService(ctx.db, ownerId, serviceId)) {
-        deleteConfirmSetting(ctx.db, ownerId, serviceId);
-      }
-    }
-
-    recordAddressChange(
-      ctx,
-      input.address_id,
-      input.to_agent_id,
-      "address_transferred",
-    );
-    return { status: "ok", message_id: "I05" };
-  },
+  inScope: (ctx, input) =>
+    isDedicatedLive(ctx.db, input.address_id) !== null &&
+    findAddressOwner(ctx.db, input.address_id) !== null &&
+    isAddressTarget(ctx.db, input.address_id, input.to_agent_id),
+  run: (ctx, input) => moveAddress(ctx, input.address_id, input.to_agent_id),
   storedResult: (result) => result,
 };
 
-export const shareAddress: OperationDefinition<
-  ParsedScreenInput<"share_address">,
+export const shareAgentAddress: OperationDefinition<
+  ParsedScreenInput<"share_agent_address">,
   never
 > = {
-  name: "share_address",
+  name: "share_agent_address",
   actors: ["user"],
-  input: SCREEN_API.share_address.input,
+  input: SCREEN_API.share_agent_address.input,
   writes: true,
   tier: () => 3,
-  inScope(ctx, input) {
-    if (isDedicatedLive(ctx.db, input.address_id) === null) return false;
-    const ownerId = findAddressOwner(ctx.db, input.address_id);
-    const target = findAgent(ctx.db, input.to_agent_id);
-    return (
-      target !== null && target.status !== "revoked" && ownerId !== target.id
-    );
-  },
-  run(ctx, input) {
-    if (!hasSharedViewRule(ctx.db, input.to_agent_id, input.address_id)) {
-      insertViewRule(ctx.db, {
-        id: newId(ViewRuleId),
-        agent_id: input.to_agent_id,
-        address_id: input.address_id,
-        sender: null,
-        service_id: null,
-        mail_kind: null,
-        origin: "shared",
-        origin_id: null,
-        created_at: ctx.now,
-      });
-    }
-    recordAddressChange(
-      ctx,
-      input.address_id,
-      input.to_agent_id,
-      "address_shared",
-    );
-    return { status: "ok", message_id: "I05" };
-  },
+  inScope: (ctx, input) =>
+    isDedicatedLive(ctx.db, input.address_id) !== null &&
+    isAddressTarget(ctx.db, input.address_id, input.to_agent_id),
+  run: (ctx, input) =>
+    shareAddressWith(ctx, input.address_id, input.to_agent_id),
   storedResult: (result) => result,
 };
 
@@ -736,10 +756,13 @@ export const setSenderKind: OperationDefinition<
   never
 > = {
   name: "set_sender_kind",
-  actors: ["user"],
+  actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.set_sender_kind.input,
   writes: true,
-  tier: () => 3,
+  // It changes the kind for every agent, so an agent needs the user's approval.
+  tier: () => 2,
   inScope: () => true,
   run(ctx, input) {
     if (input.kind === null) {

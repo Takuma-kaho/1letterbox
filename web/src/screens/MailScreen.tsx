@@ -51,6 +51,7 @@ import { Select } from "../components/Select";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
+import { makeRequestKey } from "../lib/api";
 import { codeLabel, msg, t } from "../lib/i18n";
 import { screenSubject } from "../lib/subject";
 import { formatDateTime } from "../lib/time";
@@ -553,6 +554,7 @@ export function MailScreen({
     const res = await api.call("set_sender_kind", {
       sender: detail.from,
       kind,
+      request_key: makeRequestKey(),
     });
     if (res.kind === "result" && res.result.status === "ok") {
       showToast({ message: msg(locale, "I05") });

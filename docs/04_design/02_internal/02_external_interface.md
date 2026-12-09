@@ -127,6 +127,15 @@
 | `resume_address` | 人間が止めたアドレスも、承認を待って再開する |
 | `change_permission` | 広げるときも、承認を待って変える |
 
+次の版で変える、最初の版のツールの説明文（英語）：
+
+| ツール | 説明文 |
+|---|---|
+| `pause_address` | Stop receiving mail at one of your addresses. Mail that arrives is held for the user. To delete, transfer, or share an address, use delete_address, transfer_address, or share_address instead. |
+| `resume_address` | Resume one of your addresses. An address you paused yourself resumes right away; an address the user paused waits for the user's approval. |
+| `unshare_address` | Stop sharing an address. |
+| `change_permission` | Change your own permissions. Narrowing takes effect right away; widening waits for the user's approval. Allowing or widening personal-address sending is done by the user in the 1LetterBox app. To change how long mail is kept, use change_retention. Settings not listed here are changed by the user in the 1LetterBox app: if asked, tell the user to do it there. |
+
 ## 4. メールの受信（Email Routing）
 
 | 項目 | 決めたこと |

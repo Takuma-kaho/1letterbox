@@ -29,11 +29,11 @@ describe("address and ledger management operations", () => {
       insertAgent(db, ag3);
 
       // Share with ag2 and ag3.
-      await t.userCall("share_address", {
+      await t.userCall("share_agent_address", {
         address_id: t.addressId,
         to_agent_id: ag2.id,
       });
-      await t.userCall("share_address", {
+      await t.userCall("share_agent_address", {
         address_id: t.addressId,
         to_agent_id: ag3.id,
       });
@@ -75,7 +75,7 @@ describe("address and ledger management operations", () => {
       });
       const approvalId = onlyApprovalId(db);
 
-      const moved = await t.userCall("transfer_address", {
+      const moved = await t.userCall("transfer_agent_address", {
         address_id: t.addressId,
         to_agent_id: ag2.id,
       });
@@ -136,6 +136,7 @@ describe("address and ledger management operations", () => {
 
       const deleted = await t.userCall("delete_address", {
         address_id: t.addressId,
+        request_key: "key-delete-01",
       });
       expect(deleted).toMatchObject({
         kind: "result",
@@ -203,11 +204,13 @@ describe("address and ledger management operations", () => {
       await t.userCall("set_sender_kind", {
         sender: "News@Example.COM",
         kind: "promo",
+        request_key: "key-kind-01",
       });
       expect(findSenderKind(db, "news@example.com")).toBe("promo");
       await t.userCall("set_sender_kind", {
         sender: "News@Example.COM",
         kind: null,
+        request_key: "key-kind-02",
       });
       expect(findSenderKind(db, "news@example.com")).toBeNull();
     });
@@ -287,11 +290,9 @@ describe("address and ledger management operations", () => {
         "add_address_service",
         "update_address_service",
         "remove_address_service",
-        "delete_address",
-        "transfer_address",
-        "share_address",
+        "transfer_agent_address",
+        "share_agent_address",
         "unshare_agent_address",
-        "set_sender_kind",
       ] as const;
       for (const op of ops) {
         const res = await t.agentCall(op, {});

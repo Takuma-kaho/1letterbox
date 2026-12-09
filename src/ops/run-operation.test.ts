@@ -457,8 +457,12 @@ describe("executeOperation, steps 5 and 6: tier and scope", () => {
 
 describe("executeOperation, prepared work", () => {
   it("passes what the operation prepared, with the setup values, to run", async () => {
+    const base = testOperation();
     const op: OperationDefinition<{ request_key: string }, unknown, string> = {
-      ...testOperation(),
+      name: base.name,
+      actors: base.actors,
+      tier: () => 1,
+      inScope: () => true,
       input: z.strictObject({ request_key: z.string().min(8) }),
       prepare: (config) => Promise.resolve(config.address_domain),
       run: (_ctx, _input, domain) => ({
