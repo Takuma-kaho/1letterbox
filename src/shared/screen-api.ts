@@ -213,6 +213,17 @@ export type ScreenLogItem = z.infer<typeof ScreenLogItemSchema>;
 // Shared output items (home, approvals, agent detail)
 // ---------------------------------------------------------------------------
 
+/** An agent the user may choose while approving a transfer or a share. */
+const ApprovalAgentChoiceSchema = z.strictObject({
+  agent_id: AgentId,
+  name: z.string(),
+  avatar: ScreenAgentAvatarSchema.nullable(),
+  /** Paused agents can still be chosen; the screen says they are paused. */
+  suspended: z.boolean(),
+  /** The agent whose name the requesting agent gave. */
+  suggested: z.boolean(),
+});
+
 /** One waiting approval request shown on Home or in the Approval popup (S04). */
 export const ApprovalItemSchema = z.strictObject({
   approval_id: ApprovalId,
@@ -231,6 +242,11 @@ export const ApprovalItemSchema = z.strictObject({
   operation: z.enum(TOOL_NAMES).nullable(),
   /** What the operation would do: its input, without request_key. */
   details: z.array(z.strictObject({ name: z.string(), value: z.string() })),
+  /**
+   * transfer_address and share_address: the agents the user chooses from,
+   * passed back as approve's to_agent_id.
+   */
+  agent_choices: z.array(ApprovalAgentChoiceSchema).optional(),
   created_at: IsoDateTime,
   expires_at: IsoDateTime,
 });

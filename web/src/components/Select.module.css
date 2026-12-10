@@ -66,6 +66,10 @@
   white-space: nowrap;
 }
 
+.placeholder {
+  color: var(--text-muted);
+}
+
 .chevron {
   flex-shrink: 0;
   color: var(--text-muted);

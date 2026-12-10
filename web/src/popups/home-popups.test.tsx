@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AgentId } from "../../../src/shared/ids";
 import { createMockScreenApiClient } from "../lib/mock-api";
 import { AppProvider } from "../shell/AppContext";
 import { ApprovalPopup } from "./ApprovalPopup";
@@ -148,6 +149,91 @@ describe("Home popups", () => {
       ),
     ).toBeDefined();
     expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("asks the user to choose the agent for a transfer and sends the choice", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const originalCall = api.call.bind(api);
+    const approveInputs: unknown[] = [];
+    vi.spyOn(api, "call").mockImplementation(async (op, input) => {
+      if (op === "approve") approveInputs.push(input);
+      const outcome = await originalCall(op, input);
+      if (
+        op === "list_approvals" &&
+        outcome.kind === "result" &&
+        outcome.result.data !== undefined &&
+        "approvals" in outcome.result.data
+      ) {
+        const first = outcome.result.data.approvals[0];
+        if (first === undefined) return outcome;
+        return {
+          kind: "result",
+          result: {
+            ...outcome.result,
+            data: {
+              ...outcome.result.data,
+              approvals: [
+                {
+                  ...first,
+                  kind: "operation",
+                  operation: "transfer_address",
+                  service: null,
+                  sender_verified: null,
+                  details: [{ name: "to_agent_name", value: "Writer" }],
+                  agent_choices: [
+                    {
+                      agent_id: AgentId.parse("agt_0000000000000002"),
+                      name: "Muse",
+                      avatar: null,
+                      suspended: false,
+                      suggested: false,
+                    },
+                    {
+                      agent_id: AgentId.parse("agt_0000000000000003"),
+                      name: "Old bot",
+                      avatar: null,
+                      suspended: true,
+                      suggested: false,
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        };
+      }
+      return outcome;
+    });
+
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <ApprovalPopup
+          approvalId="req_0000000000000001"
+          onClose={vi.fn()}
+          clock={FIXED_CLOCK}
+        />
+      </AppProvider>,
+    );
+
+    expect(await screen.findByText("Choose an agent")).toBeDefined();
+    expect(screen.getByText("The agent asked for: Writer")).toBeDefined();
+    const approve = screen.getByRole("button", { name: "Approve" });
+    expect(approve.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Transfer to" }));
+    expect(
+      screen.getByRole("option", { name: "Old bot（paused）" }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("option", { name: "Muse" }));
+    expect(approve.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(approve);
+    expect(await screen.findByRole("status")).toBeDefined();
+    expect(approveInputs).toEqual([
+      {
+        approval_id: "req_0000000000000001",
+        to_agent_id: "agt_0000000000000002",
+      },
+    ]);
   });
 
   it("shows E06 and removes the decided item when approved sending fails", async () => {

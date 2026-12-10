@@ -33,6 +33,8 @@ export type SelectProps = {
   error?: string;
   ariaLabel?: string;
   className?: string;
+  /** Shown while value matches no option. Without it, the first option shows. */
+  placeholder?: string;
 };
 
 type MenuCoords = {
@@ -52,6 +54,7 @@ export function Select({
   error,
   ariaLabel,
   className,
+  placeholder,
 }: SelectProps) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
@@ -110,7 +113,9 @@ export function Select({
     };
   }, [isOpen, updateCoords]);
 
-  const selected = options.find((o) => o.value === value) ?? options[0];
+  const matched = options.find((o) => o.value === value);
+  const selected =
+    matched ?? (placeholder === undefined ? options[0] : undefined);
 
   function moveSelection(delta: number) {
     if (options.length === 0) return;
@@ -163,7 +168,14 @@ export function Select({
             {selected?.icon !== undefined && (
               <span className={styles.icon}>{selected.icon}</span>
             )}
-            <span className={styles.valueText}>{selected?.label ?? ""}</span>
+            <span
+              className={cx(
+                styles.valueText,
+                selected === undefined && styles.placeholder,
+              )}
+            >
+              {selected?.label ?? placeholder ?? ""}
+            </span>
           </span>
           <ChevronDown
             size={14}

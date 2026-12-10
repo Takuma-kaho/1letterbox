@@ -3,6 +3,8 @@ import { z } from "zod";
 import { onlyApprovalId } from "../../test/helpers/approvals";
 import { codeSetup } from "../../test/helpers/codes";
 import { withDb } from "../../test/helpers/db";
+import { agentRow } from "../../test/helpers/rows";
+import { insertAgent } from "../store/agents";
 
 describe("list_approvals", () => {
   it("shows what an operation would do, without request_key, and names the agent of one request", async () => {
@@ -98,6 +100,78 @@ describe("list_approvals", () => {
       { name: "mail_kind", value: "notice" },
     ]);
     expect(JSON.stringify(outcome)).not.toContain("[object Object]");
+  });
+
+  it("lists the agents a transfer can go to, marking the one the agent named", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const muse = agentRow({ name: "Muse" });
+      const gone = agentRow({ name: "Gone", status: "revoked" });
+      insertAgent(db, muse);
+      insertAgent(db, gone);
+      await t.agentCall("transfer_address", {
+        address_id: t.addressId,
+        to_agent_name: " muse ",
+        request_key: "key-transfer-01",
+      });
+      const listed = await t.userCall("list_approvals", {});
+      return { listed, museId: muse.id };
+    });
+    const approvals = z
+      .object({
+        result: z.object({
+          data: z.object({
+            approvals: z.array(
+              z.object({
+                agent_choices: z
+                  .array(
+                    z.object({
+                      agent_id: z.string(),
+                      name: z.string(),
+                      suggested: z.boolean(),
+                    }),
+                  )
+                  .optional(),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(outcome.listed).result.data.approvals;
+    expect(approvals[0]?.agent_choices).toEqual([
+      { agent_id: outcome.museId, name: "Muse", suggested: true },
+    ]);
+  });
+
+  it("marks no agent when more than one has the name the agent gave", async () => {
+    const outcome = await withDb(async (db) => {
+      const t = await codeSetup(db);
+      insertAgent(db, agentRow({ name: "Muse" }));
+      insertAgent(db, agentRow({ name: "muse" }));
+      await t.agentCall("share_address", {
+        address_id: t.addressId,
+        to_agent_name: "Muse",
+        request_key: "key-share-01",
+      });
+      return t.userCall("list_approvals", {});
+    });
+    const approvals = z
+      .object({
+        result: z.object({
+          data: z.object({
+            approvals: z.array(
+              z.object({
+                agent_choices: z.array(z.object({ suggested: z.boolean() })),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(outcome).result.data.approvals;
+    expect(approvals[0]?.agent_choices.map((c) => c.suggested)).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it("is for the user only", async () => {

@@ -15,8 +15,8 @@ import {
   type ScreenOutput,
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
-import { findAddress } from "../store/addresses";
-import { findAgent } from "../store/agents";
+import { findAddress, findAddressOwner } from "../store/addresses";
+import { findAgent, listAgents } from "../store/agents";
 import {
   findApproval,
   listPendingApprovals,
@@ -206,6 +206,8 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
     details.push({ name, value: formatDetailValue(value) });
   }
 
+  const handsOver =
+    row.operation === "transfer_address" || row.operation === "share_address";
   return {
     ...base,
     service: resolvedService,
@@ -214,7 +216,46 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
       (typeof fields.address === "string" ? fields.address : null),
     sender_verified: null,
     details,
+    ...(handsOver && addressRow !== null
+      ? {
+          agent_choices: agentChoices(
+            db,
+            addressRow.id,
+            typeof fields.to_agent_name === "string"
+              ? fields.to_agent_name
+              : null,
+          ),
+        }
+      : {}),
   };
+}
+
+/**
+ * The agents an address can go to (not revoked, not its owner), with the one
+ * the requesting agent named marked. Names are compared ignoring case. Names
+ * may repeat, so when more than one agent has the name, none is marked and
+ * the user chooses.
+ */
+function agentChoices(
+  db: Db,
+  addressId: AddressId,
+  namedAgent: string | null,
+): NonNullable<ApprovalItem["agent_choices"]> {
+  const ownerId = findAddressOwner(db, addressId);
+  const wanted = namedAgent?.trim().toLowerCase() ?? null;
+  const agents = listAgents(db).filter(
+    (agent) => agent.status !== "revoked" && agent.id !== ownerId,
+  );
+  const isNamed = (name: string) =>
+    wanted !== null && name.trim().toLowerCase() === wanted;
+  const onlyOne = agents.filter((agent) => isNamed(agent.name)).length === 1;
+  return agents.map((agent) => ({
+    agent_id: agent.id,
+    name: agent.name,
+    avatar: screenAgentAvatarOf(agent.id, agent.avatar),
+    suspended: agent.status === "suspended",
+    suggested: onlyOne && isNamed(agent.name),
+  }));
 }
 
 function formatDetailValue(value: unknown): string {
