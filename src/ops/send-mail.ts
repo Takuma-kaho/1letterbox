@@ -49,6 +49,7 @@ import {
   findAttachment,
   findMail,
   findVisibleMail,
+  hasAnswerableMailFrom,
   markAttachmentChecked,
 } from "../store/mails";
 import {
@@ -615,10 +616,17 @@ export const sendMail: OperationDefinition<
 
     // 4. Decide whether approval is required.
     // A personal address with no range needs approval for every recipient.
+    // From a dedicated address, a reply to a sender the agent may read, whose
+    // mail was verified and has no suspicious signs, is within the range too.
     const rules =
       sender.kind === "personal"
         ? listSendRulesForPersonalAddress(ctx.db, agent.id, sender.id)
-        : listSendRules(ctx.db, agent.id, "dedicated");
+        : [
+            ...listSendRules(ctx.db, agent.id, "dedicated"),
+            ...recipients.all
+              .filter((to) => hasAnswerableMailFrom(ctx.db, agent.id, to))
+              .map((to) => ({ recipient: to })),
+          ];
     const utcDayStart = ctx.now - (ctx.now % DAY_MS);
     const sentToday = countSentRecipientsSince(ctx.db, agent.id, utcDayStart);
     const requireApproval = needsSendApproval({

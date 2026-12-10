@@ -30,7 +30,9 @@ not mean the code has not come.
   Always pass a new \`request_key\` so a retry never sends the mail twice.
 - If any recipient is outside your send rules, your daily limit would be
   exceeded, or attachments require approval, the call waits for the user's
-  approval: ask the user once, then call again with \`request_id\`.
+  approval: ask the user once, then call again with \`request_id\`. From a
+  dedicated address, a sender whose mail you can read (verified, without
+  suspicious signs) is within your send rules, so replies go without asking.
 - When replying to a mail you read, pass \`reply_to_mail_id\` so replies stay
   threaded and future replies to your message remain readable by you.
 
