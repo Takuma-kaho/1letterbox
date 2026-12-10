@@ -524,11 +524,6 @@
   color: var(--warning-strong);
 }
 
-.quarantineDesc {
-  font-size: 12px;
-  color: var(--warning);
-}
-
 .noticeStack {
   padding: 10px 22px 0;
   display: flex;

@@ -1292,11 +1292,6 @@ export function AgentDetailPopup({
               <Switch
                 className={styles.fullSwitch}
                 label={t(locale, "agent.read.allow")}
-                description={
-                  isConnected
-                    ? t(locale, "agent.read.allowConnectedDesc")
-                    : t(locale, "agent.read.allowDedicatedDesc")
-                }
                 checked={readEnabled}
                 disabled={isRevoked}
                 onChange={(checked) => void toggleAddressRead(addr, checked)}
@@ -1314,9 +1309,6 @@ export function AgentDetailPopup({
                   <div className={styles.settingCopy}>
                     <div className={styles.settingTitle}>
                       {t(locale, "agent.read.scope")}
-                    </div>
-                    <div className={styles.settingDesc}>
-                      {t(locale, "agent.read.scopeDesc")}
                     </div>
                   </div>
                   <SegmentedControl
@@ -1591,9 +1583,6 @@ export function AgentDetailPopup({
                             <div className={styles.settingTitleSm}>
                               {t(locale, "agent.address.transferTitle")}
                             </div>
-                            <div className={styles.settingDesc}>
-                              {t(locale, "agent.address.transferDesc")}
-                            </div>
                           </div>
                           <div className={styles.inlineBtnGroup}>
                             <div className={styles.compactSelect}>
@@ -1677,7 +1666,6 @@ export function AgentDetailPopup({
                 <Switch
                   className={styles.fullSwitch}
                   label={t(locale, "agent.sending.allowConnected")}
-                  description={t(locale, "agent.sending.allowConnectedDesc")}
                   checked={personalSendAllowed}
                   disabled={isRevoked}
                   onChange={(next) => {
@@ -1706,9 +1694,6 @@ export function AgentDetailPopup({
                       <div>
                         <div className={styles.settingTitle}>
                           {t(locale, "agent.sending.autoApproveRecipients")}
-                        </div>
-                        <div className={styles.settingDesc}>
-                          {t(locale, "agent.sending.autoApproveDesc")}
                         </div>
                       </div>
                       {!addingConnRecipient && !isRevoked && (
@@ -1832,9 +1817,6 @@ export function AgentDetailPopup({
                   <div className={styles.settingTitle}>
                     {t(locale, "agent.sending.autoApproveRecipients")}
                   </div>
-                  <div className={styles.settingDesc}>
-                    {t(locale, "agent.sending.autoApproveDedicatedDesc")}
-                  </div>
                 </div>
                 {!addingDedRecipient && !isRevoked && (
                   <Button
@@ -1945,9 +1927,6 @@ export function AgentDetailPopup({
                 >
                   {t(locale, "agent.sending.dailyLimit")}
                 </label>
-                <div className={styles.settingDesc}>
-                  {t(locale, "agent.sending.dailyLimitDesc")}
-                </div>
               </div>
               <div className={styles.limitWrap}>
                 <input
@@ -1977,9 +1956,6 @@ export function AgentDetailPopup({
               <div className={styles.settingCopy}>
                 <div className={styles.settingTitle}>
                   {t(locale, "agent.sending.attachmentMode")}
-                </div>
-                <div className={styles.settingDesc}>
-                  {t(locale, "agent.sending.attachmentModeDesc")}
                 </div>
               </div>
               <SegmentedControl
@@ -2019,9 +1995,6 @@ export function AgentDetailPopup({
                 <div className={styles.settingTitle}>
                   {t(locale, "agent.other.links")}
                 </div>
-                <div className={styles.settingDesc}>
-                  {t(locale, "agent.security.linksDesc")}
-                </div>
               </div>
               <SegmentedControl
                 ariaLabel={t(locale, "agent.other.links")}
@@ -2045,7 +2018,6 @@ export function AgentDetailPopup({
               <Switch
                 className={styles.fullSwitch}
                 label={t(locale, "agent.viewRules.authMails")}
-                description={t(locale, "agent.security.authMailsDesc")}
                 checked={agent.auth_mails === "shown"}
                 disabled={isRevoked}
                 onChange={(checked) => {
@@ -2080,9 +2052,6 @@ export function AgentDetailPopup({
                 <div>
                   <div className={styles.settingTitle}>
                     {t(locale, "agent.security.attachmentRules")}
-                  </div>
-                  <div className={styles.settingDesc}>
-                    {t(locale, "agent.security.attachmentRulesDesc")}
                   </div>
                 </div>
                 {!addingAttachmentSender && !isRevoked && (

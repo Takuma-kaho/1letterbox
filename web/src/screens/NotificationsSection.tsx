@@ -154,9 +154,6 @@ export function NotificationsSection({
         <Text variant="sectionTitle">
           {t(locale, "notifications.listTitle")}
         </Text>
-        <Text variant="secondary" tone="secondary">
-          {t(locale, "notifications.help")}
-        </Text>
         {targets === null ? (
           loadError ? (
             <ErrorMessage
@@ -268,9 +265,6 @@ export function NotificationsSection({
                 </Button>
               </div>
               {browserNote !== null && <ErrorMessage message={browserNote} />}
-              <Text variant="secondary" tone="muted">
-                {t(locale, "notifications.privacyNote")}
-              </Text>
             </>
           )}
         </section>

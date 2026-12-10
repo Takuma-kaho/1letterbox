@@ -239,9 +239,6 @@ export function RegisterAgentPopup({ open, onClose }: RegisterAgentPopupProps) {
                       }
                     }}
                   />
-                  <span className={styles.inputHint}>
-                    {t(locale, "register.nameHint")}
-                  </span>
                 </div>
               </>
             ) : (

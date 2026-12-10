@@ -564,9 +564,6 @@ export function HomeScreen({
       >
         {resumeTarget !== null && (
           <div className={styles.resumePopupBody}>
-            <Text variant="secondary" tone="secondary">
-              {t(locale, "home.resumePopup.description")}
-            </Text>
             {resumeTarget.suspended_reason !== null && (
               <div className={styles.reasonBox}>
                 <span className={styles.reasonLabel}>

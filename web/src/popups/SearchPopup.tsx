@@ -33,7 +33,7 @@ type SearchFilter = "all" | "agents" | "addresses" | "mails" | "actions";
 type QuickActionItem = {
   id: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   shortcut?: string;
   badge?: number;
   icon: "register" | "settings" | "mail" | "quarantine";
@@ -133,7 +133,6 @@ export function SearchPopup({
       {
         id: "act:register",
         title: t(locale, "home.registerAgent"),
-        subtitle: t(locale, "search.action.registerSub"),
         icon: "register",
         keywords: "register agent oauth api key new エージェント 登録 追加",
         run: () => {
@@ -145,7 +144,6 @@ export function SearchPopup({
       {
         id: "act:settings",
         title: t(locale, "search.action.openSettings"),
-        subtitle: t(locale, "search.action.settingsSub"),
         shortcut: settingsShortcut,
         icon: "settings",
         keywords:
@@ -158,7 +156,6 @@ export function SearchPopup({
       {
         id: "act:mail",
         title: t(locale, "search.action.openMail"),
-        subtitle: t(locale, "search.action.mailSub"),
         icon: "mail",
         keywords: "mail inbox sent messages メール 受信 送信",
         run: () => {
@@ -193,7 +190,7 @@ export function SearchPopup({
     if (filter !== "all" && filter !== "actions") return [];
     if (q === "") return quickActions;
     return quickActions.filter((a) =>
-      `${a.title} ${a.subtitle} ${a.keywords}`.toLowerCase().includes(q),
+      `${a.title} ${a.subtitle ?? ""} ${a.keywords}`.toLowerCase().includes(q),
     );
   }, [filter, q, quickActions]);
 
@@ -411,9 +408,11 @@ export function SearchPopup({
                           </span>
                           <span className={styles.rowCopy}>
                             <span className={styles.rowTitle}>{act.title}</span>
-                            <span className={styles.rowSub}>
-                              {act.subtitle}
-                            </span>
+                            {act.subtitle !== undefined && (
+                              <span className={styles.rowSub}>
+                                {act.subtitle}
+                              </span>
+                            )}
                           </span>
                           {act.shortcut !== undefined ? (
                             <kbd className={styles.kbd}>{act.shortcut}</kbd>

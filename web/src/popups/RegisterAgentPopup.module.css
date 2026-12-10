@@ -245,11 +245,6 @@
   border-color: var(--border-strong);
 }
 
-.inputHint {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
 .noticeBar {
   display: flex;
   align-items: flex-start;
