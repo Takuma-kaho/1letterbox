@@ -3,6 +3,7 @@
 // See docs/04_design/01_external/11_ui_design.md「4. ポップアップ（モーダル）の共通規範」
 import { X } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cx } from "./cx";
 import styles from "./Popup.module.css";
 
@@ -40,7 +41,9 @@ export function Popup({
 
   if (!open) return null;
 
-  return (
+  // Rendered at the end of the page, so a parent with a transform (such as a
+  // pane that fades in) cannot shrink the backdrop to its own box.
+  return createPortal(
     <div
       className={styles.backdrop}
       onClick={(event) => {
@@ -69,6 +72,7 @@ export function Popup({
         <div className={styles.body}>{children}</div>
         {footer !== undefined && <div className={styles.footer}>{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
