@@ -15,7 +15,8 @@ function parseMailTab(value: string | null): MailScreenTab | undefined {
     value === "sent" ||
     value === "action" ||
     value === "all" ||
-    value === "quarantine"
+    value === "quarantine" ||
+    value === "trash"
   ) {
     return value;
   }

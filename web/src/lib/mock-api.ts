@@ -339,6 +339,12 @@ export function createMockScreenApiClient(
       label: "Chrome · Mac",
       created_at: toIso(now - 3 * 86_400_000),
     },
+    {
+      target_id: newId(NotificationTargetId),
+      kind: "discord",
+      label: "Discord",
+      created_at: toIso(now - 2 * 86_400_000),
+    },
   ];
   const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
 
@@ -1203,7 +1209,7 @@ export function createMockScreenApiClient(
 
         if (tab !== "sent") {
           for (const m of mails) {
-            if (m.status === "discarded") continue;
+            if ((m.status === "discarded") !== (tab === "trash")) continue;
             if (tab === "quarantine" && m.status !== "quarantined") continue;
             if (tab === "action" && m.status !== "quarantined") continue;
             if (tab === "inbox" && m.status !== "normal") continue;
@@ -1254,10 +1260,11 @@ export function createMockScreenApiClient(
 
         if (
           tab === "sent" ||
-          ((tab === "all" || tab === "action") && input.kind === undefined)
+          ((tab === "all" || tab === "action" || tab === "trash") &&
+            input.kind === undefined)
         ) {
           for (const o of outgoingMails) {
-            if (o.deleted) continue;
+            if (o.deleted !== (tab === "trash")) continue;
             const pendingApproval = pendingApprovalForOutgoing(o);
             if (tab === "action" && pendingApproval === null) continue;
             if (input.agent_id !== undefined && o.agent_id !== input.agent_id)
@@ -1326,7 +1333,7 @@ export function createMockScreenApiClient(
       case "read_any_mail": {
         const input = SCREEN_API.read_any_mail.input.parse(rawInput);
         const out = outgoingMails.find(
-          (item) => item.mail_id === input.mail_id && !item.deleted,
+          (item) => item.mail_id === input.mail_id,
         );
         if (out !== undefined) {
           const ag = agents.find((a) => a.agent_id === out.agent_id);
@@ -1442,12 +1449,12 @@ export function createMockScreenApiClient(
         const m = mails.find((item) => item.mail_id === input.mail_id);
         if (m !== undefined && m.status === "discarded") {
           m.status = m.prev_status;
-          return { status: "ok", message_id: "I05" };
+          return { status: "ok", message_id: "I21" };
         }
         const o = outgoingMails.find((item) => item.mail_id === input.mail_id);
         if (o !== undefined && o.deleted) {
           o.deleted = false;
-          return { status: "ok", message_id: "I05" };
+          return { status: "ok", message_id: "I21" };
         }
         return { status: "not_found", message_id: "A07" };
       }

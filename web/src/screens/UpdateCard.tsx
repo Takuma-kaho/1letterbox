@@ -15,6 +15,7 @@ import { UPDATE_STEPS, type UpdateStep } from "../../../src/shared/codes";
 import { REPO_PATTERN } from "../../../src/shared/inputs";
 import type { ScreenOutput } from "../../../src/shared/screen-api";
 import { Button } from "../components/Button";
+import { ConfirmPopup } from "../components/ConfirmPopup";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
 import { MatrixLoader } from "../components/MatrixLoader";
@@ -83,6 +84,8 @@ export function UpdateCard() {
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [needsWorkflow, setNeedsWorkflow] = useState(false);
+  /** The key comes back only by making a new one on GitHub (C15). */
+  const [confirmRemoveKey, setConfirmRemoveKey] = useState(false);
 
   const load = useCallback(async () => {
     const outcome = await api.call("get_update_status", {});
@@ -324,7 +327,11 @@ export function UpdateCard() {
             >
               {t(locale, "general.updateKeyReplace")}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => void removeKey()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmRemoveKey(true)}
+            >
               {t(locale, "common.remove")}
             </Button>
           </div>
@@ -428,6 +435,18 @@ export function UpdateCard() {
           )}
         </div>
       )}
+      <ConfirmPopup
+        open={confirmRemoveKey}
+        onClose={() => setConfirmRemoveKey(false)}
+        onConfirm={() => {
+          setConfirmRemoveKey(false);
+          void removeKey();
+        }}
+        title={t(locale, "general.removeKeyTitle")}
+        message={msg(locale, "C15")}
+        confirmLabel={msg(locale, "C15", undefined, "confirm")}
+        cancelLabel={t(locale, "common.cancel")}
+      />
     </>
   );
 }

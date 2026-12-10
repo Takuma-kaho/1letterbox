@@ -121,6 +121,14 @@
       "body": "Todos os dados serão excluídos e não poderão ser recuperados. Recomendamos exportá-los antes. Excluir tudo?",
       "confirm": "Excluir"
     },
+    "C14": {
+      "body": "Para adicioná-lo de novo, você precisará configurá-lo novamente. Remover?",
+      "confirm": "Remover"
+    },
+    "C15": {
+      "body": "Para adicioná-la de novo, você precisará criar uma nova chave no GitHub. Excluir?",
+      "confirm": "Excluir"
+    },
     "N01": {
       "title": "Aprovação necessária",
       "body": "{agent} está pedindo um código de login do {service}",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "{agent} foi removido da lista"
+    },
+    "I21": {
+      "body": "Restaurado"
+    },
+    "I22": {
+      "body": "Removido"
+    },
+    "I23": {
+      "body": "Compartilhamento encerrado"
     },
     "E07": {
       "body": "A atualização não terminou. A v{version} continua funcionando.",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "Entrada",
     "mail.tab.sent": "Enviados",
     "mail.tab.all": "Todos",
+    "mail.tab.trash": "Lixeira",
     "mail.tab.quarantine": "Quarentena",
     "mail.searchPlaceholder": "Buscar remetente ou assunto",
     "mail.filterAgent": "Agente",
@@ -550,6 +568,7 @@
     "notifications.testSent": "Um aviso de teste foi enviado",
     "notifications.testFailed": "Não chegou. Verifique as configurações do destino",
     "notifications.remove": "Remover",
+    "notifications.removeTitle": "Remover {label}",
     "notifications.addTitle": "Adicionar um destino",
     "notifications.addBrowser": "Adicionar este navegador",
     "notifications.addDiscord": "Adicionar Discord",
@@ -764,6 +783,7 @@
     "general.updateKey": "Chave do GitHub para atualizações",
     "general.updateKeyDesc": "Esta chave não pode alterar o código",
     "general.updateKeyCreate": "Criar a chave no GitHub",
+    "general.removeKeyTitle": "Excluir a chave de atualização",
     "general.updateKeyRepoNote": "Nessa página, escolha seu repositório em \"Only select repositories\".",
     "general.updateKeyRepo": "Repositório (owner/name)",
     "general.updateKeyToken": "Chave",

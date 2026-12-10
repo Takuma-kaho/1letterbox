@@ -121,6 +121,14 @@
       "body": "Toutes les données seront supprimées et ne pourront pas être récupérées. Nous vous conseillons de les exporter d’abord. Tout supprimer ?",
       "confirm": "Supprimer"
     },
+    "C14": {
+      "body": "Pour le rajouter, vous devrez le configurer à nouveau. Le retirer ?",
+      "confirm": "Retirer"
+    },
+    "C15": {
+      "body": "Pour la rajouter, vous devrez créer une nouvelle clé sur GitHub. La supprimer ?",
+      "confirm": "Supprimer"
+    },
     "N01": {
       "title": "Approbation requise",
       "body": "{agent} demande un code de connexion de {service}",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "{agent} a été retiré de la liste"
+    },
+    "I21": {
+      "body": "Restauré"
+    },
+    "I22": {
+      "body": "Retiré"
+    },
+    "I23": {
+      "body": "Partage arrêté"
     },
     "E07": {
       "body": "La mise à jour n'a pas abouti. v{version} continue de fonctionner.",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "Réception",
     "mail.tab.sent": "Envoyés",
     "mail.tab.all": "Tous",
+    "mail.tab.trash": "Corbeille",
     "mail.tab.quarantine": "Quarantaine",
     "mail.searchPlaceholder": "Rechercher un expéditeur ou un objet",
     "mail.filterAgent": "Agent",
@@ -550,6 +568,7 @@
     "notifications.testSent": "Une notification de test a été envoyée",
     "notifications.testFailed": "Elle n’est pas arrivée. Vérifiez les réglages de la destination",
     "notifications.remove": "Retirer",
+    "notifications.removeTitle": "Retirer {label}",
     "notifications.addTitle": "Ajouter une destination",
     "notifications.addBrowser": "Ajouter ce navigateur",
     "notifications.addDiscord": "Ajouter Discord",
@@ -764,6 +783,7 @@
     "general.updateKey": "Clé GitHub pour les mises à jour",
     "general.updateKeyDesc": "Cette clé ne peut pas modifier le code",
     "general.updateKeyCreate": "Créer la clé sur GitHub",
+    "general.removeKeyTitle": "Supprimer la clé de mise à jour",
     "general.updateKeyRepoNote": "Sur cette page, choisissez votre dépôt sous « Only select repositories ».",
     "general.updateKeyRepo": "Dépôt (owner/name)",
     "general.updateKeyToken": "Clé",

@@ -441,9 +441,11 @@ export const listAllMails: OperationDefinition<
     }
     if (
       tab === "sent" ||
-      ((tab === "all" || tab === "action") && input.kind === undefined)
+      ((tab === "all" || tab === "action" || tab === "trash") &&
+        input.kind === undefined)
     ) {
       const rows = listScreenOutgoingMails(ctx.db, {
+        deleted: tab === "trash",
         agent_id: input.agent_id ?? null,
         address_id: input.address_id ?? null,
         query: queryText,
@@ -547,7 +549,8 @@ export const readAnyMail: OperationDefinition<
     const outgoingId = OutgoingMailId.safeParse(input.mail_id);
     if (outgoingId.success) {
       const outgoing = findOutgoingMail(ctx.db, outgoingId.data);
-      if (outgoing === null || outgoing.deleted_at !== null) {
+      // A deleted mail still opens from the trash tab, so it can be restored.
+      if (outgoing === null) {
         return { status: "not_found", message_id: "A07" };
       }
       const senderAddr = findAddress(ctx.db, outgoing.from_address_id);
@@ -981,7 +984,7 @@ export const restoreMailOp: OperationDefinition<
         return { status: "not_found", message_id: "A07" };
       }
       recordMailAction(ctx, incoming.data, "mail_restored");
-      return { status: "ok", message_id: "I05" };
+      return { status: "ok", message_id: "I21" };
     }
     const outgoing = OutgoingMailId.safeParse(input.mail_id);
     if (outgoing.success) {
@@ -989,7 +992,7 @@ export const restoreMailOp: OperationDefinition<
         return { status: "not_found", message_id: "A07" };
       }
       recordMailAction(ctx, outgoing.data, "mail_restored");
-      return { status: "ok", message_id: "I05" };
+      return { status: "ok", message_id: "I21" };
     }
     return { status: "not_found", message_id: "A07" };
   },

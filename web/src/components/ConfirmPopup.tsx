@@ -1,4 +1,4 @@
-// Shared confirmation popup for irreversible actions (C01-C13).
+// Shared confirmation popup for irreversible actions (C01-C15).
 // See docs/04_design/01_external/11_ui_design.md「5-1. 共通部品一覧」
 import { Button } from "./Button";
 import { Popup } from "./Popup";

@@ -14,6 +14,7 @@ import {
   Search,
   Send,
   Shield,
+  RotateCcw,
   Trash2,
   X,
 } from "lucide-react";
@@ -452,6 +453,7 @@ export function MailScreen({
           : {}),
       },
       { value: "all", label: t(locale, "mail.tab.all") },
+      { value: "trash", label: t(locale, "mail.tab.trash") },
       ...(tab === "quarantine"
         ? [
             {
@@ -518,6 +520,17 @@ export function MailScreen({
           });
         },
       });
+      setSelectedId(null);
+      await Promise.all([loadMails(), refreshSummary()]);
+    }
+  }
+
+  /** Put a mail from the trash tab back where it was (I21). */
+  async function handleRestoreMail() {
+    if (detail === null) return;
+    const res = await api.call("restore_mail", { mail_id: detail.mail_id });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({ message: msg(locale, res.result.message_id) });
       setSelectedId(null);
       await Promise.all([loadMails(), refreshSummary()]);
     }
@@ -1016,7 +1029,17 @@ export function MailScreen({
                           )}
                         </button>
                       )}
-                    {canDeleteDetail && (
+                    {tab === "trash" && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<RotateCcw size={13} strokeWidth={1.75} />}
+                        onClick={() => void handleRestoreMail()}
+                      >
+                        {t(locale, "common.undo")}
+                      </Button>
+                    )}
+                    {canDeleteDetail && tab !== "trash" && (
                       <button
                         type="button"
                         aria-label={t(locale, "mail.action.delete")}

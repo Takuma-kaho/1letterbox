@@ -576,19 +576,33 @@ describe("mail and quarantine management operations", () => {
           .mails.map((m) => m.mail_id),
       ).toEqual([waitingOutId]);
 
+      // The trash tab lists the deleted mail, and it still opens there.
+      const trashIds = async () => {
+        const res = await call("list_all_mails", { tab: "trash" });
+        if (res.kind !== "result") throw new Error("expected trash list");
+        return SCREEN_API.list_all_mails.output
+          .parse(res.result.data)
+          .mails.map((m) => m.mail_id);
+      };
+      expect(await trashIds()).toEqual([sentOutId]);
+      const openDeleted = await call("read_any_mail", { mail_id: sentOutId });
+      expect(openDeleted).toMatchObject({ result: { status: "ok" } });
+
       const restoredSent = await call("restore_mail", { mail_id: sentOutId });
       expect(restoredSent).toMatchObject({
-        result: { status: "ok", message_id: "I05" },
+        result: { status: "ok", message_id: "I21" },
       });
+      expect(await trashIds()).toEqual([]);
 
       const delRec = await call("delete_mail", { mail_id: codeMail.id });
       expect(delRec).toMatchObject({
         result: { status: "ok", message_id: "I12" },
       });
       expect(findMail(db, codeMail.id)?.status).toBe("discarded");
+      expect(await trashIds()).toEqual([codeMail.id]);
       const restoreRec = await call("restore_mail", { mail_id: codeMail.id });
       expect(restoreRec).toMatchObject({
-        result: { status: "ok", message_id: "I05" },
+        result: { status: "ok", message_id: "I21" },
       });
       expect(findMail(db, codeMail.id)?.status).toBe("normal");
     });

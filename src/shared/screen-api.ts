@@ -583,6 +583,7 @@ export const MAIL_SCREEN_TABS = [
   "action",
   "all",
   "quarantine",
+  "trash",
 ] as const;
 export type MailScreenTab = (typeof MAIL_SCREEN_TABS)[number];
 

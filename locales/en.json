@@ -121,6 +121,14 @@
       "body": "All data will be deleted and cannot be brought back. We recommend exporting it first. Delete everything?",
       "confirm": "Delete"
     },
+    "C14": {
+      "body": "To add it back, you'll need to set it up again. Remove it?",
+      "confirm": "Remove"
+    },
+    "C15": {
+      "body": "To add it back, you'll need to make a new key on GitHub. Delete it?",
+      "confirm": "Delete"
+    },
     "N01": {
       "title": "Approval needed",
       "body": "{agent} is asking for a sign-in code from {service}",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "Removed {agent} from the list"
+    },
+    "I21": {
+      "body": "Restored"
+    },
+    "I22": {
+      "body": "Removed"
+    },
+    "I23": {
+      "body": "Stopped sharing"
     },
     "E07": {
       "body": "The update did not finish. v{version} keeps running.",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "Inbox",
     "mail.tab.sent": "Sent",
     "mail.tab.all": "All",
+    "mail.tab.trash": "Trash",
     "mail.tab.quarantine": "Quarantine",
     "mail.searchPlaceholder": "Search sender or subject",
     "mail.filterAgent": "Agent",
@@ -550,6 +568,7 @@
     "notifications.testSent": "A test notice was sent",
     "notifications.testFailed": "It did not arrive. Check the target's settings",
     "notifications.remove": "Remove",
+    "notifications.removeTitle": "Remove {label}",
     "notifications.addTitle": "Add a target",
     "notifications.addBrowser": "Add this browser",
     "notifications.addDiscord": "Add Discord",
@@ -764,6 +783,7 @@
     "general.updateKey": "GitHub key for updates",
     "general.updateKeyDesc": "This key cannot change code",
     "general.updateKeyCreate": "Create the key on GitHub",
+    "general.removeKeyTitle": "Delete the update key",
     "general.updateKeyRepoNote": "On that page, choose your repository under \"Only select repositories\".",
     "general.updateKeyRepo": "Repository (owner/name)",
     "general.updateKeyToken": "Key",

@@ -179,6 +179,27 @@ describe("AgentDetailPopup", () => {
     expect(screen.queryByRole("dialog", { name: /Resume/ })).toBeNull();
   });
 
+  it("stops sharing at once, and Undo shares the address again", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AgentDetailPopup agentId="agt_0000000000000001" onClose={vi.fn()} />
+      </AppProvider>,
+    );
+
+    await click(
+      await screen.findByRole("button", { name: "Share, transfer & delete" }),
+    );
+    await click(screen.getByRole("button", { name: "Unshare" }));
+    expect(await screen.findByText("Stopped sharing")).toBeDefined();
+    expect(await screen.findByText("Not shared")).toBeDefined();
+
+    await click(screen.getByRole("button", { name: "Undo" }));
+    expect(
+      await screen.findByRole("button", { name: "Unshare" }),
+    ).toBeDefined();
+  });
+
   it("sets how received files are given, per sender", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const call = vi.spyOn(api, "call");

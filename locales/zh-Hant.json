@@ -121,6 +121,14 @@
       "body": "所有資料都會被刪除，且無法復原。建議先匯出資料。要全部刪除嗎？",
       "confirm": "刪除"
     },
+    "C14": {
+      "body": "要恢復，需要重新設定。要移除嗎？",
+      "confirm": "移除"
+    },
+    "C15": {
+      "body": "要恢復，需要在 GitHub 上重新建立金鑰。要刪除嗎？",
+      "confirm": "刪除"
+    },
     "N01": {
       "title": "需要核准",
       "body": "{agent}正在請求{service}的登入驗證碼",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "已將{agent}從清單中移除"
+    },
+    "I21": {
+      "body": "已還原"
+    },
+    "I22": {
+      "body": "已移除"
+    },
+    "I23": {
+      "body": "已停止共用"
     },
     "E07": {
       "body": "更新未完成。目前版本（v{version}）繼續運作",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "收件匣",
     "mail.tab.sent": "寄件備份",
     "mail.tab.all": "全部",
+    "mail.tab.trash": "垃圾桶",
     "mail.tab.quarantine": "隔離",
     "mail.searchPlaceholder": "搜尋寄件者或主旨",
     "mail.filterAgent": "代理",
@@ -550,6 +568,7 @@
     "notifications.testSent": "已送出測試通知",
     "notifications.testFailed": "沒有送達。請檢查通知對象的設定",
     "notifications.remove": "移除",
+    "notifications.removeTitle": "移除{label}",
     "notifications.addTitle": "新增通知對象",
     "notifications.addBrowser": "新增此瀏覽器",
     "notifications.addDiscord": "新增 Discord",
@@ -764,6 +783,7 @@
     "general.updateKey": "用於更新的 GitHub 金鑰",
     "general.updateKeyDesc": "此金鑰無法修改程式碼",
     "general.updateKeyCreate": "在 GitHub 上建立金鑰",
+    "general.removeKeyTitle": "刪除更新金鑰",
     "general.updateKeyRepoNote": "在該頁面的「Only select repositories」中選擇你的儲存庫",
     "general.updateKeyRepo": "儲存庫（owner/name）",
     "general.updateKeyToken": "金鑰",
