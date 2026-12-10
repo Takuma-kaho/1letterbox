@@ -121,6 +121,14 @@
       "body": "Alle Daten werden gelöscht und können nicht wiederhergestellt werden. Wir empfehlen, sie vorher zu exportieren. Alles löschen?",
       "confirm": "Löschen"
     },
+    "C14": {
+      "body": "Um es wieder hinzuzufügen, musst du es neu einrichten. Entfernen?",
+      "confirm": "Entfernen"
+    },
+    "C15": {
+      "body": "Um ihn wieder hinzuzufügen, musst du auf GitHub einen neuen Schlüssel erstellen. Löschen?",
+      "confirm": "Löschen"
+    },
     "N01": {
       "title": "Genehmigung nötig",
       "body": "{agent} fragt nach einem Anmeldecode von {service}",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "{agent} wurde aus der Liste entfernt"
+    },
+    "I21": {
+      "body": "Wiederhergestellt"
+    },
+    "I22": {
+      "body": "Entfernt"
+    },
+    "I23": {
+      "body": "Freigabe beendet"
     },
     "E07": {
       "body": "Das Update wurde nicht abgeschlossen. v{version} läuft weiter.",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "Posteingang",
     "mail.tab.sent": "Gesendet",
     "mail.tab.all": "Alle",
+    "mail.tab.trash": "Papierkorb",
     "mail.tab.quarantine": "Quarantäne",
     "mail.searchPlaceholder": "Absender oder Betreff suchen",
     "mail.filterAgent": "Agent",
@@ -550,6 +568,7 @@
     "notifications.testSent": "Eine Testbenachrichtigung wurde gesendet",
     "notifications.testFailed": "Sie ist nicht angekommen. Prüfe die Einstellungen des Ziels",
     "notifications.remove": "Entfernen",
+    "notifications.removeTitle": "{label} entfernen",
     "notifications.addTitle": "Ziel hinzufügen",
     "notifications.addBrowser": "Diesen Browser hinzufügen",
     "notifications.addDiscord": "Discord hinzufügen",
@@ -764,6 +783,7 @@
     "general.updateKey": "GitHub-Schlüssel für Updates",
     "general.updateKeyDesc": "Dieser Schlüssel kann keinen Code ändern",
     "general.updateKeyCreate": "Schlüssel auf GitHub erstellen",
+    "general.removeKeyTitle": "Update-Schlüssel löschen",
     "general.updateKeyRepoNote": "Wählen Sie dort unter „Only select repositories“ Ihr Repository.",
     "general.updateKeyRepo": "Repository (Besitzer/Name)",
     "general.updateKeyToken": "Schlüssel",

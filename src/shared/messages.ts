@@ -68,6 +68,7 @@ export const SCREEN_MESSAGE_IDS = [
   "I16",
   "I18",
   "I19",
+  "I21",
   "E02",
   "E06",
   "E08",

@@ -121,6 +121,14 @@
       "body": "すべてのデータが消え、元に戻せません。先に書き出しておくことをおすすめします。消しますか？",
       "confirm": "消す"
     },
+    "C14": {
+      "body": "戻すには、もう一度設定し直す必要があります。外しますか？",
+      "confirm": "外す"
+    },
+    "C15": {
+      "body": "戻すには、GitHubで鍵を作り直す必要があります。消しますか？",
+      "confirm": "消す"
+    },
     "N01": {
       "title": "承認の依頼",
       "body": "{agent}が{service}の認証コードを求めています",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "{agent}を一覧から消しました"
+    },
+    "I21": {
+      "body": "戻しました"
+    },
+    "I22": {
+      "body": "外しました"
+    },
+    "I23": {
+      "body": "共有をやめました"
     },
     "E07": {
       "body": "更新できませんでした。いまの版（v{version}）のまま動いています",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "受信トレイ",
     "mail.tab.sent": "送信済み",
     "mail.tab.all": "すべて",
+    "mail.tab.trash": "ゴミ箱",
     "mail.tab.quarantine": "隔離",
     "mail.searchPlaceholder": "送信元・件名で探す",
     "mail.filterAgent": "エージェント",
@@ -550,6 +568,7 @@
     "notifications.testSent": "試しの通知を送りました",
     "notifications.testFailed": "届きませんでした。通知先の設定を確かめてください",
     "notifications.remove": "外す",
+    "notifications.removeTitle": "{label}を外す",
     "notifications.addTitle": "通知先を足す",
     "notifications.addBrowser": "このブラウザを足す",
     "notifications.addDiscord": "Discordを足す",
@@ -764,6 +783,7 @@
     "general.updateKey": "更新に使う GitHub の鍵",
     "general.updateKeyDesc": "この鍵では、コードを書き換えられません",
     "general.updateKeyCreate": "GitHub で鍵を作る",
+    "general.removeKeyTitle": "更新の鍵を消す",
     "general.updateKeyRepoNote": "作る画面で「Only select repositories」から、自分のリポジトリを選んでください",
     "general.updateKeyRepo": "リポジトリ（owner/name）",
     "general.updateKeyToken": "鍵",

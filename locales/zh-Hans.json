@@ -121,6 +121,14 @@
       "body": "所有数据都会被删除，且无法恢复。建议先导出数据。要全部删除吗？",
       "confirm": "删除"
     },
+    "C14": {
+      "body": "要恢复，需要重新设置。要删除吗？",
+      "confirm": "删除"
+    },
+    "C15": {
+      "body": "要恢复，需要在 GitHub 上重新创建密钥。要删除吗？",
+      "confirm": "删除"
+    },
     "N01": {
       "title": "需要批准",
       "body": "{agent}正在请求{service}的登录验证码",
@@ -173,6 +181,15 @@
     },
     "I20": {
       "body": "已将{agent}从列表中移除"
+    },
+    "I21": {
+      "body": "已还原"
+    },
+    "I22": {
+      "body": "已移除"
+    },
+    "I23": {
+      "body": "已停止共享"
     },
     "E07": {
       "body": "更新未完成。当前版本（v{version}）继续运行",
@@ -452,6 +469,7 @@
     "mail.tab.inbox": "收件箱",
     "mail.tab.sent": "已发送",
     "mail.tab.all": "全部",
+    "mail.tab.trash": "回收站",
     "mail.tab.quarantine": "隔离",
     "mail.searchPlaceholder": "搜索发件人或主题",
     "mail.filterAgent": "代理",
@@ -550,6 +568,7 @@
     "notifications.testSent": "已发送测试通知",
     "notifications.testFailed": "没有送达。请检查通知目标的设置",
     "notifications.remove": "删除",
+    "notifications.removeTitle": "删除{label}",
     "notifications.addTitle": "添加通知目标",
     "notifications.addBrowser": "添加此浏览器",
     "notifications.addDiscord": "添加 Discord",
@@ -764,6 +783,7 @@
     "general.updateKey": "用于更新的 GitHub 密钥",
     "general.updateKeyDesc": "此密钥无法修改代码",
     "general.updateKeyCreate": "在 GitHub 上创建密钥",
+    "general.removeKeyTitle": "删除更新密钥",
     "general.updateKeyRepoNote": "在该页面的“Only select repositories”中选择你的仓库",
     "general.updateKeyRepo": "仓库（owner/name）",
     "general.updateKeyToken": "密钥",

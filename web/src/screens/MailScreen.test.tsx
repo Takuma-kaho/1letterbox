@@ -4,6 +4,8 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddressId, MailId, newId } from "../../../src/shared/ids";
@@ -44,6 +46,7 @@ describe("MailScreen", () => {
       "Sent",
       "Needs action4",
       "All",
+      "Trash",
     ]);
 
     // Select verified normal HTML mail: loads images cleanly with clickable sandbox & no warning banner.
@@ -221,6 +224,36 @@ describe("MailScreen", () => {
     expect(
       await screen.findByText("[1LetterBox] Pull request #56 merged"),
     ).toBeDefined();
+  });
+
+  it("lists deleted mails in Trash and puts one back", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <MailScreen />
+      </AppProvider>,
+    );
+
+    fireEvent.click(
+      await screen.findByText("[1LetterBox] Pull request #56 merged"),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Delete mail" }));
+    expect(await screen.findByText("Mail deleted")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Trash" }));
+    fireEvent.click(
+      await screen.findByText("[1LetterBox] Pull request #56 merged"),
+    );
+    // In Trash the mail offers Undo instead of Delete.
+    expect(screen.queryByRole("button", { name: "Delete mail" })).toBeNull();
+    const article = await screen.findByRole("article");
+    fireEvent.click(within(article).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Restored")).toBeDefined();
+    await waitFor(() =>
+      expect(
+        screen.queryByText("[1LetterBox] Pull request #56 merged"),
+      ).toBeNull(),
+    );
   });
 
   it("tells the user when a mail cannot be opened instead of showing an empty pane", async () => {

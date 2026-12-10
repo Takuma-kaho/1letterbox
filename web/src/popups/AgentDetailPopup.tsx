@@ -651,18 +651,47 @@ export function AgentDetailPopup({
     }
   }
 
-  async function removeViewRule(
-    ruleId: AgentDetail["view_rules"][number]["rule_id"],
+  /**
+   * Tell the user a removal is done (I22, I23), with Undo that puts the same
+   * thing back. Removals that are easy to undo run without a confirm.
+   */
+  function showUndoToast(
+    messageId: "I22" | "I23",
+    undo: () => Promise<unknown>,
   ) {
+    showToast({
+      message: msg(locale, messageId),
+      tone: "neutral",
+      actionLabel: t(locale, "common.undo"),
+      onAction: () => {
+        void undo().then(() => load());
+      },
+    });
+  }
+
+  async function removeViewRule(rule: AgentDetail["view_rules"][number]) {
     if (validId === null) return;
+    const agentId = validId;
     const res = await api.call("change_agent_permission", {
-      agent_id: validId,
+      agent_id: agentId,
       item: "view_rule",
       action: "remove",
-      value: { rule_id: ruleId },
+      value: { rule_id: rule.rule_id },
     });
     if (res.kind === "result" && res.result.status === "ok") {
-      showToast({ message: msg(locale, "I05") });
+      showUndoToast("I22", () =>
+        api.call("change_agent_permission", {
+          agent_id: agentId,
+          item: "view_rule",
+          action: "add",
+          value: {
+            ...(rule.address_id !== null && { address_id: rule.address_id }),
+            ...(rule.sender !== null && { sender: rule.sender }),
+            ...(rule.service_id !== null && { service_id: rule.service_id }),
+            ...(rule.mail_kind !== null && { mail_kind: rule.mail_kind }),
+          },
+        }),
+      );
       await load();
     }
   }
@@ -715,32 +744,48 @@ export function AgentDetailPopup({
     setAddingAttachmentSender(false);
   }
 
-  async function removeAttachmentRule(sender: string) {
+  async function removeAttachmentRule(
+    rule: AgentDetail["attachment_rules"][number],
+  ) {
     if (validId === null) return;
+    const agentId = validId;
     const res = await api.call("change_agent_permission", {
-      agent_id: validId,
+      agent_id: agentId,
       item: "attachment",
       action: "remove",
-      value: { sender },
+      value: { sender: rule.sender },
     });
     if (res.kind === "result" && res.result.status === "ok") {
-      showToast({ message: msg(locale, "I05") });
+      showUndoToast("I22", () =>
+        api.call("change_agent_permission", {
+          agent_id: agentId,
+          item: "attachment",
+          action: "set",
+          value: { sender: rule.sender, mode: rule.mode },
+        }),
+      );
       await load();
     }
   }
 
-  async function removeSendRule(
-    ruleId: AgentDetail["send_rules"][number]["rule_id"],
-  ) {
+  async function removeSendRule(rule: AgentDetail["send_rules"][number]) {
     if (validId === null) return;
+    const agentId = validId;
     const res = await api.call("change_agent_permission", {
-      agent_id: validId,
+      agent_id: agentId,
       item: "send_rule",
       action: "remove",
-      value: { rule_id: ruleId },
+      value: { rule_id: rule.rule_id },
     });
     if (res.kind === "result" && res.result.status === "ok") {
-      showToast({ message: msg(locale, "I05") });
+      showUndoToast("I22", () =>
+        api.call("change_agent_permission", {
+          agent_id: agentId,
+          item: "send_rule",
+          action: "add",
+          value: { scope: "dedicated", recipient: rule.recipient },
+        }),
+      );
       await load();
     }
   }
@@ -816,7 +861,12 @@ export function AgentDetailPopup({
       agent_id: targetId,
     });
     if (res.kind === "result" && res.result.status === "ok") {
-      showToast({ message: msg(locale, "I05") });
+      showUndoToast("I23", () =>
+        api.call("share_agent_address", {
+          address_id: addr.address_id,
+          to_agent_id: targetId,
+        }),
+      );
       await load();
     }
   }
@@ -1383,9 +1433,7 @@ export function AgentDetailPopup({
                                   type="button"
                                   aria-label={t(locale, "common.remove")}
                                   className={styles.chipRemove}
-                                  onClick={() =>
-                                    void removeViewRule(rule.rule_id)
-                                  }
+                                  onClick={() => void removeViewRule(rule)}
                                 >
                                   ×
                                 </button>
@@ -1742,9 +1790,7 @@ export function AgentDetailPopup({
                                 type="button"
                                 aria-label={t(locale, "common.remove")}
                                 className={styles.chipRemove}
-                                onClick={() =>
-                                  void removeSendRule(rule.rule_id)
-                                }
+                                onClick={() => void removeSendRule(rule)}
                               >
                                 ×
                               </button>
@@ -1862,7 +1908,7 @@ export function AgentDetailPopup({
                           type="button"
                           aria-label={t(locale, "common.remove")}
                           className={styles.chipRemove}
-                          onClick={() => void removeSendRule(rule.rule_id)}
+                          onClick={() => void removeSendRule(rule)}
                         >
                           ×
                         </button>
@@ -2161,7 +2207,7 @@ export function AgentDetailPopup({
                       type="button"
                       aria-label={t(locale, "common.remove")}
                       className={styles.chipRemove}
-                      onClick={() => void removeAttachmentRule(rule.sender)}
+                      onClick={() => void removeAttachmentRule(rule)}
                     >
                       ×
                     </button>
@@ -2205,7 +2251,7 @@ export function AgentDetailPopup({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => void removeViewRule(rule.rule_id)}
+                      onClick={() => void removeViewRule(rule)}
                     >
                       {t(locale, "common.remove")}
                     </Button>

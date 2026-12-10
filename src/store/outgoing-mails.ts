@@ -207,12 +207,18 @@ export function listScreenOutgoingMails(
     before: { at: number; id: string } | null;
     limit: number;
     only_ids?: readonly OutgoingMailId[];
+    /** True lists only the deleted ones (the trash tab). */
+    deleted?: boolean;
   },
 ): ScreenOutgoingRow[] {
   if (filter.only_ids !== undefined && filter.only_ids.length === 0) {
     return [];
   }
-  const conditions: string[] = ["o.deleted_at IS NULL"];
+  const conditions: string[] = [
+    filter.deleted === true
+      ? "o.deleted_at IS NOT NULL"
+      : "o.deleted_at IS NULL",
+  ];
   const params: (string | number | null)[] = [];
   if (filter.only_ids !== undefined) {
     const marks = filter.only_ids.map(() => "?").join(", ");

@@ -372,12 +372,13 @@ function escapeLike(text: string): string {
  * List mails for the human screen (S11 / S05), newest first.
  * `inbox` shows normal mails; `quarantine` shows quarantined mails; `action`
  * shows quarantined mails plus received mails in `pending_mail_ids`; `all`
- * shows every non-discarded mail.
+ * shows every non-discarded mail; `trash` shows the discarded ones, which
+ * the user can still restore until the retention period ends.
  */
 export function listScreenMails(
   db: Db,
   filter: {
-    tab: "inbox" | "all" | "quarantine" | "action";
+    tab: "inbox" | "all" | "quarantine" | "action" | "trash";
     agent_id: AgentId | null;
     address_id: AddressId | null;
     kind: MailKind | null;
@@ -402,6 +403,8 @@ export function listScreenMails(
     }
   } else if (filter.tab === "all") {
     statusClause = "m.status != 'discarded'";
+  } else if (filter.tab === "trash") {
+    statusClause = "m.status = 'discarded'";
   } else {
     statusClause = "m.status = 'normal'";
   }

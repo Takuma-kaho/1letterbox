@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationTargetId } from "../../../src/shared/ids";
@@ -248,8 +249,14 @@ describe("NotificationsSection", () => {
       screen.getByText("It did not arrive. Check the target's settings"),
     ).toBeTruthy();
 
+    // Discord needs its webhook again to come back, so removal is confirmed (C14).
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const confirm = screen.getByRole("dialog", { name: /^Remove / });
+    expect(
+      calls.filter((c) => c.operation === "remove_notification_target"),
+    ).toHaveLength(0);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+      fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(

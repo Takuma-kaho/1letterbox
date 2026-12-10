@@ -13,6 +13,7 @@ import {
   type ScreenNotificationTarget,
 } from "../../../src/shared/screen-api";
 import { Button } from "../components/Button";
+import { ConfirmPopup } from "../components/ConfirmPopup";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
@@ -45,6 +46,10 @@ export function NotificationsSection({
     null,
   );
   const [webPushKey, setWebPushKey] = useState<string | null>(null);
+  /** A Discord or Telegram target waiting for the removal confirm (C14). */
+  const [removing, setRemoving] = useState<ScreenNotificationTarget | null>(
+    null,
+  );
   const [loadError, setLoadError] = useState(false);
   const [browserNote, setBrowserNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -210,7 +215,14 @@ export function NotificationsSection({
                     variant="danger-ghost"
                     size="sm"
                     icon={<Trash2 size={14} strokeWidth={1.75} />}
-                    onClick={() => void remove(target)}
+                    onClick={() =>
+                      // Discord and Telegram need their secret again to come
+                      // back, so they are confirmed. A browser comes back
+                      // with one press on that browser.
+                      target.kind === "web_push"
+                        ? void remove(target)
+                        : setRemoving(target)
+                    }
                   >
                     {t(locale, "notifications.remove")}
                   </Button>
@@ -278,6 +290,21 @@ export function NotificationsSection({
           if (error === null) setForm(null);
           return error;
         }}
+      />
+      <ConfirmPopup
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          const target = removing;
+          setRemoving(null);
+          if (target !== null) void remove(target);
+        }}
+        title={t(locale, "notifications.removeTitle", {
+          label: removing?.label ?? "",
+        })}
+        message={msg(locale, "C14")}
+        confirmLabel={msg(locale, "C14", undefined, "confirm")}
+        cancelLabel={t(locale, "common.cancel")}
       />
     </div>
   );
