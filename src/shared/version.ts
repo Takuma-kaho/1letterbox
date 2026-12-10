@@ -3,7 +3,7 @@
 // See docs/04_design/01_external/08_setup_operation.md「4-1. セルフホスト版」
 
 /** Installed 1LetterBox version. Keep aligned with package.json. */
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "2.0.0";
 
 /** Public GitHub repository checked once a day for new stable releases. */
 export const UPSTREAM_REPO = "Takuma-kaho/1letterbox";
