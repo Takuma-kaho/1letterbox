@@ -1,6 +1,6 @@
 # AGENTS.md
 
-1LetterBox。エージェント（AI）のためのメールボックス。セルフホスト版をCloudflare Workersで作っている。v1は閉じた（2026-12-09）。次はv2（docs/05_development/00_test_plan.md「2-1. 版の分け方」）。v1で後に回したテストは、同じ文書の8-3と9-1。
+1LetterBox。エージェント（AI）のためのメールボックス。セルフホスト版をCloudflare Workersで作っている。v1は閉じた（2026-12-09）。v2も閉じた（2026-12-10）。次はWebサイト（docs/05_development/00_test_plan.md「2-1. 版の分け方」）。後に回したテストは、同じ文書の2-3、8-3、9-1。
 
 ## 文書の地図
 
