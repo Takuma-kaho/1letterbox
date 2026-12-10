@@ -1,6 +1,6 @@
 // Human-only agent management operations for Home (S10) and Agent Detail (S03):
 // register_agent (key issuance), get_agent, rename_agent, revoke_agent,
-// pause_agent, resume_agent, and change_agent_permission (stage 5 permissions only).
+// hide_agent, unhide_agent, pause_agent, resume_agent, and change_agent_permission (stage 5 permissions only).
 // See docs/04_design/01_external/04_crud.md「2-3. 権限と設定」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-7. S03 エージェント」
 import {
@@ -53,6 +53,7 @@ import {
   setAgentAuthMails,
   setAgentAvatar as setAgentAvatarRow,
   setAgentDailySendLimit,
+  setAgentHidden,
   setAgentLinks,
   setAgentSendAttachment,
   suspendAgent as suspendAgentRow,
@@ -511,6 +512,41 @@ export const revokeAgentOp: OperationDefinition<
   },
   storedResult: (result) => result,
 };
+
+/**
+ * Take a revoked agent off the home list (hide_agent), or put it back
+ * (unhide_agent, the toast's undo). The agent row stays, so the history still
+ * shows its name.
+ */
+function agentVisibilityOp(
+  name: "hide_agent" | "unhide_agent",
+): OperationDefinition<ParsedScreenInput<"hide_agent">, never> {
+  const hide = name === "hide_agent";
+  return {
+    name,
+    actors: ["user"],
+    input: SCREEN_API[name].input,
+    writes: true,
+    tier: () => 3,
+    inScope: (ctx, input) =>
+      findAgent(ctx.db, input.agent_id)?.status === "revoked",
+    run(ctx, input) {
+      if (!setAgentHidden(ctx.db, input.agent_id, hide ? ctx.now : null)) {
+        return { status: "not_found", message_id: "A07" };
+      }
+      recordUserSetting(
+        ctx,
+        input.agent_id,
+        hide ? "agent_hidden" : "agent_unhidden",
+      );
+      return { status: "ok", message_id: "I05" };
+    },
+    storedResult: (result) => result,
+  };
+}
+
+export const hideAgentOp = agentVisibilityOp("hide_agent");
+export const unhideAgentOp = agentVisibilityOp("unhide_agent");
 
 /**
  * The user stops an agent for a while, without the irreversible revoke.

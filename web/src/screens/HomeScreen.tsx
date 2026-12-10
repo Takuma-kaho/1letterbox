@@ -136,6 +136,23 @@ export function HomeScreen({
     );
   const revokedAgents = summary.agents.filter((a) => a.status === "revoked");
 
+  /** Take a revoked agent off the list at once; the toast can undo it (I20). */
+  async function hideAgent(agent: AgentSummary) {
+    const outcome = await api.call("hide_agent", { agent_id: agent.agent_id });
+    if (outcome.kind !== "result" || outcome.result.status !== "ok") return;
+    showToast({
+      message: msg(locale, "I20", { agent: agent.name }),
+      tone: "neutral",
+      actionLabel: t(locale, "common.undo"),
+      onAction: () => {
+        void api
+          .call("unhide_agent", { agent_id: agent.agent_id })
+          .then(() => refreshSummary());
+      },
+    });
+    await refreshSummary();
+  }
+
   async function resumeNow(agent: AgentSummary) {
     const outcome = await api.call("resume_agent", {
       agent_id: agent.agent_id,
@@ -536,19 +553,27 @@ export function HomeScreen({
             {showRevoked && (
               <div className={styles.grid}>
                 {revokedAgents.map((agent) => (
-                  <button
-                    key={agent.agent_id}
-                    type="button"
-                    className={styles.revokedCard}
-                    onClick={() => navigate(`/agents/${agent.agent_id}`)}
-                  >
-                    <Text variant="sectionTitle" as="span" tone="muted">
-                      {agent.name}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      {codeLabel(locale, "agent_status", agent.status)}
-                    </Text>
-                  </button>
+                  <div key={agent.agent_id} className={styles.revokedCard}>
+                    <button
+                      type="button"
+                      className={styles.revokedMain}
+                      onClick={() => navigate(`/agents/${agent.agent_id}`)}
+                    >
+                      <Text variant="sectionTitle" as="span" tone="muted">
+                        {agent.name}
+                      </Text>
+                      <Text variant="caption" tone="muted">
+                        {codeLabel(locale, "agent_status", agent.status)}
+                      </Text>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void hideAgent(agent)}
+                    >
+                      {t(locale, "home.hideAgent")}
+                    </Button>
+                  </div>
                 ))}
               </div>
             )}

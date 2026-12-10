@@ -738,6 +738,15 @@ export const SCREEN_API = {
     input: z.strictObject({ agent_id: AgentId }),
     output: EmptyData,
   },
+  /** Take a revoked agent off the home list. Undone with unhide_agent. */
+  hide_agent: {
+    input: z.strictObject({ agent_id: AgentId }),
+    output: EmptyData,
+  },
+  unhide_agent: {
+    input: z.strictObject({ agent_id: AgentId }),
+    output: EmptyData,
+  },
   /** The user stops an agent for a while. Undone with resume_agent. */
   pause_agent: {
     input: z.strictObject({ agent_id: AgentId }),

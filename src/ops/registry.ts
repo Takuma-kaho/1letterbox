@@ -60,9 +60,11 @@ import {
   getAgent,
   registerAgent,
   renameAgentOp,
+  hideAgentOp,
   pauseAgentOp,
   resumeAgentOp,
   revokeAgentOp,
+  unhideAgentOp,
   setAgentAvatarOp,
 } from "./manage-agents";
 import {
@@ -123,6 +125,8 @@ export const OPERATIONS: OperationRegistry = new Map(
     renameAgentOp,
     setAgentAvatarOp,
     revokeAgentOp,
+    hideAgentOp,
+    unhideAgentOp,
     pauseAgentOp,
     resumeAgentOp,
     changeAgentPermission,

@@ -171,6 +171,9 @@
     "I19": {
       "body": "다시 시작했습니다"
     },
+    "I20": {
+      "body": "{agent}을(를) 목록에서 지웠습니다"
+    },
     "E07": {
       "body": "업데이트하지 못했습니다. 지금 버전(v{version})으로 계속 동작합니다",
       "action": "다시 시도"
@@ -278,6 +281,8 @@
     "log_result.agent_reconnected": "다시 연결",
     "log_result.agent_revoked": "연결 취소",
     "log_result.agent_paused": "일시 중지",
+    "log_result.agent_hidden": "목록에서 지움",
+    "log_result.agent_unhidden": "목록에 되돌림",
     "log_result.auth_mails_changed": "인증 메일 표시 변경",
     "log_result.confirm_changed": "코드 확인 변경",
     "log_result.daily_send_limit_changed": "하루 발송 한도 변경",
@@ -392,6 +397,7 @@
     "home.addressesCount": "주소 {count}",
     "home.pendingCount": "대기 {count}",
     "home.revokedAgents": "연결 취소됨({count})",
+    "home.hideAgent": "목록에서 지우기",
     "register.title": "에이전트 등록",
     "register.methodOauth": "OAuth 연결",
     "register.methodKey": "API 키",

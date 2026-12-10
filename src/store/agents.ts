@@ -30,10 +30,12 @@ export const AgentRow = z.object({
   created_at: z.number().int(),
   revoked_at: z.number().int().nullable(),
   avatar: z.string().nullable(),
+  /** When the user took the revoked agent off the home list, or null. */
+  hidden_at: z.number().int().nullable(),
 });
 export type AgentRow = z.infer<typeof AgentRow>;
 
-export type NewAgentRow = Omit<AgentRow, "avatar"> & {
+export type NewAgentRow = Omit<AgentRow, "avatar" | "hidden_at"> & {
   avatar?: string | null;
 };
 
@@ -84,6 +86,25 @@ export function resumeAgent(db: Db, id: AgentId): boolean {
   return (
     db.run(
       "UPDATE agents SET status = 'active', suspended_reason = NULL WHERE id = ? AND status = 'suspended'",
+      id,
+    ) > 0
+  );
+}
+
+/**
+ * Take a revoked agent off the home list, or put it back (at = null). Only a
+ * revoked agent can be hidden. Its name stays for the history. Returns whether
+ * it changed.
+ */
+export function setAgentHidden(
+  db: Db,
+  id: AgentId,
+  at: number | null,
+): boolean {
+  return (
+    db.run(
+      "UPDATE agents SET hidden_at = ? WHERE id = ? AND status = 'revoked'",
+      at,
       id,
     ) > 0
   );

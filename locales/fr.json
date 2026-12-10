@@ -171,6 +171,9 @@
     "I19": {
       "body": "Repris"
     },
+    "I20": {
+      "body": "{agent} a été retiré de la liste"
+    },
     "E07": {
       "body": "La mise à jour n'a pas abouti. v{version} continue de fonctionner.",
       "action": "Réessayer"
@@ -278,6 +281,8 @@
     "log_result.agent_reconnected": "Reconnecté",
     "log_result.agent_revoked": "Connexion révoquée",
     "log_result.agent_paused": "Mis en pause",
+    "log_result.agent_hidden": "Retiré de la liste",
+    "log_result.agent_unhidden": "Remis dans la liste",
     "log_result.auth_mails_changed": "Affichage des e-mails de vérification modifié",
     "log_result.confirm_changed": "Confirmation des codes modifiée",
     "log_result.daily_send_limit_changed": "Limite d’envoi quotidienne modifiée",
@@ -392,6 +397,7 @@
     "home.addressesCount": "Adresses {count}",
     "home.pendingCount": "En attente {count}",
     "home.revokedAgents": "Révoqués ({count})",
+    "home.hideAgent": "Retirer de la liste",
     "register.title": "Enregistrer un agent",
     "register.methodOauth": "OAuth",
     "register.methodKey": "Clé API",

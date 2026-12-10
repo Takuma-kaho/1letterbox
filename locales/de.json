@@ -171,6 +171,9 @@
     "I19": {
       "body": "Fortgesetzt"
     },
+    "I20": {
+      "body": "{agent} wurde aus der Liste entfernt"
+    },
     "E07": {
       "body": "Das Update wurde nicht abgeschlossen. v{version} läuft weiter.",
       "action": "Erneut versuchen"
@@ -278,6 +281,8 @@
     "log_result.agent_reconnected": "Erneut verbunden",
     "log_result.agent_revoked": "Verbindung widerrufen",
     "log_result.agent_paused": "Pausiert",
+    "log_result.agent_hidden": "Aus der Liste entfernt",
+    "log_result.agent_unhidden": "Wieder in die Liste aufgenommen",
     "log_result.auth_mails_changed": "Anzeige von Bestätigungsmails geändert",
     "log_result.confirm_changed": "Code-Bestätigung geändert",
     "log_result.daily_send_limit_changed": "Tägliches Sendelimit geändert",
@@ -392,6 +397,7 @@
     "home.addressesCount": "Adressen {count}",
     "home.pendingCount": "Offen {count}",
     "home.revokedAgents": "Widerrufen ({count})",
+    "home.hideAgent": "Aus der Liste entfernen",
     "register.title": "Agent registrieren",
     "register.methodOauth": "OAuth",
     "register.methodKey": "API-Schlüssel",

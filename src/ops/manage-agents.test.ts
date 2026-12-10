@@ -175,6 +175,34 @@ describe("home and agent management operations", () => {
     });
   });
 
+  it("takes only a revoked agent off the home list, and puts it back", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const homeIds = async () => {
+        const summary = await t.userCall("get_home_summary", {});
+        if (summary.kind !== "result") throw new Error("expected summary");
+        return SCREEN_API.get_home_summary.output
+          .parse(summary.result.data)
+          .agents.map((a) => a.agent_id);
+      };
+
+      const early = await t.userCall("hide_agent", { agent_id: t.agent.id });
+      expect(early).toMatchObject({ result: { status: "not_found" } });
+
+      await t.userCall("revoke_agent", { agent_id: t.agent.id });
+      const hidden = await t.userCall("hide_agent", { agent_id: t.agent.id });
+      expect(hidden).toMatchObject({ result: { status: "ok" } });
+      expect(await homeIds()).not.toContain(t.agent.id);
+      // The agent still opens, so the history can show its name.
+      const detail = await t.userCall("get_agent", { agent_id: t.agent.id });
+      expect(detail).toMatchObject({ result: { status: "ok" } });
+
+      const back = await t.userCall("unhide_agent", { agent_id: t.agent.id });
+      expect(back).toMatchObject({ result: { status: "ok" } });
+      expect(await homeIds()).toContain(t.agent.id);
+    });
+  });
+
   it("renames an agent and updates stage 5 permissions", async () => {
     await withDb(async (db) => {
       const t = await codeSetup(db);
@@ -436,6 +464,8 @@ describe("home and agent management operations", () => {
         "rename_agent",
         "set_agent_avatar",
         "revoke_agent",
+        "hide_agent",
+        "unhide_agent",
         "pause_agent",
         "resume_agent",
         "change_agent_permission",

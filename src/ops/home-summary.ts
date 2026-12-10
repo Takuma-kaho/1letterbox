@@ -130,41 +130,44 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
           ...updateKeyWarnings(ctx.db, ctx.now),
         ],
         approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
-        agents: agents.map((a) => {
-          const latestLog = listAuditLogsByAgent(ctx.db, a.id, {
-            since: null,
-            before: null,
-            limit: 1,
-          })[0];
-          return {
-            agent_id: a.id,
-            name: a.name,
-            avatar: screenAgentAvatarOf(a.id, a.avatar),
-            status: a.status,
-            suspended_reason: a.suspended_reason,
-            credential_method: credentialMethodOf(ctx.db, a.id),
-            address_count: countOwnedAddresses(ctx.db, a.id),
-            addresses: listAddressesForAgent(ctx.db, a.id).map(
-              (addr) => addr.address,
-            ),
-            pending_approval_count: countPendingApprovalsByAgent(
-              ctx.db,
-              a.id,
-              ctx.now,
-            ),
-            last_used_at:
-              a.last_used_at === null ? null : toIso(a.last_used_at),
-            last_activity:
-              latestLog === undefined
-                ? null
-                : {
-                    operation: latestLog.operation,
-                    result: latestLog.result,
-                    at: toIso(latestLog.at),
-                  },
-            created_at: toIso(a.created_at),
-          };
-        }),
+        // Revoked agents the user took off the list are left out.
+        agents: agents
+          .filter((a) => a.hidden_at === null)
+          .map((a) => {
+            const latestLog = listAuditLogsByAgent(ctx.db, a.id, {
+              since: null,
+              before: null,
+              limit: 1,
+            })[0];
+            return {
+              agent_id: a.id,
+              name: a.name,
+              avatar: screenAgentAvatarOf(a.id, a.avatar),
+              status: a.status,
+              suspended_reason: a.suspended_reason,
+              credential_method: credentialMethodOf(ctx.db, a.id),
+              address_count: countOwnedAddresses(ctx.db, a.id),
+              addresses: listAddressesForAgent(ctx.db, a.id).map(
+                (addr) => addr.address,
+              ),
+              pending_approval_count: countPendingApprovalsByAgent(
+                ctx.db,
+                a.id,
+                ctx.now,
+              ),
+              last_used_at:
+                a.last_used_at === null ? null : toIso(a.last_used_at),
+              last_activity:
+                latestLog === undefined
+                  ? null
+                  : {
+                      operation: latestLog.operation,
+                      result: latestLog.result,
+                      at: toIso(latestLog.at),
+                    },
+              created_at: toIso(a.created_at),
+            };
+          }),
         // A stored language this version does not have falls back as a browser's would.
         locale: pickLocale(user?.locale ?? null),
         retention_days:
