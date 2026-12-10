@@ -10,10 +10,13 @@ import {
 } from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
 import { CALL_WAIT_MS, OPERATION_APPROVAL_TTL_MS } from "../shared/config";
+import { isAgentMessageId } from "../shared/messages";
+import type { AddressId } from "../shared/ids";
 import { findApproval } from "../store/approval-requests";
 import type { Db } from "../store/db";
 import { findRequestKey } from "../store/request-keys";
 import { findWait } from "../store/waits";
+import { isWaiting, type OperationDefinition } from "./operation";
 
 async function setup(db: Db) {
   const { op, state } = approvableOperation();
@@ -73,18 +76,82 @@ describe("a tier 2 call by an agent", () => {
     });
   });
 
-  it("refuses an operation that needs prepared work, instead of asking for it", async () => {
+  it("runs prepare and afterCommit when an approved operation defines them", async () => {
     const outcome = await withDb(async (db) => {
       const { op } = approvableOperation();
-      const t = await approvalHarness(db, [
-        { ...op, prepare: () => Promise.resolve(null) },
-      ]);
-      return t.agentCall("register_service", {
+      const events: string[] = [];
+      const withPrepare: OperationDefinition<
+        { request_key: string; address_id: AddressId },
+        { address_id: AddressId },
+        { token: string }
+      > = {
+        name: op.name,
+        actors: op.actors,
+        approvable: true,
+        recall: true,
+        input: op.input,
+        writes: op.writes,
+        tier: () => 2,
+        inScope: (ctx, input) => op.inScope(ctx, input),
+        storedResult: (result) => result,
+        prepare: () => {
+          events.push("prepare");
+          return Promise.resolve({ token: "prepared-value" });
+        },
+        run(_ctx, input, prepared) {
+          events.push(`run:${JSON.stringify(prepared)}`);
+          // A screen message, as operations the screen calls too end with.
+          return {
+            status: "ok",
+            data: { address_id: input.address_id },
+            message_id: "I05",
+          };
+        },
+        afterCommit: (_env, step, prepared) => {
+          const kind = isWaiting(step) ? "waiting" : step.status;
+          events.push(`afterCommit:${kind}:${JSON.stringify(prepared)}`);
+          return Promise.resolve(step);
+        },
+      };
+      const t = await approvalHarness(db, [withPrepare]);
+      const first = await t.agentCall("register_service", {
         request_key: "key-0001",
         address_id: ownAddress(db, t.agent.id),
       });
+      // Asking runs prepare and afterCommit, as every call does, but not run:
+      // afterCommit only sees the waiting step.
+      const asked = [...events];
+      events.length = 0;
+      const screen = await t.userCall("approve", {
+        approval_id: onlyApprovalId(db),
+      });
+      const approved = [...events];
+      const after = await t.agentCall("register_service", {
+        request_id: requestIdOf(first),
+      });
+      return { first, screen, after, asked, approved };
     });
-    expect(outcome).toEqual({ kind: "failed" });
+    expect(outcome.first).toMatchObject({
+      result: { status: "waiting_approval", message_id: "A02" },
+    });
+    expect(outcome.screen).toMatchObject({
+      result: { status: "ok", message_id: "I02" },
+    });
+    expect(outcome.after).toMatchObject({
+      result: { status: "ok", message_id: "A30" },
+    });
+    // The MCP answer refuses screen messages, so the agent must get its own.
+    if (outcome.after.kind !== "result") throw new Error("Expected a result.");
+    expect(isAgentMessageId(outcome.after.result.message_id)).toBe(true);
+    expect(outcome.asked).toEqual([
+      "prepare",
+      'afterCommit:waiting:{"token":"prepared-value"}',
+    ]);
+    expect(outcome.approved).toEqual([
+      "prepare",
+      'run:{"token":"prepared-value"}',
+      'afterCommit:ok:{"token":"prepared-value"}',
+    ]);
   });
 });
 

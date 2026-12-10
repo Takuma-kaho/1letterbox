@@ -134,10 +134,20 @@ function approvalMatchesAddress(
       ) !== null
     );
   }
+  // An operation names the address at the top (delete_address) or in its
+  // value (change_permission adding a view rule).
   const fields = z
-    .record(z.string(), z.unknown())
+    .object({
+      address_id: z.unknown(),
+      value: z.object({ address_id: z.unknown() }).partial().optional(),
+    })
+    .partial()
     .safeParse(approval.operation_input);
-  return fields.success && fields.data.address_id === addressId;
+  return (
+    fields.success &&
+    (fields.data.address_id === addressId ||
+      fields.data.value?.address_id === addressId)
+  );
 }
 
 /** Cancel pending approvals targeting an address (for all agents or one agent). */

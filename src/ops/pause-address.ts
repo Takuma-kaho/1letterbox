@@ -1,19 +1,26 @@
 // pause_address and resume_address: stop and restart receiving mail at a
 // dedicated address. Mail that comes while paused is quarantined, so it is not
 // given to agents unless the user releases it.
-// An agent may resume only an address it paused itself. One the user paused
-// needs the user's approval (tier 2), which is not_available in this version.
+// An agent may resume an address it paused itself right away (tier 1). One the
+// user paused needs the user's approval (tier 2).
 // Pausing an address that is already paused keeps who paused it first, so an
 // agent cannot take over a pause the user made and then resume it.
 // See docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」
+import { z } from "zod";
 import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
+import type { AddressId } from "../shared/ids";
 import {
   findAddress,
   isAddressOwner,
   pauseAddress as pauseRow,
   resumeAddress as resumeRow,
 } from "../store/addresses";
+import {
+  decideApproval,
+  listPendingApprovals,
+} from "../store/approval-requests";
+import { ENDED_RESULTS, endWaits } from "./approvals";
 import type { OperationContext, OperationDefinition } from "./operation";
 
 type Input = ParsedScreenInput<"pause_address">;
@@ -53,6 +60,8 @@ export const pauseAddress: OperationDefinition<Input, never> = {
 export const resumeAddress: OperationDefinition<Input, never> = {
   name: "resume_address",
   actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.resume_address.input,
   writes: true,
   // Tier 2 only for an address in scope, so the answer for another agent's
@@ -65,7 +74,27 @@ export const resumeAddress: OperationDefinition<Input, never> = {
   inScope: isInScope,
   run(ctx, input) {
     resumeRow(ctx.db, input.address_id);
+    cancelResumeApprovals(ctx, input.address_id);
     return { status: "ok", message_id: "A23" };
   },
   storedResult: (result) => result,
 };
+
+/**
+ * Once an address is resumed, pending requests to resume it have nothing left
+ * to do. Cancel them, so an old request cannot lift a later pause.
+ */
+function cancelResumeApprovals(
+  ctx: OperationContext,
+  addressId: AddressId,
+): void {
+  const named = z.object({ address_id: z.string() });
+  for (const approval of listPendingApprovals(ctx.db, ctx.now)) {
+    if (approval.operation !== "resume_address") continue;
+    const fields = named.safeParse(approval.operation_input);
+    if (!fields.success || fields.data.address_id !== addressId) continue;
+    if (decideApproval(ctx.db, approval.id, "cancelled", ctx.now)) {
+      endWaits(ctx, approval, "cancelled", ENDED_RESULTS.cancelled);
+    }
+  }
+}

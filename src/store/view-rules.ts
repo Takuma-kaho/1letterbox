@@ -86,6 +86,26 @@ export function listSharedAgentsForAddress(
   );
 }
 
+/**
+ * Whether one of the agent's view rules names the address or the service,
+ * whoever made it (the user, a share, or the agent).
+ */
+export function hasViewRuleNaming(
+  db: Db,
+  agentId: AgentId,
+  column: "address_id" | "service_id",
+  id: string,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `SELECT 1 AS found FROM view_rules WHERE agent_id = ? AND ${column} = ? LIMIT 1`,
+      agentId,
+      id,
+    ) !== null
+  );
+}
+
 export function hasSharedViewRule(
   db: Db,
   agentId: AgentId,

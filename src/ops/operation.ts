@@ -116,9 +116,9 @@ export type OperationDefinition<I, O, P = undefined> = {
   actors: readonly ("agent" | "user")[];
   /**
    * Whether a tier 2 call by an agent goes to the user for approval in this
-   * version. Without it, tier 2 is not_available. An operation with prepare
-   * cannot be approved, because the approval runs it later without that work.
-   * See docs/04_design/01_external/10_operation_list.md「4. 最初の版の範囲」
+   * version. Without it, tier 2 is not_available. When approved, the user's
+   * approve call runs prepare (if any), run, and afterCommit (if any).
+   * See docs/04_design/01_external/10_operation_list.md「2. 操作の一覧」
    */
   approvable?: true;
   /**

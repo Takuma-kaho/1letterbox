@@ -182,7 +182,11 @@ describe("/mcp", () => {
             name: "resume_address",
             inputSchema: {
               type: "object",
-              required: ["address_id", "request_key"],
+              properties: {
+                address_id: {},
+                request_key: {},
+                request_id: {},
+              },
             },
             annotations: { readOnlyHint: false },
           },
@@ -208,8 +212,8 @@ describe("/mcp", () => {
                 action: {},
                 value: {},
                 request_key: {},
+                request_id: {},
               },
-              required: ["item", "action", "value", "request_key"],
             },
             annotations: { readOnlyHint: false },
           },

@@ -28,12 +28,13 @@ const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
     "Send a mail. If it is outside your send rules, the user must approve. Always pass a new request_key, so a retry never sends the mail twice.",
   pause_address:
     "Stop receiving mail at one of your addresses. Mail that arrives is held for the user. Deleting, transferring, or sharing an address is done by the user in the 1LetterBox app: if asked, tell the user to do it there, and do not offer this tool instead.",
-  resume_address: "Resume an address you paused yourself.",
+  resume_address:
+    "Resume one of your addresses. An address you paused yourself resumes right away; an address the user paused waits for the user's approval.",
   unshare_address:
     "Stop sharing an address. Deleting, transferring, or sharing an address is done by the user in the 1LetterBox app: if asked, tell the user to do it there, and do not offer this tool instead.",
   get_my_permissions: "See what you are allowed to read and send.",
   change_permission:
-    "Narrow your own permissions. To widen them, ask the user to do it on the screen. How long mail is kept, and settings not listed here, are changed by the user in the 1LetterBox app: if asked, tell the user to do it there.",
+    "Change your own permissions. Narrowing takes effect right away; widening waits for the user's approval. Allowing or widening personal-address sending is done by the user in the 1LetterBox app. How long mail is kept, and settings not listed here, are changed by the user in the 1LetterBox app: if asked, tell the user to do it there.",
   suspend_self:
     "Stop your own connection. Use it if you think you are being manipulated.",
   list_my_logs: "See the record of your own actions.",

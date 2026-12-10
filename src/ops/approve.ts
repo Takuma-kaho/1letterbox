@@ -44,8 +44,10 @@ import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
 import { canStillGetCode } from "./get-code";
 import {
   isWaiting,
+  type AfterCommitEnv,
   type OperationContext,
   type OperationDefinition,
+  type StoredResult,
 } from "./operation";
 import type { AnyOperation } from "./run-operation";
 import {
@@ -68,6 +70,9 @@ type ApproveCarrier = {
     outgoing_id: OutgoingMailId;
     from_address: string;
   };
+  prepared?: unknown;
+  /** The approved operation's afterCommit, with its result and prepared value. */
+  operationAfterCommit?: (env: AfterCommitEnv) => Promise<unknown>;
 };
 
 /** Finds an operation by name, to run an approved one. */
@@ -89,13 +94,31 @@ function approveOperation(
     writes: true,
     tier: () => 3,
     inScope: (ctx, input) => findApproval(ctx.db, input.approval_id) !== null,
-    prepare: () => Promise.resolve({}),
+    async prepare(config, rawInput, db) {
+      if (db === undefined) return {};
+      const parsed = SCREEN_API.approve.input.safeParse(rawInput);
+      if (!parsed.success) return {};
+      const approval = findApproval(db, parsed.data.approval_id);
+      if (
+        approval === null ||
+        approval.status !== "pending" ||
+        approval.kind !== "operation" ||
+        approval.operation === null
+      ) {
+        return {};
+      }
+      const operation = lookup(approval.operation);
+      if (operation?.prepare === undefined) return {};
+      return {
+        prepared: await operation.prepare(config, approval.operation_input, db),
+      };
+    },
     run(ctx, input, carrier) {
       const approval = pendingApproval(ctx, input);
       if (!("id" in approval)) return approval;
       switch (approval.kind) {
         case "operation":
-          return runApprovedOperation(ctx, approval, lookup);
+          return runApprovedOperation(ctx, approval, lookup, carrier);
         case "code":
           return approveCode(ctx, approval);
         case "send":
@@ -108,6 +131,10 @@ function approveOperation(
       }
     },
     async afterCommit(env, step, carrier) {
+      if (carrier.operationAfterCommit !== undefined) {
+        await carrier.operationAfterCommit(env);
+        return step;
+      }
       if (carrier.send === undefined) return step;
       const { approval, outgoing_id, from_address } = carrier.send;
       const outcome = await deliverOutgoingMail(env, outgoing_id);
@@ -208,6 +235,7 @@ function runApprovedOperation(
   ctx: OperationContext,
   approval: ApprovalRow,
   lookup: OperationLookup,
+  carrier: ApproveCarrier,
 ): OpResult<never> {
   const operation =
     approval.operation === null ? undefined : lookup(approval.operation);
@@ -226,9 +254,17 @@ function runApprovedOperation(
     return cancel(ctx, approval, "I13");
   if (!operation.inScope(agentCtx, input)) return cancel(ctx, approval, "I14");
 
-  const result = operation.run(agentCtx, input, undefined);
-  if (isWaiting(result)) throw new Error("An approved operation waited.");
+  // Mark this request approved before running, so operations that cancel other
+  // pending approvals on the same address (delete_address, transfer_address)
+  // never cancel the request being approved right now.
   decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  const result = operation.run(agentCtx, input, carrier.prepared);
+  if (isWaiting(result)) throw new Error("An approved operation waited.");
+  if (operation.afterCommit !== undefined) {
+    const afterCommit = operation.afterCommit.bind(operation);
+    const prepared = carrier.prepared;
+    carrier.operationAfterCommit = (env) => afterCommit(env, result, prepared);
+  }
   endWaits(
     ctx,
     approval,
@@ -239,13 +275,13 @@ function runApprovedOperation(
   return decided("approved");
 }
 
-/** An ok result of an approved call says that the user approved it (A30). */
-function approvedResult<T extends { status: string; message_id?: string }>(
-  result: T,
-): T {
-  return result.status === "ok" && result.message_id === "A23"
-    ? { ...result, message_id: "A30" }
-    : result;
+/**
+ * An ok result of an approved call says that the user approved it (A30), to
+ * the agent. Operations the screen can call too end with a screen message
+ * (I05), which must never reach an agent.
+ */
+function approvedResult(result: StoredResult): StoredResult {
+  return result.status === "ok" ? { ...result, message_id: "A30" } : result;
 }
 
 /**

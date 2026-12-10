@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import {
+  approvalHarness,
+  onlyApprovalId,
+  ownAddress,
+  requestIdOf,
+} from "../../test/helpers/approvals";
 import { withDb } from "../../test/helpers/db";
 import { agentWithAddress } from "../../test/helpers/mailbox";
 import { addressRow } from "../../test/helpers/rows";
@@ -52,29 +58,123 @@ describe("pause_address and resume_address", () => {
     });
   });
 
-  it("does not let an agent resume an address the user paused, or take that pause over", async () => {
-    const [pause, resume, address] = await withDb(async (db) => {
-      const { caller, addressId } = await agentWithAddress(db);
-      pauseAddress.run(
-        userContext(db),
-        { address_id: addressId, request_key: "key-user" },
-        undefined,
-      );
-      const pause = await caller.call("pause_address", {
+  it("requires approval to resume an address the user paused, and cannot take that pause over", async () => {
+    const outcome = await withDb(async (db) => {
+      const h = await approvalHarness(db, [pauseAddress, resumeAddress]);
+      const addressId = ownAddress(db, h.agent.id);
+      await h.userCall("pause_address", {
+        address_id: addressId,
+        request_key: "key-user-01",
+      });
+      const agentPause = await h.agentCall("pause_address", {
         address_id: addressId,
         request_key: "key-0002",
       });
-      const resume = await caller.call("resume_address", {
+      const first = await h.agentCall("resume_address", {
         address_id: addressId,
         request_key: "key-0003",
       });
-      return [pause, resume, findAddress(db, addressId)] as const;
+      const whileWaiting = findAddress(db, addressId);
+      const approvalId = onlyApprovalId(db);
+      const screen = await h.userCall("approve", { approval_id: approvalId });
+      const afterApprove = await h.agentCall("resume_address", {
+        request_id: requestIdOf(first),
+      });
+      return {
+        agentPause,
+        first,
+        whileWaiting,
+        screen,
+        afterApprove,
+        resumed: findAddress(db, addressId),
+      };
     });
-    expect(pause).toMatchObject({ result: { status: "ok" } });
-    expect(resume).toMatchObject({
-      result: { status: "not_available", message_id: "A18" },
+    expect(outcome.agentPause).toMatchObject({ result: { status: "ok" } });
+    expect(outcome.first).toMatchObject({
+      result: { status: "waiting_approval", message_id: "A02" },
     });
-    expect(address).toMatchObject({ status: "paused", paused_by: "user" });
+    expect(outcome.whileWaiting).toMatchObject({
+      status: "paused",
+      paused_by: "user",
+    });
+    expect(outcome.screen).toMatchObject({
+      result: { status: "ok", message_id: "I02" },
+    });
+    expect(outcome.afterApprove).toMatchObject({
+      result: { status: "ok", message_id: "A30" },
+    });
+    expect(outcome.resumed).toMatchObject({
+      status: "active",
+      paused_at: null,
+      paused_by: null,
+    });
+  });
+
+  it("keeps a user-paused address paused when the user rejects resume_address", async () => {
+    const outcome = await withDb(async (db) => {
+      const h = await approvalHarness(db, [pauseAddress, resumeAddress]);
+      const addressId = ownAddress(db, h.agent.id);
+      await h.userCall("pause_address", {
+        address_id: addressId,
+        request_key: "key-user-01",
+      });
+      const first = await h.agentCall("resume_address", {
+        address_id: addressId,
+        request_key: "key-0003",
+      });
+      await h.userCall("reject", { approval_id: onlyApprovalId(db) });
+      const afterReject = await h.agentCall("resume_address", {
+        request_id: requestIdOf(first),
+      });
+      return { afterReject, address: findAddress(db, addressId) };
+    });
+    expect(outcome.afterReject).toMatchObject({
+      result: { status: "rejected", message_id: "A04" },
+    });
+    expect(outcome.address).toMatchObject({
+      status: "paused",
+      paused_by: "user",
+    });
+  });
+
+  it("cancels a pending resume request once the user resumes, so it cannot lift a later pause", async () => {
+    const outcome = await withDb(async (db) => {
+      const h = await approvalHarness(db, [pauseAddress, resumeAddress]);
+      const addressId = ownAddress(db, h.agent.id);
+      const pause = (key: string) =>
+        h.userCall("pause_address", {
+          address_id: addressId,
+          request_key: key,
+        });
+      await pause("key-user-01");
+      const first = await h.agentCall("resume_address", {
+        address_id: addressId,
+        request_key: "key-0003",
+      });
+      const approvalId = onlyApprovalId(db);
+      await h.userCall("resume_address", {
+        address_id: addressId,
+        request_key: "key-user-02",
+      });
+      await pause("key-user-03");
+      const lateApprove = await h.userCall("approve", {
+        approval_id: approvalId,
+      });
+      const afterCancel = await h.agentCall("resume_address", {
+        request_id: requestIdOf(first),
+      });
+      return { lateApprove, afterCancel, address: findAddress(db, addressId) };
+    });
+    expect(outcome.lateApprove).toMatchObject({
+      result: { status: "not_found" },
+    });
+    expect(outcome.afterCancel).toMatchObject({
+      result: { status: "not_found", message_id: "A07" },
+    });
+    expect(outcome.address).toMatchObject({
+      status: "paused",
+      paused_by: "user",
+    });
   });
 
   it("lets the user resume an address the user paused", async () => {
