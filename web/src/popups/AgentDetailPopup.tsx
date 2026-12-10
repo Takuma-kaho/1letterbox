@@ -10,6 +10,7 @@ import {
   Link2,
   Mail,
   Pencil,
+  Play,
   Plus,
   Send,
   Shield,
@@ -849,6 +850,24 @@ export function AgentDetailPopup({
     });
   }
 
+  async function pauseAgent() {
+    if (validId === null) return;
+    const res = await api.call("pause_agent", { agent_id: validId });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({ message: msg(locale, res.result.message_id) });
+      await Promise.all([load(), refreshSummary()]);
+    }
+  }
+
+  async function resumeAgent() {
+    if (validId === null) return;
+    const res = await api.call("resume_agent", { agent_id: validId });
+    if (res.kind === "result" && res.result.status === "ok") {
+      showToast({ message: msg(locale, res.result.message_id) });
+      await Promise.all([load(), refreshSummary()]);
+    }
+  }
+
   async function runConfirm() {
     if (confirm === null || validId === null) return;
     const current = confirm;
@@ -860,11 +879,7 @@ export function AgentDetailPopup({
         await Promise.all([load(), refreshSummary()]);
       }
     } else if (current.kind === "resume") {
-      const res = await api.call("resume_agent", { agent_id: validId });
-      if (res.kind === "result" && res.result.status === "ok") {
-        showToast({ message: msg(locale, res.result.message_id) });
-        await Promise.all([load(), refreshSummary()]);
-      }
+      await resumeAgent();
     } else if (current.kind === "show_auth") {
       const res = await api.call("change_agent_permission", {
         agent_id: validId,
@@ -2254,6 +2269,74 @@ export function AgentDetailPopup({
 
         {agent.status !== "revoked" && (
           <section className={styles.section}>
+            <div className={styles.card}>
+              <div className={styles.settingRow}>
+                {agent.status === "active" ? (
+                  <>
+                    <div className={styles.settingCopy}>
+                      <div className={styles.settingTitle}>
+                        {t(locale, "agent.pause")}
+                      </div>
+                      <div className={styles.settingDesc}>
+                        {t(locale, "agent.manage.pauseDesc")}
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void pauseAgent()}
+                    >
+                      {t(locale, "agent.pause")}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <div className={styles.settingCopy}>
+                      <div className={styles.settingTitle}>
+                        {agent.suspended_reason === "user"
+                          ? t(locale, "agent.status.paused")
+                          : codeLabel(locale, "agent_status", "suspended")}
+                      </div>
+                      {agent.suspended_reason !== null &&
+                        agent.suspended_reason !== "user" && (
+                          <div className={styles.settingDesc}>
+                            {codeLabel(
+                              locale,
+                              "suspended_reason",
+                              agent.suspended_reason,
+                            )}
+                          </div>
+                        )}
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={
+                        <Play
+                          size={13}
+                          fill="currentColor"
+                          strokeWidth={1.75}
+                        />
+                      }
+                      onClick={() =>
+                        // A pause the user made is undone at once. Any other
+                        // stop shows its reason first (C10).
+                        agent.suspended_reason === "user"
+                          ? void resumeAgent()
+                          : setConfirm({ kind: "resume" })
+                      }
+                    >
+                      {t(locale, "common.resume")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {agent.status !== "revoked" && (
+          <section className={styles.section}>
             <h3 className={cx(styles.sectionHeading, styles.dangerText)}>
               {t(locale, "data.dangerZone")}
             </h3>
@@ -2402,18 +2485,11 @@ export function AgentDetailPopup({
                           {codeLabel(locale, "agent_status", "active")}
                         </span>
                       ) : agent.status === "suspended" ? (
-                        <>
-                          <span className={styles.pillPaused}>
-                            {codeLabel(locale, "agent_status", "suspended")}
-                          </span>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => setConfirm({ kind: "resume" })}
-                          >
-                            {t(locale, "common.resume")}
-                          </Button>
-                        </>
+                        <span className={styles.pillPaused}>
+                          {agent.suspended_reason === "user"
+                            ? t(locale, "agent.status.paused")
+                            : codeLabel(locale, "agent_status", "suspended")}
+                        </span>
                       ) : (
                         <span className={styles.pillMuted}>
                           {codeLabel(locale, "agent_status", "revoked")}

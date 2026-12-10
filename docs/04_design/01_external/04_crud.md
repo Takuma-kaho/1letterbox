@@ -79,7 +79,8 @@
 | エージェントの1体ごとの設定を見る（`get_agent`） | 3 | | `agents`、`agent_credentials`、`view_rules`、`confirm_settings`、`addresses`、`services` | | |
 | 画面からエージェントの権限を変える（`change_agent_permission`） | 3 | `view_rules`、`send_rules`、`confirm_settings`、`attachment_rules` | 左と同じ | `confirm_settings`、`attachment_rules`、`agents`（リンク、認証メールを見せるか、送れる数、送るメールの添付ファイル） | `view_rules`、`send_rules`、`attachment_rules` |
 | エージェントの名前を変える | 3 | | `agents` | `agents` | |
-| 止められたエージェントを再開する | 3 | | `agents` | `agents` | |
+| エージェントを一時停止する | 3 | | `agents` | `agents` | |
+| 止まったエージェントを再開する | 3 | | `agents` | `agents` | |
 | エージェントを取り消す | 3 | | `agents` | `agents`、`approval_requests`（待っているものを取り消す）、`outgoing_mails`（承認待ちを取り消す） | `agent_credentials` |
 | 待っている承認を見る | 3 | | `approval_requests`、`agents`、`codes`・`mails`（送信元と、確かめられたか。値は読まない）、`addresses`、`services`、`send_rules` | | |
 | 承認する／拒否する | 3 | `send_rules`（専用アドレスの送信承認で、次回から承認なしにする指定のとき） | `approval_requests`、`codes`、`attachments`、`outgoing_mails`、`outgoing_attachments`、`send_rules` | `approval_requests`、`outgoing_mails`（もう一度確かめて駄目なら、取り消した）、`codes`（承認したとき、期限を承認から10分にする）、`waits` | `codes`（拒否したとき） |

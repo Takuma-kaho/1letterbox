@@ -165,6 +165,12 @@
     "I17": {
       "body": "Actualizado a v{version}"
     },
+    "I18": {
+      "body": "En pausa"
+    },
+    "I19": {
+      "body": "Reanudado"
+    },
     "E07": {
       "body": "La actualización no terminó. Sigue funcionando v{version}.",
       "action": "Reintentar"
@@ -191,6 +197,7 @@
     "suspended_reason.anomaly": "Suspendido automáticamente por un pico inusual de actividad",
     "suspended_reason.inactive": "Suspendido automáticamente tras 90 días de inactividad",
     "suspended_reason.self": "Pausado por el propio agente",
+    "suspended_reason.user": "Pausado por ti",
     "credential_method.oauth": "OAuth",
     "credential_method.key": "Clave",
     "address_status.active": "Activa",
@@ -270,6 +277,7 @@
     "log_result.agent_resumed": "Conexión reanudada",
     "log_result.agent_reconnected": "Reconectado",
     "log_result.agent_revoked": "Conexión revocada",
+    "log_result.agent_paused": "En pausa",
     "log_result.auth_mails_changed": "Visibilidad de los correos de verificación cambiada",
     "log_result.confirm_changed": "Confirmación de códigos cambiada",
     "log_result.daily_send_limit_changed": "Límite diario de envío cambiado",
@@ -404,6 +412,8 @@
     "agent.tab.codes": "Códigos",
     "agent.tab.other": "Otros",
     "agent.revoke": "Desconectar",
+    "agent.pause": "Pausar",
+    "agent.status.paused": "En pausa",
     "agent.name": "Nombre",
     "agent.address.viewMail": "Ver correo",
     "agent.address.pause": "Pausar",
@@ -670,6 +680,7 @@
     "agent.manage.method": "Método",
     "agent.manage.createdAt": "Registrado",
     "agent.manage.revokeDesc": "No se puede deshacer",
+    "agent.manage.pauseDesc": "No puede leer ni enviar correos hasta que lo reanudes",
     "agent.avatar.title": "Cambiar icono",
     "agent.avatar.tabProvider": "Proveedor",
     "agent.avatar.providerSearch": "Buscar proveedores…",

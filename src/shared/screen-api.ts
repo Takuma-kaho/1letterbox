@@ -738,6 +738,11 @@ export const SCREEN_API = {
     input: z.strictObject({ agent_id: AgentId }),
     output: EmptyData,
   },
+  /** The user stops an agent for a while. Undone with resume_agent. */
+  pause_agent: {
+    input: z.strictObject({ agent_id: AgentId }),
+    output: EmptyData,
+  },
   change_agent_permission: {
     input: ChangeAgentPermissionInput,
     output: z

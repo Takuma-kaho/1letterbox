@@ -95,7 +95,7 @@
 | `id` | TEXT | `agt_` |
 | `name` | TEXT | |
 | `status` | TEXT | `active` / `suspended` / `revoked` |
-| `suspended_reason` | TEXT（空可） | `anomaly` / `inactive` / `self` |
+| `suspended_reason` | TEXT（空可） | `anomaly` / `inactive` / `self` / `user`（ユーザーが画面で一時停止した） |
 | `links` | TEXT | `verified_only` / `all` |
 | `auth_mails` | TEXT | `hidden` / `shown` |
 | `daily_send_limit` | INTEGER | 1日に送れる宛先の人数 |

@@ -1,6 +1,6 @@
 // Human-only agent management operations for Home (S10) and Agent Detail (S03):
 // register_agent (key issuance), get_agent, rename_agent, revoke_agent,
-// resume_agent, and change_agent_permission (stage 5 permissions only).
+// pause_agent, resume_agent, and change_agent_permission (stage 5 permissions only).
 // See docs/04_design/01_external/04_crud.md「2-3. 権限と設定」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-7. S03 エージェント」
 import {
@@ -55,6 +55,7 @@ import {
   setAgentDailySendLimit,
   setAgentLinks,
   setAgentSendAttachment,
+  suspendAgent as suspendAgentRow,
 } from "../store/agents";
 import { insertAuditLog } from "../store/audit-logs";
 import {
@@ -511,6 +512,32 @@ export const revokeAgentOp: OperationDefinition<
   storedResult: (result) => result,
 };
 
+/**
+ * The user stops an agent for a while, without the irreversible revoke.
+ * Every call from the agent gets `suspended` until the user resumes it. No
+ * notice or warning is sent, since the user did it.
+ */
+export const pauseAgentOp: OperationDefinition<
+  ParsedScreenInput<"pause_agent">,
+  never
+> = {
+  name: "pause_agent",
+  actors: ["user"],
+  input: SCREEN_API.pause_agent.input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) =>
+    findAgent(ctx.db, input.agent_id)?.status === "active",
+  run(ctx, input) {
+    if (!suspendAgentRow(ctx.db, input.agent_id, "user")) {
+      return { status: "not_found", message_id: "A07" };
+    }
+    recordUserSetting(ctx, input.agent_id, "agent_paused");
+    return { status: "ok", message_id: "I18" };
+  },
+  storedResult: (result) => result,
+};
+
 export const resumeAgentOp: OperationDefinition<
   ParsedScreenInput<"resume_agent">,
   never
@@ -527,7 +554,7 @@ export const resumeAgentOp: OperationDefinition<
       return { status: "not_found", message_id: "A07" };
     }
     recordUserSetting(ctx, input.agent_id, "agent_resumed");
-    return { status: "ok", message_id: "I05" };
+    return { status: "ok", message_id: "I19" };
   },
   storedResult: (result) => result,
 };

@@ -116,8 +116,11 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
             ? [{ id: "W01" as const }]
             : []),
           ...connectionWarnings(ctx.db, ctx.now),
+          // A pause the user made is not a warning: they know about it.
           ...agents
-            .filter((a) => a.status === "suspended")
+            .filter(
+              (a) => a.status === "suspended" && a.suspended_reason !== "user",
+            )
             .map((a) => ({
               id: "W05" as const,
               agent_id: a.id,

@@ -610,8 +610,12 @@ export function createMockScreenApiClient(
               ...(notificationTargets.length === 0
                 ? [{ id: "W01" as const }]
                 : []),
+              // A pause the user made needs no warning.
               ...agents
-                .filter((a) => a.status === "suspended")
+                .filter(
+                  (a) =>
+                    a.status === "suspended" && a.suspended_reason !== "user",
+                )
                 .map((a) => ({
                   id: "W05" as const,
                   agent_id: a.agent_id,
@@ -849,7 +853,16 @@ export function createMockScreenApiClient(
           return { status: "not_found", message_id: "A07" };
         agent.status = "active";
         agent.suspended_reason = null;
-        return { status: "ok", message_id: "I05" };
+        return { status: "ok", message_id: "I19" };
+      }
+      case "pause_agent": {
+        const input = SCREEN_API.pause_agent.input.parse(rawInput);
+        const agent = agents.find((a) => a.agent_id === input.agent_id);
+        if (agent === undefined || agent.status !== "active")
+          return { status: "not_found", message_id: "A07" };
+        agent.status = "suspended";
+        agent.suspended_reason = "user";
+        return { status: "ok", message_id: "I18" };
       }
       case "change_agent_permission": {
         const input = SCREEN_API.change_agent_permission.input.parse(rawInput);
