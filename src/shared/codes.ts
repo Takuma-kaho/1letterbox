@@ -298,6 +298,8 @@ export const USER_OPERATION_NAMES = [
   "rename_agent",
   "set_agent_avatar",
   "revoke_agent",
+  "hide_agent",
+  "unhide_agent",
   "pause_agent",
   "resume_agent",
   "change_agent_permission",

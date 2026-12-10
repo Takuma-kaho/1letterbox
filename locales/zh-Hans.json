@@ -171,6 +171,9 @@
     "I19": {
       "body": "已恢复"
     },
+    "I20": {
+      "body": "已将{agent}从列表中移除"
+    },
     "E07": {
       "body": "更新未完成。当前版本（v{version}）继续运行",
       "action": "重试"
@@ -278,6 +281,8 @@
     "log_result.agent_reconnected": "重新连接了",
     "log_result.agent_revoked": "撤销了连接",
     "log_result.agent_paused": "已暂停",
+    "log_result.agent_hidden": "已从列表中移除",
+    "log_result.agent_unhidden": "已放回列表",
     "log_result.auth_mails_changed": "更改了验证邮件的显示",
     "log_result.confirm_changed": "更改了验证码的确认",
     "log_result.daily_send_limit_changed": "更改了每日发送上限",
@@ -392,6 +397,7 @@
     "home.addressesCount": "地址 {count}",
     "home.pendingCount": "待处理 {count}",
     "home.revokedAgents": "已撤销（{count}）",
+    "home.hideAgent": "从列表中移除",
     "register.title": "注册代理",
     "register.methodOauth": "OAuth 连接",
     "register.methodKey": "API 密钥",

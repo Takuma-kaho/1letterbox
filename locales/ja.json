@@ -171,6 +171,9 @@
     "I19": {
       "body": "再開しました"
     },
+    "I20": {
+      "body": "{agent}を一覧から消しました"
+    },
     "E07": {
       "body": "更新できませんでした。いまの版（v{version}）のまま動いています",
       "action": "もう一度試す"
@@ -278,6 +281,8 @@
     "log_result.agent_reconnected": "つなぎ直した",
     "log_result.agent_revoked": "接続を取り消し",
     "log_result.agent_paused": "一時停止",
+    "log_result.agent_hidden": "一覧から消した",
+    "log_result.agent_unhidden": "一覧に戻した",
     "log_result.auth_mails_changed": "認証メールの見せ方を変更",
     "log_result.confirm_changed": "コードの確認を変更",
     "log_result.daily_send_limit_changed": "1日に送れる数を変更",
@@ -392,6 +397,7 @@
     "home.addressesCount": "アドレス {count}",
     "home.pendingCount": "承認待ち {count}",
     "home.revokedAgents": "接続解除済み（{count}）",
+    "home.hideAgent": "一覧から消す",
     "register.title": "エージェントを登録",
     "register.methodOauth": "OAuth 連携",
     "register.methodKey": "API キー",

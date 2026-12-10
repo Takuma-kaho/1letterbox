@@ -341,6 +341,10 @@ const V9 = [
   `ALTER TABLE attachments ADD COLUMN checked INTEGER NOT NULL DEFAULT 0`,
 ];
 
+// v2.1: the user can take a revoked agent off the home list. The row stays,
+// so the history still shows its name.
+const V10 = [`ALTER TABLE agents ADD COLUMN hidden_at INTEGER`];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
@@ -352,4 +356,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V7,
   V8,
   V9,
+  V10,
 ];

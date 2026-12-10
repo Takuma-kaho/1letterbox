@@ -67,7 +67,7 @@
 | 送信をつなぐ、外す | `connect_sending`（Googleのログイン連携の中で行う。`/auth/google/start` から）、`disconnect_sending` |
 | 普段使いのアドレスから送れるようにする | `allow_personal_sender` |
 | 普段使いのアドレスの送れる範囲を足す | `add_personal_send_rule` |
-| エージェントを登録する（鍵）、1体ごとの設定を見る、権限を変える、取り消す、名前を変える、一時停止する、再開する | `register_agent`、`get_agent`、`change_agent_permission`、`revoke_agent`、`rename_agent`、`pause_agent`、`resume_agent` |
+| エージェントを登録する（鍵）、1体ごとの設定を見る、権限を変える、取り消す、取り消したものを一覧から消す・戻す、名前を変える、一時停止する、再開する | `register_agent`、`get_agent`、`change_agent_permission`、`revoke_agent`、`hide_agent`、`unhide_agent`、`rename_agent`、`pause_agent`、`resume_agent` |
 | 通知先を足す、外す、試す | `add_notification_target`、`remove_notification_target`、`test_notification` |
 | 言語を変える | `change_locale` |
 | ログイン中の端末を見る、取り消す | `list_sessions`、`revoke_session` |
@@ -94,6 +94,7 @@
 | 開いたとき | `get_home_summary`（待っている承認と隔離の、新しい順の5件。エージェントごとのアドレス一覧・直近の操作履歴を含むカード情報） |
 | 待っているもの | 承認リクエストは直近最大3件を白パネルに表示。行クリックで `/approvals/{ID}`（S04ドロワー）を開く。その場で `approve` / `reject` できるのを基本にする。行の見出しには、判断に要る値まで入れる（保持期間の変更は変えた後の期間、引き継ぎと共有は相手のエージェント、権限を広げる変更は足す決まりや変えた後の値、送信元の種類の変更は送信元と変えた後の種類）。行や表示の形は変えない。連携アカウント送信（W09）、未確認送信元（W03）、相手が1人に決まらない引き継ぎと共有、変えた後の値を見出しに出せない権限と送信元の種類の変更は「確認する」でドロワーへ誘導。引き継ぎと共有をその場で承認したときは、見出しに出した相手を `to_agent_id` で渡す。4件以上あるときだけパネル最下部に「他 ○ 件の承認リクエストを見る」を出し `/approvals` を開く。隔離を押すと `/quarantine/{ID}`（S11の隔離タブ）へ |
 | カード | 丸アイコン・名前・稼働状態・メインのメールアドレス（複数あれば `+N` で一覧ポップアップ）・直近の行動と相対時間を表示。カード本体を押すと `/agents/{ID}`（S03ポップアップ）へ。止まっているカード下部の「再開する」を押すと停止理由（異常検知時は `/settings?tab=activity&agent={ID}` へのリンク付き）を含む確認ポップアップを開き、確定で `resume_agent`。ユーザーが一時停止したもの（状態は「一時停止中」）は、確認なしで `resume_agent` → I19 |
+| 接続解除済み | 取り消したエージェントは、カードの下に畳んで出す（件数付き）。開くと、行ごとに［一覧から消す］。押すと確認なしで `hide_agent` を呼び、I20を［元に戻す］付きで出す（押すと `unhide_agent`）。消したエージェントは `get_home_summary` に入らない。行は残るので、履歴には名前が出る |
 | エージェントを登録 | ポップアップを開く。ログイン連携を選んだときはAPIを呼ばず、つなぎ方の案内とMCPの住所を出す（登録は3-12の接続許可で行う）。鍵を選んだときだけ名前（1〜50文字）を入れて `register_agent` を呼び、I06で鍵を一度だけ出す |
 | 横断検索（検索ボタン / `⌘K`） | トップバーからポップアップを開き、`list_addresses` の結果からサービス名・アドレス・エージェント名で逆引きする。結果を押すと S03 ポップアップまたは `/mail?address={ID}` へ移動する |
 

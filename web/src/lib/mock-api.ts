@@ -62,6 +62,8 @@ type MockAgent = {
   avatar: ScreenAgentAvatar | null;
   status: "active" | "suspended" | "revoked";
   suspended_reason: SuspendedReason | null;
+  /** A revoked agent the user took off the home list. */
+  hidden?: boolean;
   credential_method: CredentialMethod;
   last_used_at: string | null;
   created_at: string;
@@ -627,46 +629,49 @@ export function createMockScreenApiClient(
               agent_avatar:
                 agents.find((a) => a.name === ap.agent_name)?.avatar ?? null,
             })),
-            agents: agents.map((a) => {
-              const latest = logs.find(
-                (l) => l.actor === "agent" && l.agent_id === a.agent_id,
-              );
-              const agentAddresses = addresses
-                .filter(
-                  (ad) =>
-                    ad.owner_agent_id === a.agent_id ||
-                    ad.shared_with.some((s) => s.agent_id === a.agent_id),
-                )
-                .sort(
-                  (x, y) => Date.parse(y.created_at) - Date.parse(x.created_at),
-                )
-                .map((ad) => ad.address);
-              return {
-                agent_id: a.agent_id,
-                name: a.name,
-                avatar: a.avatar,
-                status: a.status,
-                suspended_reason: a.suspended_reason,
-                credential_method: a.credential_method,
-                address_count: addresses.filter(
-                  (ad) => ad.owner_agent_id === a.agent_id,
-                ).length,
-                addresses: agentAddresses,
-                pending_approval_count: approvals.filter(
-                  (ap) => ap.agent_name === a.name,
-                ).length,
-                last_used_at: a.last_used_at,
-                last_activity:
-                  latest === undefined
-                    ? null
-                    : {
-                        operation: latest.operation,
-                        result: latest.result,
-                        at: latest.at,
-                      },
-                created_at: a.created_at,
-              };
-            }),
+            agents: agents
+              .filter((a) => a.hidden !== true)
+              .map((a) => {
+                const latest = logs.find(
+                  (l) => l.actor === "agent" && l.agent_id === a.agent_id,
+                );
+                const agentAddresses = addresses
+                  .filter(
+                    (ad) =>
+                      ad.owner_agent_id === a.agent_id ||
+                      ad.shared_with.some((s) => s.agent_id === a.agent_id),
+                  )
+                  .sort(
+                    (x, y) =>
+                      Date.parse(y.created_at) - Date.parse(x.created_at),
+                  )
+                  .map((ad) => ad.address);
+                return {
+                  agent_id: a.agent_id,
+                  name: a.name,
+                  avatar: a.avatar,
+                  status: a.status,
+                  suspended_reason: a.suspended_reason,
+                  credential_method: a.credential_method,
+                  address_count: addresses.filter(
+                    (ad) => ad.owner_agent_id === a.agent_id,
+                  ).length,
+                  addresses: agentAddresses,
+                  pending_approval_count: approvals.filter(
+                    (ap) => ap.agent_name === a.name,
+                  ).length,
+                  last_used_at: a.last_used_at,
+                  last_activity:
+                    latest === undefined
+                      ? null
+                      : {
+                          operation: latest.operation,
+                          result: latest.result,
+                          at: latest.at,
+                        },
+                  created_at: a.created_at,
+                };
+              }),
             locale: settings.locale,
             retention_days: settings.retention_days,
           },
@@ -854,6 +859,15 @@ export function createMockScreenApiClient(
         agent.status = "active";
         agent.suspended_reason = null;
         return { status: "ok", message_id: "I19" };
+      }
+      case "hide_agent":
+      case "unhide_agent": {
+        const input = SCREEN_API.hide_agent.input.parse(rawInput);
+        const agent = agents.find((a) => a.agent_id === input.agent_id);
+        if (agent === undefined || agent.status !== "revoked")
+          return { status: "not_found", message_id: "A07" };
+        agent.hidden = operation === "hide_agent";
+        return { status: "ok", message_id: "I05" };
       }
       case "pause_agent": {
         const input = SCREEN_API.pause_agent.input.parse(rawInput);

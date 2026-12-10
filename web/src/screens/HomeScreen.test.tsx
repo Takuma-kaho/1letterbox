@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockScreenApiClient } from "../lib/mock-api";
 import { AppProvider } from "../shell/AppContext";
@@ -76,6 +82,21 @@ describe("HomeScreen", () => {
     if (confirmBtn !== undefined) fireEvent.click(confirmBtn);
 
     expect(await screen.findByRole("status")).toBeDefined();
+  });
+
+  it("takes a revoked agent off the list with one press", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <HomeScreen onOpenRegister={vi.fn()} clock={FIXED_CLOCK} />
+      </AppProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Revoked (1)" }));
+    expect(screen.getByText("Old-Bot")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Remove from list" }));
+    await waitFor(() => expect(screen.queryByText("Old-Bot")).toBeNull());
+    expect(screen.queryByRole("button", { name: /Revoked/ })).toBeNull();
   });
 
   it("caps Home approvals at 3 rows with a single overflow footer and supports inline reject/approve", async () => {

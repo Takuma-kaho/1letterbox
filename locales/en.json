@@ -171,6 +171,9 @@
     "I19": {
       "body": "Resumed"
     },
+    "I20": {
+      "body": "Removed {agent} from the list"
+    },
     "E07": {
       "body": "The update did not finish. v{version} keeps running.",
       "action": "Try again"
@@ -278,6 +281,8 @@
     "log_result.agent_reconnected": "Reconnected",
     "log_result.agent_revoked": "Connection revoked",
     "log_result.agent_paused": "Paused",
+    "log_result.agent_hidden": "Removed from the list",
+    "log_result.agent_unhidden": "Put back on the list",
     "log_result.auth_mails_changed": "Sign-in mail visibility changed",
     "log_result.confirm_changed": "Code confirmation changed",
     "log_result.daily_send_limit_changed": "Daily send limit changed",
@@ -392,6 +397,7 @@
     "home.addressesCount": "Addresses {count}",
     "home.pendingCount": "Pending {count}",
     "home.revokedAgents": "Revoked ({count})",
+    "home.hideAgent": "Remove from list",
     "register.title": "Register agent",
     "register.methodOauth": "OAuth",
     "register.methodKey": "API key",

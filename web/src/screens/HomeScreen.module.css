@@ -514,19 +514,31 @@
 
 .revokedCard {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 0;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   background: var(--bg-canvas);
+  width: 100%;
+}
+
+.revokedMain {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
   text-align: left;
   cursor: pointer;
-  width: 100%;
   transition: background-color var(--motion-fast);
 }
 
-.revokedCard:hover {
+.revokedMain:hover {
   background: var(--bg-hover);
 }
 

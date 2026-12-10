@@ -78,6 +78,7 @@
 | エージェントの1体ごとの設定を見る | `get_agent` | 3 |
 | 画面からエージェントの権限を変える | `change_agent_permission` | 3 |
 | エージェントの名前を変える | `rename_agent` | 3 |
+| 取り消したエージェントを一覧から消す／戻す | `hide_agent`、`unhide_agent` | 3 |
 | エージェントを一時停止する | `pause_agent` | 3 |
 | 止まったエージェントを再開する | `resume_agent` | 3 |
 | 承認する／拒否する | `approve`、`reject` | 3 |
