@@ -3,6 +3,7 @@
 import { decisionOperations } from "./approve";
 import { changePermission } from "./change-permission";
 import { createAddress } from "./create-address";
+import { getAttachment } from "./get-attachment";
 import { getCode } from "./get-code";
 import { getMyPermissions } from "./get-my-permissions";
 import { getHomeSummary } from "./home-summary";
@@ -83,6 +84,7 @@ const DEFINITIONS: readonly AnyOperation[] = [
   listMails,
   readMail,
   getCode,
+  getAttachment,
   sendMail,
   pauseAddress,
   resumeAddress,

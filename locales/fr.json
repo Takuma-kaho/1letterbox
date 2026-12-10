@@ -126,6 +126,10 @@
       "body": "{agent} demande un code de connexion de {service}",
       "private_body": "{agent} demande un code de connexion"
     },
+    "N02": {
+      "title": "Approbation requise",
+      "body": "{agent} demande une pièce jointe"
+    },
     "N03": {
       "title": "Approbation requise",
       "body": "{agent} veut envoyer un e-mail"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "Affichés",
     "send_attachment_mode.always": "Toujours soumis à approbation",
     "send_attachment_mode.within_range": "Sans approbation dans les règles d’envoi",
+    "attachment_mode.withhold": "Ne pas transmettre",
+    "attachment_mode.ask": "Demander à chaque fois",
+    "attachment_mode.provide": "Transmettre",
     "outgoing_status.waiting": "En attente d’approbation",
     "outgoing_status.sent": "Envoyé",
     "outgoing_status.rejected": "Refusé",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "Vérifiés uniquement",
     "agent.security.authMailsDesc": "Désactivé par défaut (les codes restent accessibles)",
     "agent.security.globalRulesTitle": "Règles de lecture globales",
+    "agent.security.attachmentsTitle": "Pièces jointes reçues",
+    "agent.security.attachmentRules": "Par expéditeur",
+    "agent.security.attachmentRulesDesc": "Les fichiers des autres expéditeurs sont demandés à chaque fois. Les exécutables et les fichiers dont le contenu ne correspond pas au nom ne sont jamais transmis.",
+    "agent.security.addSender": "Ajouter un expéditeur",
+    "agent.security.sender": "Expéditeur (adresse ou @domaine)",
+    "approvals.kind.attachment": "Pièce jointe",
+    "approvals.headline.attachment": "Transmettre les pièces jointes : {subject}",
+    "approvals.attachment.title": "Transmettre les pièces jointes",
+    "approvals.attachment.mail": "Mail",
+    "approvals.attachment.from": "De",
+    "approvals.allowSender": "Transmettre désormais les fichiers de cet expéditeur",
+    "approvals.allowSenderDesc": "Les fichiers de {sender} seront transmis sans demander. Les archives comme les zip seront toujours demandées à chaque fois.",
     "agent.manage.connectionTitle": "Informations de connexion",
     "agent.manage.method": "Méthode",
     "agent.manage.createdAt": "Enregistré le",

@@ -10,6 +10,7 @@ import {
   CONFIRM_MODES,
   LINK_MODES,
   MAIL_KINDS,
+  ATTACHMENT_MODES,
   SEND_ATTACHMENT_MODES,
   SEND_RULE_SCOPES,
 } from "../shared/codes";
@@ -22,7 +23,11 @@ import {
   newId,
 } from "../shared/ids";
 import { RequestKey } from "../shared/inputs";
-import { NormalisedSender, SendRuleRecipient } from "../shared/screen-api";
+import {
+  AttachmentSender,
+  NormalisedSender,
+  SendRuleRecipient,
+} from "../shared/screen-api";
 import { findAddress, isAddressOwner } from "../store/addresses";
 import {
   findAgent,
@@ -36,6 +41,10 @@ import {
   hasConfirmSetting,
   upsertConfirmSetting,
 } from "../store/confirm-settings";
+import {
+  findAttachmentRuleFor,
+  upsertAttachmentRule,
+} from "../store/attachment-rules";
 import { agentUsesService } from "../store/ledger-entries";
 import {
   stopPersonalSender,
@@ -63,6 +72,7 @@ const CHANGE_PERMISSION_ITEMS = [
   "daily_send_limit",
   "send_attachment",
   "confirm",
+  "attachment",
 ] as const;
 
 const RemoveViewRuleValue = z.strictObject({ rule_id: ViewRuleId });
@@ -106,6 +116,13 @@ const ConfirmValue = z.strictObject({
   service_id: ServiceId,
   mode: z.enum(CONFIRM_MODES),
 });
+const AttachmentValue = z.strictObject({
+  sender: AttachmentSender,
+  mode: z.enum(ATTACHMENT_MODES),
+});
+
+/** How much each received-file mode gives: a higher one is looser. */
+const ATTACHMENT_MODE_RANK = { withhold: 0, ask: 1, provide: 2 } as const;
 
 type ParsedChangePermission =
   | {
@@ -173,6 +190,12 @@ type ParsedChangePermission =
       action: "set";
       value: z.output<typeof ConfirmValue>;
       request_key: string;
+    }
+  | {
+      item: "attachment";
+      action: "set";
+      value: z.output<typeof AttachmentValue>;
+      request_key: string;
     };
 
 function withParsedValue<
@@ -216,7 +239,7 @@ const ChangePermissionInput = z
     value: z
       .record(z.string(), z.unknown())
       .describe(
-        "Depends on item/action: view_rule add -> { address_id?, sender?, service_id?, mail_kind? }; view_rule or send_rule remove -> { rule_id }; send_rule add (dedicated only) -> { scope?: 'dedicated', recipient }; personal_sender remove -> { address_id }; links -> { mode: 'verified_only' | 'all' }; auth_mails -> { mode: 'hidden' | 'shown' }; daily_send_limit -> { limit: 1..500 }; send_attachment -> { mode: 'always' | 'within_range' }; confirm -> { service_id, mode: 'always' | 'none' }.",
+        "Depends on item/action: view_rule add -> { address_id?, sender?, service_id?, mail_kind? }; view_rule or send_rule remove -> { rule_id }; send_rule add (dedicated only) -> { scope?: 'dedicated', recipient }; personal_sender remove -> { address_id }; links -> { mode: 'verified_only' | 'all' }; auth_mails -> { mode: 'hidden' | 'shown' }; daily_send_limit -> { limit: 1..500 }; send_attachment -> { mode: 'always' | 'within_range' }; confirm -> { service_id, mode: 'always' | 'none' }; attachment -> { sender: email or '@domain', mode: 'withhold' | 'ask' | 'provide' }.",
       ),
     request_key: RequestKey,
   })
@@ -314,6 +337,10 @@ const ChangePermissionInput = z
         return raw.action === "set"
           ? withParsedValue(raw, "confirm", "set", ConfirmValue, ctx)
           : rejectAction(ctx);
+      case "attachment":
+        return raw.action === "set"
+          ? withParsedValue(raw, "attachment", "set", AttachmentValue, ctx)
+          : rejectAction(ctx);
     }
   });
 
@@ -380,6 +407,7 @@ export const changePermission: OperationDefinition<
       case "auth_mails":
       case "daily_send_limit":
       case "send_attachment":
+      case "attachment":
         return findAgent(ctx.db, agentId) !== null;
     }
   },
@@ -415,6 +443,17 @@ export const changePermission: OperationDefinition<
       case "confirm": {
         const current = confirmModeOf(ctx.db, agent.id, input.value.service_id);
         return input.value.mode === "always" || current === input.value.mode
+          ? 1
+          : 2;
+      }
+      case "attachment": {
+        // Compared with the rule that applies to the sender now: its own,
+        // else its domain's. Without one, its files are asked for.
+        const current =
+          findAttachmentRuleFor(ctx.db, agent.id, input.value.sender)?.mode ??
+          "ask";
+        return ATTACHMENT_MODE_RANK[input.value.mode] <=
+          ATTACHMENT_MODE_RANK[current]
           ? 1
           : 2;
       }
@@ -484,6 +523,17 @@ export const changePermission: OperationDefinition<
           service_id: input.value.service_id,
           mode: input.value.mode,
         });
+        return { status: "ok", message_id: "A23" };
+      case "attachment":
+        upsertAttachmentRule(
+          ctx.db,
+          {
+            agent_id: agentId,
+            sender: input.value.sender,
+            mode: input.value.mode,
+          },
+          ctx.now,
+        );
         return { status: "ok", message_id: "A23" };
     }
   },

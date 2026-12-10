@@ -100,6 +100,12 @@ export type OperationConfig = {
   notifier?: Notifier;
   /** The app's public key for browser notices (VAPID), when it has one. */
   web_push_key?: string;
+  /**
+   * How received files are given to agents: in the tool result ("inline",
+   * the default) or as a short-lived link ("url"). Files too large for the
+   * result are always given as a link.
+   */
+  attachment_delivery?: "inline" | "url";
 };
 
 /** Context for async work that runs outside SQLite transactions after commit. */
@@ -166,6 +172,12 @@ export type OperationDefinition<I, O, P = undefined> = {
    * transaction. It must not return Waiting once the wait's limit has passed.
    */
   resume?(ctx: OperationContext, wait: WaitRow): Step<O>;
+  /**
+   * Check a kept result again before a repeated request_key gets it, when
+   * what it gives can be taken back, such as a file the agent may no longer
+   * have. Runs inside the transaction. Without it, the kept result is given.
+   */
+  replay?(ctx: OperationContext, input: I, first: StoredResult): Step<O>;
   /**
    * Async external work (such as R2 writes or sending mail) scheduled after
    * the first transaction commits and before waiting or returning.

@@ -190,3 +190,27 @@ export function listPendingMailApprovalTargets(
     outgoingIds: sendRows.map((r) => r.target_id),
   };
 }
+
+/**
+ * The agent's request for the files of one received mail that is approved,
+ * or still pending and in time. One request covers every file of the mail.
+ */
+export function findAttachmentApproval(
+  db: Db,
+  agentId: AgentId,
+  mailId: MailId,
+  status: "approved" | "pending",
+  now: number,
+): ApprovalRow | null {
+  return db.first(
+    ApprovalRow,
+    `SELECT * FROM approval_requests
+      WHERE kind = 'attachment' AND agent_id = ? AND target_id = ? AND status = ?
+        AND (status = 'approved' OR expires_at > ?)
+      ORDER BY created_at DESC, id LIMIT 1`,
+    agentId,
+    mailId,
+    status,
+    now,
+  );
+}

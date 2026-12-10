@@ -28,7 +28,17 @@ export type OpResult<T> = {
   message_id: MessageId;
   /** Values for the braces in the message, as {field} in A08. */
   message_params?: Record<string, string | number>;
+  /**
+   * A received file given to an agent (get_attachment), with its content or
+   * a short-lived link. Never kept with the result.
+   */
+  file?: GivenFile;
 };
+
+/** A file in a tool result: inline content, or a link to download it from. */
+export type GivenFile =
+  | { name: string; type: string; content_base64: string }
+  | { name: string; type: string; path: string; expires_at: number };
 
 /**
  * What a waiting call listens for: a code arriving at an address, or a

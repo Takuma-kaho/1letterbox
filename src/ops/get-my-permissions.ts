@@ -3,6 +3,8 @@
 // addresses it can send from, and its current send rules and limits.
 // See docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」 and
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
+import type { AttachmentMode } from "../shared/codes";
+import { listAttachmentRules } from "../store/attachment-rules";
 import { z } from "zod";
 import type {
   AuthMailMode,
@@ -65,7 +67,8 @@ export type GetMyPermissionsOutput = {
     view_rules: AgentViewRule[];
     auth_mails: AuthMailMode;
     confirm_settings: AgentConfirmSetting[];
-    attachment_rules: [];
+    /** Senders with a rule. Files from other senders are asked for. */
+    attachment_rules: { sender: string; mode: AttachmentMode }[];
     links: LinkMode;
     personal_senders: AllowedPersonalSender[];
     send_rules: {
@@ -145,7 +148,9 @@ export const getMyPermissions: OperationDefinition<
           view_rules: viewRules,
           auth_mails: agent.auth_mails,
           confirm_settings: listConfirmSettingsForAgent(ctx.db, agent.id),
-          attachment_rules: [],
+          attachment_rules: listAttachmentRules(ctx.db, agent.id).map(
+            (rule) => ({ sender: rule.sender, mode: rule.mode }),
+          ),
           links: agent.links,
           personal_senders: listPersonalSendersForAgent(ctx.db, agent.id),
           send_rules: {

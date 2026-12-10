@@ -126,6 +126,10 @@
       "body": "{agent}正在請求{service}的登入驗證碼",
       "private_body": "{agent}正在請求登入驗證碼"
     },
+    "N02": {
+      "title": "需要核准",
+      "body": "{agent}正在請求附件"
+    },
     "N03": {
       "title": "需要核准",
       "body": "{agent}想要寄出一封郵件"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "顯示",
     "send_attachment_mode.always": "一律需要核准",
     "send_attachment_mode.within_range": "在寄送範圍內不需核准",
+    "attachment_mode.withhold": "不提供",
+    "attachment_mode.ask": "每次確認",
+    "attachment_mode.provide": "提供",
     "outgoing_status.waiting": "等待核准",
     "outgoing_status.sent": "已寄出",
     "outgoing_status.rejected": "已拒絕",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "僅已驗證",
     "agent.security.authMailsDesc": "預設關閉（驗證碼仍可透過專用工具取得）",
     "agent.security.globalRulesTitle": "跨地址閱讀規則",
+    "agent.security.attachmentsTitle": "收到的附件",
+    "agent.security.attachmentRules": "依寄件者",
+    "agent.security.attachmentRulesDesc": "沒有規則的寄件者的檔案每次都會確認。可執行檔以及名稱與內容不符的檔案一律不提供。",
+    "agent.security.addSender": "新增寄件者",
+    "agent.security.sender": "寄件者（地址或 @網域）",
+    "approvals.kind.attachment": "附件",
+    "approvals.headline.attachment": "提供附件：{subject}",
+    "approvals.attachment.title": "提供附件",
+    "approvals.attachment.mail": "郵件",
+    "approvals.attachment.from": "寄件者",
+    "approvals.allowSender": "今後提供此寄件者的檔案",
+    "approvals.allowSenderDesc": "來自 {sender} 的檔案將無需確認直接提供。zip 等壓縮檔仍會每次確認。",
     "agent.manage.connectionTitle": "連線資訊",
     "agent.manage.method": "連線方式",
     "agent.manage.createdAt": "註冊日期",

@@ -126,6 +126,10 @@
       "body": "{agent}が{service}の認証コードを求めています",
       "private_body": "{agent}が認証コードを求めています"
     },
+    "N02": {
+      "title": "承認の依頼",
+      "body": "{agent}が添付ファイルを求めています"
+    },
     "N03": {
       "title": "承認の依頼",
       "body": "{agent}がメールを送ろうとしています"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "見せる",
     "send_attachment_mode.always": "毎回承認",
     "send_attachment_mode.within_range": "送れる範囲の中なら承認なし",
+    "attachment_mode.withhold": "渡さない",
+    "attachment_mode.ask": "毎回確認",
+    "attachment_mode.provide": "渡す",
     "outgoing_status.waiting": "承認待ち",
     "outgoing_status.sent": "送った",
     "outgoing_status.rejected": "拒否された",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "確認済みのみ",
     "agent.security.authMailsDesc": "既定はオフ（認証コードは専用操作で取得可能）",
     "agent.security.globalRulesTitle": "横断的な閲覧ルール",
+    "agent.security.attachmentsTitle": "受け取った添付ファイル",
+    "agent.security.attachmentRules": "送信元ごとの渡し方",
+    "agent.security.attachmentRulesDesc": "決まりがない送信元のファイルは、毎回確認します。実行ファイルや、名前と中身が合わないファイルは渡しません",
+    "agent.security.addSender": "送信元を足す",
+    "agent.security.sender": "送信元（アドレスまたは @ドメイン）",
+    "approvals.kind.attachment": "添付ファイル",
+    "approvals.headline.attachment": "添付ファイルを渡す：{subject}",
+    "approvals.attachment.title": "添付ファイルを渡す",
+    "approvals.attachment.mail": "メール",
+    "approvals.attachment.from": "送信元",
+    "approvals.allowSender": "次回からこの送信元のファイルは渡す",
+    "approvals.allowSenderDesc": "{sender} から届くファイルを、確認なしで渡します。zip などのまとめたファイルは、これからも毎回確認します",
     "agent.manage.connectionTitle": "接続情報",
     "agent.manage.method": "接続方式",
     "agent.manage.createdAt": "登録日",

@@ -45,6 +45,16 @@ export async function getFile(
   return object === null ? null : new Uint8Array(await object.arrayBuffer());
 }
 
+/** The first bytes of a stored file, or null if it is not there. */
+export async function getFileHead(
+  bucket: R2Bucket,
+  key: string,
+  length: number,
+): Promise<Uint8Array | null> {
+  const object = await bucket.get(key, { range: { offset: 0, length } });
+  return object === null ? null : new Uint8Array(await object.arrayBuffer());
+}
+
 /** R2 deletes at most this many keys in one call. */
 const DELETE_BATCH = 1000;
 

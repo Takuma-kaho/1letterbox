@@ -32,8 +32,9 @@ export async function handleMcp(
       headers: { "WWW-Authenticate": "Bearer" },
     });
   }
+  const origin = new URL(request.url).origin;
   const handler = createMcpHandler(
-    () => createServer(env, credential, operations),
+    () => createServer(env, credential, operations, origin),
     { legacy: "stateless" },
   );
   return handler.fetch(request);
@@ -58,6 +59,7 @@ function createServer(
   env: Env,
   credential: McpCredential,
   operations: OperationRegistry,
+  origin: string,
 ): Server {
   const server = new Server(SERVER_INFO, {
     capabilities: { tools: {} },
@@ -77,13 +79,17 @@ function createServer(
     // about the inside of the app.
     if (outcome.kind !== "result")
       throw new Error("The call could not be completed.");
-    return toolResult(outcome.result);
+    return toolResult(outcome.result, origin);
   });
   return server;
 }
 
-/** A tool result with the same content as structured content and as text. */
-export function toolResult(result: OpResult<unknown>) {
+/**
+ * A tool result with the same content as structured content and as text. A
+ * given file follows the text: an image as an image, anything else as an
+ * embedded resource. A file given as a link adds `url` and `url_expires_at`.
+ */
+export function toolResult(result: OpResult<unknown>, origin: string) {
   // Screen messages belong to operations agents cannot call.
   if (!isAgentMessageId(result.message_id))
     throw new Error("A screen message was returned to an agent.");
@@ -97,13 +103,42 @@ export function toolResult(result: OpResult<unknown>) {
     ...(result.retry_after === undefined
       ? {}
       : { retry_after: result.retry_after }),
+    ...(result.file !== undefined && "path" in result.file
+      ? {
+          url: `${origin}${result.file.path}`,
+          url_expires_at: new Date(result.file.expires_at).toISOString(),
+        }
+      : {}),
     next_step: messageText(result.message_id, result.message_params),
   };
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(body) }],
+    content: [
+      { type: "text" as const, text: JSON.stringify(body) },
+      ...(result.file !== undefined && "content_base64" in result.file
+        ? [fileContent(result.file)]
+        : []),
+    ],
     structuredContent: body,
     ...(isError(result.status) ? { isError: true } : {}),
   };
+}
+
+function fileContent(file: {
+  name: string;
+  type: string;
+  content_base64: string;
+}) {
+  const mimeType = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  return mimeType.startsWith("image/")
+    ? { type: "image" as const, data: file.content_base64, mimeType }
+    : {
+        type: "resource" as const,
+        resource: {
+          uri: `attachment:///${encodeURIComponent(file.name)}`,
+          mimeType: mimeType === "" ? "application/octet-stream" : mimeType,
+          blob: file.content_base64,
+        },
+      };
 }
 
 function isError(status: OpStatus): boolean {

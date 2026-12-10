@@ -77,7 +77,7 @@
 | エージェントの接続を許す（ログイン連携。新しく登録する） | 3 | `agents`、`agent_credentials`、`view_rules`（鍵のときと同じ）、`audit_logs` | `sessions`、`agent_credentials`（同じアプリが前に許されたか）、`agents` | | |
 | エージェントの接続を許す（ログイン連携。前のエージェントとしてつなぎ直す） | 3 | `agent_credentials`（そのアプリの接続を、選んだエージェントに付ける）、`audit_logs` | `sessions`、`agents`（取り消していないか） | | `agent_credentials`（選んだエージェントの前のログイン連携の接続と、そのアプリの前の接続。鍵は残す） |
 | エージェントの1体ごとの設定を見る（`get_agent`） | 3 | | `agents`、`agent_credentials`、`view_rules`、`confirm_settings`、`addresses`、`services` | | |
-| 画面からエージェントの権限を変える（`change_agent_permission`） | 3 | `view_rules`、`send_rules`、`confirm_settings` | 左と同じ | `confirm_settings`、`agents`（リンク、認証メールを見せるか、送れる数、送るメールの添付ファイル） | `view_rules`、`send_rules` |
+| 画面からエージェントの権限を変える（`change_agent_permission`） | 3 | `view_rules`、`send_rules`、`confirm_settings`、`attachment_rules` | 左と同じ | `confirm_settings`、`attachment_rules`、`agents`（リンク、認証メールを見せるか、送れる数、送るメールの添付ファイル） | `view_rules`、`send_rules`、`attachment_rules` |
 | エージェントの名前を変える | 3 | | `agents` | `agents` | |
 | 止められたエージェントを再開する | 3 | | `agents` | `agents` | |
 | エージェントを取り消す | 3 | | `agents` | `agents`、`approval_requests`（待っているものを取り消す）、`outgoing_mails`（承認待ちを取り消す） | `agent_credentials` |

@@ -12,6 +12,7 @@ import { CODE_AFTER_APPROVAL_MS } from "../shared/config";
 import {
   AuditLogId,
   CodeId,
+  MailId,
   OutgoingMailId,
   SendRuleId,
   newId,
@@ -22,6 +23,7 @@ import type { OpResult } from "../shared/types";
 import { findAgent } from "../store/agents";
 import { decideApproval, findApproval } from "../store/approval-requests";
 import type { ApprovalRow } from "../store/approval-requests";
+import { upsertAttachmentRule } from "../store/attachment-rules";
 import { insertAuditLog } from "../store/audit-logs";
 import {
   deleteCodesOfMail,
@@ -39,6 +41,7 @@ import {
   listSendRules,
   unmatchedRecipients,
 } from "../store/send-rules";
+import { findVisibleMail } from "../store/mails";
 import { listWaitsByApproval } from "../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
 import { canStillGetCode } from "./get-code";
@@ -133,6 +136,8 @@ function approveOperation(
             carrier,
             input.allow_recipients === true,
           );
+        case "attachment":
+          return approveAttachment(ctx, approval, input.allow_sender === true);
       }
     },
     async afterCommit(env, step, carrier) {
@@ -394,6 +399,43 @@ function approveSend(
     outgoing_id: outgoing.id,
     from_address: sender.address,
   };
+  return decided("approved");
+}
+
+/**
+ * Approve the files of a received mail: check again that the agent may still
+ * read the mail (8-3), then wake the waiting calls, which give the files.
+ * With allow_sender, files from the same sender are given from now on
+ * without asking, when the sender was verified (a sender that was not
+ * could be anyone).
+ */
+function approveAttachment(
+  ctx: OperationContext,
+  approval: ApprovalRow,
+  allowSender: boolean,
+): OpResult<never> {
+  if (findAgent(ctx.db, approval.agent_id)?.status !== "active")
+    return cancel(ctx, approval, "I13");
+  const mailId = MailId.safeParse(approval.target_id);
+  const mail = mailId.success
+    ? findVisibleMail(ctx.db, approval.agent_id, mailId.data)
+    : null;
+  if (mail === null) return cancel(ctx, approval, "I14");
+  decideApproval(ctx.db, approval.id, "approved", ctx.now);
+  if (allowSender && mail.sender_verified && mail.from_address !== "") {
+    upsertAttachmentRule(
+      ctx.db,
+      {
+        agent_id: approval.agent_id,
+        sender: mail.from_address.toLowerCase(),
+        mode: "provide",
+      },
+      ctx.now,
+    );
+  }
+  for (const wait of listWaitsByApproval(ctx.db, approval.id))
+    ctx.wake(`wait:${wait.id}`);
+  logDecision(ctx, approval, "approved", "ok");
   return decided("approved");
 }
 

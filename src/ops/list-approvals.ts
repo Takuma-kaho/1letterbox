@@ -7,7 +7,13 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認」 and
 // docs/04_design/01_external/04_crud.md「2-3. 権限と設定」
 import { z } from "zod";
-import { AddressId, CodeId, OutgoingMailId, ServiceId } from "../shared/ids";
+import {
+  AddressId,
+  CodeId,
+  MailId,
+  OutgoingMailId,
+  ServiceId,
+} from "../shared/ids";
 import {
   SCREEN_API,
   type ApprovalItem,
@@ -23,6 +29,7 @@ import {
   type ApprovalRow,
 } from "../store/approval-requests";
 import { findGivableCode } from "../store/codes";
+import { findMail, listAttachmentsByMail } from "../store/mails";
 import type { Db } from "../store/db";
 import {
   findOutgoingMail,
@@ -30,6 +37,7 @@ import {
 } from "../store/outgoing-mails";
 import { listSendRules, unmatchedRecipients } from "../store/send-rules";
 import { findService } from "../store/services";
+import { attachmentAccess } from "./attachment-access";
 import { codeForAgent } from "./get-code";
 import { screenAgentAvatarOf } from "./manage-agents";
 import type { OperationDefinition } from "./operation";
@@ -151,6 +159,7 @@ export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
       details,
     };
   }
+  if (row.kind === "attachment") return attachmentItemOf(db, row, base);
   const input = z
     .record(z.string(), z.unknown())
     .safeParse(row.operation_input);
@@ -261,4 +270,57 @@ function agentChoices(
 function formatDetailValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(String).join(", ");
   return String(value);
+}
+
+/**
+ * Received files: the mail's sender and subject, and the files the request
+ * would give (files that are never given are left out). The subject is
+ * written by the sender, so the screen shows it as mail content.
+ */
+function attachmentItemOf(
+  db: Db,
+  row: ApprovalRow,
+  base: Pick<
+    ApprovalItem,
+    | "approval_id"
+    | "agent_name"
+    | "agent_avatar"
+    | "kind"
+    | "operation"
+    | "created_at"
+    | "expires_at"
+  >,
+): ApprovalItem {
+  const mailId = MailId.safeParse(row.target_id);
+  const mail = mailId.success ? findMail(db, mailId.data) : null;
+  if (mail === null)
+    return {
+      ...base,
+      service: null,
+      address: null,
+      sender_verified: null,
+      details: [],
+    };
+  const files = listAttachmentsByMail(db, mail.id).filter(
+    (file) =>
+      attachmentAccess({ db, agentId: row.agent_id, mail, now: 0 }, file)
+        .status !== "withheld",
+  );
+  return {
+    ...base,
+    service: null,
+    address: findAddress(db, mail.address_id)?.address ?? null,
+    sender_verified: mail.sender_verified,
+    ...(mail.sender_verified && mail.from_address !== ""
+      ? { allowable_sender: mail.from_address.toLowerCase() }
+      : {}),
+    details: [
+      { name: "from", value: mail.from_address },
+      { name: "subject", value: mail.subject },
+      {
+        name: "attachments",
+        value: files.map((file) => `${file.name} (${file.size} B)`).join(", "),
+      },
+    ],
+  };
 }

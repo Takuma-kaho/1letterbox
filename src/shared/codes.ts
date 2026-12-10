@@ -39,6 +39,19 @@ export type LinkMode = (typeof LINK_MODES)[number];
 export const AUTH_MAIL_MODES = ["hidden", "shown"] as const;
 export type AuthMailMode = (typeof AUTH_MAIL_MODES)[number];
 export const SEND_ATTACHMENT_MODES = ["always", "within_range"] as const;
+/** How received attachments from a sender are given (attachment_rules). */
+export const ATTACHMENT_MODES = ["withhold", "ask", "provide"] as const;
+export type AttachmentMode = (typeof ATTACHMENT_MODES)[number];
+/** What read_mail says about each received attachment. */
+export const ATTACHMENT_STATUSES = [
+  "provided",
+  "withheld",
+  "needs_approval",
+] as const;
+export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
+/** Why a received file is never given, whatever the rule. */
+export const ATTACHMENT_BLOCKS = ["executable", "mismatch"] as const;
+export type AttachmentBlock = (typeof ATTACHMENT_BLOCKS)[number];
 export type SendAttachmentMode = (typeof SEND_ATTACHMENT_MODES)[number];
 export const SEND_RULE_SCOPES = ["dedicated", "personal"] as const;
 export type SendRuleScope = (typeof SEND_RULE_SCOPES)[number];
@@ -123,7 +136,12 @@ export const CODE_STATUSES = ["pending", "expired"] as const;
 export type CodeStatus = (typeof CODE_STATUSES)[number];
 
 // 6. Approvals and sending
-export const APPROVAL_KINDS = ["code", "send", "operation"] as const;
+export const APPROVAL_KINDS = [
+  "code",
+  "send",
+  "operation",
+  "attachment",
+] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export const APPROVAL_STATUSES = [
   "pending",
@@ -233,6 +251,7 @@ export const TOOL_NAMES = [
   "list_mails",
   "read_mail",
   "get_code",
+  "get_attachment",
   "send_mail",
   "pause_address",
   "resume_address",

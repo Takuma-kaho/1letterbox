@@ -126,6 +126,10 @@
       "body": "{agent} fragt nach einem Anmeldecode von {service}",
       "private_body": "{agent} fragt nach einem Anmeldecode"
     },
+    "N02": {
+      "title": "Genehmigung nötig",
+      "body": "{agent} bittet um einen Anhang"
+    },
     "N03": {
       "title": "Genehmigung nötig",
       "body": "{agent} möchte eine Mail senden"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "Angezeigt",
     "send_attachment_mode.always": "Immer genehmigungspflichtig",
     "send_attachment_mode.within_range": "Ohne Genehmigung innerhalb der Senderegeln",
+    "attachment_mode.withhold": "Nicht weitergeben",
+    "attachment_mode.ask": "Jedes Mal fragen",
+    "attachment_mode.provide": "Weitergeben",
     "outgoing_status.waiting": "Wartet auf Genehmigung",
     "outgoing_status.sent": "Gesendet",
     "outgoing_status.rejected": "Abgelehnt",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "Nur verifiziert",
     "agent.security.authMailsDesc": "Standardmäßig aus (Codes bleiben über Code-Tool abrufbar)",
     "agent.security.globalRulesTitle": "Adressübergreifende Leseregeln",
+    "agent.security.attachmentsTitle": "Empfangene Anhänge",
+    "agent.security.attachmentRules": "Nach Absender",
+    "agent.security.attachmentRulesDesc": "Dateien anderer Absender werden jedes Mal angefragt. Ausführbare Dateien und Dateien, deren Inhalt nicht zum Namen passt, werden nie weitergegeben.",
+    "agent.security.addSender": "Absender hinzufügen",
+    "agent.security.sender": "Absender (Adresse oder @Domain)",
+    "approvals.kind.attachment": "Anhang",
+    "approvals.headline.attachment": "Anhänge weitergeben: {subject}",
+    "approvals.attachment.title": "Anhänge weitergeben",
+    "approvals.attachment.mail": "E-Mail",
+    "approvals.attachment.from": "Von",
+    "approvals.allowSender": "Dateien dieses Absenders künftig weitergeben",
+    "approvals.allowSenderDesc": "Dateien von {sender} werden ohne Nachfrage weitergegeben. Archive wie ZIP-Dateien werden weiterhin jedes Mal angefragt.",
     "agent.manage.connectionTitle": "Verbindungsdetails",
     "agent.manage.method": "Methode",
     "agent.manage.createdAt": "Registriert",

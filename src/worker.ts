@@ -6,6 +6,7 @@ import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
+import { handleFileLink } from "./entry/files/handle-file-link";
 import {
   connectSendingInStore,
   isGoogleSet,
@@ -107,6 +108,8 @@ function providerFor(origin: string): OAuthProvider<Env> {
       async fetch(request, env) {
         const { pathname } = new URL(request.url);
         if (pathname.startsWith("/api/")) return handleApi(request, env);
+        const file = await handleFileLink(request, env, systemClock.now());
+        if (file !== null) return file;
         return (
           (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
           (await handleAuth(request, env)) ??
@@ -194,6 +197,9 @@ export class DataStore extends StoreBase {
         encryption_key: this.env.ENCRYPTION_KEY,
         files: this.env.FILES,
         notifier: this.#notifier(),
+        ...(deliversFilesAsLinks(this.env)
+          ? { attachment_delivery: "url" as const }
+          : {}),
         ...(vapidKeysOf(this.env) === null
           ? {}
           : { web_push_key: this.env.VAPID_PUBLIC_KEY }),
@@ -343,4 +349,10 @@ export class DataStore extends StoreBase {
   storeReceivedMail(record: MailRecord): void {
     storeReceivedMailInStore({ db: this.db, clock: systemClock }, record);
   }
+}
+
+/** Whether received files go to agents as links (ATTACHMENT_DELIVERY=url). */
+function deliversFilesAsLinks(env: Env): boolean {
+  const delivery: string = env.ATTACHMENT_DELIVERY;
+  return delivery === "url";
 }

@@ -53,7 +53,8 @@
 | `audit_logs` | 記録 |
 | `app_state` | 運用の小さな状態（新しい版の確認結果など。FL2書き出しの対象外） |
 
-- 最初の版では置かない表：`attachment_rules`（受け取った添付ファイルを渡す機能は後の版）、`devices`、`address_routes`、`waitlist`（ホスティング版だけ）
+- `attachment_rules`（受け取った添付ファイルの渡し方）は、v2で足した
+- 置かない表：`devices`、`address_routes`、`waitlist`（ホスティング版だけ）
 
 ## 3. 表ごとの項目
 
@@ -304,6 +305,8 @@
 | `type` | TEXT | ファイルの種類 |
 | `size` | INTEGER | バイト |
 | `content_key` | TEXT | ファイル置き場の中の場所 |
+| `blocked` | TEXT（空可） | どの設定でも渡さない理由（`executable`：実行ファイル、`mismatch`：拡張子と中身が合わない）。受け取ったときに決める。空は渡してよいか、まだ確かめていない |
+| `checked` | INTEGER | 中身を確かめたか（0か1）。v2より前に受け取ったファイルは0で、エージェントが求めたときに確かめて1にする。確かめるまでは渡さない |
 
 ### 3-21. `codes`
 
@@ -325,13 +328,13 @@
 |---|---|---|
 | `id` | TEXT | `req_` |
 | `agent_id` | TEXT | → `agents` |
-| `kind` | TEXT | `code` / `send` / `operation` |
-| `target_id` | TEXT（空可） | コードか、送るメールのID |
+| `kind` | TEXT | `code` / `send` / `operation` / `attachment` |
+| `target_id` | TEXT（空可） | コードか、送るメールか、受け取ったメール（`attachment` のとき。1通のメールのファイルをまとめて1つの依頼にする）のID |
 | `operation` | TEXT（空可） | 操作の名前（`operation` のとき） |
 | `operation_input` | JSON（空可） | 操作の入力（`operation` のとき） |
 | `status` | TEXT | `pending` / `approved` / `rejected` / `expired` / `cancelled` |
 | `created_at` | INTEGER | |
-| `expires_at` | INTEGER | 種類ごとの期限（`code`：10分後、`operation`：1時間後、`send`：24時間後） |
+| `expires_at` | INTEGER | 種類ごとの期限（`code`：10分後、`operation`：1時間後、`send` と `attachment`：24時間後） |
 | `decided_at` | INTEGER（空可） | |
 
 ### 3-23. `outgoing_mails`
@@ -385,6 +388,19 @@
 | `key` | TEXT | 主キー（例：`latest_release`） |
 | `value` | JSON | 値（例：`{ "version": "1.1.0", "url": "https://github.com/..." }`） |
 | `updated_at` | INTEGER | 最終更新日時 |
+
+### 3-27. `attachment_rules`
+
+| 項目 | 型 | 中身 |
+|---|---|---|
+| `id` | TEXT | `ar_` |
+| `agent_id` | TEXT | → `agents` |
+| `sender` | TEXT | 送信元のアドレスか `@ドメイン`（小文字） |
+| `mode` | TEXT | `withhold` / `ask` / `provide` |
+| `created_at` | INTEGER | |
+
+- `(agent_id, sender)` で1つ。アドレスの決まりを、ドメインの決まりより先に使う
+- 決まりがない送信元は `ask`（毎回確認）
 
 ## 4. 索引
 

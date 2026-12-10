@@ -28,6 +28,9 @@
     "GOOGLE_CLIENT_ID": "",
     "ALLOWED_GITHUB_LOGIN": "",
     "ADDRESS_DOMAIN": "",
+    // How received files are given to agents: "inline" (in the tool result)
+    // or "url" (a link that works for 10 minutes).
+    "ATTACHMENT_DELIVERY": "inline",
   },
   // Built React screen assets (dist/web). Every request enters the Worker
   // first so auth, API, OAuth, and MCP routes always take precedence and SPA

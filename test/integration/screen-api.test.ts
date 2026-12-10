@@ -177,6 +177,8 @@ describe("Stage 5 screen API end-to-end", () => {
         type: "text/html",
         size: 16,
         content_key: attachmentKey,
+        blocked: null,
+        checked: true,
       });
       insertMail(db, qMail);
     });

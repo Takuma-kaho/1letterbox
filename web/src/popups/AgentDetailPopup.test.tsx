@@ -155,4 +155,64 @@ describe("AgentDetailPopup", () => {
     await click(screen.getByRole("button", { name: "Connection" }));
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeDefined();
   });
+
+  it("sets how received files are given, per sender", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const call = vi.spyOn(api, "call");
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AgentDetailPopup
+          agentId="agt_0000000000000001"
+          initialTab="security"
+          onClose={vi.fn()}
+        />
+      </AppProvider>,
+    );
+
+    expect(await screen.findByText("Received attachments")).toBeDefined();
+    await click(screen.getByRole("button", { name: "Add sender" }));
+    fireEvent.change(screen.getByLabelText("Sender (address or @domain)"), {
+      target: { value: "not a sender" },
+    });
+    await click(screen.getByRole("button", { name: "Add" }));
+    expect(
+      screen.getByText("Enter an email address or @domain."),
+    ).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Sender (address or @domain)"), {
+      target: { value: "@Shop.example" },
+    });
+    await click(screen.getByRole("button", { name: "Add" }));
+    const rule = await screen.findByRole("radiogroup", {
+      name: "@shop.example",
+    });
+    expect(
+      within(rule)
+        .getByRole("radio", { name: "Give" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    await click(within(rule).getByRole("radio", { name: "Withhold" }));
+    await click(screen.getByRole("button", { name: "Remove" }));
+    expect(call.mock.calls.map(([op, input]) => [op, input])).toEqual(
+      expect.arrayContaining([
+        [
+          "change_agent_permission",
+          {
+            agent_id: "agt_0000000000000001",
+            item: "attachment",
+            action: "set",
+            value: { sender: "@shop.example", mode: "withhold" },
+          },
+        ],
+        [
+          "change_agent_permission",
+          {
+            agent_id: "agt_0000000000000001",
+            item: "attachment",
+            action: "remove",
+            value: { sender: "@shop.example" },
+          },
+        ],
+      ]),
+    );
+  });
 });

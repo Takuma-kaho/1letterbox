@@ -126,6 +126,10 @@
       "body": "{agent}正在请求{service}的登录验证码",
       "private_body": "{agent}正在请求登录验证码"
     },
+    "N02": {
+      "title": "需要批准",
+      "body": "{agent}正在请求附件"
+    },
     "N03": {
       "title": "需要批准",
       "body": "{agent}想要发送一封邮件"
@@ -189,6 +193,9 @@
     "auth_mail_mode.shown": "显示",
     "send_attachment_mode.always": "总是需要批准",
     "send_attachment_mode.within_range": "在发送范围内无需批准",
+    "attachment_mode.withhold": "不提供",
+    "attachment_mode.ask": "每次确认",
+    "attachment_mode.provide": "提供",
     "outgoing_status.waiting": "等待批准",
     "outgoing_status.sent": "已发送",
     "outgoing_status.rejected": "已拒绝",
@@ -641,6 +648,18 @@
     "agent.security.linksVerified": "仅已验证",
     "agent.security.authMailsDesc": "默认关闭（验证码仍可通过专用工具获取）",
     "agent.security.globalRulesTitle": "跨地址阅读规则",
+    "agent.security.attachmentsTitle": "收到的附件",
+    "agent.security.attachmentRules": "按发件人",
+    "agent.security.attachmentRulesDesc": "没有规则的发件人的文件每次都会确认。可执行文件以及名称与内容不符的文件一律不提供。",
+    "agent.security.addSender": "添加发件人",
+    "agent.security.sender": "发件人（地址或 @域名）",
+    "approvals.kind.attachment": "附件",
+    "approvals.headline.attachment": "提供附件：{subject}",
+    "approvals.attachment.title": "提供附件",
+    "approvals.attachment.mail": "邮件",
+    "approvals.attachment.from": "发件人",
+    "approvals.allowSender": "今后提供此发件人的文件",
+    "approvals.allowSenderDesc": "来自 {sender} 的文件将无需确认直接提供。zip 等压缩文件仍会每次确认。",
     "agent.manage.connectionTitle": "连接信息",
     "agent.manage.method": "连接方式",
     "agent.manage.createdAt": "注册日期",

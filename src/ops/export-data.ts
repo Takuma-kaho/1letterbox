@@ -54,6 +54,7 @@ export const EXPORT_TABLES: readonly {
   },
   { table: "view_rules", omit: [] },
   { table: "confirm_settings", omit: [] },
+  { table: "attachment_rules", omit: [] },
   { table: "send_rules", omit: [] },
   { table: "personal_senders", omit: [] },
   { table: "sender_kinds", omit: [] },

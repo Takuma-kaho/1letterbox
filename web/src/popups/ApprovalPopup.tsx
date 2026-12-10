@@ -50,6 +50,7 @@ export function ApprovalPopup({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowRecipients, setAllowRecipients] = useState(false);
+  const [allowSender, setAllowSender] = useState(false);
   const [chosenAgentId, setChosenAgentId] = useState("");
   const [narrowView, setNarrowView] = useState<"detail" | "list">("detail");
 
@@ -108,6 +109,7 @@ export function ApprovalPopup({
   const agentChoices = current?.agent_choices;
   useEffect(() => {
     setAllowRecipients(false);
+    setAllowSender(false);
     // Start from the agent the requesting agent named, if there is one.
     setChosenAgentId(agentChoices?.find((c) => c.suggested)?.agent_id ?? "");
   }, [open, currentId, agentChoices]);
@@ -128,6 +130,9 @@ export function ApprovalPopup({
         ? await api.call("approve", {
             approval_id: current.approval_id,
             ...(allowRecipients ? { allow_recipients: true } : {}),
+            ...(allowSender && current.kind === "attachment"
+              ? { allow_sender: true }
+              : {}),
             ...(agentChoices !== undefined && chosenAgentId !== ""
               ? { to_agent_id: chosenAgentId }
               : {}),
@@ -553,6 +558,60 @@ export function ApprovalPopup({
                           />
                         </div>
                       )}
+                  </>
+                ) : current.kind === "attachment" ? (
+                  <>
+                    <div className={styles.infoCard}>
+                      <span className={styles.infoCardTitle}>
+                        {t(locale, "approvals.attachment.title")}
+                      </span>
+                      <div className={styles.infoCardRows}>
+                        <div className={styles.infoRow}>
+                          <span className={styles.infoLabel}>
+                            {t(locale, "approvals.attachment.mail")}:
+                          </span>
+                          <span className={styles.infoValue}>
+                            {sendSubject ?? ""}
+                          </span>
+                        </div>
+                        <div className={styles.infoRow}>
+                          <span className={styles.infoLabel}>
+                            {t(locale, "approvals.attachment.from")}:
+                          </span>
+                          <span
+                            className={cx(
+                              styles.infoValue,
+                              styles.infoValueMono,
+                            )}
+                          >
+                            {current === undefined
+                              ? ""
+                              : (detailValue(current, "from") ?? "")}
+                          </span>
+                        </div>
+                        <div className={styles.infoRow}>
+                          <span className={styles.infoLabel}>
+                            {t(locale, "mail.attachments")}:
+                          </span>
+                          <span className={styles.infoValue}>
+                            {sendAttachments ?? ""}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    {current.allowable_sender !== undefined && (
+                      <div className={styles.allowNextTime}>
+                        <Switch
+                          checked={allowSender}
+                          onChange={setAllowSender}
+                          disabled={busy || isExpired}
+                          label={t(locale, "approvals.allowSender")}
+                          description={t(locale, "approvals.allowSenderDesc", {
+                            sender: current.allowable_sender,
+                          })}
+                        />
+                      </div>
+                    )}
                   </>
                 ) : current.kind === "code" ? (
                   <div className={styles.infoCard}>

@@ -8,7 +8,7 @@ import { insertAttachment } from "../store/mails";
 const TEXT = `Welcome. Start here: https://shop.example/start\nYour code: ${AGENT_MESSAGES.A16}`;
 
 describe("read_mail", () => {
-  it("returns the mail with its content after the notice, links of a verified sender, and attachments withheld", async () => {
+  it("returns the mail with its content after the notice, links of a verified sender, and attachments asked for by default", async () => {
     const [outcome, mail, attachmentId] = await withDb(async (db) => {
       const { caller, add } = await agentWithAddress(db);
       const mail = add({
@@ -25,6 +25,8 @@ describe("read_mail", () => {
         type: "application/pdf",
         size: 4,
         content_key: "k",
+        blocked: null,
+        checked: true,
       });
       return [
         await caller.call("read_mail", { mail_id: mail.id }),
@@ -57,7 +59,7 @@ describe("read_mail", () => {
                 name: "a.pdf",
                 type: "application/pdf",
                 size: 4,
-                status: "withheld",
+                status: "needs_approval",
               },
             ],
           },

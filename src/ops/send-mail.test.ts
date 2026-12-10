@@ -62,9 +62,9 @@ import { executeOperation } from "./run-operation";
 import {
   canSendFromAddress,
   decodeBase64Strict,
-  isBlockedAttachment,
   needsSendApproval,
 } from "./send-mail";
+import { isBlockedAttachment } from "../shared/file-safety";
 
 async function setupSendHarness(
   db: Db,
