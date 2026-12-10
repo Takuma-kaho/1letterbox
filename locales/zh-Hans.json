@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "有新版本可用。",
-      "action": "更新方法"
+      "action": "更新"
     },
     "I10": {
       "body": "请在{mail_service}中将此地址添加为转发地址。"
@@ -161,6 +161,27 @@
     "W10": {
       "body": "有{count}封邮件无法处理。原始邮件已保留。",
       "action": "查看记录"
+    },
+    "I17": {
+      "body": "已更新到 v{version}"
+    },
+    "E07": {
+      "body": "更新未完成。当前版本（v{version}）继续运行",
+      "action": "重试"
+    },
+    "E08": {
+      "body": "此密钥无法开始更新。请检查仓库名称和密钥权限（Actions：读写）"
+    },
+    "E09": {
+      "body": "此仓库还没有更新工作流（update.yml）。请用［添加 update.yml］在 GitHub 上添加后，重新输入密钥"
+    },
+    "W11": {
+      "body": "用于更新的 GitHub 密钥将在 {days} 天后过期",
+      "action": "重新输入密钥"
+    },
+    "N11": {
+      "title": "更新未完成",
+      "body": "当前版本（v{version}）继续运行"
     }
   },
   "codes": {
@@ -733,9 +754,28 @@
     "mail.quarantine.desc": "放行后智能体即可查看此邮件",
     "general.version": "版本",
     "general.upToDate": "已是最新",
-    "general.updateStepsTitle": "更新方法",
-    "general.updateStep1": "打开你的 GitHub 仓库，进入 Actions → Sync with upstream，点击 Run workflow。",
-    "general.updateStep2": "同步完成后，Cloudflare 会自动构建并部署新版本。",
-    "general.viewRelease": "查看发行说明"
+    "general.viewRelease": "查看发行说明",
+    "general.updateRunning": "正在更新。关闭此页面也会继续",
+    "general.updating": "更新中…",
+    "general.update.step.fetch": "获取新版本",
+    "general.update.step.verify": "验证签名",
+    "general.update.step.deploy": "在 Cloudflare 上构建并替换",
+    "general.update.done": "完成",
+    "general.update.running": "进行中",
+    "general.update.waiting": "等待",
+    "general.update.failed": "已停止",
+    "general.updateKey": "用于更新的 GitHub 密钥",
+    "general.updateKeyDesc": "为你的一个仓库创建仅含 Actions（读写）权限、有效期一年的细粒度令牌。此密钥无法修改代码",
+    "general.updateKeyCreate": "在 GitHub 上创建密钥",
+    "general.updateKeyRepoNote": "在该页面的“Only select repositories”中选择你的仓库",
+    "general.updateKeyRepo": "仓库（owner/name）",
+    "general.updateKeyToken": "密钥",
+    "general.updateKeyExpires": "到 {date}",
+    "general.updateKeyNoExpiry": "无期限",
+    "general.updateKeyReplace": "重新输入",
+    "general.updateKeyNeeded": "更新前请先输入 GitHub 密钥",
+    "general.addUpdateWorkflow": "添加 update.yml",
+    "general.legacySyncWarning": "此仓库中仍有不验证签名就导入的旧同步（sync-upstream.yml）。更新密钥可以启动它，请将其删除",
+    "general.legacySyncDelete": "在 GitHub 上删除"
   }
 }

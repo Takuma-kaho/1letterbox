@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "A new version is available.",
-      "action": "How to update"
+      "action": "Update"
     },
     "I10": {
       "body": "Add this address as a forwarding address in {mail_service}."
@@ -161,6 +161,27 @@
     "W10": {
       "body": "{count} received mail(s) could not be processed. The original mail is kept.",
       "action": "See history"
+    },
+    "I17": {
+      "body": "Updated to v{version}"
+    },
+    "E07": {
+      "body": "The update did not finish. v{version} keeps running.",
+      "action": "Try again"
+    },
+    "E08": {
+      "body": "This key cannot start an update. Check the repository name and the key's permission (Actions: read and write)."
+    },
+    "E09": {
+      "body": "This repository does not have the update workflow (update.yml) yet. Add it on GitHub with [Add update.yml], then enter the key again."
+    },
+    "W11": {
+      "body": "The GitHub key for updates expires in {days} days",
+      "action": "Replace key"
+    },
+    "N11": {
+      "title": "Update did not finish",
+      "body": "v{version} keeps running"
     }
   },
   "codes": {
@@ -733,9 +754,28 @@
     "mail.quarantine.desc": "Release it so agents can read this mail.",
     "general.version": "Version",
     "general.upToDate": "Up to date",
-    "general.updateStepsTitle": "How to update",
-    "general.updateStep1": "Open your GitHub repository, go to Actions → Sync with upstream, and click Run workflow.",
-    "general.updateStep2": "Once synced, Cloudflare automatically builds and deploys the new version.",
-    "general.viewRelease": "View release notes"
+    "general.viewRelease": "View release notes",
+    "general.updateRunning": "Updating. You can close this screen; it keeps going.",
+    "general.updating": "Updating…",
+    "general.update.step.fetch": "Fetch the new version",
+    "general.update.step.verify": "Check the signature",
+    "general.update.step.deploy": "Build and deploy on Cloudflare",
+    "general.update.done": "Done",
+    "general.update.running": "In progress",
+    "general.update.waiting": "Waiting",
+    "general.update.failed": "Stopped",
+    "general.updateKey": "GitHub key for updates",
+    "general.updateKeyDesc": "Create a fine-grained token for your one repository, with only Actions (read and write), valid for one year. It cannot change code.",
+    "general.updateKeyCreate": "Create the key on GitHub",
+    "general.updateKeyRepoNote": "On that page, choose your repository under \"Only select repositories\".",
+    "general.updateKeyRepo": "Repository (owner/name)",
+    "general.updateKeyToken": "Key",
+    "general.updateKeyExpires": "Until {date}",
+    "general.updateKeyNoExpiry": "No expiry",
+    "general.updateKeyReplace": "Replace",
+    "general.updateKeyNeeded": "Enter the GitHub key first to update.",
+    "general.addUpdateWorkflow": "Add update.yml",
+    "general.legacySyncWarning": "This repository still has the old sync (sync-upstream.yml), which takes code in without checking its signature. The update key can start it, so delete it",
+    "general.legacySyncDelete": "Delete on GitHub"
   }
 }

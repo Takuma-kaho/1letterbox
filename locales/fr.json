@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "Une nouvelle version est disponible.",
-      "action": "Comment mettre à jour"
+      "action": "Mettre à jour"
     },
     "I10": {
       "body": "Ajoutez cette adresse comme adresse de transfert dans {mail_service}."
@@ -161,6 +161,27 @@
     "W10": {
       "body": "{count} e-mail(s) reçu(s) n’ont pas pu être traités. L’e-mail d’origine est conservé.",
       "action": "Voir l’historique"
+    },
+    "I17": {
+      "body": "Mis à jour vers v{version}"
+    },
+    "E07": {
+      "body": "La mise à jour n'a pas abouti. v{version} continue de fonctionner.",
+      "action": "Réessayer"
+    },
+    "E08": {
+      "body": "Cette clé ne peut pas lancer de mise à jour. Vérifiez le nom du dépôt et l'autorisation de la clé (Actions : lecture et écriture)."
+    },
+    "E09": {
+      "body": "Ce dépôt n'a pas encore le workflow de mise à jour (update.yml). Ajoutez-le sur GitHub avec [Ajouter update.yml], puis saisissez à nouveau la clé."
+    },
+    "W11": {
+      "body": "La clé GitHub des mises à jour expire dans {days} jours",
+      "action": "Remplacer la clé"
+    },
+    "N11": {
+      "title": "Mise à jour non aboutie",
+      "body": "v{version} continue de fonctionner"
     }
   },
   "codes": {
@@ -733,9 +754,28 @@
     "mail.quarantine.desc": "Libérez-le pour que les agents puissent le lire.",
     "general.version": "Version",
     "general.upToDate": "À jour",
-    "general.updateStepsTitle": "Comment mettre à jour",
-    "general.updateStep1": "Ouvrez votre dépôt GitHub, allez dans Actions → Sync with upstream et cliquez sur Run workflow.",
-    "general.updateStep2": "Une fois synchronisé, Cloudflare compile et déploie automatiquement la nouvelle version.",
-    "general.viewRelease": "Voir les notes de version"
+    "general.viewRelease": "Voir les notes de version",
+    "general.updateRunning": "Mise à jour en cours. Vous pouvez fermer cet écran, elle continue.",
+    "general.updating": "Mise à jour…",
+    "general.update.step.fetch": "Récupérer la nouvelle version",
+    "general.update.step.verify": "Vérifier la signature",
+    "general.update.step.deploy": "Construire et déployer sur Cloudflare",
+    "general.update.done": "Terminé",
+    "general.update.running": "En cours",
+    "general.update.waiting": "En attente",
+    "general.update.failed": "Arrêté",
+    "general.updateKey": "Clé GitHub pour les mises à jour",
+    "general.updateKeyDesc": "Créez un jeton à granularité fine pour votre seul dépôt, avec uniquement Actions (lecture et écriture), valable un an. Il ne peut pas modifier le code.",
+    "general.updateKeyCreate": "Créer la clé sur GitHub",
+    "general.updateKeyRepoNote": "Sur cette page, choisissez votre dépôt sous « Only select repositories ».",
+    "general.updateKeyRepo": "Dépôt (owner/name)",
+    "general.updateKeyToken": "Clé",
+    "general.updateKeyExpires": "Jusqu'au {date}",
+    "general.updateKeyNoExpiry": "Sans expiration",
+    "general.updateKeyReplace": "Remplacer",
+    "general.updateKeyNeeded": "Saisissez d'abord la clé GitHub pour mettre à jour.",
+    "general.addUpdateWorkflow": "Ajouter update.yml",
+    "general.legacySyncWarning": "Ce dépôt contient encore l’ancienne synchronisation (sync-upstream.yml), qui intègre du code sans vérifier sa signature. La clé de mise à jour peut la lancer : supprimez-la",
+    "general.legacySyncDelete": "Supprimer sur GitHub"
   }
 }

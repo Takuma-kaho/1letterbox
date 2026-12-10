@@ -21,6 +21,7 @@ import { runScheduled } from "./entry/scheduled/run-scheduled";
 import { credentialOf, handleMcp } from "./entry/mcp/handle-mcp";
 import { cloudflareEmailSender } from "./external/email-service";
 import { fetchLatestRelease } from "./external/github";
+import { githubUpdater } from "./external/github-update";
 import { gmailSender } from "./external/google";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
@@ -197,6 +198,7 @@ export class DataStore extends StoreBase {
         encryption_key: this.env.ENCRYPTION_KEY,
         files: this.env.FILES,
         notifier: this.#notifier(),
+        github_updater: githubUpdater(),
         ...(deliversFilesAsLinks(this.env)
           ? { attachment_delivery: "url" as const }
           : {}),
@@ -331,6 +333,10 @@ export class DataStore extends StoreBase {
         waiter: this.#waiters,
         notifier: this.#notifier(),
         checkLatestRelease: () => fetchLatestRelease(UPSTREAM_REPO),
+        updates: {
+          encryption_key: this.env.ENCRYPTION_KEY,
+          updater: githubUpdater(),
+        },
       },
       jobs,
     );

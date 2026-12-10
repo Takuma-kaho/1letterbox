@@ -187,12 +187,17 @@ export const ERROR_STATUSES = [
 export type ErrorStatus = (typeof ERROR_STATUSES)[number];
 export type OpStatus = ResultStatus | ErrorStatus;
 
+// One-click updates: the steps shown while an update runs.
+export const UPDATE_STEPS = ["fetch", "verify", "deploy"] as const;
+export type UpdateStep = (typeof UPDATE_STEPS)[number];
+
 // 8. Notifications and the audit log
 export const NOTIFICATION_KINDS = [
   "approval_request",
   "quarantine",
   "agent_suspended",
   "send_disconnected",
+  "update_failed",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export const NOTIFICATION_TARGET_KINDS = [
@@ -317,6 +322,10 @@ export const USER_OPERATION_NAMES = [
   "list_sessions",
   "revoke_session",
   "export_data",
+  "get_update_status",
+  "set_update_key",
+  "remove_update_key",
+  "start_update",
   "delete_all_data",
   "list_notification_targets",
   "add_notification_target",

@@ -5,6 +5,9 @@ import { z } from "zod";
 /** The key an agent sets on each write call, so a repeated call runs once. */
 export const RequestKey = z.string().min(8).max(100);
 
+/** A GitHub `owner/repo` name, as GitHub allows it. */
+export const REPO_PATTERN = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+
 /** Where a browser takes notices, and the keys to encrypt them for it (Web Push). */
 export const PushSubscription = z.strictObject({
   endpoint: z.url({ protocol: /^https$/ }).max(2048),

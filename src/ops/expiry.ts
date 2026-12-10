@@ -1,6 +1,8 @@
 // The scheduled jobs: ending what passed its limit, and deleting what passed
 // its keep period. They run without a caller, outside runOperation.
 // See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
+import type { GitHubUpdater } from "../external/github-update";
+import { advanceUpdate, readUpdateRun } from "./update";
 import type { LatestRelease } from "../external/github";
 import {
   AGENT_INACTIVE_MS,
@@ -70,6 +72,8 @@ export type ScheduledDeps = {
   notifier?: Notifier;
   /** Daily upstream release check (I07). Omitted in tests that do not test it. */
   checkLatestRelease?: () => Promise<LatestRelease | null>;
+  /** Following a running one-click update. Omitted where updates are off. */
+  updates?: { encryption_key: string; updater: GitHubUpdater };
 };
 
 /** The jobs, run in the data store. Woken calls are woken after the write is kept. */
@@ -94,6 +98,18 @@ export async function runJobsInStore(
     if (notices.length > 0) void deps.notifier?.send(notices);
   };
   commit(expireEveryMinute);
+  // An update the user started is followed every minute, so its failure is
+  // told even when the screen is closed.
+  if (deps.updates !== undefined) {
+    const info = await readUpdateRun(
+      deps.db,
+      deps.updates.encryption_key,
+      deps.updates.updater,
+    );
+    commit((ctx) => {
+      advanceUpdate(ctx, info);
+    });
+  }
   if (jobs.hourly) commit(notifyQuarantineEveryHour);
   if (!jobs.daily) return;
   commit(cleanUpEveryDay);

@@ -26,7 +26,7 @@ import {
   countPendingApprovalsByAgent,
   listPendingApprovals,
 } from "../store/approval-requests";
-import { getLatestRelease } from "../store/app-state";
+import { getLatestRelease, getUpdateKey } from "../store/app-state";
 import type { Db } from "../store/db";
 import { listMailConnections } from "../store/mail-connections";
 import { countQuarantinedMails } from "../store/mails";
@@ -35,6 +35,9 @@ import { getUser } from "../store/users";
 import { approvalItemOf } from "./list-approvals";
 import { screenAgentAvatarOf } from "./manage-agents";
 import type { OperationDefinition } from "./operation";
+import { UPDATE_KEY_WARNING_MS } from "./update";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Input = ParsedScreenInput<"get_home_summary">;
 type Output = ScreenOutput<"get_home_summary">;
@@ -72,6 +75,15 @@ function failedMailWarnings(db: Db, now: number): HomeWarning[] {
     now - MAIL_FAILED_WARN_MS,
   );
   return count > 0 ? [{ id: "W10", count }] : [];
+}
+
+/** W11 when the GitHub key for updates stops working within 30 days. */
+function updateKeyWarnings(db: Db, now: number): HomeWarning[] {
+  const expiresAt = getUpdateKey(db)?.expires_at ?? null;
+  if (expiresAt === null || expiresAt - now > UPDATE_KEY_WARNING_MS) return [];
+  return [
+    { id: "W11", days: Math.max(0, Math.ceil((expiresAt - now) / DAY_MS)) },
+  ];
 }
 
 export const getHomeSummary: OperationDefinition<Input, Output> = {
@@ -112,6 +124,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
               agent_name: a.name,
             })),
           ...failedMailWarnings(ctx.db, ctx.now),
+          ...updateKeyWarnings(ctx.db, ctx.now),
         ],
         approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
         agents: agents.map((a) => {

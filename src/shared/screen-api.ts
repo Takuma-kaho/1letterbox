@@ -37,6 +37,7 @@ import {
   RISK_REASONS,
   SEND_ATTACHMENT_MODES,
   ATTACHMENT_MODES,
+  UPDATE_STEPS,
   SEND_STATUSES,
   SEND_RULE_SCOPES,
   SUSPENDED_REASONS,
@@ -51,6 +52,7 @@ import {
   RETENTION_DAY_CHOICES,
 } from "./config";
 import { LOCALES } from "./i18n";
+import { REPO_PATTERN } from "./inputs";
 import {
   AddressId,
   AgentId,
@@ -293,6 +295,8 @@ export const HomeWarningSchema = z.discriminatedUnion("id", [
   }),
   /** Received mails that could not be processed lately. Their raw mail is kept. */
   z.strictObject({ id: z.literal("W10"), count: z.number().int().positive() }),
+  /** The key for one-click updates stops working within 30 days. */
+  z.strictObject({ id: z.literal("W11"), days: z.number().int().min(0) }),
 ]);
 export type HomeWarning = z.infer<typeof HomeWarningSchema>;
 
@@ -599,6 +603,48 @@ const AddressWriteInput = z.strictObject({
 const MailIdInput = z.strictObject({ mail_id: MailId });
 
 export const SCREEN_API = {
+  // One-click updates of a self-hosted copy (v2)
+  get_update_status: {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      current_version: z.string(),
+      /** A newer release, when there is one. */
+      latest: z
+        .strictObject({ version: z.string(), release_url: z.string() })
+        .nullable(),
+      /**
+       * The GitHub key for updates, never its value. legacy_sync: the copy
+       * still has the sync workflow of copies made before v2, which takes
+       * upstream in without checking a signature and which the key could
+       * start, so the user is asked to delete it.
+       */
+      key: z
+        .strictObject({
+          repo: z.string(),
+          expires_at: IsoDateTime.nullable(),
+          legacy_sync: z.boolean(),
+        })
+        .nullable(),
+      /** The update last started, and how far it got. */
+      run: z
+        .strictObject({
+          target_version: z.string(),
+          state: z.enum(["running", "failed", "done"]),
+          step: z.enum(UPDATE_STEPS),
+        })
+        .nullable(),
+    }),
+  },
+  set_update_key: {
+    input: z.strictObject({
+      repo: z.string().trim().regex(REPO_PATTERN),
+      token: z.string().trim().min(20).max(400),
+    }),
+    output: EmptyData,
+  },
+  remove_update_key: { input: z.strictObject({}), output: EmptyData },
+  start_update: { input: z.strictObject({}), output: EmptyData },
+
   // Home & approvals
   get_home_summary: {
     input: z.strictObject({}),

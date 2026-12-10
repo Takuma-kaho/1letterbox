@@ -84,6 +84,12 @@ function warningBanner(
         action: msg(locale, "W10", {}, "action"),
         to: "/settings?tab=activity",
       };
+    case "W11":
+      return {
+        message: msg(locale, "W11", { days: w.days }),
+        action: msg(locale, "W11", {}, "action"),
+        to: "/settings?tab=general",
+      };
   }
 }
 
@@ -184,7 +190,7 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
             const banner = warningBanner(locale, w);
             return (
               <WarningBanner
-                key={`${w.id}-${w.id === "W05" ? w.agent_id : w.id === "W01" || w.id === "W10" ? "" : w.address_id}`}
+                key={`${w.id}-${w.id === "W05" ? w.agent_id : w.id === "W02" || w.id === "W08" ? w.address_id : ""}`}
                 message={banner.message}
                 action={
                   <Button

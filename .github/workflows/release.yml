@@ -1,0 +1,51 @@
+# Publish a release of 1LetterBox, signed with Sigstore.
+# Runs in the upstream repository when a version tag (v1.2.3) is pushed.
+# The release carries release-manifest.json: the tag, its commit, and its
+# tree. The manifest is attested by this workflow (GitHub artifact
+# attestations, signed through Sigstore), so a self-hosted copy can check
+# that a version came from here before it takes it in (update.yml).
+# See docs/04_design/01_external/08_setup_operation.md「4-1. セルフホスト版」.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    if: github.repository == 'Takuma-kaho/1letterbox'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Write the manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a release tag: $TAG"
+            exit 1
+          fi
+          jq -n \
+            --arg tag "$TAG" \
+            --arg commit "$(git rev-parse HEAD)" \
+            --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            '{tag: $tag, commit: $commit, tree: $tree}' > release-manifest.json
+          cat release-manifest.json
+      - name: Sign the manifest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-manifest.json
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" release-manifest.json \
+            --verify-tag --generate-notes --title "$TAG"

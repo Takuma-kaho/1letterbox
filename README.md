@@ -153,13 +153,23 @@ You can optionally place **Cloudflare Access** in front of the dashboard. Make s
 
 1LetterBox checks GitHub Releases once a day at 00:00 UTC. When a newer release is available, a notice appears under **Settings → General**.
 
-### Update via GitHub Actions (1 click)
+### Update with one press
 
-Because **Deploy to Cloudflare** creates an independent clone (not a GitHub fork), this repository includes a built-in sync workflow:
+1. Under **Settings → General**, click **Create the key on GitHub**. GitHub's page opens filled in (a year, Actions: read and write only). Choose your repository under **Only select repositories**, create the key, and enter it with the repository name.
+2. Click **Update**. The app starts the **Update 1LetterBox** workflow in your repository. It takes in the release only after checking its signature (Sigstore), then Cloudflare Workers Builds deploys it. Database schema migrations run automatically on startup.
+3. If something fails, the current version keeps running and you are notified. Click **Try again** to retry.
 
-1. Open your cloned repository on GitHub and go to **Actions → Sync with upstream**.
-2. Click **Run workflow** (leave `ref` as `main`, or specify a release tag such as `v1.1.0`).
-3. Once pushed to `main`, Cloudflare Workers Builds automatically builds and deploys the new version. Database schema migrations run automatically on startup.
+The key can only start workflows in that one repository. It cannot change code, so even a leaked key can only update to an official, signed release.
+
+### From v1 (once)
+
+Copies made before v2 do not have the update workflow, and GitHub does not let workflows add workflow files. Add it once by hand:
+
+1. In your repository on GitHub, click **Add file → Create new file**. Name it `.github/workflows/update.yml`, paste the content of [update.yml](https://github.com/Takuma-kaho/1letterbox/blob/main/.github/workflows/update.yml), and commit it to `main`.
+2. Delete `.github/workflows/sync-upstream.yml`. It takes code in without checking the signature, and the update key could start it.
+3. Go to **Actions → Update 1LetterBox → Run workflow**, enter the version (such as `v2.0.0`), and leave `request` empty.
+
+From then on, update from **Settings → General**.
 
 ### Update via Git CLI
 

@@ -1,6 +1,7 @@
 // The shape every operation has, so the common request flow can run any of
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
+import type { GitHubUpdater } from "../external/github-update";
 import type { z } from "zod";
 import type { PersonalSender } from "../external/google";
 import type { EmailSender } from "../external/email-service";
@@ -106,6 +107,8 @@ export type OperationConfig = {
    * result are always given as a link.
    */
   attachment_delivery?: "inline" | "url";
+  /** GitHub, for one-click updates of a self-hosted copy. */
+  github_updater?: GitHubUpdater;
 };
 
 /** Context for async work that runs outside SQLite transactions after commit. */

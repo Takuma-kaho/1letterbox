@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "新しい版があります",
-      "action": "更新のしかた"
+      "action": "更新する"
     },
     "I10": {
       "body": "{mail_service}の転送先に、このアドレスを足してください"
@@ -161,6 +161,27 @@
     "W10": {
       "body": "処理できなかったメールが{count}通あります。元のメールは残っています",
       "action": "履歴を見る"
+    },
+    "I17": {
+      "body": "v{version} に更新しました"
+    },
+    "E07": {
+      "body": "更新できませんでした。いまの版（v{version}）のまま動いています",
+      "action": "もう一度試す"
+    },
+    "E08": {
+      "body": "この鍵では更新を始められません。リポジトリの名前と、鍵の権限（Actions：読み書き）を確かめてください"
+    },
+    "E09": {
+      "body": "このリポジトリには、まだ更新の仕組み（update.yml）がありません。［update.yml を足す］で GitHub に足してから、もう一度入れてください"
+    },
+    "W11": {
+      "body": "更新に使う GitHub の鍵が、あと {days} 日で切れます",
+      "action": "鍵を入れ直す"
+    },
+    "N11": {
+      "title": "更新できませんでした",
+      "body": "いまの版（v{version}）のまま動いています"
     }
   },
   "codes": {
@@ -733,9 +754,28 @@
     "mail.quarantine.desc": "許可するとエージェントが閲覧できるようになります",
     "general.version": "バージョン",
     "general.upToDate": "最新の状態です",
-    "general.updateStepsTitle": "更新のしかた",
-    "general.updateStep1": "GitHub の自分のリポジトリで「Actions」→「Sync with upstream」→「Run workflow」を押します",
-    "general.updateStep2": "同期が終わると、Cloudflare が自動で新しい版をビルドして入れ替えます",
-    "general.viewRelease": "リリースノートを見る"
+    "general.viewRelease": "リリースノートを見る",
+    "general.updateRunning": "更新しています。このまま画面を閉じても進みます",
+    "general.updating": "更新中…",
+    "general.update.step.fetch": "新しい版を取ってくる",
+    "general.update.step.verify": "署名を確かめる",
+    "general.update.step.deploy": "Cloudflare で組み立てて入れ替える",
+    "general.update.done": "完了",
+    "general.update.running": "進行中",
+    "general.update.waiting": "待ち",
+    "general.update.failed": "止まりました",
+    "general.updateKey": "更新に使う GitHub の鍵",
+    "general.updateKeyDesc": "自分のリポジトリ1つだけ、権限は Actions の読み書きだけ、期限1年の鍵（fine-grained token）を作って入れます。この鍵ではコードを書き換えられません",
+    "general.updateKeyCreate": "GitHub で鍵を作る",
+    "general.updateKeyRepoNote": "作る画面で「Only select repositories」から、自分のリポジトリを選んでください",
+    "general.updateKeyRepo": "リポジトリ（owner/name）",
+    "general.updateKeyToken": "鍵",
+    "general.updateKeyExpires": "{date} まで",
+    "general.updateKeyNoExpiry": "期限なし",
+    "general.updateKeyReplace": "入れ直す",
+    "general.updateKeyNeeded": "更新するには、先に GitHub の鍵を入れてください",
+    "general.addUpdateWorkflow": "update.yml を足す",
+    "general.legacySyncWarning": "このリポジトリには、署名を確かめずに取り込む古い同期（sync-upstream.yml）が残っています。更新の鍵で動かせてしまうので、消してください",
+    "general.legacySyncDelete": "GitHub で消す"
   }
 }

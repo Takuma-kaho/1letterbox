@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "새 버전이 있습니다.",
-      "action": "업데이트 방법"
+      "action": "업데이트"
     },
     "I10": {
       "body": "{mail_service}에서 이 주소를 전달 주소로 추가해 주세요."
@@ -161,6 +161,27 @@
     "W10": {
       "body": "처리하지 못한 메일이 {count}통 있습니다. 원본 메일은 남아 있습니다.",
       "action": "기록 보기"
+    },
+    "I17": {
+      "body": "v{version}(으)로 업데이트했습니다"
+    },
+    "E07": {
+      "body": "업데이트하지 못했습니다. 지금 버전(v{version})으로 계속 동작합니다",
+      "action": "다시 시도"
+    },
+    "E08": {
+      "body": "이 키로는 업데이트를 시작할 수 없습니다. 저장소 이름과 키 권한(Actions: 읽기 및 쓰기)을 확인하세요"
+    },
+    "E09": {
+      "body": "이 저장소에는 아직 업데이트 워크플로(update.yml)가 없습니다. [update.yml 추가]로 GitHub에 추가한 뒤 키를 다시 입력하세요"
+    },
+    "W11": {
+      "body": "업데이트에 쓰는 GitHub 키가 {days}일 후 만료됩니다",
+      "action": "키 다시 입력"
+    },
+    "N11": {
+      "title": "업데이트하지 못했습니다",
+      "body": "지금 버전(v{version})으로 계속 동작합니다"
     }
   },
   "codes": {
@@ -733,9 +754,28 @@
     "mail.quarantine.desc": "허용하면 에이전트가 이 메일을 볼 수 있습니다",
     "general.version": "버전",
     "general.upToDate": "최신 상태입니다",
-    "general.updateStepsTitle": "업데이트 방법",
-    "general.updateStep1": "GitHub 저장소에서 Actions → Sync with upstream으로 이동해 Run workflow를 누릅니다.",
-    "general.updateStep2": "동기화가 끝나면 Cloudflare가 자동으로 새 버전을 빌드해 배포합니다.",
-    "general.viewRelease": "릴리스 노트 보기"
+    "general.viewRelease": "릴리스 노트 보기",
+    "general.updateRunning": "업데이트 중입니다. 화면을 닫아도 계속 진행됩니다",
+    "general.updating": "업데이트 중…",
+    "general.update.step.fetch": "새 버전 가져오기",
+    "general.update.step.verify": "서명 확인",
+    "general.update.step.deploy": "Cloudflare에서 빌드하고 교체",
+    "general.update.done": "완료",
+    "general.update.running": "진행 중",
+    "general.update.waiting": "대기",
+    "general.update.failed": "중단됨",
+    "general.updateKey": "업데이트에 쓰는 GitHub 키",
+    "general.updateKeyDesc": "내 저장소 하나에만, 권한은 Actions 읽기·쓰기만, 기한 1년인 키(fine-grained token)를 만들어 넣습니다. 이 키로는 코드를 바꿀 수 없습니다",
+    "general.updateKeyCreate": "GitHub에서 키 만들기",
+    "general.updateKeyRepoNote": "그 화면의 \"Only select repositories\"에서 내 저장소를 고르세요",
+    "general.updateKeyRepo": "저장소(owner/name)",
+    "general.updateKeyToken": "키",
+    "general.updateKeyExpires": "{date}까지",
+    "general.updateKeyNoExpiry": "기한 없음",
+    "general.updateKeyReplace": "다시 입력",
+    "general.updateKeyNeeded": "업데이트하려면 먼저 GitHub 키를 입력하세요",
+    "general.addUpdateWorkflow": "update.yml 추가",
+    "general.legacySyncWarning": "이 저장소에는 서명을 확인하지 않고 가져오는 예전 동기화(sync-upstream.yml)가 남아 있습니다. 업데이트 키로 실행될 수 있으니 삭제하세요",
+    "general.legacySyncDelete": "GitHub에서 삭제"
   }
 }

@@ -13,7 +13,9 @@ export type Notice =
   /** N08: mail that came to addresses the agent paused, in the last hour. */
   | { kind: "quarantine"; agent_id: AgentId; count: number }
   /** N10. */
-  | { kind: "send_disconnected" };
+  | { kind: "send_disconnected" }
+  /** N11: an update failed; the version that keeps running. */
+  | { kind: "update_failed"; version: string };
 
 /** Sends notices. Sending never throws: a target that fails is logged and skipped. */
 export type Notifier = {

@@ -53,7 +53,7 @@
     },
     "I07": {
       "body": "Uma nova versão está disponível.",
-      "action": "Como atualizar"
+      "action": "Atualizar"
     },
     "I10": {
       "body": "Adicione este endereço como endereço de encaminhamento no {mail_service}."
@@ -161,6 +161,27 @@
     "W10": {
       "body": "{count} e-mail(s) recebido(s) não puderam ser processados. O e-mail original foi mantido.",
       "action": "Ver histórico"
+    },
+    "I17": {
+      "body": "Atualizado para v{version}"
+    },
+    "E07": {
+      "body": "A atualização não terminou. A v{version} continua funcionando.",
+      "action": "Tentar novamente"
+    },
+    "E08": {
+      "body": "Esta chave não consegue iniciar uma atualização. Verifique o nome do repositório e a permissão da chave (Actions: leitura e gravação)."
+    },
+    "E09": {
+      "body": "Este repositório ainda não tem o fluxo de atualização (update.yml). Adicione-o no GitHub com [Adicionar update.yml] e insira a chave novamente."
+    },
+    "W11": {
+      "body": "A chave do GitHub para atualizações expira em {days} dias",
+      "action": "Trocar chave"
+    },
+    "N11": {
+      "title": "A atualização não terminou",
+      "body": "A v{version} continua funcionando"
     }
   },
   "codes": {
@@ -733,9 +754,28 @@
     "mail.quarantine.desc": "Libere para que os agentes possam ler este e-mail.",
     "general.version": "Versão",
     "general.upToDate": "Atualizado",
-    "general.updateStepsTitle": "Como atualizar",
-    "general.updateStep1": "Abra seu repositório no GitHub, vá em Actions → Sync with upstream e clique em Run workflow.",
-    "general.updateStep2": "Após sincronizar, a Cloudflare compila e publica automaticamente a nova versão.",
-    "general.viewRelease": "Ver notas da versão"
+    "general.viewRelease": "Ver notas da versão",
+    "general.updateRunning": "Atualizando. Você pode fechar esta tela; continua em andamento.",
+    "general.updating": "Atualizando…",
+    "general.update.step.fetch": "Buscar a nova versão",
+    "general.update.step.verify": "Verificar a assinatura",
+    "general.update.step.deploy": "Compilar e implantar no Cloudflare",
+    "general.update.done": "Concluído",
+    "general.update.running": "Em andamento",
+    "general.update.waiting": "Aguardando",
+    "general.update.failed": "Parado",
+    "general.updateKey": "Chave do GitHub para atualizações",
+    "general.updateKeyDesc": "Crie um token detalhado só para o seu repositório, apenas com Actions (leitura e gravação), válido por um ano. Ele não pode alterar o código.",
+    "general.updateKeyCreate": "Criar a chave no GitHub",
+    "general.updateKeyRepoNote": "Nessa página, escolha seu repositório em \"Only select repositories\".",
+    "general.updateKeyRepo": "Repositório (owner/name)",
+    "general.updateKeyToken": "Chave",
+    "general.updateKeyExpires": "Até {date}",
+    "general.updateKeyNoExpiry": "Sem expiração",
+    "general.updateKeyReplace": "Trocar",
+    "general.updateKeyNeeded": "Insira primeiro a chave do GitHub para atualizar.",
+    "general.addUpdateWorkflow": "Adicionar update.yml",
+    "general.legacySyncWarning": "Este repositório ainda tem a sincronização antiga (sync-upstream.yml), que incorpora código sem verificar a assinatura. A chave de atualização pode iniciá-la, então exclua-a",
+    "general.legacySyncDelete": "Excluir no GitHub"
   }
 }

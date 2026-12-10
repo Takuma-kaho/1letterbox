@@ -153,13 +153,23 @@ Python の標準ライブラリ（`Python-urllib`）など既定の User-Agent �
 
 1LetterBox は毎日 00:00 UTC に GitHub Releases を確認し、新しい版が出ると **設定 → 一般** に通知を表示します。
 
-### GitHub Actions から 1 クリックで更新する
+### ［更新する］1 回で更新する
 
-**Deploy to Cloudflare** で作られたリポジトリはフォークではなく独立したコピーのため、同期用のワークフローをあらかじめ同梱しています。
+1. **設定 → 一般** の **GitHub で鍵を作る** を押します。期限 1 年、権限は Actions の読み書きだけを入れた GitHub の画面が開きます。**Only select repositories** で自分のリポジトリを選んで鍵を作り、リポジトリ名と一緒に入れます。
+2. **更新する** を押します。自分のリポジトリの **Update 1LetterBox** ワークフローが動き、公式の版の署名（Sigstore）を確かめてから取り込みます。そのあと Cloudflare Workers Builds が組み立てて入れ替えます。データベースの移行も起動時に自動で行われます。
+3. 途中で止まったときは、今の版のまま動き続け、通知で知らせます。**もう一度試す** でやり直せます。
 
-1. GitHub で自分のリポジトリを開き、**Actions → Sync with upstream** へ進みます。
-2. **Run workflow** を押します（`ref` は既定の `main` のままか、`v1.1.0` などのリリースタグを指定）。
-3. `main` への同期が終わると、Cloudflare Workers Builds が自動でビルドして新しい版へ入れ替えます。データベースの移行も起動時に自動で行われます。
+この鍵でできるのは、そのリポジトリのワークフローを始めることだけです。コードは書き換えられないので、鍵が漏れても、署名された公式の版に更新されるだけです。
+
+### v1 から上げるとき（1 回だけ）
+
+v2 より前のコピーには更新のワークフローがありません。また、GitHub はワークフローからワークフローのファイルを足させません。そのため、1 回だけ手で足します。
+
+1. GitHub で自分のリポジトリを開き、**Add file → Create new file** を押します。名前を `.github/workflows/update.yml` にして、[update.yml](https://github.com/Takuma-kaho/1letterbox/blob/main/.github/workflows/update.yml) の中身を貼り、`main` にコミットします。
+2. `.github/workflows/sync-upstream.yml` を消します。署名を確かめずに取り込むうえ、更新の鍵で動かせてしまうためです。
+3. **Actions → Update 1LetterBox → Run workflow** で、版（`v2.0.0` など）を入れて実行します。`request` は空のままにします。
+
+これ以降は、**設定 → 一般** から更新できます。
 
 ### Git CLI から更新する場合
 
