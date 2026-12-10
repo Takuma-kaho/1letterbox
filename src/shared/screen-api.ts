@@ -541,6 +541,8 @@ const ApproveInput = z.strictObject({
   approval_id: ApprovalId,
   /** Dedicated-address send only: add unmatched recipients to send_rules. */
   allow_recipients: z.boolean().optional(),
+  /** transfer_address and share_address: the agent the user chose. */
+  to_agent_id: AgentId.optional(),
 });
 const AddressWriteInput = z.strictObject({
   address_id: AddressId,
@@ -703,14 +705,14 @@ export const SCREEN_API = {
     output: EmptyData,
   },
   delete_address: {
-    input: z.strictObject({ address_id: AddressId }),
+    input: AddressWriteInput,
     output: EmptyData,
   },
-  transfer_address: {
+  transfer_agent_address: {
     input: z.strictObject({ address_id: AddressId, to_agent_id: AgentId }),
     output: EmptyData,
   },
-  share_address: {
+  share_agent_address: {
     input: z.strictObject({ address_id: AddressId, to_agent_id: AgentId }),
     output: EmptyData,
   },
@@ -732,6 +734,7 @@ export const SCREEN_API = {
     input: z.strictObject({
       sender: NormalisedSender,
       kind: z.enum(MAIL_KINDS).nullable(),
+      request_key: RequestKey,
     }),
     output: EmptyData,
   },
@@ -836,7 +839,7 @@ export const SCREEN_API = {
     output: ForwardAddressOutput,
   },
   disconnect_mail: {
-    input: z.strictObject({ address_id: AddressId }),
+    input: AddressWriteInput,
     output: EmptyData,
   },
   disconnect_sending: {

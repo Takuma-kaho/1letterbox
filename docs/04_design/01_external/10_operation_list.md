@@ -38,6 +38,7 @@
 | 別のエージェントと共有する | `share_address` | 2 |
 | 共有をやめる | `unshare_address` | 1 |
 | 画面からアドレスの共有をやめる | `unshare_agent_address` | 3 |
+| 画面から別のエージェントに引き継ぐ、共有する | `transfer_agent_address`、`share_agent_address` | 3 |
 
 ### 2-2. メール
 
@@ -138,3 +139,5 @@
 **次の版**
 
 - 人間が止めたアドレスの再開（`resume_address`）と、権限を広げる変更（`change_permission`）は、ユーザーの承認つきでできる。権限を広げる変更のうち、普段使いのアドレスから送れるようにすることと、その送れる範囲を広げることは、今までどおり人間だけ
+- 最初の版で後に回した段階2のツール（`delete_address`、`transfer_address`、`share_address`、`set_sender_kind`、`change_retention`、`disconnect_mail`）を、ツールの一覧に足す。どれもユーザーの承認つき
+- 引き継ぐ相手と共有する相手は、ユーザーが承認するときに選ぶ。エージェントはほかのエージェントを見られないので、相手の名前を書けるだけで、名前は承認の画面に出す。人間が画面から引き継ぐ、共有するときは、相手を選んで呼ぶ別の名前（`transfer_agent_address`、`share_agent_address`）を使う

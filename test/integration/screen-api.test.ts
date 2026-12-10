@@ -126,7 +126,7 @@ describe("Stage 5 screen API end-to-end", () => {
     ).toBe(200);
     expect(
       (
-        await screenOp(cookie, "share_address", {
+        await screenOp(cookie, "share_agent_address", {
           address_id: address.address_id,
           to_agent_id: reg2.agent_id,
         })

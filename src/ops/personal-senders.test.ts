@@ -51,7 +51,10 @@ describe("personal senders", () => {
     await withDb(async (db) => {
       const t = await approvalHarness(db, AGENT_OPERATIONS);
       const addressId = await connectedAddress(t);
-      await t.userCall("disconnect_mail", { address_id: addressId });
+      await t.userCall("disconnect_mail", {
+        address_id: addressId,
+        request_key: "key-disc-01",
+      });
 
       expect(
         statusOf(

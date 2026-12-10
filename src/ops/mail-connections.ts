@@ -341,10 +341,12 @@ export const disconnectMail: OperationDefinition<
   never
 > = {
   name: "disconnect_mail",
-  actors: ["user"],
+  actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.disconnect_mail.input,
   writes: true,
-  tier: () => 3,
+  tier: () => 2,
   inScope: (ctx, input) =>
     findPersonalConnection(ctx.db, input.address_id) !== null,
   run(ctx, input) {

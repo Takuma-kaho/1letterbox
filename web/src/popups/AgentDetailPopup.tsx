@@ -751,7 +751,7 @@ export function AgentDetailPopup({
   async function shareWithSelectedAgent(addr: ScreenAddress) {
     const parsedTarget = AgentId.safeParse(shareTargetId);
     if (!parsedTarget.success) return;
-    const res = await api.call("share_address", {
+    const res = await api.call("share_agent_address", {
       address_id: addr.address_id,
       to_agent_id: parsedTarget.data,
     });
@@ -831,13 +831,14 @@ export function AgentDetailPopup({
     } else if (current.kind === "delete_address") {
       const res = await api.call("delete_address", {
         address_id: current.address.address_id,
+        request_key: makeRequestKey(),
       });
       if (res.kind === "result" && res.result.status === "ok") {
         showToast({ message: msg(locale, res.result.message_id) });
         await Promise.all([load(), refreshSummary()]);
       }
     } else if (current.kind === "transfer_address") {
-      const res = await api.call("transfer_address", {
+      const res = await api.call("transfer_agent_address", {
         address_id: current.address.address_id,
         to_agent_id: current.targetId,
       });
@@ -1507,7 +1508,7 @@ export function AgentDetailPopup({
                                 if (target !== undefined) {
                                   setShareTargetId(target.agent_id);
                                   void api
-                                    .call("share_address", {
+                                    .call("share_agent_address", {
                                       address_id: addr.address_id,
                                       to_agent_id: target.agent_id,
                                     })

@@ -110,6 +110,9 @@ export type AfterCommitEnv = {
   commit<T>(fn: (ctx: OperationContext) => T): T;
 };
 
+/** What the user adds to an approval, for operations that need it. */
+export type ApproverChoice = { to_agent_id?: AgentId };
+
 export type OperationDefinition<I, O, P = undefined> = {
   name: OperationName;
   /** Who may call it. Others get not_available. */
@@ -121,6 +124,13 @@ export type OperationDefinition<I, O, P = undefined> = {
    * See docs/04_design/01_external/10_operation_list.md「2. 操作の一覧」
    */
   approvable?: true;
+  /**
+   * For an operation the user completes while approving, such as choosing
+   * the agent to transfer an address to: the input to run with the user's
+   * choice, or null when the choice is missing or not allowed. The approval
+   * stays pending when it is null.
+   */
+  withApproverChoice?(db: Db, input: I, choice: ApproverChoice): I | null;
   /**
    * Whether the agent may call again with only request_id, to continue a
    * wait. Operations that can wait have it.

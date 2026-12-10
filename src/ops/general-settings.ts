@@ -7,6 +7,7 @@ import {
   type ParsedScreenInput,
   type ScreenOutput,
 } from "../shared/screen-api";
+import { errorNameOf, logEvent } from "../shared/logger";
 import { toIso } from "../shared/time";
 import { insertAuditLog } from "../store/audit-logs";
 import { setMailsDeleteAt } from "../store/mails";
@@ -17,7 +18,11 @@ import {
 } from "../store/sessions";
 import { setUserLocale, setUserRetention } from "../store/users";
 import { deleteMailsPastRetention } from "./expiry";
-import type { OperationContext, OperationDefinition } from "./operation";
+import {
+  isWaiting,
+  type OperationContext,
+  type OperationDefinition,
+} from "./operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -67,10 +72,12 @@ export const changeRetention: OperationDefinition<
   never
 > = {
   name: "change_retention",
-  actors: ["user"],
+  actors: ["agent", "user"],
+  approvable: true,
+  recall: true,
   input: SCREEN_API.change_retention.input,
   writes: true,
-  // Tier 2 when agents get this tool (next version).
+  // It changes the period for every agent, so an agent needs the user's approval.
   tier: () => 2,
   inScope: () => true,
   run(ctx, input) {
@@ -83,13 +90,21 @@ export const changeRetention: OperationDefinition<
     return { status: "ok", message_id: "I05" };
   },
   async afterCommit(env, step) {
+    // Only once the period has changed: a request still waiting for the user
+    // to lengthen it must not delete mail the longer period would keep.
+    if (isWaiting(step) || step.status !== "ok") return step;
     if (env.config.files === undefined) return step;
-    // What is left over is deleted by the daily job.
-    await deleteMailsPastRetention({
-      commit: (fn) => env.commit((ctx) => fn(ctx.db)),
-      files: env.config.files,
-      now: env.clock.now(),
-    });
+    // The period has changed either way. What is left over is deleted by the
+    // daily job, so a failure here does not fail the change.
+    try {
+      await deleteMailsPastRetention({
+        commit: (fn) => env.commit((ctx) => fn(ctx.db)),
+        files: env.config.files,
+        now: env.clock.now(),
+      });
+    } catch (error) {
+      logEvent("retention_cleanup_failed", { error_name: errorNameOf(error) });
+    }
     return step;
   },
   storedResult: (result) => result,

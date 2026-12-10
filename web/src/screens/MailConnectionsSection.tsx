@@ -33,6 +33,7 @@ import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
 import { Text } from "../components/Text";
 import { WarningBanner } from "../components/WarningBanner";
+import { makeRequestKey } from "../lib/api";
 import { codeLabel, msg, t, type Locale } from "../lib/i18n";
 import { formatDateTime } from "../lib/time";
 import { useApp } from "../shell/AppContext";
@@ -228,6 +229,7 @@ export function MailConnectionsSection({
     setBusy(true);
     const outcome = await api.call("disconnect_mail", {
       address_id: disconnectTarget.address_id,
+      request_key: makeRequestKey(),
     });
     setBusy(false);
     setDisconnectTarget(null);

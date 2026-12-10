@@ -254,7 +254,10 @@ describe("mail connections", () => {
       });
 
       expect(
-        await t.userCall("disconnect_mail", { address_id: data.address_id }),
+        await t.userCall("disconnect_mail", {
+          address_id: data.address_id,
+          request_key: "key-disc-01",
+        }),
       ).toMatchObject({ kind: "result", result: { status: "ok" } });
 
       expect(connectionOf(db, data.address_id)).toMatchObject({
@@ -319,7 +322,10 @@ describe("mail connections", () => {
       const rule = connectedRules(db, t.agent.id)[0];
       if (rule === undefined) throw new Error("No rule.");
       deleteViewRule(db, t.agent.id, rule.id);
-      await t.userCall("disconnect_mail", { address_id: first.address_id });
+      await t.userCall("disconnect_mail", {
+        address_id: first.address_id,
+        request_key: "key-disc-02",
+      });
 
       const again = forwardData(
         await t.userCall("connect_mail", { address: PERSONAL }),

@@ -58,12 +58,12 @@
 | 操作 | 名前 |
 |---|---|
 | ホームのまとめ（件数、警告） | `get_home_summary` |
-| すべてのアドレスを見る、画面から共有をやめる | `list_addresses`、`unshare_agent_address` |
+| すべてのアドレスを見る、画面から引き継ぐ、共有する、共有をやめる | `list_addresses`、`transfer_agent_address`、`share_agent_address`、`unshare_agent_address` |
 | すべてのメールを見る、読む、削除・復元、エージェント非公開 | `list_all_mails`、`read_any_mail`、`delete_mail`、`restore_mail`、`set_mail_hidden` |
 | 承認する、拒否する | `approve`、`reject` |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | `add_service_domain` |
 | 隔離したメールを渡す、捨てる、捨てたものを隔離に戻す | `release_quarantined`、`discard_quarantined`、`restore_quarantined` |
-| つないだ普段使いのメールを見る、つなぐ、転送用のアドレスを作り直す、外す | `list_mail_connections`、`connect_mail`、`regenerate_forward_address`、`disconnect_mail` |
+| つないだ普段使いのメールを見る、つなぐ、転送用のアドレスを作り直す | `list_mail_connections`、`connect_mail`、`regenerate_forward_address` |
 | 送信をつなぐ、外す | `connect_sending`（Googleのログイン連携の中で行う。`/auth/google/start` から）、`disconnect_sending` |
 | 普段使いのアドレスから送れるようにする | `allow_personal_sender` |
 | 普段使いのアドレスの送れる範囲を足す | `add_personal_send_rule` |
@@ -74,8 +74,8 @@
 | 記録を見る | `list_logs` |
 | 書き出す、すべて消す | `export_data`、`delete_all_data` |
 
-- エージェントと同じ操作（`pause_address` など）は、ツールと同じ名前で呼ぶ
-- `delete_address`、`transfer_address`、`share_address`、`set_sender_kind` は最初の版では画面からだけ呼ぶ。次の版（v2）でエージェントのツールにもするときは、入力の形をツール側と揃えるか、人間専用の名前に分ける
+- エージェントと同じ操作（`pause_address`、`delete_address`、`set_sender_kind`、`change_retention`、`disconnect_mail` など）は、ツールと同じ名前と入力の形で呼ぶ。そのため、画面から呼ぶときも使い捨ての `request_key` を付ける
+- 引き継ぐ、共有するは、エージェントのツール（`transfer_address`、`share_address`）では相手をユーザーが承認のときに選ぶ。画面からは相手を選んで呼ぶので、入力の形が違う。そのため、人間だけの名前（`transfer_agent_address`、`share_agent_address`）に分ける
 
 ## 3. 画面ごと
 
@@ -137,17 +137,17 @@
 |---|---|
 | 開いたとき | `list_addresses`（S03内では `agent_id` を渡してそのエージェントが持つアドレスと共有を受けているアドレス、横断検索ポップアップでは全エージェント分） |
 | 検索 | サービス名・アドレス・エージェント名の一部 |
-| 行のメニュー（`⋯`） | メールを見る：`/mail?address={ID}` へ移動<br>止める：`pause_address` → I01（「元に戻す」で `resume_address`）<br>再開する：`resume_address`<br>消す：C01 → `delete_address`<br>引き継ぐ、共有する：相手のエージェントを選ぶ → `transfer_address`、`share_address`<br>共有をやめる：`unshare_agent_address`（`agent_id` を指定するとそのエージェントの共有だけを外し、省くとそのアドレスの共有をすべてやめる）<br>登録を外す：`unregister_service`<br>送信元の種類を直す：種類を選ぶ → `set_sender_kind` |
+| 行のメニュー（`⋯`） | メールを見る：`/mail?address={ID}` へ移動<br>止める：`pause_address` → I01（「元に戻す」で `resume_address`）<br>再開する：`resume_address`<br>消す：C01 → `delete_address`<br>引き継ぐ、共有する：相手のエージェントを選ぶ → `transfer_agent_address`、`share_agent_address`<br>共有をやめる：`unshare_agent_address`（`agent_id` を指定するとそのエージェントの共有だけを外し、省くとそのアドレスの共有をすべてやめる）<br>登録を外す：`unregister_service`<br>送信元の種類を直す：種類を選ぶ → `set_sender_kind` |
 | 出す項目 | そのアドレスでできるものだけ |
 
-- `pause_address`、`resume_address`、`unregister_service` はエージェントのツールと入力の形を共有しているため、画面から呼ぶときも使い捨ての `request_key` を付ける（人間の呼び出しでは重複判定に使わない）
+- `pause_address`、`resume_address`、`delete_address`、`set_sender_kind`、`unregister_service` はエージェントのツールと入力の形を共有しているため、画面から呼ぶときも使い捨ての `request_key` を付ける（人間の呼び出しでは重複判定に使わない）
 
 ### 3-7. S03 エージェント（固定高さポップアップ・左ナビゲーション構成）
 
 | 領域 | 動き |
 |---|---|
 | 上部アイデンティティバー（常時表示） | 開いたとき `get_agent`・`list_addresses`（`include_personal: true`）・`list_mail_connections`。アイコンを押すと固定高さのアイコン変更オーバーレイ（3タブ：プロバイダー24種 / 8カテゴリー絵文字＋18色パレット / 画像アップロード）を開き `set_agent_avatar`（画像はR2保存＋`/api/avatars/{agent_id}`配信）。名前を押すとインライン編集 → `rename_agent` → I05。状態ピルと接続方式・最終利用・アドレス件数を表示（停止中なら C10 → `resume_agent`） |
-| 左サイドバー「アドレス」（アドレス別管理） | エージェントの専用アドレス・共有アドレスおよび連携アカウントを並べ、選択したアドレスの設定を右ペインにまとめて表示する<br>・上部バー：アドレスコピー、メール一覧へ移動、専用アドレスの一時停止/再開<br>・サービスと認証コード：`add_address_service`（追加）・`update_address_service`（名前/ドメイン編集）・`remove_address_service`（削除、`issued`行は所有権を保ったままサービス解除）、各サービスの認証コード承認ルール（毎回承認／自動承認）をスライドタブで切替<br>・閲覧アクセス：受信メール閲覧のON/OFFスイッチ、閲覧範囲（すべて／条件指定）と送信元・種類フィルタの追加削除<br>・共有・引き継ぎ・削除（段階開示）：他エージェント選択による共有（`share_address`/`unshare_agent_address`）・所有権移管（`transfer_address`）・削除（C01 → `delete_address`）<br>・連携アカウントのみ「このアカウントからの送信」：送信許可スイッチ（ON時 C11 → `allow_personal_sender`、OFF時 `change_agent_permission`）と自動承認宛先（追加時 C12 → `add_personal_send_rule`） |
+| 左サイドバー「アドレス」（アドレス別管理） | エージェントの専用アドレス・共有アドレスおよび連携アカウントを並べ、選択したアドレスの設定を右ペインにまとめて表示する<br>・上部バー：アドレスコピー、メール一覧へ移動、専用アドレスの一時停止/再開<br>・サービスと認証コード：`add_address_service`（追加）・`update_address_service`（名前/ドメイン編集）・`remove_address_service`（削除、`issued`行は所有権を保ったままサービス解除）、各サービスの認証コード承認ルール（毎回承認／自動承認）をスライドタブで切替<br>・閲覧アクセス：受信メール閲覧のON/OFFスイッチ、閲覧範囲（すべて／条件指定）と送信元・種類フィルタの追加削除<br>・共有・引き継ぎ・削除（段階開示）：他エージェント選択による共有（`share_agent_address`/`unshare_agent_address`）・所有権移管（`transfer_agent_address`）・削除（C01 → `delete_address`）<br>・連携アカウントのみ「このアカウントからの送信」：送信許可スイッチ（ON時 C11 → `allow_personal_sender`、OFF時 `change_agent_permission`）と自動承認宛先（追加時 C12 → `add_personal_send_rule`） |
 | 左サイドバー「送信」 | 専用アドレスの自動承認宛先（追加/削除）、1日の送信上限（1〜500件）、添付ファイルの承認ルール（毎回承認／許可宛先のみ） |
 | 左サイドバー「安全・閲覧」 | メール内リンクの受け渡し（確認済みのみ／すべて）、認証メール本文の表示（ON時 C09 → `change_agent_permission`）、横断閲覧ルールがあれば一覧・削除 |
 | 左サイドバー「接続と管理」 | 接続方式・登録日・最終利用の表示、危険な操作「接続を解除」（C03 → `revoke_agent`） |

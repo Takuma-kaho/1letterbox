@@ -184,12 +184,18 @@ describe("SCREEN_API inputs and results (addresses and mail)", () => {
     const set = SCREEN_API.set_sender_kind.input.parse({
       sender: "  Billing@Example.COM ",
       kind: "notice",
+      request_key: "key-kind-01",
     });
-    expect(set).toEqual({ sender: "billing@example.com", kind: "notice" });
+    expect(set).toEqual({
+      sender: "billing@example.com",
+      kind: "notice",
+      request_key: "key-kind-01",
+    });
     expect(
       SCREEN_API.set_sender_kind.input.parse({
         sender: "billing@example.com",
         kind: null,
+        request_key: "key-kind-02",
       }).kind,
     ).toBeNull();
   });
