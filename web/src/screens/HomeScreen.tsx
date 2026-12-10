@@ -136,6 +136,15 @@ export function HomeScreen({
     );
   const revokedAgents = summary.agents.filter((a) => a.status === "revoked");
 
+  async function resumeNow(agent: AgentSummary) {
+    const outcome = await api.call("resume_agent", {
+      agent_id: agent.agent_id,
+    });
+    if (outcome.kind !== "result" || outcome.result.status !== "ok") return;
+    showToast({ message: msg(locale, outcome.result.message_id) });
+    await refreshSummary();
+  }
+
   async function confirmResume() {
     if (resumeTarget === null) return;
     const outcome = await api.call("resume_agent", {
@@ -428,11 +437,11 @@ export function HomeScreen({
                               )}
                             />
                           }
-                          label={codeLabel(
-                            locale,
-                            "agent_status",
-                            agent.status,
-                          )}
+                          label={
+                            agent.suspended_reason === "user"
+                              ? t(locale, "agent.status.paused")
+                              : codeLabel(locale, "agent_status", agent.status)
+                          }
                         />
                       </div>
                     </div>
@@ -497,7 +506,13 @@ export function HomeScreen({
                             strokeWidth={1.75}
                           />
                         }
-                        onClick={() => setResumeTarget(agent)}
+                        onClick={() =>
+                          // A pause the user made is undone at once. Any
+                          // other stop shows its reason first.
+                          agent.suspended_reason === "user"
+                            ? void resumeNow(agent)
+                            : setResumeTarget(agent)
+                        }
                       >
                         {t(locale, "common.resume")}
                       </Button>

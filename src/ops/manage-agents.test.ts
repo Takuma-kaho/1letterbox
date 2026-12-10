@@ -101,7 +101,7 @@ describe("home and agent management operations", () => {
       });
       expect(resumed).toMatchObject({
         kind: "result",
-        result: { status: "ok", message_id: "I05" },
+        result: { status: "ok", message_id: "I19" },
       });
 
       // Create a pending approval for t.agent, then revoke it and verify cancellation.
@@ -135,6 +135,44 @@ describe("home and agent management operations", () => {
 
     expect(out.approvalAfter?.status).toBe("cancelled");
     expect(out.mcpRevoked).toEqual({ kind: "unauthorized" });
+  });
+
+  it("pauses an agent for the user without a Home warning, and resumes it", async () => {
+    await withDb(async (db) => {
+      const t = await codeSetup(db);
+      const paused = await t.userCall("pause_agent", { agent_id: t.agent.id });
+      expect(paused).toMatchObject({
+        kind: "result",
+        result: { status: "ok", message_id: "I18" },
+      });
+
+      const call = await t.agentCall("list_mails", {});
+      expect(call).toMatchObject({ result: { status: "suspended" } });
+
+      const summary = await t.userCall("get_home_summary", {});
+      if (summary.kind !== "result") throw new Error("expected summary");
+      const data = SCREEN_API.get_home_summary.output.parse(
+        summary.result.data,
+      );
+      expect(data.warnings.some((w) => w.id === "W05")).toBe(false);
+      expect(data.agents.find((a) => a.agent_id === t.agent.id)).toMatchObject({
+        status: "suspended",
+        suspended_reason: "user",
+      });
+
+      // Only an active agent can be paused.
+      const again = await t.userCall("pause_agent", { agent_id: t.agent.id });
+      expect(again).toMatchObject({ result: { status: "not_found" } });
+
+      const resumed = await t.userCall("resume_agent", {
+        agent_id: t.agent.id,
+      });
+      expect(resumed).toMatchObject({
+        result: { status: "ok", message_id: "I19" },
+      });
+      const after = await t.agentCall("list_mails", {});
+      expect(after).toMatchObject({ result: { status: "ok" } });
+    });
   });
 
   it("renames an agent and updates stage 5 permissions", async () => {
@@ -398,6 +436,7 @@ describe("home and agent management operations", () => {
         "rename_agent",
         "set_agent_avatar",
         "revoke_agent",
+        "pause_agent",
         "resume_agent",
         "change_agent_permission",
       ] as const;

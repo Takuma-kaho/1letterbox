@@ -165,6 +165,12 @@
     "I17": {
       "body": "v{version} に更新しました"
     },
+    "I18": {
+      "body": "一時停止しました"
+    },
+    "I19": {
+      "body": "再開しました"
+    },
     "E07": {
       "body": "更新できませんでした。いまの版（v{version}）のまま動いています",
       "action": "もう一度試す"
@@ -191,6 +197,7 @@
     "suspended_reason.anomaly": "短時間の大量アクセスを検知したため自動停止",
     "suspended_reason.inactive": "90日間利用がなかったため自動停止",
     "suspended_reason.self": "エージェント自身が停止",
+    "suspended_reason.user": "あなたが一時停止",
     "credential_method.oauth": "ログイン連携",
     "credential_method.key": "鍵",
     "address_status.active": "受信中",
@@ -270,6 +277,7 @@
     "log_result.agent_resumed": "接続を再開",
     "log_result.agent_reconnected": "つなぎ直した",
     "log_result.agent_revoked": "接続を取り消し",
+    "log_result.agent_paused": "一時停止",
     "log_result.auth_mails_changed": "認証メールの見せ方を変更",
     "log_result.confirm_changed": "コードの確認を変更",
     "log_result.daily_send_limit_changed": "1日に送れる数を変更",
@@ -404,6 +412,8 @@
     "agent.tab.codes": "認証コード",
     "agent.tab.other": "そのほか",
     "agent.revoke": "接続を解除",
+    "agent.pause": "一時停止",
+    "agent.status.paused": "一時停止中",
     "agent.name": "名前",
     "agent.address.viewMail": "メールを見る",
     "agent.address.pause": "一時停止",
@@ -670,6 +680,7 @@
     "agent.manage.method": "接続方式",
     "agent.manage.createdAt": "登録日",
     "agent.manage.revokeDesc": "元に戻せません",
+    "agent.manage.pauseDesc": "再開するまで、メールを読むことも送ることもできません",
     "agent.avatar.title": "アイコンを変更",
     "agent.avatar.tabProvider": "プロバイダー",
     "agent.avatar.providerSearch": "プロバイダーを検索…",

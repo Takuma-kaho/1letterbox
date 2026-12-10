@@ -28,7 +28,12 @@ export type SendStatus = (typeof SEND_STATUSES)[number];
 // 4. Agents and permissions
 export const AGENT_STATUSES = ["active", "suspended", "revoked"] as const;
 export type AgentStatus = (typeof AGENT_STATUSES)[number];
-export const SUSPENDED_REASONS = ["anomaly", "inactive", "self"] as const;
+export const SUSPENDED_REASONS = [
+  "anomaly",
+  "inactive",
+  "self",
+  "user",
+] as const;
 export type SuspendedReason = (typeof SUSPENDED_REASONS)[number];
 export const CREDENTIAL_METHODS = ["oauth", "key"] as const;
 export type CredentialMethod = (typeof CREDENTIAL_METHODS)[number];
@@ -293,6 +298,7 @@ export const USER_OPERATION_NAMES = [
   "rename_agent",
   "set_agent_avatar",
   "revoke_agent",
+  "pause_agent",
   "resume_agent",
   "change_agent_permission",
   "list_addresses",

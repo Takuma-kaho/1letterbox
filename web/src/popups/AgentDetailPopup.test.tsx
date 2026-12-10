@@ -156,6 +156,29 @@ describe("AgentDetailPopup", () => {
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeDefined();
   });
 
+  it("pauses the agent from the connection pane, and the same row resumes it", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AgentDetailPopup
+          agentId="agt_0000000000000001"
+          initialTab="manage"
+          onClose={vi.fn()}
+        />
+      </AppProvider>,
+    );
+
+    await click(await screen.findByRole("button", { name: "Pause" }));
+    // The header shows only the state; the row now offers Resume.
+    expect(await screen.findAllByText("Paused")).not.toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+
+    // A pause the user made resumes at once, without the reason confirm.
+    await click(screen.getByRole("button", { name: "Resume" }));
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeDefined();
+    expect(screen.queryByRole("dialog", { name: /Resume/ })).toBeNull();
+  });
+
   it("sets how received files are given, per sender", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const call = vi.spyOn(api, "call");

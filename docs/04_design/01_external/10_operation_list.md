@@ -78,7 +78,8 @@
 | エージェントの1体ごとの設定を見る | `get_agent` | 3 |
 | 画面からエージェントの権限を変える | `change_agent_permission` | 3 |
 | エージェントの名前を変える | `rename_agent` | 3 |
-| 止められたエージェントを再開する | `resume_agent` | 3 |
+| エージェントを一時停止する | `pause_agent` | 3 |
+| 止まったエージェントを再開する | `resume_agent` | 3 |
 | 承認する／拒否する | `approve`、`reject` | 3 |
 | 待っている承認を見る | `list_approvals` | 3 |
 | ログイン、ログイン中の端末 | `list_sessions`、`revoke_session`（ログインは `/auth/github/*`） | 3 |
