@@ -264,6 +264,31 @@ export function findVisibleMail(
   );
 }
 
+/**
+ * Whether the agent may read a mail from this address that is safe to answer
+ * without asking: its sender was verified and it has no suspicious signs.
+ * Sending to such an address counts as within the send range (a reply).
+ */
+export function hasAnswerableMailFrom(
+  db: Db,
+  agentId: AgentId,
+  address: string,
+): boolean {
+  return (
+    db.first(
+      z.object({ found: z.literal(1) }),
+      `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
+      SELECT 1 AS found FROM mails m, me
+      WHERE lower(m.from_address) = lower(?)
+        AND m.sender_verified = 1 AND m.risk IS NULL
+        AND ${VISIBLE}
+      LIMIT 1`,
+      agentId,
+      address,
+    ) !== null
+  );
+}
+
 export function listAttachmentsByMail(db: Db, mailId: MailId): AttachmentRow[] {
   return db.all(
     AttachmentRow,

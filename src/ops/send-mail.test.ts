@@ -47,7 +47,7 @@ import { listPendingApprovals } from "../store/approval-requests";
 import type { Db } from "../store/db";
 import { getFile } from "../store/files";
 import { insertLedgerEntry } from "../store/ledger-entries";
-import { insertMail } from "../store/mails";
+import { insertMail, type MailRow } from "../store/mails";
 import {
   findOutgoingMail,
   listOutgoingAttachments,
@@ -895,6 +895,48 @@ describe("send_mail operation and send approvals", () => {
         },
       );
     });
+  });
+
+  it("replies without approval to a verified sender the agent may read, but asks for others", async () => {
+    const outcome = await withDb(async (db) => {
+      const h = await setupSendHarness(db);
+      const senders: [string, Partial<MailRow>][] = [
+        ["alice@reply.example", {}],
+        ["bob@unverified.example", { sender_verified: false }],
+        ["eve@risky.example", { risk: ["injection_phrase"] }],
+      ];
+      for (const [from, extra] of senders) {
+        insertMail(
+          db,
+          mailRow({
+            address_id: h.address.id,
+            from_address: from,
+            received_at: h.clock.now() - 1000,
+            ...extra,
+          }),
+        );
+      }
+      const send = (to: string[], key: string) =>
+        h.callAgent("send_mail", {
+          from_address_id: h.address.id,
+          to,
+          subject: "Re: hello",
+          body: "Thanks.",
+          request_key: key,
+        });
+      return {
+        reply: await send(["Alice@Reply.example"], "reply-direct-0001"),
+        unverified: await send(["bob@unverified.example"], "reply-unver-0001"),
+        risky: await send(["eve@risky.example"], "reply-risky-0001"),
+        mixed: await send(
+          ["alice@reply.example", "stranger@else.example"],
+          "reply-mixed-0001",
+        ),
+      };
+    });
+    expect(outcome.reply).toMatchObject({ result: { status: "ok" } });
+    for (const asked of [outcome.unverified, outcome.risky, outcome.mixed])
+      expect(asked).toMatchObject({ result: { status: "waiting_approval" } });
   });
 
   it("optionally adds unmatched recipients to dedicated send_rules on approval", async () => {
