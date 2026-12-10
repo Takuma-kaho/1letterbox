@@ -25,6 +25,19 @@ describe("Overlay primitives", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("puts the Popup backdrop at the end of the page, outside a transformed parent", () => {
+    render(
+      <div style={{ transform: "translateY(0)" }} data-testid="pane">
+        <Popup open title="Remove target?" onClose={() => {}}>
+          <p>Body</p>
+        </Popup>
+      </div>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Remove target?" });
+    expect(screen.getByTestId("pane").contains(dialog)).toBe(false);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+  });
+
   it("invokes onConfirm and onClose on ConfirmPopup", () => {
     const onClose = vi.fn();
     const onConfirm = vi.fn();
