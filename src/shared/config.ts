@@ -74,6 +74,11 @@ export const FORWARD_SILENT_MS = 7 * DAY;
 export const ADDRESSES_PER_AGENT = 50;
 /** Default number of recipients an agent can send to per day. */
 export const DEFAULT_DAILY_SEND_LIMIT = 20;
+/**
+ * Default for files attached to sent mail: no approval for recipients the
+ * agent may already send to. The user can switch it to "always".
+ */
+export const DEFAULT_SEND_ATTACHMENT = "within_range";
 /** Range a user can choose for the daily send limit. */
 export const DAILY_SEND_LIMIT_MIN = 1;
 export const DAILY_SEND_LIMIT_MAX = 500;

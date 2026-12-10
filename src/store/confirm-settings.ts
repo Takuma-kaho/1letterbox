@@ -1,7 +1,9 @@
 // The confirm_settings table: per agent and service, whether a code needs
-// the user's approval. Explicit rows always win; with no row, services used
-// only on non-deleted dedicated addresses default to "none", while personal
-// addresses and services not in the agent's ledger default to "always".
+// the user's approval. Explicit rows always win; with no row, services in the
+// agent's ledger (on a non-deleted address, dedicated or personal) default to
+// "none", and services not in it default to "always". Registering a service
+// on a personal address already needs the user's approval, so its codes do
+// not ask again. Unverified senders and suspicious mail always ask anyway.
 // See docs/04_design/02_internal/01_data_structure.md「3-15. `confirm_settings`」
 import { z } from "zod";
 import { CONFIRM_MODES } from "../shared/codes";
@@ -39,8 +41,8 @@ export function findExplicitConfirmMode(
 
 /**
  * The effective mode for an agent and a service. Explicit rows always win.
- * Without a row, services used only on non-deleted dedicated addresses default
- * to "none"; personal addresses and unregistered services default to "always".
+ * Without a row, services in the agent's ledger default to "none" and others
+ * to "always".
  */
 export function confirmModeOf(
   db: Db,
@@ -49,32 +51,16 @@ export function confirmModeOf(
 ): ConfirmMode {
   const explicit = findExplicitConfirmMode(db, agentId, serviceId);
   if (explicit !== null) return explicit;
-  const row = db.first(
-    z.object({
-      has_dedicated: z.union([z.literal(0), z.literal(1)]),
-      has_personal: z.union([z.literal(0), z.literal(1)]),
-    }),
-    `SELECT
-        EXISTS (
-          SELECT 1 FROM ledger_entries l
-          JOIN addresses a ON a.id = l.address_id
-          WHERE l.agent_id = ? AND l.service_id = ?
-            AND a.status != 'deleted' AND a.kind = 'dedicated'
-        ) AS has_dedicated,
-        EXISTS (
-          SELECT 1 FROM ledger_entries l
-          JOIN addresses a ON a.id = l.address_id
-          WHERE l.agent_id = ? AND l.service_id = ?
-            AND a.status != 'deleted' AND a.kind = 'personal'
-        ) AS has_personal`,
-    agentId,
-    serviceId,
+  const inLedger = db.first(
+    z.object({ found: z.literal(1) }),
+    `SELECT 1 AS found FROM ledger_entries l
+      JOIN addresses a ON a.id = l.address_id
+      WHERE l.agent_id = ? AND l.service_id = ? AND a.status != 'deleted'
+      LIMIT 1`,
     agentId,
     serviceId,
   );
-  return row !== null && row.has_dedicated === 1 && row.has_personal === 0
-    ? "none"
-    : "always";
+  return inLedger !== null ? "none" : "always";
 }
 
 export function hasConfirmSetting(
@@ -119,8 +105,8 @@ export function upsertConfirmSetting(
 
 /**
  * Every service this agent uses (on non-deleted addresses) or already has a
- * confirm setting for. Without a row, dedicated-only services default to
- * "none" and personal services default to "always".
+ * confirm setting for. Without a row, services in the ledger default to
+ * "none".
  */
 export function listConfirmSettingsForAgent(
   db: Db,
@@ -140,12 +126,7 @@ export function listConfirmSettingsForAgent(
             SELECT 1 FROM ledger_entries l
             JOIN addresses a ON a.id = l.address_id
             WHERE l.agent_id = ? AND l.service_id = s.id
-              AND a.status != 'deleted' AND a.kind = 'dedicated'
-          ) AND NOT EXISTS (
-            SELECT 1 FROM ledger_entries l
-            JOIN addresses a ON a.id = l.address_id
-            WHERE l.agent_id = ? AND l.service_id = s.id
-              AND a.status != 'deleted' AND a.kind = 'personal'
+              AND a.status != 'deleted'
           ) THEN 'none'
           ELSE 'always'
         END
@@ -158,7 +139,6 @@ export function listConfirmSettingsForAgent(
         WHERE l.agent_id = ? AND l.service_id IS NOT NULL AND a.status != 'deleted'
       )
       ORDER BY s.name, s.id`,
-    agentId,
     agentId,
     agentId,
     agentId,

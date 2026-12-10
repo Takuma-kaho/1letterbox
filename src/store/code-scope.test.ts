@@ -99,7 +99,7 @@ describe("listAddressesForService", () => {
 });
 
 describe("listAgentServicesAt and confirmModeOf", () => {
-  it("defaults dedicated-only services to none, and personal or unregistered services to always", async () => {
+  it("defaults registered services to none, on dedicated and personal addresses, and unregistered services to always", async () => {
     const found = await withDb((db) => {
       const me = agent(db);
       const shop = service(db, "Shop");
@@ -137,12 +137,12 @@ describe("listAgentServicesAt and confirmModeOf", () => {
       [found.shopId, found.lockedId].sort(),
     );
     expect(found.shop).toBe("none");
-    expect(found.mail).toBe("always");
+    expect(found.mail).toBe("none");
     expect(found.bank).toBe("always");
     expect(found.locked).toBe("always");
     expect(found.listed).toEqual([
       { service_id: found.lockedId, service: "Locked", mode: "always" },
-      expect.objectContaining({ service: "Mail", mode: "always" }),
+      expect.objectContaining({ service: "Mail", mode: "none" }),
       { service_id: found.shopId, service: "Shop", mode: "none" },
     ]);
     expect(found.name).toBe("Bank");

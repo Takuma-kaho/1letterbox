@@ -98,7 +98,7 @@
 | `links` | TEXT | `verified_only` / `all` |
 | `auth_mails` | TEXT | `hidden` / `shown` |
 | `daily_send_limit` | INTEGER | 1日に送れる宛先の人数 |
-| `send_attachment` | TEXT | `always` / `within_range` |
+| `send_attachment` | TEXT | `always` / `within_range`。作るときは `within_range` |
 | `last_used_at` | INTEGER（空可） | |
 | `created_at` | INTEGER | |
 | `revoked_at` | INTEGER（空可） | |
@@ -238,7 +238,7 @@
 | `service_id` | TEXT | |
 | `mode` | TEXT | `none` / `always` |
 
-- 行がないときは、そのエージェントが削除されていない専用アドレスだけで使っているサービスは `none`（確認なし）、普段使いのアドレスで使っているサービスや台帳にないサービスは `always`（毎回確認）
+- 行がないときは、そのエージェントが削除されていないアドレス（専用でも普段使いでも）で台帳に載せたサービスは `none`（確認なし）、台帳にないサービスは `always`（毎回確認）
 
 ### 3-16. `send_rules`
 

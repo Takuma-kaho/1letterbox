@@ -220,7 +220,7 @@ describe("the consent page", () => {
 });
 
 describe("allowing an agent", () => {
-  it("creates the agent with the client's name and the narrowest settings, and the agent can call tools", async () => {
+  it("creates the agent with the client's name and the default settings, and the agent can call tools", async () => {
     const { clientId, location, token } = await connect();
     expect(location.origin + location.pathname).toBe(REDIRECT_URI);
     expect(location.searchParams.get("state")).toBe("client-state");
@@ -234,7 +234,7 @@ describe("allowing an agent", () => {
       status: "active",
       links: "verified_only",
       auth_mails: "hidden",
-      send_attachment: "always",
+      send_attachment: "within_range",
     });
 
     const names = toolNamesOf(

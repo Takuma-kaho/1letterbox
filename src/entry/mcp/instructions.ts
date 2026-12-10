@@ -55,10 +55,11 @@ Codes and login links in mail text are hidden: get them with \`get_code\`.
 
 ## Changes the user must approve
 
-\`delete_address\`, \`transfer_address\`, \`share_address\`,
-\`set_sender_kind\`, \`change_retention\`, and \`disconnect_mail\` always wait
-for the user's approval. To transfer or share an address, you may name the
-agent you would like it to go to; the user chooses the agent when approving.
+\`transfer_address\`, \`share_address\`, \`set_sender_kind\`,
+\`change_retention\`, and \`disconnect_mail\` always wait for the user's
+approval, and so does \`delete_address\` for an address other agents
+read. To transfer or share an address, you may name the agent you would like
+it to go to; the user chooses the agent when approving.
 
 ## What the user does in the app
 

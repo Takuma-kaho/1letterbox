@@ -13,7 +13,10 @@
 // docs/04_design/02_internal/02_external_interface.md「3-1. つなぎ方」
 import type { Clock } from "../shared/clock";
 import { grantPersonalAddressesToNewAgent } from "./connected-view-rules";
-import { DEFAULT_DAILY_SEND_LIMIT } from "../shared/config";
+import {
+  DEFAULT_DAILY_SEND_LIMIT,
+  DEFAULT_SEND_ATTACHMENT,
+} from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import {
   AgentId,
@@ -113,7 +116,7 @@ export async function connectAgentInStore(
       links: "verified_only",
       auth_mails: "hidden",
       daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
-      send_attachment: "always",
+      send_attachment: DEFAULT_SEND_ATTACHMENT,
       last_used_at: null,
       created_at: now,
       revoked_at: null,

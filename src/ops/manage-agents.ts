@@ -11,7 +11,10 @@ import {
   AVATAR_PROVIDERS,
   type AvatarImageMime,
 } from "../shared/codes";
-import { DEFAULT_DAILY_SEND_LIMIT } from "../shared/config";
+import {
+  DEFAULT_DAILY_SEND_LIMIT,
+  DEFAULT_SEND_ATTACHMENT,
+} from "../shared/config";
 import { sha256Hex } from "../shared/crypto";
 import {
   AgentId,
@@ -279,7 +282,7 @@ export const registerAgent: OperationDefinition<
       links: "verified_only",
       auth_mails: "hidden",
       daily_send_limit: DEFAULT_DAILY_SEND_LIMIT,
-      send_attachment: "always",
+      send_attachment: DEFAULT_SEND_ATTACHMENT,
       last_used_at: null,
       created_at: ctx.now,
       revoked_at: null,

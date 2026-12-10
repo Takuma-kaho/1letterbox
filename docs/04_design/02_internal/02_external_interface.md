@@ -102,7 +102,7 @@
 
 | ツール | 読むだけ | 入力 | 出力 |
 |---|---|---|---|
-| `delete_address` | | `address_id`、`request_key`、`request_id`（省略可） | `status`。承認を待つ |
+| `delete_address` | | `address_id`、`request_key`、`request_id`（省略可） | `status`。共有しているアドレスは承認を待つ |
 | `transfer_address` | | `address_id`、`to_agent_name`（省略可）、`request_key`、`request_id`（省略可） | `status`。承認を待つ |
 | `share_address` | | `address_id`、`to_agent_name`（省略可）、`request_key`、`request_id`（省略可） | `status`。承認を待つ |
 | `set_sender_kind` | | `sender`、`kind`（直しをやめるときは空）、`request_key`、`request_id`（省略可） | `status`。承認を待つ |
@@ -113,7 +113,7 @@
 
 | ツール | 説明文 |
 |---|---|
-| `delete_address` | Delete one of your addresses. It can never be used again. The user must approve. |
+| `delete_address` | Delete one of your addresses, with its mail. It can never be used again. Deleting an address shared with other agents needs the user's approval. |
 | `transfer_address` | Hand over one of your addresses to another agent. The user must approve and chooses the agent. |
 | `share_address` | Let another agent read mail at one of your addresses. The user must approve and chooses the agent. |
 | `set_sender_kind` | Correct the kind of mail from a sender. The user must approve. |
