@@ -37,7 +37,7 @@
       "body": "止めました"
     },
     "I02": {
-      "body": "承認しました。エージェントが止まっているときは「承認した」と伝えてください"
+      "body": "承認しました"
     },
     "I03": {
       "body": "拒否しました"
@@ -75,7 +75,7 @@
       "action": "{mail_service}で確認する"
     },
     "I16": {
-      "body": "承認して送信しました。エージェントが止まっているときは「承認した」と伝えてください"
+      "body": "送信しました"
     },
     "W02": {
       "body": "{address}からの転送が届いていません。{mail_service}の転送の設定を確かめてください"
@@ -170,10 +170,10 @@
       "action": "もう一度試す"
     },
     "E08": {
-      "body": "この鍵では更新を始められません。リポジトリの名前と、鍵の権限（Actions：読み書き）を確かめてください"
+      "body": "この鍵では更新できません。権限（Actions：読み書き）を確かめてください"
     },
     "E09": {
-      "body": "このリポジトリには、まだ更新の仕組み（update.yml）がありません。［update.yml を足す］で GitHub に足してから、もう一度入れてください"
+      "body": "update.yml がありません。［update.yml を足す］から足してください"
     },
     "W11": {
       "body": "更新に使う GitHub の鍵が、あと {days} 日で切れます",
@@ -466,7 +466,7 @@
     "settings.section.activity": "履歴",
     "settings.section.data": "データ管理",
     "connections.connectTitle": "普段使いのメールをつなぐ",
-    "connections.connectHelp": "普段使いのアドレスを入れると、転送用のアドレスが出ます。今つなげるのはGmailです。",
+    "connections.connectHelp": "普段使いのアドレスを入れると、転送用のアドレスが出ます",
     "connections.addressLabel": "普段使いのアドレス",
     "connections.connect": "つなぐ",
     "connections.invalidAddress": "このアドレスはつなげません。普段使いのアドレスを入れてください",
@@ -503,7 +503,7 @@
     "activity.loadMore": "さらに読み込む",
     "general.language": "言語",
     "general.retention": "メールを残す期間",
-    "general.retentionNote": "すべてのエージェントのメールに効きます。期間を過ぎたメールは、添付ファイルも含めて消えます。",
+    "general.retentionNote": "期間を過ぎたメールは、添付ファイルも消えます",
     "general.retention.1": "1日",
     "general.retention.7": "7日",
     "general.retention.30": "30日",
@@ -515,21 +515,20 @@
     "general.thisDevice": "この端末",
     "general.signOut": "ログアウト",
     "data.export": "データの書き出し",
-    "data.exportNote": "アドレス、台帳、エージェントと権限、添付ファイルを含むメール、送ったメール、履歴を、パスワードで鍵をかけた1つのzipファイルにまとめます。コード、接続の鍵などの秘密情報は入りません。",
+    "data.exportNote": "メールや設定を、パスワード付きのzipにまとめます。コードや鍵は入りません",
     "data.password": "パスワード",
     "data.passwordAgain": "パスワード（もう一度）",
-    "data.passwordWarning": "パスワードはどこにも残りません。忘れると、ファイルを開けなくなります。ファイルは、AESの暗号化に対応した解凍アプリで開いてください。",
+    "data.passwordWarning": "忘れると開けません",
     "data.passwordTooShort": "{min}文字以上にしてください。",
     "data.passwordMismatch": "2つのパスワードが違います。",
     "data.exportButton": "書き出す",
     "data.exported": "ファイルを保存しました。",
     "data.dangerZone": "危ない操作",
-    "data.deleteAllNote": "このサーバーにある、エージェント、アドレス、メール、ファイル、設定をすべて消します。ログインも外れます。",
+    "data.deleteAllNote": "元に戻せません。ログインも外れます",
     "data.deleteAll": "すべてのデータを消す",
     "notice.test.title": "試しの通知",
     "notice.test.body": "通知は、ここに届きます。",
     "notifications.listTitle": "通知先",
-    "notifications.help": "承認の依頼や、エージェントが止まったことを、ここに知らせます。",
     "notifications.empty": "通知先はまだありません",
     "notifications.test": "試す",
     "notifications.testSent": "試しの通知を送りました",
@@ -547,7 +546,6 @@
     "notifications.browserFailed": "このブラウザを足せませんでした。もう一度試してください。",
     "notifications.tooMany": "通知先は{max}件までです。",
     "notifications.invalid": "入力の形が正しくありません",
-    "notifications.privacyNote": "Discord、Telegramには、どのサービスのことかは送りません。",
     "notifications.label": "名前",
     "notifications.webhookUrl": "WebhookのURL",
     "notifications.discordHelp": "Discordのチャンネルの設定 → 連携サービス → ウェブフックで作ったURLを貼ってください。",
@@ -586,7 +584,6 @@
     "home.activity.op.list_my_logs": "利用履歴を確認",
     "home.activity.op.list_my_waits": "確認待ちの状況を確認",
     "home.resumePopup.title": "{agent} を再開しますか？",
-    "home.resumePopup.description": "再開すると、このエージェントが再びメールの確認や送信リクエストを行えるようになります。",
     "home.resumePopup.reasonLabel": "停止理由",
     "home.resumePopup.viewHistory": "直近の履歴を見る",
     "approvals.allDone": "すべて処理しました",
@@ -636,10 +633,7 @@
     "agent.service.domainsOptional": "送信元ドメイン（任意）",
     "agent.service.invalidDomain": "ドメインの形式が正しくありません（例: example.com）",
     "agent.read.allow": "受信メールの閲覧",
-    "agent.read.allowDedicatedDesc": "このアドレス宛のメールを閲覧許可",
-    "agent.read.allowConnectedDesc": "転送メールの閲覧を許可",
     "agent.read.scope": "閲覧範囲",
-    "agent.read.scopeDesc": "すべて、または条件に一致するメールのみ",
     "agent.read.filtered": "条件指定",
     "agent.read.filterPending": "条件を追加すると絞り込みが適用されます",
     "agent.read.addFilter": "条件を追加",
@@ -649,29 +643,20 @@
     "agent.address.shareTitle": "他エージェントと共有",
     "agent.address.notShared": "未共有",
     "agent.address.transferTitle": "所有権を引き継ぐ",
-    "agent.address.transferDesc": "別のエージェントへ移管",
     "agent.address.transferConfirm": "{address} の所有権を {agent} へ移管しますか？",
     "agent.address.deleteTitle": "アドレスを削除",
     "agent.address.deleteDesc": "削除後は再利用できません",
     "agent.sending.allowConnected": "送信を許可",
-    "agent.sending.allowConnectedDesc": "既定では送信ごとに承認が必要",
     "agent.sending.autoApproveRecipients": "自動承認する宛先",
-    "agent.sending.autoApproveDesc": "承認なしで送信できるアドレス・ドメイン",
-    "agent.sending.autoApproveDedicatedDesc": "登録外の宛先は毎回承認リクエストが届きます",
     "agent.sending.limitsSection": "制限と添付ファイル",
-    "agent.sending.dailyLimitDesc": "1日に送信できる宛先の合計数",
     "agent.sending.perDay": "件 / 日",
-    "agent.sending.attachmentModeDesc": "ファイル添付時の承認ルール",
     "agent.sending.attachAlways": "毎回承認",
     "agent.sending.attachAllowed": "許可宛先のみ",
     "agent.security.protectionTitle": "閲覧時の保護",
-    "agent.security.linksDesc": "なりすまし対策として送信元確認済みのみに限定",
     "agent.security.linksVerified": "確認済みのみ",
-    "agent.security.authMailsDesc": "既定はオフ（認証コードは専用操作で取得可能）",
     "agent.security.globalRulesTitle": "横断的な閲覧ルール",
     "agent.security.attachmentsTitle": "受け取った添付ファイル",
     "agent.security.attachmentRules": "送信元ごとの渡し方",
-    "agent.security.attachmentRulesDesc": "決まりがない送信元のファイルは、毎回確認します。実行ファイルや、名前と中身が合わないファイルは渡しません",
     "agent.security.addSender": "送信元を足す",
     "agent.security.sender": "送信元（アドレスまたは @ドメイン）",
     "approvals.kind.attachment": "添付ファイル",
@@ -680,11 +665,11 @@
     "approvals.attachment.mail": "メール",
     "approvals.attachment.from": "送信元",
     "approvals.allowSender": "次回からこの送信元のファイルは渡す",
-    "approvals.allowSenderDesc": "{sender} から届くファイルを、確認なしで渡します。zip などのまとめたファイルは、これからも毎回確認します",
+    "approvals.allowSenderDesc": "次から、{sender} のファイルを確認なしで渡します",
     "agent.manage.connectionTitle": "接続情報",
     "agent.manage.method": "接続方式",
     "agent.manage.createdAt": "登録日",
-    "agent.manage.revokeDesc": "このエージェントのアクセス権を永久に無効化",
+    "agent.manage.revokeDesc": "元に戻せません",
     "agent.avatar.title": "アイコンを変更",
     "agent.avatar.tabProvider": "プロバイダー",
     "agent.avatar.providerSearch": "プロバイダーを検索…",
@@ -692,7 +677,7 @@
     "agent.avatar.tabImage": "画像",
     "agent.avatar.tabEmoji": "絵文字",
     "agent.avatar.uploadPrompt": "クリックまたはドロップで画像を選択",
-    "agent.avatar.uploadHint": "PNG / JPG / WebP · 円形に自動トリミング",
+    "agent.avatar.uploadHint": "PNG / JPG / WebP",
     "agent.avatar.invalidImage": "PNG / JPG / WebP 形式の画像（150KB以下）を選択してください",
     "agent.avatar.searchPlaceholder": "絵文字を検索（例: ロボット, 猫, メール）",
     "agent.avatar.noEmoji": "該当する絵文字がありません",
@@ -713,8 +698,7 @@
     "register.oauthStep1Desc": "Claude / Cursor / ChatGPT などの MCP 接続先に貼り付けます",
     "register.oauthStep2Title": "認可画面で接続を許可",
     "register.oauthStep2Desc": "初回接続時に開く確認画面で許可すると自動で登録されます",
-    "register.keyGuide": "OAuth に非対応のクライアントや独自スクリプトから接続する場合に、専用の API キーを発行します。",
-    "register.nameHint": "後からエージェント詳細でいつでも変更できます",
+    "register.keyGuide": "OAuth に対応していないクライアント向けです",
     "register.headerExample": "認証ヘッダーの指定例",
     "common.clear": "クリア",
     "mail.noSubject": "（件名なし）",
@@ -727,11 +711,8 @@
     "search.tab.addresses": "アドレス",
     "search.tab.mails": "メール",
     "search.tab.actions": "アクション",
-    "search.action.registerSub": "OAuth または API キーで新しく接続",
     "search.action.openSettings": "設定を開く",
-    "search.action.settingsSub": "一般・メール連携・通知・履歴・データ管理",
     "search.action.openMail": "メール一覧を開く",
-    "search.action.mailSub": "受信・送信・隔離メールを確認",
     "search.action.openQuarantine": "隔離メールを確認",
     "mail.tab.action": "要確認",
     "mail.badge.pendingApproval": "承認待ち",
@@ -751,7 +732,6 @@
     "mail.approval.codeDesc": "承認すると、このメールの認証コードのみ {agent} に渡されます",
     "mail.approval.sendTitle": "{agent} からの外部送信を承認待ち",
     "mail.quarantine.title": "隔離中のメール",
-    "mail.quarantine.desc": "許可するとエージェントが閲覧できるようになります",
     "general.version": "バージョン",
     "general.upToDate": "最新の状態です",
     "general.viewRelease": "リリースノートを見る",
@@ -765,7 +745,7 @@
     "general.update.waiting": "待ち",
     "general.update.failed": "止まりました",
     "general.updateKey": "更新に使う GitHub の鍵",
-    "general.updateKeyDesc": "自分のリポジトリ1つだけ、権限は Actions の読み書きだけ、期限1年の鍵（fine-grained token）を作って入れます。この鍵ではコードを書き換えられません",
+    "general.updateKeyDesc": "この鍵では、コードを書き換えられません",
     "general.updateKeyCreate": "GitHub で鍵を作る",
     "general.updateKeyRepoNote": "作る画面で「Only select repositories」から、自分のリポジトリを選んでください",
     "general.updateKeyRepo": "リポジトリ（owner/name）",
@@ -775,7 +755,7 @@
     "general.updateKeyReplace": "入れ直す",
     "general.updateKeyNeeded": "更新するには、先に GitHub の鍵を入れてください",
     "general.addUpdateWorkflow": "update.yml を足す",
-    "general.legacySyncWarning": "このリポジトリには、署名を確かめずに取り込む古い同期（sync-upstream.yml）が残っています。更新の鍵で動かせてしまうので、消してください",
+    "general.legacySyncWarning": "署名を確かめない古い同期（sync-upstream.yml）が残っています。消してください",
     "general.legacySyncDelete": "GitHub で消す"
   }
 }

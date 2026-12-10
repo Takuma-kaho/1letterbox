@@ -1246,9 +1246,6 @@ export function MailScreen({
                     <div className={styles.quarantineTitle}>
                       {t(locale, "mail.quarantine.title")}
                     </div>
-                    <div className={styles.quarantineDesc}>
-                      {t(locale, "mail.quarantine.desc")}
-                    </div>
                   </div>
                   <div className={styles.approvalActions}>
                     <Button

@@ -200,11 +200,7 @@ describe("MailScreen", () => {
       await screen.findByText("Muse-Main is waiting for send approval"),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Approve & send" }));
-    expect(
-      await screen.findByText(
-        "Approved and sent. If your agent stopped, let it know you approved.",
-      ),
-    ).toBeDefined();
+    expect(await screen.findByText("Sent.")).toBeDefined();
 
     // Switch to Inbox, open a mail, toggle hide from agents, and delete with Undo.
     fireEvent.click(screen.getByRole("tab", { name: "Inbox" }));

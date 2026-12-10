@@ -37,7 +37,7 @@
       "body": "Paused"
     },
     "I02": {
-      "body": "Approved. If your agent stopped, let it know you approved."
+      "body": "Approved."
     },
     "I03": {
       "body": "Rejected"
@@ -75,7 +75,7 @@
       "action": "Confirm in {mail_service}"
     },
     "I16": {
-      "body": "Approved and sent. If your agent stopped, let it know you approved."
+      "body": "Sent."
     },
     "W02": {
       "body": "Forwarded mail from {address} is not arriving. Check the forwarding settings in {mail_service}."
@@ -170,10 +170,10 @@
       "action": "Try again"
     },
     "E08": {
-      "body": "This key cannot start an update. Check the repository name and the key's permission (Actions: read and write)."
+      "body": "This key cannot update. Check its permission (Actions: read and write)."
     },
     "E09": {
-      "body": "This repository does not have the update workflow (update.yml) yet. Add it on GitHub with [Add update.yml], then enter the key again."
+      "body": "update.yml is missing. Add it with [Add update.yml]."
     },
     "W11": {
       "body": "The GitHub key for updates expires in {days} days",
@@ -466,7 +466,7 @@
     "settings.section.activity": "Activity",
     "settings.section.data": "Data",
     "connections.connectTitle": "Connect your personal mail",
-    "connections.connectHelp": "Enter your personal address to get a forwarding address. Gmail can be connected now.",
+    "connections.connectHelp": "Enter your personal address to get a forwarding address",
     "connections.addressLabel": "Personal address",
     "connections.connect": "Connect",
     "connections.invalidAddress": "This address cannot be connected. Enter your personal address.",
@@ -503,7 +503,7 @@
     "activity.loadMore": "Load more",
     "general.language": "Language",
     "general.retention": "Keep mail for",
-    "general.retentionNote": "This applies to every agent's mail. Mail past the period is deleted, with its attachments.",
+    "general.retentionNote": "Mail past the period is deleted, with its attachments",
     "general.retention.1": "1 day",
     "general.retention.7": "7 days",
     "general.retention.30": "30 days",
@@ -515,21 +515,20 @@
     "general.thisDevice": "This device",
     "general.signOut": "Sign out",
     "data.export": "Export data",
-    "data.exportNote": "Everything goes into one zip file locked with a password: addresses, the ledger, agents and their permissions, mail with attachments, sent mail, and the history. Codes, connection keys and other secrets are left out.",
+    "data.exportNote": "Puts your mail and settings in a password-protected zip. Codes and keys are left out",
     "data.password": "Password",
     "data.passwordAgain": "Password again",
-    "data.passwordWarning": "The password is not kept anywhere. If you forget it, the file cannot be opened. Open the file with an unzip app that supports AES encryption.",
+    "data.passwordWarning": "If you forget it, the file cannot be opened",
     "data.passwordTooShort": "Use at least {min} characters.",
     "data.passwordMismatch": "The two passwords do not match.",
     "data.exportButton": "Export",
     "data.exported": "The file was saved.",
     "data.dangerZone": "Danger zone",
-    "data.deleteAllNote": "Deletes every agent, address, mail, file and setting on this server. You will be signed out.",
+    "data.deleteAllNote": "This cannot be undone. You will be signed out",
     "data.deleteAll": "Delete all data",
     "notice.test.title": "Test notice",
     "notice.test.body": "Notices will arrive here.",
     "notifications.listTitle": "Where notices go",
-    "notifications.help": "Approval requests and stopped agents are told here.",
     "notifications.empty": "No notification targets yet",
     "notifications.test": "Try",
     "notifications.testSent": "A test notice was sent",
@@ -547,7 +546,6 @@
     "notifications.browserFailed": "This browser could not be added. Try again.",
     "notifications.tooMany": "You can have up to {max} targets.",
     "notifications.invalid": "The input is not in the right form",
-    "notifications.privacyNote": "Discord and Telegram are never told which service a notice is about.",
     "notifications.label": "Name",
     "notifications.webhookUrl": "Webhook URL",
     "notifications.discordHelp": "Paste the URL made in the Discord channel's settings → Integrations → Webhooks.",
@@ -586,7 +584,6 @@
     "home.activity.op.list_my_logs": "Checked activity log",
     "home.activity.op.list_my_waits": "Checked pending approvals",
     "home.resumePopup.title": "Resume {agent}?",
-    "home.resumePopup.description": "Once resumed, this agent can check mail and send requests again.",
     "home.resumePopup.reasonLabel": "Reason paused",
     "home.resumePopup.viewHistory": "View recent history",
     "approvals.allDone": "All caught up",
@@ -636,10 +633,7 @@
     "agent.service.domainsOptional": "Sender domains (optional)",
     "agent.service.invalidDomain": "Enter valid domain names (e.g. example.com)",
     "agent.read.allow": "Read incoming mail",
-    "agent.read.allowDedicatedDesc": "Allow reading mail sent to this address",
-    "agent.read.allowConnectedDesc": "Allow reading forwarded mail",
     "agent.read.scope": "Read scope",
-    "agent.read.scopeDesc": "All mail, or only messages matching filters",
     "agent.read.filtered": "Filtered",
     "agent.read.filterPending": "Add a filter below to narrow access",
     "agent.read.addFilter": "Add filter",
@@ -649,29 +643,20 @@
     "agent.address.shareTitle": "Share with another agent",
     "agent.address.notShared": "Not shared",
     "agent.address.transferTitle": "Transfer ownership",
-    "agent.address.transferDesc": "Move this address to another agent",
     "agent.address.transferConfirm": "Transfer ownership of {address} to {agent}?",
     "agent.address.deleteTitle": "Delete address",
     "agent.address.deleteDesc": "Once deleted, this address cannot be reused",
     "agent.sending.allowConnected": "Allow sending",
-    "agent.sending.allowConnectedDesc": "Every send requires approval by default",
     "agent.sending.autoApproveRecipients": "Auto-approved recipients",
-    "agent.sending.autoApproveDesc": "Addresses or domains that send without approval",
-    "agent.sending.autoApproveDedicatedDesc": "All other recipients require approval",
     "agent.sending.limitsSection": "Limits & attachments",
-    "agent.sending.dailyLimitDesc": "Maximum recipients per day",
     "agent.sending.perDay": "/ day",
-    "agent.sending.attachmentModeDesc": "Approval rule when files are attached",
     "agent.sending.attachAlways": "Always approve",
     "agent.sending.attachAllowed": "Allowed only",
     "agent.security.protectionTitle": "Reading protection",
-    "agent.security.linksDesc": "Pass links only from verified senders",
     "agent.security.linksVerified": "Verified only",
-    "agent.security.authMailsDesc": "Off by default (codes remain available via code tool)",
     "agent.security.globalRulesTitle": "Cross-address read rules",
     "agent.security.attachmentsTitle": "Received attachments",
     "agent.security.attachmentRules": "By sender",
-    "agent.security.attachmentRulesDesc": "Files from other senders are asked for each time. Executables and files whose content does not match their name are never given.",
     "agent.security.addSender": "Add sender",
     "agent.security.sender": "Sender (address or @domain)",
     "approvals.kind.attachment": "Attachment",
@@ -680,11 +665,11 @@
     "approvals.attachment.mail": "Mail",
     "approvals.attachment.from": "From",
     "approvals.allowSender": "Give files from this sender from now on",
-    "approvals.allowSenderDesc": "Files from {sender} will be given without asking. Archives such as zip files are still asked for each time.",
+    "approvals.allowSenderDesc": "From now on, files from {sender} are given without asking",
     "agent.manage.connectionTitle": "Connection details",
     "agent.manage.method": "Method",
     "agent.manage.createdAt": "Registered",
-    "agent.manage.revokeDesc": "Permanently revoke this agent's access",
+    "agent.manage.revokeDesc": "This cannot be undone",
     "agent.avatar.title": "Change icon",
     "agent.avatar.tabProvider": "Provider",
     "agent.avatar.providerSearch": "Search providers…",
@@ -692,7 +677,7 @@
     "agent.avatar.tabImage": "Image",
     "agent.avatar.tabEmoji": "Emoji",
     "agent.avatar.uploadPrompt": "Click or drop an image to upload",
-    "agent.avatar.uploadHint": "PNG / JPG / WebP · Auto-cropped to circle",
+    "agent.avatar.uploadHint": "PNG / JPG / WebP",
     "agent.avatar.invalidImage": "Choose a PNG, JPG, or WebP image (up to 150 KB).",
     "agent.avatar.searchPlaceholder": "Search emojis (e.g. robot, cat, mail)",
     "agent.avatar.noEmoji": "No matching emojis",
@@ -713,8 +698,7 @@
     "register.oauthStep1Desc": "Paste it as an MCP server URL in Claude, Cursor, ChatGPT, or similar clients",
     "register.oauthStep2Title": "Approve on the consent page",
     "register.oauthStep2Desc": "Approve the prompt on first connection to register the agent automatically",
-    "register.keyGuide": "Issue a dedicated API key for clients or scripts that do not support OAuth.",
-    "register.nameHint": "You can rename this agent later in agent details",
+    "register.keyGuide": "For clients that do not support OAuth",
     "register.headerExample": "Authorization header example",
     "common.clear": "Clear",
     "mail.noSubject": "(No subject)",
@@ -727,11 +711,8 @@
     "search.tab.addresses": "Addresses",
     "search.tab.mails": "Mail",
     "search.tab.actions": "Actions",
-    "search.action.registerSub": "Connect via OAuth or API key",
     "search.action.openSettings": "Open settings",
-    "search.action.settingsSub": "General, mail connections, notifications, history, data",
     "search.action.openMail": "Open mail",
-    "search.action.mailSub": "Browse inbox, sent, and quarantined messages",
     "search.action.openQuarantine": "Review quarantined mail",
     "mail.tab.action": "Needs action",
     "mail.badge.pendingApproval": "Pending approval",
@@ -751,7 +732,6 @@
     "mail.approval.codeDesc": "Approving shares only the code from this email with {agent}.",
     "mail.approval.sendTitle": "{agent} is waiting for send approval",
     "mail.quarantine.title": "Quarantined mail",
-    "mail.quarantine.desc": "Release it so agents can read this mail.",
     "general.version": "Version",
     "general.upToDate": "Up to date",
     "general.viewRelease": "View release notes",
@@ -765,7 +745,7 @@
     "general.update.waiting": "Waiting",
     "general.update.failed": "Stopped",
     "general.updateKey": "GitHub key for updates",
-    "general.updateKeyDesc": "Create a fine-grained token for your one repository, with only Actions (read and write), valid for one year. It cannot change code.",
+    "general.updateKeyDesc": "This key cannot change code",
     "general.updateKeyCreate": "Create the key on GitHub",
     "general.updateKeyRepoNote": "On that page, choose your repository under \"Only select repositories\".",
     "general.updateKeyRepo": "Repository (owner/name)",
@@ -775,7 +755,7 @@
     "general.updateKeyReplace": "Replace",
     "general.updateKeyNeeded": "Enter the GitHub key first to update.",
     "general.addUpdateWorkflow": "Add update.yml",
-    "general.legacySyncWarning": "This repository still has the old sync (sync-upstream.yml), which takes code in without checking its signature. The update key can start it, so delete it",
+    "general.legacySyncWarning": "The old sync (sync-upstream.yml), which does not check signatures, is still here. Delete it",
     "general.legacySyncDelete": "Delete on GitHub"
   }
 }

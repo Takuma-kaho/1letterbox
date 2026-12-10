@@ -37,7 +37,7 @@
       "body": "Pausado"
     },
     "I02": {
-      "body": "Aprovado. Se o seu agente parou, avise que você aprovou."
+      "body": "Aprovado."
     },
     "I03": {
       "body": "Recusado"
@@ -75,7 +75,7 @@
       "action": "Confirmar no {mail_service}"
     },
     "I16": {
-      "body": "Aprovado e enviado. Se o seu agente parou, avise que você aprovou."
+      "body": "Enviado."
     },
     "W02": {
       "body": "Os e-mails encaminhados de {address} não estão chegando. Verifique as configurações de encaminhamento no {mail_service}."
@@ -170,10 +170,10 @@
       "action": "Tentar novamente"
     },
     "E08": {
-      "body": "Esta chave não consegue iniciar uma atualização. Verifique o nome do repositório e a permissão da chave (Actions: leitura e gravação)."
+      "body": "Esta chave não pode atualizar. Verifique a permissão (Actions: leitura e gravação)."
     },
     "E09": {
-      "body": "Este repositório ainda não tem o fluxo de atualização (update.yml). Adicione-o no GitHub com [Adicionar update.yml] e insira a chave novamente."
+      "body": "Falta o update.yml. Adicione com [Adicionar update.yml]."
     },
     "W11": {
       "body": "A chave do GitHub para atualizações expira em {days} dias",
@@ -466,7 +466,7 @@
     "settings.section.activity": "Histórico",
     "settings.section.data": "Dados",
     "connections.connectTitle": "Conecte seu e-mail pessoal",
-    "connections.connectHelp": "Digite seu endereço pessoal para receber um endereço de encaminhamento. Já é possível conectar o Gmail.",
+    "connections.connectHelp": "Digite seu endereço pessoal para obter um endereço de encaminhamento",
     "connections.addressLabel": "Endereço pessoal",
     "connections.connect": "Conectar",
     "connections.invalidAddress": "Este endereço não pode ser conectado. Digite seu endereço pessoal.",
@@ -503,7 +503,7 @@
     "activity.loadMore": "Carregar mais",
     "general.language": "Idioma",
     "general.retention": "Guardar e-mails por",
-    "general.retentionNote": "Vale para os e-mails de todos os agentes. E-mails além do período são excluídos com seus anexos.",
+    "general.retentionNote": "Os e-mails que passarem do período são excluídos com os anexos",
     "general.retention.1": "1 dia",
     "general.retention.7": "7 dias",
     "general.retention.30": "30 dias",
@@ -515,21 +515,20 @@
     "general.thisDevice": "Este dispositivo",
     "general.signOut": "Sair",
     "data.export": "Exportar dados",
-    "data.exportNote": "Tudo vai para um único arquivo zip protegido por senha: endereços, o registro, os agentes e suas permissões, os e-mails com anexos, os e-mails enviados e o histórico. Códigos, chaves de conexão e outros segredos ficam de fora.",
+    "data.exportNote": "Coloca seus e-mails e configurações em um zip com senha. Códigos e chaves não são incluídos",
     "data.password": "Senha",
     "data.passwordAgain": "Repita a senha",
-    "data.passwordWarning": "A senha não fica guardada em lugar nenhum. Se você esquecê-la, o arquivo não poderá ser aberto. Abra o arquivo com um app de descompactação que suporte criptografia AES.",
+    "data.passwordWarning": "Se esquecer, não será possível abrir o arquivo",
     "data.passwordTooShort": "Use pelo menos {min} caracteres.",
     "data.passwordMismatch": "As duas senhas não coincidem.",
     "data.exportButton": "Exportar",
     "data.exported": "O arquivo foi salvo.",
     "data.dangerZone": "Zona de perigo",
-    "data.deleteAllNote": "Exclui todos os agentes, endereços, e-mails, arquivos e configurações deste servidor. Você será desconectado.",
+    "data.deleteAllNote": "Não pode ser desfeito. Você sairá da conta",
     "data.deleteAll": "Excluir todos os dados",
     "notice.test.title": "Aviso de teste",
     "notice.test.body": "Os avisos chegarão aqui.",
     "notifications.listTitle": "Para onde vão os avisos",
-    "notifications.help": "Solicitações de aprovação e agentes parados são avisados aqui.",
     "notifications.empty": "Nenhum destino de avisos ainda",
     "notifications.test": "Testar",
     "notifications.testSent": "Um aviso de teste foi enviado",
@@ -547,7 +546,6 @@
     "notifications.browserFailed": "Não foi possível adicionar este navegador. Tente novamente.",
     "notifications.tooMany": "Você pode ter até {max} destinos.",
     "notifications.invalid": "A entrada não está no formato correto",
-    "notifications.privacyNote": "O Discord e o Telegram nunca ficam sabendo de qual serviço se trata um aviso.",
     "notifications.label": "Nome",
     "notifications.webhookUrl": "URL do webhook",
     "notifications.discordHelp": "Cole a URL criada nas configurações do canal do Discord → Integrações → Webhooks.",
@@ -586,7 +584,6 @@
     "home.activity.op.list_my_logs": "Verificou o histórico",
     "home.activity.op.list_my_waits": "Verificou aprovações pendentes",
     "home.resumePopup.title": "Retomar {agent}?",
-    "home.resumePopup.description": "Após retomar, este agente poderá voltar a verificar e-mails e solicitar envios.",
     "home.resumePopup.reasonLabel": "Motivo da pausa",
     "home.resumePopup.viewHistory": "Ver histórico recente",
     "approvals.allDone": "Tudo resolvido",
@@ -636,10 +633,7 @@
     "agent.service.domainsOptional": "Domínios remetentes (opcional)",
     "agent.service.invalidDomain": "Informe domínios válidos (ex.: example.com)",
     "agent.read.allow": "Ler e-mails recebidos",
-    "agent.read.allowDedicatedDesc": "Permitir leitura de e-mails para este endereço",
-    "agent.read.allowConnectedDesc": "Permitir leitura de e-mails encaminhados",
     "agent.read.scope": "Escopo de leitura",
-    "agent.read.scopeDesc": "Todos os e-mails ou apenas os filtrados",
     "agent.read.filtered": "Filtrado",
     "agent.read.filterPending": "Adicione um filtro para restringir o acesso",
     "agent.read.addFilter": "Adicionar filtro",
@@ -649,29 +643,20 @@
     "agent.address.shareTitle": "Compartilhar com outro agente",
     "agent.address.notShared": "Não compartilhado",
     "agent.address.transferTitle": "Transferir propriedade",
-    "agent.address.transferDesc": "Mover este endereço para outro agente",
     "agent.address.transferConfirm": "Transferir a propriedade de {address} para {agent}?",
     "agent.address.deleteTitle": "Excluir endereço",
     "agent.address.deleteDesc": "Após excluído, não poderá ser reutilizado",
     "agent.sending.allowConnected": "Permitir envios",
-    "agent.sending.allowConnectedDesc": "Cada envio exige aprovação por padrão",
     "agent.sending.autoApproveRecipients": "Destinatários autoaprovados",
-    "agent.sending.autoApproveDesc": "Endereços ou domínios sem aprovação",
-    "agent.sending.autoApproveDedicatedDesc": "Outros destinatários exigem aprovação",
     "agent.sending.limitsSection": "Limites e anexos",
-    "agent.sending.dailyLimitDesc": "Máximo de destinatários por dia",
     "agent.sending.perDay": "/ dia",
-    "agent.sending.attachmentModeDesc": "Regra de aprovação para anexos",
     "agent.sending.attachAlways": "Aprovar sempre",
     "agent.sending.attachAllowed": "Só permitidos",
     "agent.security.protectionTitle": "Proteção de leitura",
-    "agent.security.linksDesc": "Passar links apenas de remetentes verificados",
     "agent.security.linksVerified": "Só verificados",
-    "agent.security.authMailsDesc": "Desativado por padrão (códigos continuam acessíveis)",
     "agent.security.globalRulesTitle": "Regras globais de leitura",
     "agent.security.attachmentsTitle": "Anexos recebidos",
     "agent.security.attachmentRules": "Por remetente",
-    "agent.security.attachmentRulesDesc": "Arquivos de outros remetentes são confirmados a cada vez. Executáveis e arquivos cujo conteúdo não corresponde ao nome nunca são entregues.",
     "agent.security.addSender": "Adicionar remetente",
     "agent.security.sender": "Remetente (endereço ou @domínio)",
     "approvals.kind.attachment": "Anexo",
@@ -680,11 +665,11 @@
     "approvals.attachment.mail": "E-mail",
     "approvals.attachment.from": "De",
     "approvals.allowSender": "Entregar os arquivos deste remetente a partir de agora",
-    "approvals.allowSenderDesc": "Os arquivos de {sender} serão entregues sem confirmação. Arquivos compactados como zip continuarão sendo confirmados a cada vez.",
+    "approvals.allowSenderDesc": "A partir de agora, os arquivos de {sender} são entregues sem perguntar",
     "agent.manage.connectionTitle": "Detalhes da conexão",
     "agent.manage.method": "Método",
     "agent.manage.createdAt": "Registrado",
-    "agent.manage.revokeDesc": "Revogar permanentemente o acesso deste agente",
+    "agent.manage.revokeDesc": "Não pode ser desfeito",
     "agent.avatar.title": "Alterar ícone",
     "agent.avatar.tabProvider": "Provedor",
     "agent.avatar.providerSearch": "Pesquisar provedores…",
@@ -692,7 +677,7 @@
     "agent.avatar.tabImage": "Imagem",
     "agent.avatar.tabEmoji": "Emoji",
     "agent.avatar.uploadPrompt": "Clique ou solte uma imagem",
-    "agent.avatar.uploadHint": "PNG / JPG / WebP · Recorte circular automático",
+    "agent.avatar.uploadHint": "PNG / JPG / WebP",
     "agent.avatar.invalidImage": "Escolha uma imagem PNG, JPG ou WebP (até 150 KB).",
     "agent.avatar.searchPlaceholder": "Buscar emojis (ex.: robot, cat, mail)",
     "agent.avatar.noEmoji": "Nenhum emoji encontrado",
@@ -713,8 +698,7 @@
     "register.oauthStep1Desc": "Cole como URL de servidor MCP no Claude, Cursor, ChatGPT ou similar",
     "register.oauthStep2Title": "Aprove na tela de autorização",
     "register.oauthStep2Desc": "Aprove a solicitação na primeira conexão para registrar automaticamente",
-    "register.keyGuide": "Emita uma chave de API para clientes ou scripts sem suporte a OAuth.",
-    "register.nameHint": "Você pode renomear o agente depois nos detalhes do agente",
+    "register.keyGuide": "Para clientes que não suportam OAuth",
     "register.headerExample": "Exemplo de cabeçalho de autorização",
     "common.clear": "Limpar",
     "mail.noSubject": "(Sem assunto)",
@@ -727,11 +711,8 @@
     "search.tab.addresses": "Endereços",
     "search.tab.mails": "E-mails",
     "search.tab.actions": "Ações",
-    "search.action.registerSub": "Conectar via OAuth ou chave de API",
     "search.action.openSettings": "Abrir configurações",
-    "search.action.settingsSub": "Geral, conexões, notificações, histórico e dados",
     "search.action.openMail": "Abrir e-mails",
-    "search.action.mailSub": "Ver entrada, enviados e quarentena",
     "search.action.openQuarantine": "Revisar e-mails em quarentena",
     "mail.tab.action": "Pendentes",
     "mail.badge.pendingApproval": "Aprovação",
@@ -751,7 +732,6 @@
     "mail.approval.codeDesc": "Aprovar compartilha apenas o código deste e-mail com {agent}.",
     "mail.approval.sendTitle": "{agent} aguarda aprovação para enviar",
     "mail.quarantine.title": "E-mail em quarentena",
-    "mail.quarantine.desc": "Libere para que os agentes possam ler este e-mail.",
     "general.version": "Versão",
     "general.upToDate": "Atualizado",
     "general.viewRelease": "Ver notas da versão",
@@ -765,7 +745,7 @@
     "general.update.waiting": "Aguardando",
     "general.update.failed": "Parado",
     "general.updateKey": "Chave do GitHub para atualizações",
-    "general.updateKeyDesc": "Crie um token detalhado só para o seu repositório, apenas com Actions (leitura e gravação), válido por um ano. Ele não pode alterar o código.",
+    "general.updateKeyDesc": "Esta chave não pode alterar o código",
     "general.updateKeyCreate": "Criar a chave no GitHub",
     "general.updateKeyRepoNote": "Nessa página, escolha seu repositório em \"Only select repositories\".",
     "general.updateKeyRepo": "Repositório (owner/name)",
@@ -775,7 +755,7 @@
     "general.updateKeyReplace": "Trocar",
     "general.updateKeyNeeded": "Insira primeiro a chave do GitHub para atualizar.",
     "general.addUpdateWorkflow": "Adicionar update.yml",
-    "general.legacySyncWarning": "Este repositório ainda tem a sincronização antiga (sync-upstream.yml), que incorpora código sem verificar a assinatura. A chave de atualização pode iniciá-la, então exclua-a",
+    "general.legacySyncWarning": "A sincronização antiga (sync-upstream.yml), que não verifica assinaturas, ainda está aqui. Exclua-a",
     "general.legacySyncDelete": "Excluir no GitHub"
   }
 }

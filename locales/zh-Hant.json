@@ -37,7 +37,7 @@
       "body": "已暫停"
     },
     "I02": {
-      "body": "已核准。如果代理已停止，請告訴它你已核准。"
+      "body": "已核准。"
     },
     "I03": {
       "body": "已拒絕"
@@ -75,7 +75,7 @@
       "action": "在{mail_service}中確認"
     },
     "I16": {
-      "body": "已核准並寄出。如果代理已停止，請告訴它你已核准。"
+      "body": "已寄出。"
     },
     "W02": {
       "body": "沒有收到從{address}轉寄的郵件。請檢查{mail_service}的轉寄設定。"
@@ -170,10 +170,10 @@
       "action": "重試"
     },
     "E08": {
-      "body": "此金鑰無法開始更新。請檢查儲存庫名稱與金鑰權限（Actions：讀寫）"
+      "body": "此金鑰無法更新。請檢查權限（Actions：讀寫）"
     },
     "E09": {
-      "body": "此儲存庫還沒有更新工作流程（update.yml）。請用［新增 update.yml］在 GitHub 上新增後，重新輸入金鑰"
+      "body": "沒有 update.yml。請透過［新增 update.yml］新增"
     },
     "W11": {
       "body": "用於更新的 GitHub 金鑰將在 {days} 天後到期",
@@ -466,7 +466,7 @@
     "settings.section.activity": "紀錄",
     "settings.section.data": "資料",
     "connections.connectTitle": "連結你的個人信箱",
-    "connections.connectHelp": "輸入你的個人地址，即可取得轉寄地址。目前可以連結 Gmail。",
+    "connections.connectHelp": "輸入你的個人地址，即可取得轉寄地址",
     "connections.addressLabel": "個人地址",
     "connections.connect": "連結",
     "connections.invalidAddress": "無法連結此地址。請輸入你的個人地址。",
@@ -503,7 +503,7 @@
     "activity.loadMore": "載入更多",
     "general.language": "語言",
     "general.retention": "郵件保留期限",
-    "general.retentionNote": "適用於所有代理的郵件。超過期限的郵件會連同附件一起刪除。",
+    "general.retentionNote": "超過期限的郵件會連同附件一起刪除",
     "general.retention.1": "1 天",
     "general.retention.7": "7 天",
     "general.retention.30": "30 天",
@@ -515,21 +515,20 @@
     "general.thisDevice": "此裝置",
     "general.signOut": "登出",
     "data.export": "匯出資料",
-    "data.exportNote": "所有內容都會放進一個以密碼加密的 zip 檔：地址、帳本、代理及其權限、郵件和附件、寄出的郵件，以及紀錄。驗證碼、連線金鑰等機密不包含在內。",
+    "data.exportNote": "將郵件和設定打包成有密碼的 zip。不包含驗證碼和金鑰",
     "data.password": "密碼",
     "data.passwordAgain": "再次輸入密碼",
-    "data.passwordWarning": "密碼不會保存在任何地方。如果忘記密碼，將無法開啟檔案。請使用支援 AES 加密的解壓縮應用程式開啟檔案。",
+    "data.passwordWarning": "忘記密碼將無法開啟",
     "data.passwordTooShort": "請至少使用 {min} 個字元。",
     "data.passwordMismatch": "兩次輸入的密碼不一致。",
     "data.exportButton": "匯出",
     "data.exported": "檔案已儲存。",
     "data.dangerZone": "危險操作",
-    "data.deleteAllNote": "刪除此伺服器上的所有代理、地址、郵件、檔案和設定。你將被登出。",
+    "data.deleteAllNote": "無法復原。你將被登出",
     "data.deleteAll": "刪除所有資料",
     "notice.test.title": "測試通知",
     "notice.test.body": "通知會送達這裡。",
     "notifications.listTitle": "通知對象",
-    "notifications.help": "核准請求和代理停止等訊息會通知到這裡。",
     "notifications.empty": "尚無通知對象",
     "notifications.test": "測試",
     "notifications.testSent": "已送出測試通知",
@@ -547,7 +546,6 @@
     "notifications.browserFailed": "無法新增此瀏覽器。請再試一次。",
     "notifications.tooMany": "通知對象最多 {max} 個。",
     "notifications.invalid": "輸入格式不正確",
-    "notifications.privacyNote": "不會告訴 Discord 和 Telegram 通知與哪個服務有關。",
     "notifications.label": "名稱",
     "notifications.webhookUrl": "Webhook URL",
     "notifications.discordHelp": "請貼上在 Discord 頻道設定 → 整合 → Webhook 中建立的 URL。",
@@ -586,7 +584,6 @@
     "home.activity.op.list_my_logs": "查看了操作紀錄",
     "home.activity.op.list_my_waits": "查看了待核准狀態",
     "home.resumePopup.title": "要恢復 {agent} 嗎？",
-    "home.resumePopup.description": "恢復後，此代理將可再次查看郵件並提出寄送請求。",
     "home.resumePopup.reasonLabel": "暫停原因",
     "home.resumePopup.viewHistory": "查看最近紀錄",
     "approvals.allDone": "已全部處理完成",
@@ -636,10 +633,7 @@
     "agent.service.domainsOptional": "寄件網域（選填）",
     "agent.service.invalidDomain": "請輸入有效的網域名稱（例如：example.com）",
     "agent.read.allow": "閱讀收到的郵件",
-    "agent.read.allowDedicatedDesc": "允許閱讀寄至此地址的郵件",
-    "agent.read.allowConnectedDesc": "允許閱讀轉寄的郵件",
     "agent.read.scope": "閱讀範圍",
-    "agent.read.scopeDesc": "全部郵件，或僅符合條件的郵件",
     "agent.read.filtered": "依條件篩選",
     "agent.read.filterPending": "新增條件後將套用篩選",
     "agent.read.addFilter": "新增條件",
@@ -649,29 +643,20 @@
     "agent.address.shareTitle": "與其他代理共用",
     "agent.address.notShared": "未共用",
     "agent.address.transferTitle": "移交所有權",
-    "agent.address.transferDesc": "將此地址移交給其他代理",
     "agent.address.transferConfirm": "確定將 {address} 的所有權移交給 {agent} 嗎？",
     "agent.address.deleteTitle": "刪除地址",
     "agent.address.deleteDesc": "刪除後無法重複使用",
     "agent.sending.allowConnected": "允許寄送",
-    "agent.sending.allowConnectedDesc": "預設每次寄送均需核准",
     "agent.sending.autoApproveRecipients": "自動核准收件人",
-    "agent.sending.autoApproveDesc": "無需核准即可寄送的地址或網域",
-    "agent.sending.autoApproveDedicatedDesc": "其他收件人每次寄送均需核准",
     "agent.sending.limitsSection": "上限與附件",
-    "agent.sending.dailyLimitDesc": "每日可寄送的收件人總數上限",
     "agent.sending.perDay": "封 / 天",
-    "agent.sending.attachmentModeDesc": "包含附件時的核准規則",
     "agent.sending.attachAlways": "每次核准",
     "agent.sending.attachAllowed": "僅允許收件人",
     "agent.security.protectionTitle": "閱讀保護",
-    "agent.security.linksDesc": "僅傳遞已驗證寄件者郵件中的連結",
     "agent.security.linksVerified": "僅已驗證",
-    "agent.security.authMailsDesc": "預設關閉（驗證碼仍可透過專用工具取得）",
     "agent.security.globalRulesTitle": "跨地址閱讀規則",
     "agent.security.attachmentsTitle": "收到的附件",
     "agent.security.attachmentRules": "依寄件者",
-    "agent.security.attachmentRulesDesc": "沒有規則的寄件者的檔案每次都會確認。可執行檔以及名稱與內容不符的檔案一律不提供。",
     "agent.security.addSender": "新增寄件者",
     "agent.security.sender": "寄件者（地址或 @網域）",
     "approvals.kind.attachment": "附件",
@@ -680,11 +665,11 @@
     "approvals.attachment.mail": "郵件",
     "approvals.attachment.from": "寄件者",
     "approvals.allowSender": "今後提供此寄件者的檔案",
-    "approvals.allowSenderDesc": "來自 {sender} 的檔案將無需確認直接提供。zip 等壓縮檔仍會每次確認。",
+    "approvals.allowSenderDesc": "今後，來自 {sender} 的檔案將不需確認直接提供",
     "agent.manage.connectionTitle": "連線資訊",
     "agent.manage.method": "連線方式",
     "agent.manage.createdAt": "註冊日期",
-    "agent.manage.revokeDesc": "永久撤銷此代理的存取權限",
+    "agent.manage.revokeDesc": "無法復原",
     "agent.avatar.title": "變更圖示",
     "agent.avatar.tabProvider": "提供者",
     "agent.avatar.providerSearch": "搜尋提供者…",
@@ -692,7 +677,7 @@
     "agent.avatar.tabImage": "圖片",
     "agent.avatar.tabEmoji": "表情符號",
     "agent.avatar.uploadPrompt": "點擊或拖放圖片上傳",
-    "agent.avatar.uploadHint": "PNG / JPG / WebP · 自動裁切為圓形",
+    "agent.avatar.uploadHint": "PNG / JPG / WebP",
     "agent.avatar.invalidImage": "請選擇 PNG、JPG 或 WebP 圖片（不超過 150 KB）。",
     "agent.avatar.searchPlaceholder": "搜尋表情（如 robot, cat, mail）",
     "agent.avatar.noEmoji": "找不到符合的表情符號",
@@ -713,8 +698,7 @@
     "register.oauthStep1Desc": "貼上至 Claude、Cursor、ChatGPT 等用戶端的 MCP 伺服器設定",
     "register.oauthStep2Title": "在授權頁面核准連線",
     "register.oauthStep2Desc": "首次連線時開啟確認頁，核准後即自動完成註冊",
-    "register.keyGuide": "適用於不支援 OAuth 的用戶端或自訂腳本的專用 API 金鑰。",
-    "register.nameHint": "之後可隨時在代理詳情中修改名稱",
+    "register.keyGuide": "適用於不支援 OAuth 的用戶端",
     "register.headerExample": "驗證標頭範例",
     "common.clear": "清除",
     "mail.noSubject": "（無主旨）",
@@ -727,11 +711,8 @@
     "search.tab.addresses": "地址",
     "search.tab.mails": "郵件",
     "search.tab.actions": "操作",
-    "search.action.registerSub": "透過 OAuth 或 API 金鑰連線新代理",
     "search.action.openSettings": "開啟設定",
-    "search.action.settingsSub": "一般、郵件連線、通知、紀錄與資料管理",
     "search.action.openMail": "開啟郵件",
-    "search.action.mailSub": "檢視收件、已寄送與隔離郵件",
     "search.action.openQuarantine": "檢視隔離郵件",
     "mail.tab.action": "待確認",
     "mail.badge.pendingApproval": "待核准",
@@ -751,7 +732,6 @@
     "mail.approval.codeDesc": "核准後只會將此郵件中的驗證碼提供給 {agent}",
     "mail.approval.sendTitle": "{agent} 的外部寄送正在等待核准",
     "mail.quarantine.title": "隔離中的郵件",
-    "mail.quarantine.desc": "放行後代理程式即可檢視此郵件",
     "general.version": "版本",
     "general.upToDate": "已是最新",
     "general.viewRelease": "檢視版本說明",
@@ -765,7 +745,7 @@
     "general.update.waiting": "等待",
     "general.update.failed": "已停止",
     "general.updateKey": "用於更新的 GitHub 金鑰",
-    "general.updateKeyDesc": "為你的一個儲存庫建立僅含 Actions（讀寫）權限、效期一年的細粒度權杖。此金鑰無法修改程式碼",
+    "general.updateKeyDesc": "此金鑰無法修改程式碼",
     "general.updateKeyCreate": "在 GitHub 上建立金鑰",
     "general.updateKeyRepoNote": "在該頁面的「Only select repositories」中選擇你的儲存庫",
     "general.updateKeyRepo": "儲存庫（owner/name）",
@@ -775,7 +755,7 @@
     "general.updateKeyReplace": "重新輸入",
     "general.updateKeyNeeded": "更新前請先輸入 GitHub 金鑰",
     "general.addUpdateWorkflow": "新增 update.yml",
-    "general.legacySyncWarning": "此儲存庫中仍有不驗證簽章就匯入的舊同步（sync-upstream.yml）。更新金鑰可以啟動它，請將其刪除",
+    "general.legacySyncWarning": "仍有不驗證簽章的舊同步（sync-upstream.yml）。請將其刪除",
     "general.legacySyncDelete": "在 GitHub 上刪除"
   }
 }

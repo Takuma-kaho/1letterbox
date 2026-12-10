@@ -99,7 +99,7 @@ describe("Home popups", () => {
     expect(allowToggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Approve & send" }));
     const toast = await screen.findByRole("status");
-    expect(toast.textContent).toContain("Approved and sent");
+    expect(toast.textContent).toContain("Sent.");
     expect(spy).toHaveBeenCalledWith("approve", {
       approval_id: "req_0000000000000003",
       allow_recipients: true,
