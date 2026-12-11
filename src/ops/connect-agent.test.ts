@@ -15,11 +15,14 @@ import { insertSession } from "../store/sessions";
 import {
   agentName,
   connectAgentInStore,
+  CONSENT_REDIRECT_MS,
   connectionsWithoutAppInStore,
+  earlierDecisionInStore,
   finishConnectionInStore,
   isNewNameTakenInStore,
   reconnectChoicesInStore,
   recordConnectionAppsInStore,
+  rememberConsentRedirectInStore,
   type ConnectInput,
 } from "./connect-agent";
 
@@ -218,6 +221,76 @@ describe("connectAgentInStore", () => {
     expect(result.unknown).toEqual({ kind: "invalid" });
     expect(result.suspended.kind).toBe("ok");
     expect(result.status).toBe("suspended");
+  });
+});
+
+describe("finishConnectionInStore", () => {
+  it("cuts off only the connections allowed before, so the newest reconnect stays", async () => {
+    const clock = new FakeClock();
+    const result = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      const old = await connected(db, clock, asNew(MUSE, "Work"));
+      const first = await connected(db, clock, asExisting(old.agent_id));
+      const second = await connected(db, clock, asExisting(old.agent_id));
+      finishConnectionInStore({ db }, first.credential_id);
+      const afterFirst = {
+        old: findOauthCredential(db, old.credential_id),
+        second: findOauthCredential(db, second.credential_id),
+      };
+      finishConnectionInStore({ db }, second.credential_id);
+      return {
+        afterFirst,
+        first: findOauthCredential(db, first.credential_id),
+        second: findOauthCredential(db, second.credential_id),
+      };
+    });
+    expect(result.afterFirst.old).toBeNull();
+    expect(result.afterFirst.second).not.toBeNull();
+    expect(result.first).toBeNull();
+    expect(result.second).not.toBeNull();
+  });
+});
+
+describe("earlierDecisionInStore", () => {
+  it("tells a second decision what the first one did, for a minute", async () => {
+    const clock = new FakeClock();
+    const result = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000_000);
+      const none = earlierDecisionInStore({ db, clock }, "page");
+      const made = await connected(db, clock, asNew(MUSE, "Work", "page"));
+      const pending = earlierDecisionInStore({ db, clock }, "page");
+      rememberConsentRedirectInStore(
+        { db },
+        made.credential_id,
+        "https://muse.example/cb?code=c",
+      );
+      const done = earlierDecisionInStore({ db, clock }, "page");
+      clock.advance(CONSENT_REDIRECT_MS + 1);
+      const late = earlierDecisionInStore({ db, clock }, "page");
+      return { none, pending, done, late };
+    });
+    expect(result).toEqual({
+      none: { kind: "none" },
+      pending: { kind: "pending" },
+      done: { kind: "done", redirect: "https://muse.example/cb?code=c" },
+      late: { kind: "none" },
+    });
+  });
+
+  it("forgets the redirect once the app has its tokens", async () => {
+    const clock = new FakeClock();
+    const after = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      const made = await connected(db, clock, asNew(MUSE, "Work", "page"));
+      rememberConsentRedirectInStore(
+        { db },
+        made.credential_id,
+        "https://x/cb",
+      );
+      finishConnectionInStore({ db }, made.credential_id);
+      return earlierDecisionInStore({ db, clock }, "page");
+    });
+    expect(after).toEqual({ kind: "pending" });
   });
 });
 

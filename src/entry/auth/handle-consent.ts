@@ -19,10 +19,11 @@ import {
   agentName,
   connectOAuthAgent,
   connectionsWithoutApp,
-  finishConnection,
+  earlierDecision,
   isNewNameTaken,
   reconnectChoices,
   recordConnectionApps,
+  rememberConsentRedirect,
   type ConnectInput,
 } from "../../ops/connect-agent";
 import { oauthAppOf, type OAuthApp } from "../../ops/oauth-app";
@@ -37,6 +38,15 @@ export const AUTHORIZE_PATH = "/oauth/authorize";
  * found after the page is sent, and used from the next time.
  */
 const OLDER_APPS_WAIT_MS = 1_000;
+
+/**
+ * A second decision from a page whose first one is still being finished
+ * waits this long, checking this often, for the first's redirect. When the
+ * first made no connection, it stops after the shorter wait.
+ */
+const EARLIER_DECISION_WAIT_MS = 3_000;
+const EARLIER_DECISION_NONE_WAIT_MS = 500;
+const EARLIER_DECISION_STEP_MS = 150;
 
 /**
  * What OAuth gives to /mcp for a connection the user allowed: the credential
@@ -101,7 +111,10 @@ export async function handleConsent(
       const consentHash = await sha256Hex(handle);
       if (agent.kind === "new") {
         // A taken name brings the page back, before the page's handle is
-        // used up. The request is read again from the form's address.
+        // used up. The request is read again from the form's address. The
+        // page lists the agents, so the login is checked first.
+        if (!(await isLoggedIn(env, sessionToken)))
+          return new Response(null, { status: 403 });
         const authRequest = await oauth.parseAuthRequest(request);
         const app = oauthAppOf(
           authRequest.clientId,
@@ -122,7 +135,20 @@ export async function handleConsent(
             agent.name,
           );
       }
-      const approved = await oauth.approveConsent(request, handle);
+      let approved;
+      try {
+        approved = await oauth.approveConsent(request, handle);
+      } catch (error) {
+        // The page's handle was used: a second press of Allow goes back to
+        // the app the same way as the first.
+        const earlier =
+          error instanceof AuthorizationError &&
+          (await isLoggedIn(env, sessionToken))
+            ? await waitForEarlierRedirect(env, consentHash)
+            : null;
+        if (earlier === null) throw error;
+        return redirect(earlier);
+      }
       const client = await oauth.lookupClient(approved.request.clientId);
       const outcome = await connectOAuthAgent(env, {
         session_token: sessionToken,
@@ -143,8 +169,11 @@ export async function handleConsent(
         metadata: {},
         scope: approved.request.scope,
         props,
+        // The agent's older connections are cut off when the app swaps this
+        // code for its tokens (finishConnection), not here.
+        revokeExistingGrants: false,
       });
-      await finishConnection(env, outcome.credential_id);
+      await rememberConsentRedirect(env, outcome.credential_id, redirectTo);
       const headers = new Headers(approved.headers);
       headers.set("Location", redirectTo);
       return new Response(null, { status: 302, headers });
@@ -201,6 +230,25 @@ async function renderConsent(
     agents,
   });
   return new Response(body, { headers });
+}
+
+/** The redirect of the page's first decision, or null if it made none. */
+async function waitForEarlierRedirect(
+  env: Env,
+  consentHash: string,
+): Promise<string | null> {
+  for (
+    let waited = 0;
+    waited <= EARLIER_DECISION_WAIT_MS;
+    waited += EARLIER_DECISION_STEP_MS
+  ) {
+    const earlier = await earlierDecision(env, consentHash);
+    if (earlier.kind === "done") return earlier.redirect;
+    if (earlier.kind === "none" && waited >= EARLIER_DECISION_NONE_WAIT_MS)
+      return null;
+    await delay(EARLIER_DECISION_STEP_MS);
+  }
+  return null;
 }
 
 function delay(ms: number): Promise<void> {

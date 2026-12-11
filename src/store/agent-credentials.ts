@@ -150,15 +150,49 @@ export function deleteCredentialsByAgent(db: Db, agentId: AgentId): void {
   db.run("DELETE FROM agent_credentials WHERE agent_id = ?", agentId);
 }
 
-/** Delete an agent's OAuth credentials except one. Its keys stay. */
-export function deleteOtherOauthCredentials(
+/**
+ * Delete the agent's OAuth credentials made before the given one. Its keys,
+ * and any connection allowed after it, stay.
+ */
+export function deleteOlderOauthCredentials(
   db: Db,
   agentId: AgentId,
-  keep: CredentialId,
+  newer: CredentialId,
 ): void {
   db.run(
-    "DELETE FROM agent_credentials WHERE agent_id = ? AND method = 'oauth' AND id <> ?",
+    "DELETE FROM agent_credentials WHERE agent_id = ? AND method = 'oauth' AND rowid < (SELECT rowid FROM agent_credentials WHERE id = ?)",
     agentId,
-    keep,
+    newer,
+  );
+}
+
+/**
+ * Where the consent page sent the browser after allowing a connection (the
+ * client's redirect with its code), or null once the code was used.
+ */
+export function setConsentRedirect(
+  db: Db,
+  id: CredentialId,
+  redirect: string | null,
+): void {
+  db.run(
+    "UPDATE agent_credentials SET consent_redirect = ? WHERE id = ? AND method = 'oauth'",
+    redirect,
+    id,
+  );
+}
+
+/** The redirect recorded for the connection allowed on a consent page. */
+export function findConsentRedirect(
+  db: Db,
+  consentHash: string,
+): { consent_redirect: string | null; created_at: number } | null {
+  return db.first(
+    z.object({
+      consent_redirect: z.string().nullable(),
+      created_at: z.number(),
+    }),
+    "SELECT consent_redirect, created_at FROM agent_credentials WHERE method = 'oauth' AND consent_hash = ?",
+    consentHash,
   );
 }

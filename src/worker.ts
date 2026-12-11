@@ -2,7 +2,7 @@
 // module, so it can wire the parts together and hand them to the entries.
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
 // 「4-1. 入ってくる道」
-import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { GrantType, OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
@@ -27,10 +27,14 @@ import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
   connectionsWithoutAppInStore,
+  earlierDecisionInStore,
+  finishConnection,
   finishConnectionInStore,
   isNewNameTakenInStore,
   reconnectChoicesInStore,
+  rememberConsentRedirectInStore,
   recordConnectionAppsInStore,
+  type EarlierDecision,
   type ReconnectChoice,
   type ConnectInput,
   type ConnectOutcome,
@@ -142,6 +146,14 @@ function providerFor(origin: string): OAuthProvider<Env> {
       resource,
       authorization_servers: [origin],
       resource_name: "1LetterBox",
+    },
+    // A reconnected agent's older connections stop when the app swaps the
+    // new code for its tokens, not before.
+    tokenExchangeCallback: async ({ grantType, props, env }) => {
+      if (grantType !== GrantType.AUTHORIZATION_CODE) return;
+      const credential = credentialOf(props);
+      if (credential?.method === "oauth" && "credential_id" in credential)
+        await finishConnection(env, credential.credential_id);
     },
     resolveExternalToken: async ({ token, env }) => {
       const credential: McpCredential = { method: "key", key: token };
@@ -290,6 +302,17 @@ export class DataStore extends StoreBase {
 
   finishConnection(credentialId: CredentialId): void {
     finishConnectionInStore({ db: this.db }, credentialId);
+  }
+
+  rememberConsentRedirect(credentialId: CredentialId, redirect: string): void {
+    rememberConsentRedirectInStore({ db: this.db }, credentialId, redirect);
+  }
+
+  earlierDecision(consentHash: string): EarlierDecision {
+    return earlierDecisionInStore(
+      { db: this.db, clock: systemClock },
+      consentHash,
+    );
   }
 
   isNewNameTaken(input: { name: string; consent_hash: string }): boolean {

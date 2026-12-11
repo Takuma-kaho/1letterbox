@@ -411,8 +411,42 @@ describe("allowing an agent", () => {
       decide(consent, "allow"),
       decide(consent, "allow"),
     ]);
-    expect(responses.map((r) => r.status)).toContain(302);
+    // The browser shows the last response, so both must go back to the app.
+    expect(responses.map((r) => r.status)).toEqual([302, 302]);
     expect(await agentsOfApp(name)).toHaveLength(1);
+  });
+
+  it("cuts off the old connection only when the app gets its new tokens", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    const first = await connect(name, { clientId });
+
+    const { verifier, challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    const allowed = await decide(consent, "allow", ORIGIN, first.agentId);
+    expect(allowed.status).toBe(302);
+    expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(200);
+
+    const token = await tokenFor(clientId, codeOf(allowed), verifier);
+    expect((await mcpRequest("tools/list", {}, token)).status).toBe(200);
+    expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(401);
+  });
+
+  it("does not show the agents again without a current login", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    const first = await connect(name, { clientId });
+    const { challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    const response = await decide(
+      { ...consent, cookies: "__Host-session=not-a-login" },
+      "allow",
+      ORIGIN,
+      "new",
+      name,
+    );
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain(first.agentId);
   });
 
   it("keeps the old connection when the new one cannot get its tokens", async () => {
@@ -498,12 +532,23 @@ describe("the decision", () => {
     expect(await agentsOfApp(name)).toEqual([]);
   });
 
-  it("works only once for one page", async () => {
-    const clientId = await registerClient("Test Agent");
+  it("decides once for one page: sent again, it goes back to the app the same way, with a different pick ignored", async () => {
+    const name = uniqueName("Test Agent");
+    const clientId = await registerClient(name);
     const { challenge } = await pkce();
     const consent = await openConsent(clientId, challenge, await addSession());
-    expect((await decide(consent, "allow")).status).toBe(302);
-    expect((await decide(consent, "allow")).status).toBe(400);
+    const first = await decide(consent, "allow");
+    const again = await decide(
+      consent,
+      "allow",
+      ORIGIN,
+      "new",
+      uniqueName("Other"),
+    );
+    expect(first.status).toBe(302);
+    expect(again.status).toBe(302);
+    expect(again.headers.get("Location")).toBe(first.headers.get("Location"));
+    expect(await agentsOfApp(name)).toHaveLength(1);
   });
 });
 

@@ -3,14 +3,15 @@
 // named on the page, or an existing one to reconnect. The connection is that
 // one allowance: its tokens carry the ID of its credential row, so one app
 // can hold the agents of several of its accounts, one each.
-// Reconnecting keeps the agent's addresses and settings. Its old OAuth
-// connections stop working once the new one has its tokens, so a failure in
-// between leaves the old ones working. Only the logged-in user picks, so no
+// Reconnecting keeps the agent's addresses and settings. Its older OAuth
+// connections stop working once the app swaps the new code for its tokens,
+// so a failure before that leaves the old ones working. Only the logged-in user picks, so no
 // agent can take over another by itself.
 // A new agent may not take another agent's name, so two accounts of one app
 // can be told apart on the consent page.
 // One consent page makes one connection, even when its decision is sent
-// twice (a double press): the second gets the first's connection.
+// twice (a double press): the second gets the first's connection, and goes
+// back to the app the same way.
 // New agents start with the narrowest settings, except that they may read
 // personal mail.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
@@ -32,12 +33,14 @@ import {
 } from "../shared/ids";
 import { findAgent, insertAgent, listAgents } from "../store/agents";
 import {
-  deleteOtherOauthCredentials,
+  deleteOlderOauthCredentials,
+  findConsentRedirect,
   findCredentialByConsentHash,
   findOauthCredential,
   insertCredential,
   listCredentialsWithoutApp,
   oauthAppOf,
+  setConsentRedirect,
   setCredentialApp,
 } from "../store/agent-credentials";
 import { insertAuditLog } from "../store/audit-logs";
@@ -240,8 +243,9 @@ function insertOauthCredential(
 }
 
 /**
- * After the connection has its tokens: cut off the agent's other OAuth
- * connections. Doing it again changes nothing.
+ * When the app swaps the code for its first tokens: cut off the agent's
+ * OAuth connections made before this one, and forget the redirect. Doing it
+ * again changes nothing.
  */
 export function finishConnection(
   env: Env,
@@ -257,9 +261,62 @@ export function finishConnectionInStore(
 ): void {
   deps.db.transaction(() => {
     const credential = findOauthCredential(deps.db, credentialId);
-    if (credential !== null)
-      deleteOtherOauthCredentials(deps.db, credential.agent_id, credential.id);
+    if (credential === null) return;
+    deleteOlderOauthCredentials(deps.db, credential.agent_id, credential.id);
+    setConsentRedirect(deps.db, credential.id, null);
   });
+}
+
+/** How long a second decision from the same consent page gets the first's redirect. */
+export const CONSENT_REDIRECT_MS = 60_000;
+
+/** Record where the consent page sent the browser for a connection. */
+export function rememberConsentRedirect(
+  env: Env,
+  credentialId: CredentialIdType,
+  redirect: string,
+): Promise<void> {
+  return getDataStore(env).rememberConsentRedirect(credentialId, redirect);
+}
+
+/** rememberConsentRedirect, inside the data store. */
+export function rememberConsentRedirectInStore(
+  deps: { db: Db },
+  credentialId: CredentialIdType,
+  redirect: string,
+): void {
+  setConsentRedirect(deps.db, credentialId, redirect);
+}
+
+/**
+ * The first decision of a consent page: "none" if it made no connection,
+ * "pending" while it is still being finished, or the redirect it sent.
+ */
+export type EarlierDecision =
+  { kind: "none" } | { kind: "pending" } | { kind: "done"; redirect: string };
+
+/** What the first decision of a consent page did, by its handle's hash. */
+export function earlierDecision(
+  env: Env,
+  consentHash: string,
+): Promise<EarlierDecision> {
+  return getDataStore(env).earlierDecision(consentHash);
+}
+
+/** earlierDecision, inside the data store. */
+export function earlierDecisionInStore(
+  deps: { db: Db; clock: Clock },
+  consentHash: string,
+): EarlierDecision {
+  const found = findConsentRedirect(deps.db, consentHash);
+  if (
+    found === null ||
+    found.created_at < deps.clock.now() - CONSENT_REDIRECT_MS
+  )
+    return { kind: "none" };
+  return found.consent_redirect === null
+    ? { kind: "pending" }
+    : { kind: "done", redirect: found.consent_redirect };
 }
 
 /**
