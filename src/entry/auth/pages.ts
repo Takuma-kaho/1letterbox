@@ -61,8 +61,10 @@ legend{margin-bottom:6px;font-size:12px;color:#71717a;line-height:1.45}
 .name-field input{width:100%;min-height:38px;padding:0 11px;border:1px solid #e4e4e7;border-radius:10px;font:inherit;font-size:13.5px;color:#09090b;background:#fff}
 .name-field input:focus{outline:none;border-color:#18181b}
 .new-choice{display:flex;flex-direction:column;gap:6px}
-.new-choice .name-field{display:none;padding:0 2px}
+.new-choice .name-field,.new-choice .note{display:none}
+.new-choice .name-field{padding:0 2px}
 .new-choice:has(input[value="new"]:checked) .name-field{display:flex}
+.new-choice:has(input[value="new"]:checked) .note{display:block}
 main.doc{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:100%;max-width:640px;padding:28px 26px;border:1px solid #e4e4e7;border-radius:16px;background:#fff;text-align:left}
 main.doc .brand{font-size:14px;color:#71717a}
 h1{font-size:18px;font-weight:600}
@@ -174,8 +176,11 @@ export type ConsentAgent = {
  *   Agents of the same app come first; agents of other apps are folded under
  *   a disclosure. When an agent of the same app exists, nothing is picked at
  *   first, so reconnecting does not create a duplicate by one careless press.
+ * A new agent may not take the name of another, so two accounts of one app
+ * can be told apart; a taken name brings the page back with a note.
  * The page has no script: the name field shows with CSS, and the browser
- * asks for a pick before Allow (Deny skips the check).
+ * asks for a pick before Allow (Deny skips the check). The form's first
+ * submit button is disabled, so Enter in the name field sends nothing.
  */
 export function consentPage(
   locale: Locale,
@@ -184,15 +189,29 @@ export function consentPage(
     redirect_host: string;
     redirect_is_loopback: boolean;
     handle: string;
-    /** The app's name, the first value of a new agent's name. */
+    /** Where the decision is posted: this path with the request's query. */
+    action: string;
+    /** The app's name, shown as an example of a new agent's name. */
     app_name: string;
+    /**
+     * The new agent's name field: its first value (empty when the app's name
+     * is taken), and whether the name sent was taken by another agent.
+     */
+    name: { value: string; taken: boolean };
     agents: readonly ConsentAgent[];
   },
 ): string {
   const loopback = consent.redirect_is_loopback
     ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.loopback"))}</p>`
     : "";
-  const nameField = `<label class="name-field"><span>${escapeHtml(screenText(locale, "consent.nameLabel"))}</span><input type="text" name="name" maxlength="50" value="${escapeHtml(Array.from(consent.app_name.trim()).slice(0, 50).join(""))}"></label>`;
+  const placeholder = screenText(locale, "consent.namePlaceholder").replaceAll(
+    "{app}",
+    consent.app_name,
+  );
+  const taken = consent.name.taken
+    ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.nameTaken"))}</p>`
+    : "";
+  const nameField = `<label class="name-field"><span>${escapeHtml(screenText(locale, "consent.nameLabel"))}</span><input type="text" name="name" maxlength="50" value="${escapeHtml(consent.name.value)}" placeholder="${escapeHtml(placeholder)}"></label>${taken}`;
   let picker: string;
   if (consent.agents.length === 0) {
     picker = `<input type="hidden" name="agent" value="new">${nameField}`;
@@ -220,7 +239,7 @@ export function consentPage(
       otherAppAgents.length === 0
         ? ""
         : `<details class="other-agents"><summary>${escapeHtml(screenText(locale, "consent.otherAgents"))}</summary><div class="other-list">\n${otherAppAgents.map(agentChoice).join("\n")}\n</div></details>`;
-    const newChoice = `<div class="new-choice">${choice("new", screenText(locale, "consent.asNew"), null, !hasSameApp)}${nameField}</div>`;
+    const newChoice = `<div class="new-choice">${choice("new", screenText(locale, "consent.asNew"), null, !hasSameApp || consent.name.taken)}${nameField}</div>`;
     const parts = [sameRows, otherSection, newChoice].filter(
       (part) => part !== "",
     );
@@ -231,7 +250,8 @@ ${parts.join("\n")}
   return authCardPage(
     locale,
     `<div class="agent-box"><p class="agent-name">${escapeHtml(consent.client_name)}</p><p class="agent-host">${escapeHtml(consent.redirect_host)}</p></div>${loopback}
-<form method="post" action="/oauth/authorize" class="consent-form">
+<form method="post" action="${escapeHtml(consent.action)}" class="consent-form">
+<button type="submit" disabled hidden aria-hidden="true" tabindex="-1"></button>
 <input type="hidden" name="handle" value="${escapeHtml(consent.handle)}">
 ${picker}
 <div class="row">

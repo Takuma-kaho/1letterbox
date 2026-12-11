@@ -16,6 +16,8 @@ import {
   agentName,
   connectAgentInStore,
   connectionsWithoutAppInStore,
+  finishConnectionInStore,
+  isNewNameTakenInStore,
   reconnectChoicesInStore,
   recordConnectionAppsInStore,
   type ConnectInput,
@@ -35,13 +37,30 @@ async function seedSession(db: Db, expiresAt: number) {
   });
 }
 
-function asNew(app = MUSE, name = ""): ConnectInput {
-  return { session_token: TOKEN, app, agent: { kind: "new", name } };
-}
+let pages = 0;
 
-function asExisting(agentId: AgentId, app = MUSE): ConnectInput {
+/** A decision from a consent page of its own, unless one is given. */
+function asNew(
+  app = MUSE,
+  name = "",
+  consentHash = `page-${pages++}`,
+): ConnectInput {
   return {
     session_token: TOKEN,
+    consent_hash: consentHash,
+    app,
+    agent: { kind: "new", name },
+  };
+}
+
+function asExisting(
+  agentId: AgentId,
+  app = MUSE,
+  consentHash = `page-${pages++}`,
+): ConnectInput {
+  return {
+    session_token: TOKEN,
+    consent_hash: consentHash,
     app,
     agent: { kind: "existing", agent_id: agentId },
   };
@@ -104,14 +123,19 @@ describe("connectAgentInStore", () => {
         oauth_client_id: null,
         app_name: null,
         app_key: null,
+        consent_hash: null,
         created_at: clock.now(),
       });
       clock.advance(1);
       const again = await connected(db, clock, asExisting(work.agent_id));
+      // Until the new connection has its tokens, the old one still works.
+      const beforeFinish = findOauthCredential(db, work.credential_id);
+      finishConnectionInStore({ db }, again.credential_id);
       return {
         work,
         home,
         again,
+        beforeFinish,
         oldWork: findOauthCredential(db, work.credential_id),
         newWork: findOauthCredential(db, again.credential_id),
         stillHome: findOauthCredential(db, home.credential_id),
@@ -128,6 +152,7 @@ describe("connectAgentInStore", () => {
     });
     expect(result.home.agent_id).not.toBe(result.work.agent_id);
     expect(result.again.agent_id).toBe(result.work.agent_id);
+    expect(result.beforeFinish?.agent_id).toBe(result.work.agent_id);
     expect(result.oldWork).toBeNull();
     expect(result.newWork?.agent_id).toBe(result.work.agent_id);
     expect(result.stillHome?.agent_id).toBe(result.home.agent_id);
@@ -138,6 +163,35 @@ describe("connectAgentInStore", () => {
       "agent_connected",
       "agent_reconnected",
     ]);
+  });
+
+  it("makes one connection for one consent page, even when its decision comes twice", async () => {
+    const clock = new FakeClock();
+    const result = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      const first = await connected(db, clock, asNew(MUSE, "Work", "same"));
+      const second = await connected(db, clock, asNew(MUSE, "Work", "same"));
+      const existing = await connected(
+        db,
+        clock,
+        asExisting(first.agent_id, MUSE, "again"),
+      );
+      const existingTwice = await connected(
+        db,
+        clock,
+        asExisting(first.agent_id, MUSE, "again"),
+      );
+      return {
+        first,
+        second,
+        existing,
+        existingTwice,
+        agents: db.all(z.object({ id: z.string() }), "SELECT id FROM agents"),
+      };
+    });
+    expect(result.second).toEqual({ kind: "ok", ...result.first });
+    expect(result.existingTwice).toEqual({ kind: "ok", ...result.existing });
+    expect(result.agents).toHaveLength(1);
   });
 
   it("refuses to reconnect a revoked or unknown agent, and keeps a suspended one suspended", async () => {
@@ -164,6 +218,35 @@ describe("connectAgentInStore", () => {
     expect(result.unknown).toEqual({ kind: "invalid" });
     expect(result.suspended.kind).toBe("ok");
     expect(result.status).toBe("suspended");
+  });
+});
+
+describe("isNewNameTakenInStore", () => {
+  it("is true for the name of an agent not revoked, but not again for a page already decided", async () => {
+    const clock = new FakeClock();
+    const result = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      await connected(db, clock, asNew(MUSE, "Work", "decided"));
+      const gone = await connected(db, clock, asNew(MUSE, "Gone"));
+      db.run(
+        "UPDATE agents SET status = 'revoked' WHERE id = ?",
+        gone.agent_id,
+      );
+      const taken = (name: string, consentHash = "fresh") =>
+        isNewNameTakenInStore({ db }, { name, consent_hash: consentHash });
+      return {
+        same: taken("  Work "),
+        other: taken("Home"),
+        revoked: taken("Gone"),
+        decided: taken("Work", "decided"),
+      };
+    });
+    expect(result).toEqual({
+      same: true,
+      other: false,
+      revoked: false,
+      decided: false,
+    });
   });
 });
 

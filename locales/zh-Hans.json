@@ -360,6 +360,8 @@
     "consent.pickHelp": "以哪个代理连接？",
     "consent.otherAgents": "其他代理",
     "consent.nameLabel": "名称",
+    "consent.namePlaceholder": "例如：{app}（工作）",
+    "consent.nameTaken": "已有同名的代理。请换一个名称。",
     "consent.suspendedNote": "已停止",
     "privacy.title": "隐私政策",
     "privacy.owner": "此应用由其所有者在自己的 Cloudflare 帐号中运行，仅供所有者本人使用。",

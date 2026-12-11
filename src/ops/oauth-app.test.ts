@@ -24,13 +24,17 @@ describe("oauthAppOf", () => {
     ).toEqual({ app_name: "Muse", app_key: "host:app.muse.example" });
   });
 
-  it("keys a native app's private-use redirect by the whole URI", () => {
-    expect(
-      oauthAppOf("abc", {
-        clientName: "Muse",
-        redirectUris: ["com.muse.app:/callback"],
-      }),
-    ).toEqual({ app_name: "Muse", app_key: "host:com.muse.app:/callback" });
+  it("keys a native app's private-use redirect by its scheme, so two apps with the same host differ", () => {
+    const keyOf = (redirectUri: string) =>
+      oauthAppOf("abc", { clientName: "App", redirectUris: [redirectUri] })
+        .app_key;
+    expect(keyOf("com.muse.app:/callback")).toBe("host:com.muse.app:");
+    expect(keyOf("com.alpha.reader://oauth/callback")).toBe(
+      "host:com.alpha.reader://oauth",
+    );
+    expect(keyOf("com.beta.writer://oauth/callback")).toBe(
+      "host:com.beta.writer://oauth",
+    );
   });
 
   it("falls back to the name for an app on this device or with several hosts", () => {

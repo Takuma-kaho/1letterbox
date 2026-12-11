@@ -3,9 +3,14 @@
 // named on the page, or an existing one to reconnect. The connection is that
 // one allowance: its tokens carry the ID of its credential row, so one app
 // can hold the agents of several of its accounts, one each.
-// Reconnecting keeps the agent's addresses and settings, and its old OAuth
-// connections stop working. Only the logged-in user picks, so no agent can
-// take over another by itself.
+// Reconnecting keeps the agent's addresses and settings. Its old OAuth
+// connections stop working once the new one has its tokens, so a failure in
+// between leaves the old ones working. Only the logged-in user picks, so no
+// agent can take over another by itself.
+// A new agent may not take another agent's name, so two accounts of one app
+// can be told apart on the consent page.
+// One consent page makes one connection, even when its decision is sent
+// twice (a double press): the second gets the first's connection.
 // New agents start with the narrowest settings, except that they may read
 // personal mail.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
@@ -27,7 +32,9 @@ import {
 } from "../shared/ids";
 import { findAgent, insertAgent, listAgents } from "../store/agents";
 import {
-  deleteOauthCredentialsByAgent,
+  deleteOtherOauthCredentials,
+  findCredentialByConsentHash,
+  findOauthCredential,
   insertCredential,
   listCredentialsWithoutApp,
   oauthAppOf,
@@ -44,6 +51,8 @@ const NAME_MAX = 50;
 
 export type ConnectInput = {
   session_token: string;
+  /** The hash of the consent page's one-time handle. */
+  consent_hash: string;
   /** The app of the client being allowed. */
   app: OAuthApp;
   /** A new agent with the name typed on the page, or an existing agent. */
@@ -142,8 +151,12 @@ export async function connectAgentInStore(
     if (session === null || session.expires_at <= now)
       return { kind: "unauthorized" };
 
+    const done = findCredentialByConsentHash(deps.db, input.consent_hash);
+    if (done !== null)
+      return { kind: "ok", agent_id: done.agent_id, credential_id: done.id };
+
     if (input.agent.kind === "existing")
-      return reconnect(deps.db, now, input.app, input.agent.agent_id);
+      return reconnect(deps.db, now, input, input.agent.agent_id);
 
     const agentId = newId(AgentId);
     insertAgent(deps.db, {
@@ -161,12 +174,7 @@ export async function connectAgentInStore(
       created_at: now,
       revoked_at: null,
     });
-    const credentialId = insertOauthCredential(
-      deps.db,
-      now,
-      agentId,
-      input.app,
-    );
+    const credentialId = insertOauthCredential(deps.db, now, agentId, input);
     grantPersonalAddressesToNewAgent(deps.db, agentId, now);
     insertAuditLog(deps.db, {
       id: newId(AuditLogId),
@@ -183,20 +191,20 @@ export async function connectAgentInStore(
 }
 
 /**
- * Give the new connection to an existing agent. The agent's other OAuth
- * connections are cut off; other agents of the same app keep theirs. A
- * suspended agent stays suspended until the user resumes it.
+ * Give the new connection to an existing agent. Its other OAuth connections
+ * are cut off by finishConnection, after the new one has its tokens; other
+ * agents of the same app keep theirs. A suspended agent stays suspended
+ * until the user resumes it.
  */
 function reconnect(
   db: Db,
   now: number,
-  app: OAuthApp,
+  input: ConnectInput,
   agentId: AgentIdType,
 ): ConnectOutcome {
   const agent = findAgent(db, agentId);
   if (agent === null || agent.status === "revoked") return { kind: "invalid" };
-  deleteOauthCredentialsByAgent(db, agentId);
-  const credentialId = insertOauthCredential(db, now, agentId, app);
+  const credentialId = insertOauthCredential(db, now, agentId, input);
   insertAuditLog(db, {
     id: newId(AuditLogId),
     at: now,
@@ -214,7 +222,7 @@ function insertOauthCredential(
   db: Db,
   now: number,
   agentId: AgentIdType,
-  app: OAuthApp,
+  input: ConnectInput,
 ): CredentialIdType {
   const id = newId(CredentialId);
   insertCredential(db, {
@@ -223,11 +231,59 @@ function insertOauthCredential(
     method: "oauth",
     key_hash: null,
     oauth_client_id: null,
-    app_name: app.app_name,
-    app_key: app.app_key,
+    app_name: input.app.app_name,
+    app_key: input.app.app_key,
+    consent_hash: input.consent_hash,
     created_at: now,
   });
   return id;
+}
+
+/**
+ * After the connection has its tokens: cut off the agent's other OAuth
+ * connections. Doing it again changes nothing.
+ */
+export function finishConnection(
+  env: Env,
+  credentialId: CredentialIdType,
+): Promise<void> {
+  return getDataStore(env).finishConnection(credentialId);
+}
+
+/** finishConnection, inside the data store. */
+export function finishConnectionInStore(
+  deps: { db: Db },
+  credentialId: CredentialIdType,
+): void {
+  deps.db.transaction(() => {
+    const credential = findOauthCredential(deps.db, credentialId);
+    if (credential !== null)
+      deleteOtherOauthCredentials(deps.db, credential.agent_id, credential.id);
+  });
+}
+
+/**
+ * Whether a new agent's name is taken by an agent not revoked. A decision
+ * already made on this consent page is not refused again.
+ */
+export function isNewNameTaken(
+  env: Env,
+  input: { name: string; consent_hash: string },
+): Promise<boolean> {
+  return getDataStore(env).isNewNameTaken(input);
+}
+
+/** isNewNameTaken, inside the data store. */
+export function isNewNameTakenInStore(
+  deps: { db: Db },
+  input: { name: string; consent_hash: string },
+): boolean {
+  if (findCredentialByConsentHash(deps.db, input.consent_hash) !== null)
+    return false;
+  const name = agentName(input.name);
+  return listAgents(deps.db).some(
+    (a) => a.status !== "revoked" && a.name === name,
+  );
 }
 
 /** A name trimmed to the agent name limit. A blank name becomes "Agent". */

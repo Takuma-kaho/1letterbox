@@ -360,6 +360,8 @@
     "consent.pickHelp": "どのエージェントとしてつなぎますか？",
     "consent.otherAgents": "ほかのエージェント",
     "consent.nameLabel": "名前",
+    "consent.namePlaceholder": "例：{app}（仕事用）",
+    "consent.nameTaken": "同じ名前のエージェントがあります。別の名前を付けてください",
     "consent.suspendedNote": "止まっています",
     "privacy.title": "プライバシーポリシー",
     "privacy.owner": "このアプリは、持ち主が自分のCloudflareのアカウントで動かしている、持ち主専用のものです。",

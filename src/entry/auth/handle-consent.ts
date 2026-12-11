@@ -8,14 +8,19 @@
 // docs/04_design/01_external/07_security.md「4-2. エージェント」
 import {
   AuthorizationError,
+  type AuthRequest,
   type OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
-import { pickLocale } from "../../shared/i18n";
+import { pickLocale, type Locale } from "../../shared/i18n";
 import { errorNameOf, logEvent } from "../../shared/logger";
 import { AgentId, type CredentialId } from "../../shared/ids";
+import { sha256Hex } from "../../shared/crypto";
 import {
+  agentName,
   connectOAuthAgent,
   connectionsWithoutApp,
+  finishConnection,
+  isNewNameTaken,
   reconnectChoices,
   recordConnectionApps,
   type ConnectInput,
@@ -28,6 +33,12 @@ import { PAGE_HEADERS, consentPage, errorPage } from "./pages";
 export const AUTHORIZE_PATH = "/oauth/authorize";
 
 /**
+ * How long the page waits for the apps of older connections. The rest is
+ * found after the page is sent, and used from the next time.
+ */
+const OLDER_APPS_WAIT_MS = 1_000;
+
+/**
  * What OAuth gives to /mcp for a connection the user allowed: the credential
  * row of this one allowance.
  */
@@ -38,6 +49,7 @@ export async function handleConsent(
   request: Request,
   env: Env,
   oauth: OAuthHelpers,
+  waitUntil: (work: Promise<unknown>) => void,
 ): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== AUTHORIZE_PATH) return null;
@@ -51,26 +63,20 @@ export async function handleConsent(
         );
       }
       const authRequest = await oauth.parseAuthRequest(request);
-      await recordOlderApps(env, oauth);
-      const [description, transaction, client] = await Promise.all([
-        oauth.describeConsent(authRequest),
-        oauth.beginConsent(authRequest),
-        oauth.lookupClient(authRequest.clientId),
-      ]);
-      const app = oauthAppOf(authRequest.clientId, client);
-      const agents = await reconnectChoices(env, app.app_key);
-      const headers = new Headers(transaction.headers);
-      for (const [name, value] of Object.entries(PAGE_HEADERS))
-        headers.set(name, value);
-      const body = consentPage(locale, {
-        client_name: description.clientName,
-        redirect_host: description.redirectHost,
-        redirect_is_loopback: description.redirectIsLoopback,
-        handle: transaction.handle,
-        app_name: app.app_name,
-        agents,
-      });
-      return new Response(body, { headers });
+      const older = recordOlderApps(env, oauth);
+      waitUntil(older);
+      await Promise.race([older, delay(OLDER_APPS_WAIT_MS)]);
+      const transaction = await oauth.beginConsent(authRequest);
+      return await renderConsent(
+        env,
+        oauth,
+        locale,
+        url,
+        authRequest,
+        transaction.handle,
+        transaction.headers,
+        null,
+      );
     }
 
     if (request.method === "POST") {
@@ -92,10 +98,35 @@ export async function handleConsent(
       }
       const agent = pickedAgent(form);
       if (agent === null) return new Response(null, { status: 400 });
+      const consentHash = await sha256Hex(handle);
+      if (agent.kind === "new") {
+        // A taken name brings the page back, before the page's handle is
+        // used up. The request is read again from the form's address.
+        const authRequest = await oauth.parseAuthRequest(request);
+        const app = oauthAppOf(
+          authRequest.clientId,
+          await oauth.lookupClient(authRequest.clientId),
+        );
+        const name = agentName(
+          agent.name.trim() === "" ? app.app_name : agent.name,
+        );
+        if (await isNewNameTaken(env, { name, consent_hash: consentHash }))
+          return await renderConsent(
+            env,
+            oauth,
+            locale,
+            url,
+            authRequest,
+            handle,
+            new Headers(),
+            agent.name,
+          );
+      }
       const approved = await oauth.approveConsent(request, handle);
       const client = await oauth.lookupClient(approved.request.clientId);
       const outcome = await connectOAuthAgent(env, {
         session_token: sessionToken,
+        consent_hash: consentHash,
         app: oauthAppOf(approved.request.clientId, client),
         agent,
       });
@@ -113,6 +144,7 @@ export async function handleConsent(
         scope: approved.request.scope,
         props,
       });
+      await finishConnection(env, outcome.credential_id);
       const headers = new Headers(approved.headers);
       headers.set("Location", redirectTo);
       return new Response(null, { status: 302, headers });
@@ -129,6 +161,50 @@ export async function handleConsent(
       headers: PAGE_HEADERS,
     });
   }
+}
+
+/**
+ * The consent page for a request. `takenName` is the name sent for a new
+ * agent that another agent has, or null.
+ */
+async function renderConsent(
+  env: Env,
+  oauth: OAuthHelpers,
+  locale: Locale,
+  url: URL,
+  authRequest: AuthRequest,
+  handle: string,
+  baseHeaders: Headers,
+  takenName: string | null,
+): Promise<Response> {
+  const [description, client] = await Promise.all([
+    oauth.describeConsent(authRequest),
+    oauth.lookupClient(authRequest.clientId),
+  ]);
+  const app = oauthAppOf(authRequest.clientId, client);
+  const agents = await reconnectChoices(env, app.app_key);
+  const appNameTaken = agents.some((a) => a.name === agentName(app.app_name));
+  const headers = new Headers(baseHeaders);
+  for (const [name, value] of Object.entries(PAGE_HEADERS))
+    headers.set(name, value);
+  const body = consentPage(locale, {
+    client_name: description.clientName,
+    redirect_host: description.redirectHost,
+    redirect_is_loopback: description.redirectIsLoopback,
+    handle,
+    action: url.pathname + url.search,
+    app_name: app.app_name,
+    name:
+      takenName !== null
+        ? { value: takenName, taken: true }
+        : { value: appNameTaken ? "" : agentName(app.app_name), taken: false },
+    agents,
+  });
+  return new Response(body, { headers });
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -170,7 +246,10 @@ async function recordOlderApps(env: Env, oauth: OAuthHelpers): Promise<void> {
     const app = apps.get(c.oauth_client_id);
     return app === undefined ? [] : [{ id: c.id, app }];
   });
-  if (found.length > 0) await recordConnectionApps(env, found);
+  if (found.length > 0)
+    await recordConnectionApps(env, found).catch((error: unknown) => {
+      logEvent("client_lookup_failed", { error_name: errorNameOf(error) });
+    });
 }
 
 function redirect(location: string): Response {

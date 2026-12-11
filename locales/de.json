@@ -360,6 +360,8 @@
     "consent.pickHelp": "Als welcher Agent verbinden?",
     "consent.otherAgents": "Andere Agenten",
     "consent.nameLabel": "Name",
+    "consent.namePlaceholder": "z. B. {app} (Arbeit)",
+    "consent.nameTaken": "Ein Agent hat diesen Namen schon. Gib ihm einen anderen Namen.",
     "consent.suspendedNote": "Angehalten",
     "privacy.title": "Datenschutzerklärung",
     "privacy.owner": "Diese App wird von ihrem Eigentümer in seinem eigenen Cloudflare-Konto betrieben, nur für den eigenen Gebrauch.",

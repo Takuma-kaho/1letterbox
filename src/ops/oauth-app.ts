@@ -5,8 +5,9 @@
 //   1. the domain of a client ID that is a URL (a client ID metadata
 //      document), which every user of that app shares and only the app's
 //      owner controls;
-//   2. the one host the client's redirect URIs go to, unless it is this
-//      device, where different apps listen alike;
+//   2. the one place the client's redirect URIs go to: a web host, unless it
+//      is this device, where different apps listen alike, or a native app's
+//      own URI scheme with what follows it (`com.example.app://oauth`);
 //   3. the name the client gave.
 // See docs/04_design/02_internal/02_external_interface.md「3-1. つなぎ方」
 
@@ -49,13 +50,17 @@ function urlClientDomain(clientId: string): string | null {
 }
 
 /**
- * The host of a redirect URI. A native app's private-use URI
- * (`com.example.app:/callback`) has none, so it is the whole URI instead.
+ * Where a redirect URI goes: the host of a web address, or for a native
+ * app's private-use URI, its scheme and host (`com.example.app://oauth`,
+ * `com.example.app:`). The scheme names the app; the host alone does not,
+ * as many apps use the same one.
  */
 function redirectHostOf(uri: string): string {
   try {
-    const host = new URL(uri).hostname.toLowerCase();
-    return host === "" ? uri : host;
+    const url = new URL(uri);
+    if (url.protocol === "https:" || url.protocol === "http:")
+      return url.hostname.toLowerCase();
+    return `${url.protocol}${url.host === "" ? "" : `//${url.host}`}`.toLowerCase();
   } catch {
     return uri;
   }

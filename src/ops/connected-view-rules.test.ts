@@ -78,6 +78,7 @@ describe("connected view rules", () => {
         { db, clock: t.clock },
         {
           session_token: token,
+          consent_hash: "page",
           app: { app_name: "Muse", app_key: "host:muse.example" },
           agent: { kind: "new", name: "" },
         },

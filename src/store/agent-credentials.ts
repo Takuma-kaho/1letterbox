@@ -21,13 +21,18 @@ export const CredentialRow = z.object({
   app_name: z.string().nullable(),
   /** For an OAuth connection: what tells whether two came from the same app. */
   app_key: z.string().nullable(),
+  /**
+   * For an OAuth connection: the hash of the one-time handle of the consent
+   * page it was allowed on.
+   */
+  consent_hash: z.string().nullable(),
   created_at: z.number().int(),
 });
 export type CredentialRow = z.infer<typeof CredentialRow>;
 
 export function insertCredential(db: Db, row: CredentialRow): void {
   db.run(
-    "INSERT INTO agent_credentials (id, agent_id, method, key_hash, oauth_client_id, app_name, app_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO agent_credentials (id, agent_id, method, key_hash, oauth_client_id, app_name, app_key, consent_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     row.id,
     row.agent_id,
     row.method,
@@ -35,6 +40,7 @@ export function insertCredential(db: Db, row: CredentialRow): void {
     row.oauth_client_id,
     row.app_name,
     row.app_key,
+    row.consent_hash,
     row.created_at,
   );
 }
@@ -59,6 +65,18 @@ export function findOauthCredential(
     CredentialRow,
     "SELECT * FROM agent_credentials WHERE method = 'oauth' AND id = ?",
     id,
+  );
+}
+
+/** The OAuth connection allowed on a consent page, by its handle's hash. */
+export function findCredentialByConsentHash(
+  db: Db,
+  consentHash: string,
+): CredentialRow | null {
+  return db.first(
+    CredentialRow,
+    "SELECT * FROM agent_credentials WHERE method = 'oauth' AND consent_hash = ?",
+    consentHash,
   );
 }
 
@@ -132,10 +150,15 @@ export function deleteCredentialsByAgent(db: Db, agentId: AgentId): void {
   db.run("DELETE FROM agent_credentials WHERE agent_id = ?", agentId);
 }
 
-/** Delete an agent's OAuth credentials only. Its keys stay. */
-export function deleteOauthCredentialsByAgent(db: Db, agentId: AgentId): void {
+/** Delete an agent's OAuth credentials except one. Its keys stay. */
+export function deleteOtherOauthCredentials(
+  db: Db,
+  agentId: AgentId,
+  keep: CredentialId,
+): void {
   db.run(
-    "DELETE FROM agent_credentials WHERE agent_id = ? AND method = 'oauth'",
+    "DELETE FROM agent_credentials WHERE agent_id = ? AND method = 'oauth' AND id <> ?",
     agentId,
+    keep,
   );
 }

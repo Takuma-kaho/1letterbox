@@ -360,6 +360,8 @@
     "consent.pickHelp": "어느 에이전트로 연결할까요?",
     "consent.otherAgents": "다른 에이전트",
     "consent.nameLabel": "이름",
+    "consent.namePlaceholder": "예: {app} (업무용)",
+    "consent.nameTaken": "같은 이름의 에이전트가 있습니다. 다른 이름을 붙여 주세요.",
     "consent.suspendedNote": "중지됨",
     "privacy.title": "개인정보 처리방침",
     "privacy.owner": "이 앱은 소유자가 자신의 Cloudflare 계정에서 운영하며, 소유자 본인만 사용합니다.",

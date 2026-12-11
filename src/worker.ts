@@ -27,6 +27,8 @@ import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
   connectionsWithoutAppInStore,
+  finishConnectionInStore,
+  isNewNameTakenInStore,
   reconnectChoicesInStore,
   recordConnectionAppsInStore,
   type ReconnectChoice,
@@ -114,13 +116,15 @@ function providerFor(origin: string): OAuthProvider<Env> {
         handleMcp(request, env, credentialOf(ctx.props), OPERATIONS),
     },
     defaultHandler: {
-      async fetch(request, env) {
+      async fetch(request, env, ctx) {
         const { pathname } = new URL(request.url);
         if (pathname.startsWith("/api/")) return handleApi(request, env);
         const file = await handleFileLink(request, env, systemClock.now());
         if (file !== null) return file;
         return (
-          (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
+          (await handleConsent(request, env, env.OAUTH_PROVIDER, (work) =>
+            ctx.waitUntil(work),
+          )) ??
           (await handleAuth(request, env)) ??
           (await handleGoogle(request, env)) ??
           (await handleWeb(request, env)) ??
@@ -282,6 +286,14 @@ export class DataStore extends StoreBase {
 
   reconnectChoices(appKey: string): ReconnectChoice[] {
     return reconnectChoicesInStore({ db: this.db }, appKey);
+  }
+
+  finishConnection(credentialId: CredentialId): void {
+    finishConnectionInStore({ db: this.db }, credentialId);
+  }
+
+  isNewNameTaken(input: { name: string; consent_hash: string }): boolean {
+    return isNewNameTakenInStore({ db: this.db }, input);
   }
 
   connectionsWithoutApp(): { id: CredentialId; oauth_client_id: string }[] {

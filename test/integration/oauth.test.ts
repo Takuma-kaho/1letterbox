@@ -1,7 +1,7 @@
 // The whole OAuth flow, as an agent like Muse runs it: register a client,
 // send the user to the consent page, get a code, swap it for a token, and
 // call /mcp with the token.
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AgentId, randomPart } from "../../src/shared/ids";
@@ -97,32 +97,36 @@ async function openConsent(
   );
   const body = await response.text();
   const handle = /name="handle" value="([^"]+)"/.exec(body)?.[1] ?? "";
+  const action = (
+    /<form method="post" action="([^"]+)"/.exec(body)?.[1] ?? ""
+  ).replaceAll("&amp;", "&");
   const binding = response.headers.getSetCookie().map((c) => c.split(";")[0]);
   return {
     response,
     body,
     handle,
+    action,
     cookies: [`__Host-session=${session}`, ...binding].join("; "),
   };
 }
 
+/** Send a decision from the consent page, to the address its form posts to. */
 function decide(
-  handle: string,
-  cookies: string,
+  page: { handle: string; cookies: string; action: string },
   decision: "allow" | "deny",
   origin = ORIGIN,
   agent: string | null = "new",
   name?: string,
 ) {
-  return fetchApp("/oauth/authorize", {
+  return fetchApp(page.action, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
-      Cookie: cookies,
+      Cookie: page.cookies,
       Origin: origin,
     },
     body: new URLSearchParams({
-      handle,
+      handle: page.handle,
       decision,
       ...(agent === null ? {} : { agent }),
       ...(name === undefined ? {} : { name }),
@@ -179,18 +183,18 @@ async function tokenFor(
  */
 async function connect(
   name = uniqueName("Test Agent"),
-  options: { agent?: string; clientId?: string } = {},
+  options: { agent?: string; clientId?: string; newName?: string } = {},
 ) {
   const clientId = options.clientId ?? (await registerClient(name));
   const { verifier, challenge } = await pkce();
   const session = await addSession();
   const consent = await openConsent(clientId, challenge, session);
   const allowed = await decide(
-    consent.handle,
-    consent.cookies,
+    consent,
     "allow",
     ORIGIN,
     options.agent ?? "new",
+    options.newName,
   );
   const location = new URL(allowed.headers.get("Location") ?? "");
   const token = await tokenFor(clientId, codeOf(allowed), verifier);
@@ -243,6 +247,10 @@ describe("the consent page", () => {
     expect(body).toContain("client.example");
     expect(body).toContain('value="allow"');
     expect(body).toContain('value="deny"');
+    // Enter in the name field must not send Deny, the first visible button.
+    expect(body.indexOf('<button type="submit" disabled hidden')).toBeLessThan(
+      body.indexOf('value="deny"'),
+    );
     expect(handle).not.toBe("");
     expect(response.headers.get("Content-Security-Policy")).toContain(
       "frame-ancestors 'none'",
@@ -299,27 +307,27 @@ describe("allowing an agent", () => {
     const clientId = await registerClient(name);
     const { challenge } = await pkce();
     const consent = await openConsent(clientId, challenge, await addSession());
-    await decide(
-      consent.handle,
-      consent.cookies,
-      "allow",
-      ORIGIN,
-      "new",
-      "Work",
-    );
+    const typed = uniqueName("Work");
+    await decide(consent, "allow", ORIGIN, "new", typed);
     const [agentId] = await agentsOfApp(name);
     const agent = await withAppDb((db) =>
       agentId === undefined ? null : findAgent(db, agentId),
     );
-    expect(agent?.name).toBe("Work");
+    expect(agent?.name).toBe(typed);
   });
 
   it("keeps two accounts of one app on two agents, and reconnecting one leaves the other working", async () => {
     // One client ID for both accounts, as with a URL client ID.
     const name = uniqueName("Muse");
     const clientId = await registerClient(name);
-    const work = await connect(name, { clientId });
-    const home = await connect(name, { clientId });
+    const work = await connect(name, {
+      clientId,
+      newName: uniqueName("Work"),
+    });
+    const home = await connect(name, {
+      clientId,
+      newName: uniqueName("Home"),
+    });
     expect(home.agentId).not.toBe(work.agentId);
 
     // The second time, the first agent is offered, and nothing is picked.
@@ -366,17 +374,72 @@ describe("allowing an agent", () => {
     expect(await agentsOfApp(name)).toEqual([agent.id]);
   });
 
+  it("asks for another name when a new agent's name is taken, and keeps the page usable", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    await connect(name, { clientId });
+
+    const { challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    // The app's name is taken, so the field starts empty with an example.
+    expect(consent.body).toContain('name="name" maxlength="50" value=""');
+
+    const taken = await decide(consent, "allow", ORIGIN, "new", name);
+    expect(taken.status).toBe(200);
+    const page = await taken.text();
+    expect(page).toContain(`value="${name}"`);
+    expect(page).toContain('name="agent" value="new" required checked');
+    expect(page).toContain('role="alert"');
+
+    const renamed = await decide(
+      consent,
+      "allow",
+      ORIGIN,
+      "new",
+      uniqueName("Work"),
+    );
+    expect(renamed.status).toBe(302);
+    expect(await agentsOfApp(name)).toHaveLength(2);
+  });
+
+  it("makes one agent when the decision is sent twice at once", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    const { challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    const responses = await Promise.all([
+      decide(consent, "allow"),
+      decide(consent, "allow"),
+    ]);
+    expect(responses.map((r) => r.status)).toContain(302);
+    expect(await agentsOfApp(name)).toHaveLength(1);
+  });
+
+  it("keeps the old connection when the new one cannot get its tokens", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    const first = await connect(name, { clientId });
+
+    const { challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    const put = env.OAUTH_KV.put.bind(env.OAUTH_KV);
+    vi.spyOn(env.OAUTH_KV, "put").mockImplementation((key, ...rest) =>
+      key.startsWith("grant:")
+        ? Promise.reject(new Error("KV is down"))
+        : put(key, ...rest),
+    );
+    const failed = await decide(consent, "allow", ORIGIN, first.agentId);
+    vi.restoreAllMocks();
+
+    expect(failed.status).toBe(400);
+    expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(200);
+  });
+
   it("refuses a decision with nothing picked", async () => {
     const clientId = await registerClient(uniqueName("Muse"));
     const { challenge } = await pkce();
     const consent = await openConsent(clientId, challenge, await addSession());
-    const response = await decide(
-      consent.handle,
-      consent.cookies,
-      "allow",
-      ORIGIN,
-      null,
-    );
+    const response = await decide(consent, "allow", ORIGIN, null);
     expect(response.status).toBe(400);
   });
 
@@ -384,13 +447,7 @@ describe("allowing an agent", () => {
     const clientId = await registerClient("Muse");
     const { challenge } = await pkce();
     const consent = await openConsent(clientId, challenge, await addSession());
-    const response = await decide(
-      consent.handle,
-      consent.cookies,
-      "allow",
-      ORIGIN,
-      "<script>",
-    );
+    const response = await decide(consent, "allow", ORIGIN, "<script>");
     expect(response.status).toBe(400);
   });
 
@@ -412,7 +469,7 @@ describe("the decision", () => {
     const clientId = await registerClient(name);
     const { challenge } = await pkce();
     const consent = await openConsent(clientId, challenge, await addSession());
-    const denied = await decide(consent.handle, consent.cookies, "deny");
+    const denied = await decide(consent, "deny");
     const location = new URL(denied.headers.get("Location") ?? "");
     expect(location.searchParams.get("error")).toBe("access_denied");
     expect(await agentsOfApp(name)).toEqual([]);
@@ -425,26 +482,19 @@ describe("the decision", () => {
     const session = await addSession();
     const consent = await openConsent(clientId, challenge, session);
     expect(
-      (
-        await decide(
-          consent.handle,
-          consent.cookies,
-          "allow",
-          "https://evil.example",
-        )
-      ).status,
+      (await decide(consent, "allow", "https://evil.example")).status,
     ).toBe(403);
     const withoutLogin = consent.cookies.replace(
       `__Host-session=${session}; `,
       "",
     );
-    expect((await decide(consent.handle, withoutLogin, "allow")).status).toBe(
-      403,
-    );
+    expect(
+      (await decide({ ...consent, cookies: withoutLogin }, "allow")).status,
+    ).toBe(403);
     const withoutBinding = `__Host-session=${session}`;
-    expect((await decide(consent.handle, withoutBinding, "allow")).status).toBe(
-      400,
-    );
+    expect(
+      (await decide({ ...consent, cookies: withoutBinding }, "allow")).status,
+    ).toBe(400);
     expect(await agentsOfApp(name)).toEqual([]);
   });
 
@@ -452,12 +502,8 @@ describe("the decision", () => {
     const clientId = await registerClient("Test Agent");
     const { challenge } = await pkce();
     const consent = await openConsent(clientId, challenge, await addSession());
-    expect(
-      (await decide(consent.handle, consent.cookies, "allow")).status,
-    ).toBe(302);
-    expect(
-      (await decide(consent.handle, consent.cookies, "allow")).status,
-    ).toBe(400);
+    expect((await decide(consent, "allow")).status).toBe(302);
+    expect((await decide(consent, "allow")).status).toBe(400);
   });
 });
 
