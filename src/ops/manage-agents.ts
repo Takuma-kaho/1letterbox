@@ -41,6 +41,7 @@ import { findAddress } from "../store/addresses";
 import { grantPersonalAddressesToNewAgent } from "./connected-view-rules";
 import {
   credentialMethodOf,
+  oauthAppOf,
   deleteCredentialsByAgent,
   insertCredential,
 } from "../store/agent-credentials";
@@ -300,6 +301,9 @@ export const registerAgent: OperationDefinition<
       method: "key",
       key_hash: prepared.keyHash,
       oauth_client_id: null,
+      app_name: null,
+      app_key: null,
+      consent_hash: null,
       created_at: ctx.now,
     });
     grantPersonalAddressesToNewAgent(ctx.db, agentId, ctx.now);
@@ -346,6 +350,7 @@ export const getAgent: OperationDefinition<
       mail_kind: rule.mail_kind,
       origin: rule.origin,
     }));
+    const method = credentialMethodOf(ctx.db, agent.id);
     return {
       status: "ok",
       data: {
@@ -354,7 +359,11 @@ export const getAgent: OperationDefinition<
         avatar: screenAgentAvatarOf(agent.id, agent.avatar),
         status: agent.status,
         suspended_reason: agent.suspended_reason,
-        credential_method: credentialMethodOf(ctx.db, agent.id),
+        credential_method: method,
+        app_name:
+          method === "oauth"
+            ? (oauthAppOf(ctx.db, agent.id)?.app_name ?? null)
+            : null,
         last_used_at:
           agent.last_used_at === null ? null : toIso(agent.last_used_at),
         created_at: toIso(agent.created_at),

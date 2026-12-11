@@ -8,6 +8,7 @@ import { findAgent, type AgentRow } from "../store/agents";
 import {
   findCredentialByKeyHash,
   findCredentialByOauthClientId,
+  findOauthCredential,
 } from "../store/agent-credentials";
 import type { Db } from "../store/db";
 import { findSessionByTokenHash } from "../store/sessions";
@@ -48,7 +49,9 @@ export function authenticate(
         ? secretHash === null
           ? null
           : findCredentialByKeyHash(db, secretHash)
-        : findCredentialByOauthClientId(db, call.credential.client_id);
+        : "credential_id" in call.credential
+          ? findOauthCredential(db, call.credential.credential_id)
+          : findCredentialByOauthClientId(db, call.credential.client_id);
     if (credential === null) return { kind: "unauthorized" };
     const agent = findAgent(db, credential.agent_id);
     // A revoked connection is the same as an unknown one.

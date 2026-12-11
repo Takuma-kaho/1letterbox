@@ -46,11 +46,30 @@ legend{margin-bottom:6px;font-size:12px;color:#71717a;line-height:1.45}
 .choice:hover{background:#fafafa;border-color:#d4d4d8}
 .choice:has(input:checked){border-color:#18181b;background:#fafafa;font-weight:600}
 .choice input{margin:0;accent-color:#18181b;flex-shrink:0}
+.choice small{margin-left:auto;font-size:11.5px;color:#a1a1aa;font-weight:400;flex-shrink:0}
+.other-agents{width:100%}
+.other-agents[open]{margin-bottom:4px}
+.other-agents summary{display:inline-flex;align-items:center;gap:6px;padding:4px 2px;font-size:12px;color:#71717a;cursor:pointer;list-style:none;user-select:none;transition:color 120ms ease}
+.other-agents summary::-webkit-details-marker{display:none}
+.other-agents summary::before{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform 140ms ease;margin-left:2px;flex-shrink:0}
+.other-agents[open] summary::before{transform:rotate(45deg) translateY(-1.5px)}
+.other-agents summary:hover{color:#18181b}
+.other-agents summary:focus-visible{outline:2px solid #18181b;outline-offset:2px;border-radius:4px}
+.other-agents:has(input:checked) summary{color:#18181b;font-weight:600}
+.other-list{display:flex;flex-direction:column;gap:6px;margin-top:6px;margin-left:4px;padding-left:10px;border-left:1.5px solid #e4e4e7}
+.name-field{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font-size:12px;color:#71717a}
+.name-field input{width:100%;min-height:38px;padding:0 11px;border:1px solid #e4e4e7;border-radius:10px;font:inherit;font-size:13.5px;color:#09090b;background:#fff}
+.name-field input:focus{outline:none;border-color:#18181b}
+.new-choice{display:flex;flex-direction:column;gap:6px}
+.new-choice .name-field,.new-choice .note{display:none}
+.new-choice .name-field{padding:0 2px}
+.new-choice:has(input[value="new"]:checked) .name-field{display:flex}
+.new-choice:has(input[value="new"]:checked) .note{display:block}
 main.doc{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:100%;max-width:640px;padding:28px 26px;border:1px solid #e4e4e7;border-radius:16px;background:#fff;text-align:left}
 main.doc .brand{font-size:14px;color:#71717a}
 h1{font-size:18px;font-weight:600}
 @media (max-width:420px){.card-body{padding:24px 20px 18px}.card-footer{padding:10px 18px}}
-@media (prefers-reduced-motion:reduce){main.card{animation:none}.button{transition:none}}
+@media (prefers-reduced-motion:reduce){main.card{animation:none}.button,.other-agents summary,.other-agents summary::before{transition:none}}
 `;
 
 /**
@@ -135,13 +154,33 @@ export function loginPage(
   );
 }
 
+/** An agent the consent page offers to reconnect. */
+export type ConsentAgent = {
+  agent_id: string;
+  name: string;
+  suspended: boolean;
+  /** Its login connection came from the app being allowed. */
+  same_app: boolean;
+};
+
 /**
- * The page where the user allows an agent to connect: the agent's name as it
- * gave it, where the tokens will be sent, and two buttons. The name is not
- * verified, so the user must judge it. A warning is shown when the tokens go
- * to an app on this device, since any local app could be listening.
- * When agents exist, the user may pick one to reconnect instead of
- * registering a new one; a new agent is chosen at first.
+ * The page where the user allows an agent to connect: the name the app gave,
+ * where the tokens will be sent, and two buttons. The name is not verified,
+ * so the user must judge it. A warning is shown when the tokens go to an app
+ * on this device, since any local app could be listening.
+ *
+ * One agent stands for one account of an app, and 1LetterBox cannot see the
+ * account, so the user decides here, once per authorization:
+ * - No agent yet: a name field for the new agent.
+ * - Otherwise the user picks an agent to reconnect, or a new one with a name.
+ *   Agents of the same app come first; agents of other apps are folded under
+ *   a disclosure. When an agent of the same app exists, nothing is picked at
+ *   first, so reconnecting does not create a duplicate by one careless press.
+ * A new agent may not take the name of another, so two accounts of one app
+ * can be told apart; a taken name brings the page back with a note.
+ * The page has no script: the name field shows with CSS, and the browser
+ * asks for a pick before Allow (Deny skips the check). The form's first
+ * submit button is disabled, so Enter in the name field sends nothing.
  */
 export function consentPage(
   locale: Locale,
@@ -150,40 +189,73 @@ export function consentPage(
     redirect_host: string;
     redirect_is_loopback: boolean;
     handle: string;
-    agents: readonly { agent_id: string; name: string; suspended: boolean }[];
+    /** Where the decision is posted: this path with the request's query. */
+    action: string;
+    /** The app's name, shown as an example of a new agent's name. */
+    app_name: string;
+    /**
+     * The new agent's name field: its first value (empty when the app's name
+     * is taken), and whether the name sent was taken by another agent.
+     */
+    name: { value: string; taken: boolean };
+    agents: readonly ConsentAgent[];
   },
 ): string {
   const loopback = consent.redirect_is_loopback
     ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.loopback"))}</p>`
     : "";
-  const choice = (value: string, label: string, checked: boolean) =>
-    `<label class="choice"><input type="radio" name="agent" value="${escapeHtml(value)}"${checked ? " checked" : ""}><span>${escapeHtml(label)}</span></label>`;
-  const agents =
-    consent.agents.length === 0
-      ? ""
-      : `<fieldset><legend>${escapeHtml(screenText(locale, "consent.reconnectHelp"))}</legend>
-${choice("new", screenText(locale, "consent.asNew"), true)}
-${consent.agents
-  .map((a) =>
-    choice(
-      a.agent_id,
-      screenText(
-        locale,
-        a.suspended ? "consent.asExistingSuspended" : "consent.asExisting",
-      ).replaceAll("{agent}", a.name),
-      false,
-    ),
-  )
-  .join("\n")}
+  const placeholder = screenText(locale, "consent.namePlaceholder").replaceAll(
+    "{app}",
+    consent.app_name,
+  );
+  const taken = consent.name.taken
+    ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.nameTaken"))}</p>`
+    : "";
+  const nameField = `<label class="name-field"><span>${escapeHtml(screenText(locale, "consent.nameLabel"))}</span><input type="text" name="name" maxlength="50" value="${escapeHtml(consent.name.value)}" placeholder="${escapeHtml(placeholder)}"></label>${taken}`;
+  let picker: string;
+  if (consent.agents.length === 0) {
+    picker = `<input type="hidden" name="agent" value="new">${nameField}`;
+  } else {
+    // Agents of the same app are the likely picks; fold other apps quietly.
+    const sameAppAgents = consent.agents.filter((a) => a.same_app);
+    const otherAppAgents = consent.agents.filter((a) => !a.same_app);
+    const hasSameApp = sameAppAgents.length > 0;
+    const choice = (
+      value: string,
+      label: string,
+      note: string | null,
+      isChecked: boolean,
+    ) =>
+      `<label class="choice"><input type="radio" name="agent" value="${escapeHtml(value)}" required${isChecked ? " checked" : ""}><span>${escapeHtml(label)}</span>${note === null ? "" : `<small>${escapeHtml(note)}</small>`}</label>`;
+    const agentChoice = (a: ConsentAgent) =>
+      choice(
+        a.agent_id,
+        a.name,
+        a.suspended ? screenText(locale, "consent.suspendedNote") : null,
+        false,
+      );
+    const sameRows = sameAppAgents.map(agentChoice).join("\n");
+    const otherSection =
+      otherAppAgents.length === 0
+        ? ""
+        : `<details class="other-agents"><summary>${escapeHtml(screenText(locale, "consent.otherAgents"))}</summary><div class="other-list">\n${otherAppAgents.map(agentChoice).join("\n")}\n</div></details>`;
+    const newChoice = `<div class="new-choice">${choice("new", screenText(locale, "consent.asNew"), null, !hasSameApp || consent.name.taken)}${nameField}</div>`;
+    const parts = [sameRows, otherSection, newChoice].filter(
+      (part) => part !== "",
+    );
+    picker = `<fieldset><legend>${escapeHtml(screenText(locale, "consent.pickHelp"))}</legend>
+${parts.join("\n")}
 </fieldset>`;
+  }
   return authCardPage(
     locale,
     `<div class="agent-box"><p class="agent-name">${escapeHtml(consent.client_name)}</p><p class="agent-host">${escapeHtml(consent.redirect_host)}</p></div>${loopback}
-<form method="post" action="/oauth/authorize" class="consent-form">
+<form method="post" action="${escapeHtml(consent.action)}" class="consent-form">
+<button type="submit" disabled hidden aria-hidden="true" tabindex="-1"></button>
 <input type="hidden" name="handle" value="${escapeHtml(consent.handle)}">
-${agents}
+${picker}
 <div class="row">
-<button class="button secondary" name="decision" value="deny">${escapeHtml(screenText(locale, "consent.deny"))}</button>
+<button class="button secondary" name="decision" value="deny" formnovalidate>${escapeHtml(screenText(locale, "consent.deny"))}</button>
 <button class="button" name="decision" value="allow">${escapeHtml(screenText(locale, "consent.allow"))}</button>
 </div>
 </form>`,

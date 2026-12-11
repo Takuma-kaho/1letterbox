@@ -14,6 +14,7 @@ import {
   type McpCredential,
   type OperationRegistry,
 } from "../../ops/run-operation";
+import { CredentialId } from "../../shared/ids";
 import { INSTRUCTIONS } from "./instructions";
 import { listTools } from "./tools";
 
@@ -50,8 +51,10 @@ export function credentialOf(props: unknown): McpCredential | null {
   return parsed.success ? parsed.data : null;
 }
 
-const CredentialProps = z.discriminatedUnion("method", [
+const CredentialProps = z.union([
   z.object({ method: z.literal("key"), key: z.string().min(1) }),
+  z.object({ method: z.literal("oauth"), credential_id: CredentialId }),
+  // Tokens issued before each connection had its own credential row.
   z.object({ method: z.literal("oauth"), client_id: z.string().min(1) }),
 ]);
 

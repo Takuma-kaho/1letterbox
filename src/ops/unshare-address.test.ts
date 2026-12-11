@@ -51,6 +51,9 @@ async function setupUnshareHarness(db: Db) {
       method: "key",
       key_hash: await sha256Hex(key),
       oauth_client_id: null,
+      app_name: null,
+      app_key: null,
+      consent_hash: null,
       created_at: clock.now(),
     });
   }

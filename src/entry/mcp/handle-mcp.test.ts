@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CredentialId, newId } from "../../shared/ids";
 import { credentialOf, toolResult } from "./handle-mcp";
 
 const ORIGIN = "https://box.example.com";
@@ -112,10 +113,18 @@ describe("credentialOf", () => {
       method: "key",
       key: "abc",
     });
+    const credentialId = newId(CredentialId);
+    expect(
+      credentialOf({ method: "oauth", credential_id: credentialId }),
+    ).toEqual({ method: "oauth", credential_id: credentialId });
+    // Tokens issued before each connection had its own credential row.
     expect(credentialOf({ method: "oauth", client_id: "c1" })).toEqual({
       method: "oauth",
       client_id: "c1",
     });
+    expect(
+      credentialOf({ method: "oauth", credential_id: "not-a-credential" }),
+    ).toBeNull();
     expect(credentialOf({ method: "oauth" })).toBeNull();
     expect(credentialOf(undefined)).toBeNull();
   });

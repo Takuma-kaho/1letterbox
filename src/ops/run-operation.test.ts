@@ -11,7 +11,7 @@ import {
   oauthCredentialRow,
 } from "../../test/helpers/rows";
 import { sha256Hex } from "../shared/crypto";
-import { SessionId, newId } from "../shared/ids";
+import { CredentialId, SessionId, newId } from "../shared/ids";
 import type { AgentRow } from "../store/agents";
 import { findAgent, insertAgent } from "../store/agents";
 import { insertCredential } from "../store/agent-credentials";
@@ -23,6 +23,7 @@ import type { OperationDefinition, Tier } from "./operation";
 import { RateLimiter } from "./rate-limiter";
 import { OPERATIONS } from "./registry";
 import {
+  checkAgentCredential,
   executeOperation,
   runOperation,
   type AnyOperation,
@@ -125,7 +126,76 @@ describe("executeOperation, step 1: who is calling", () => {
     expect(outcome).toEqual({ kind: "unauthorized" });
   });
 
-  it("accepts a known OAuth connection", async () => {
+  it("accepts a known OAuth connection by its credential row", async () => {
+    const t = await setup();
+    const outcome = await withDb((db) => {
+      const deps = t.seed(db);
+      const row = {
+        ...oauthCredentialRow(t.agent.id, "x"),
+        oauth_client_id: null,
+      };
+      insertCredential(db, row);
+      return executeOperation(deps, {
+        channel: "mcp",
+        credential: { method: "oauth", credential_id: row.id },
+        operation: "list_my_logs",
+        input: {},
+      });
+    });
+    expect(outcome).toMatchObject({ kind: "result", result: { status: "ok" } });
+  });
+
+  it("refuses a key's credential row given as an OAuth connection", async () => {
+    const t = await setup();
+    const outcome = await withDb((db) => {
+      const deps = t.seed(db);
+      const keyRow = db.first(
+        z.object({ id: CredentialId }),
+        "SELECT id FROM agent_credentials WHERE agent_id = ? AND method = 'key'",
+        t.agent.id,
+      );
+      if (keyRow === null) throw new Error("Expected a key.");
+      return executeOperation(deps, {
+        channel: "mcp",
+        credential: { method: "oauth", credential_id: keyRow.id },
+        operation: "list_my_logs",
+        input: {},
+      });
+    });
+    expect(outcome).toEqual({ kind: "unauthorized" });
+  });
+
+  it("cuts off the agent's older OAuth connections when a newer one is first used", async () => {
+    const t = await setup();
+    const left = await withDb(async (db) => {
+      t.seed(db);
+      const older = {
+        ...oauthCredentialRow(t.agent.id, "x"),
+        oauth_client_id: null,
+      };
+      const newer = { ...older, id: newId(CredentialId) };
+      insertCredential(db, older);
+      insertCredential(db, newer);
+      const ok = await checkAgentCredential(
+        { db, clock: t.clock },
+        { method: "oauth", credential_id: newer.id },
+      );
+      return {
+        ok,
+        ids: db
+          .all(
+            z.object({ id: z.string(), method: z.string() }),
+            "SELECT id, method FROM agent_credentials WHERE agent_id = ?",
+            t.agent.id,
+          )
+          .map((r) => r.method + (r.id === newer.id ? ":newer" : "")),
+      };
+    });
+    expect(left.ok).toBe(true);
+    expect(left.ids.sort()).toEqual(["key", "oauth:newer"]);
+  });
+
+  it("accepts an OAuth connection made before connections had their own row", async () => {
     const t = await setup();
     const outcome = await withDb((db) => {
       const deps = t.seed(db);

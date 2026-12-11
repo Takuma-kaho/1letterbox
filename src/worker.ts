@@ -2,7 +2,11 @@
 // module, so it can wire the parts together and hand them to the entries.
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
 // 「4-1. 入ってくる道」
-import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import {
+  GrantType,
+  OAuthError,
+  OAuthProvider,
+} from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
@@ -26,11 +30,20 @@ import { gmailSender } from "./external/google";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
+  connectionsWithoutAppInStore,
+  earlierDecisionInStore,
+  exchangeConnection,
+  exchangeConnectionInStore,
+  isNewNameTakenInStore,
   reconnectChoicesInStore,
+  rememberConsentRedirectInStore,
+  recordConnectionAppsInStore,
+  type EarlierDecision,
   type ReconnectChoice,
   type ConnectInput,
   type ConnectOutcome,
 } from "./ops/connect-agent";
+import type { OAuthApp } from "./ops/oauth-app";
 import {
   checkSessionInStore,
   loginInStore,
@@ -77,7 +90,12 @@ import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
 import { UPSTREAM_REPO } from "./shared/version";
-import type { AddressId, MailConnectionId, MailId } from "./shared/ids";
+import type {
+  AddressId,
+  CredentialId,
+  MailConnectionId,
+  MailId,
+} from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
 import { markConnectionReceived } from "./store/mail-connections";
@@ -106,13 +124,15 @@ function providerFor(origin: string): OAuthProvider<Env> {
         handleMcp(request, env, credentialOf(ctx.props), OPERATIONS),
     },
     defaultHandler: {
-      async fetch(request, env) {
+      async fetch(request, env, ctx) {
         const { pathname } = new URL(request.url);
         if (pathname.startsWith("/api/")) return handleApi(request, env);
         const file = await handleFileLink(request, env, systemClock.now());
         if (file !== null) return file;
         return (
-          (await handleConsent(request, env, env.OAUTH_PROVIDER)) ??
+          (await handleConsent(request, env, env.OAUTH_PROVIDER, (work) =>
+            ctx.waitUntil(work),
+          )) ??
           (await handleAuth(request, env)) ??
           (await handleGoogle(request, env)) ??
           (await handleWeb(request, env)) ??
@@ -130,6 +150,19 @@ function providerFor(origin: string): OAuthProvider<Env> {
       resource,
       authorization_servers: [origin],
       resource_name: "1LetterBox",
+    },
+    // A code whose connection a later reconnect cut off gets no tokens.
+    tokenExchangeCallback: async ({ grantType, props, env }) => {
+      if (grantType !== GrantType.AUTHORIZATION_CODE) return;
+      const credential = credentialOf(props);
+      if (
+        credential?.method === "oauth" &&
+        "credential_id" in credential &&
+        !(await exchangeConnection(env, credential.credential_id))
+      )
+        throw new OAuthError("invalid_grant", {
+          description: "This connection was replaced. Connect again.",
+        });
     },
     resolveExternalToken: async ({ token, env }) => {
       const credential: McpCredential = { method: "key", key: token };
@@ -272,8 +305,37 @@ export class DataStore extends StoreBase {
     return connectAgentInStore({ db: this.db, clock: systemClock }, input);
   }
 
-  reconnectChoices(): ReconnectChoice[] {
-    return reconnectChoicesInStore({ db: this.db });
+  reconnectChoices(appKey: string): ReconnectChoice[] {
+    return reconnectChoicesInStore({ db: this.db }, appKey);
+  }
+
+  exchangeConnection(credentialId: CredentialId): boolean {
+    return exchangeConnectionInStore({ db: this.db }, credentialId);
+  }
+
+  rememberConsentRedirect(credentialId: CredentialId, redirect: string): void {
+    rememberConsentRedirectInStore({ db: this.db }, credentialId, redirect);
+  }
+
+  earlierDecision(consentHash: string): EarlierDecision {
+    return earlierDecisionInStore(
+      { db: this.db, clock: systemClock },
+      consentHash,
+    );
+  }
+
+  isNewNameTaken(input: { name: string; consent_hash: string }): boolean {
+    return isNewNameTakenInStore({ db: this.db }, input);
+  }
+
+  connectionsWithoutApp(): { id: CredentialId; oauth_client_id: string }[] {
+    return connectionsWithoutAppInStore({ db: this.db });
+  }
+
+  recordConnectionApps(
+    apps: readonly { id: CredentialId; app: OAuthApp }[],
+  ): void {
+    recordConnectionAppsInStore({ db: this.db }, apps);
   }
 
   sendingTarget(input: {

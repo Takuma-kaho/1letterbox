@@ -2296,6 +2296,14 @@ export function AgentDetailPopup({
                 )}
               </span>
             </div>
+            {agent.app_name !== null && (
+              <div className={cx(styles.infoRow, styles.rowDivider)}>
+                <span className={styles.infoLabel}>
+                  {t(locale, "agent.manage.app")}
+                </span>
+                <span className={styles.infoValue}>{agent.app_name}</span>
+              </div>
+            )}
             <div className={cx(styles.infoRow, styles.rowDivider)}>
               <span className={styles.infoLabel}>
                 {t(locale, "agent.manage.createdAt")}
@@ -2547,11 +2555,20 @@ export function AgentDetailPopup({
 
                 <div className={styles.metaLine}>
                   <span>
-                    {codeLabel(
-                      locale,
-                      "credential_method",
-                      agent.credential_method,
-                    )}
+                    {agent.app_name === null
+                      ? codeLabel(
+                          locale,
+                          "credential_method",
+                          agent.credential_method,
+                        )
+                      : t(locale, "agent.manage.methodWithApp", {
+                          method: codeLabel(
+                            locale,
+                            "credential_method",
+                            agent.credential_method,
+                          ),
+                          app: agent.app_name,
+                        })}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>

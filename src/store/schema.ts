@@ -345,6 +345,19 @@ const V9 = [
 // so the history still shows its name.
 const V10 = [`ALTER TABLE agents ADD COLUMN hidden_at INTEGER`];
 
+// The app an OAuth connection came from: its name to show, and the key that
+// tells whether two connections came from the same app. And the consent
+// page the connection was allowed on, with where it sent the browser, so
+// the same decision sent twice makes one connection and goes back the same
+// way.
+const V11 = [
+  `ALTER TABLE agent_credentials ADD COLUMN app_name TEXT`,
+  `ALTER TABLE agent_credentials ADD COLUMN app_key TEXT`,
+  `ALTER TABLE agent_credentials ADD COLUMN consent_hash TEXT`,
+  `ALTER TABLE agent_credentials ADD COLUMN consent_redirect TEXT`,
+  `CREATE UNIQUE INDEX agent_credentials_by_consent ON agent_credentials (consent_hash)`,
+];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
@@ -357,4 +370,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V8,
   V9,
   V10,
+  V11,
 ];

@@ -701,6 +701,8 @@ export const SCREEN_API = {
       status: z.enum(AGENT_STATUSES),
       suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
       credential_method: z.enum(CREDENTIAL_METHODS),
+      /** The app name its login connection gave, or null for a key agent. */
+      app_name: z.string().nullable(),
       last_used_at: IsoDateTime.nullable(),
       created_at: IsoDateTime,
       auth_mails: z.enum(AUTH_MAIL_MODES),

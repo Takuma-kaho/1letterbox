@@ -210,6 +210,9 @@ describe("list_my_waits", () => {
         method: "key",
         key_hash: await sha256Hex(key),
         oauth_client_id: null,
+        app_name: null,
+        app_key: null,
+        consent_hash: null,
         created_at: now,
       });
       const listed = await executeOperation(
@@ -256,6 +259,9 @@ describe("list_my_waits", () => {
         method: "key",
         key_hash: await sha256Hex(key),
         oauth_client_id: null,
+        app_name: null,
+        app_key: null,
+        consent_hash: null,
         created_at: clock.now(),
       });
       const sessionToken = "session-recover-token";

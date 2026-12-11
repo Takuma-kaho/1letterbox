@@ -76,7 +76,12 @@ describe("connected view rules", () => {
       });
       const outcome = await connectAgentInStore(
         { db, clock: t.clock },
-        { session_token: token, client_id: "client-1", client_name: "Muse" },
+        {
+          session_token: token,
+          consent_hash: "page",
+          app: { app_name: "Muse", app_key: "host:muse.example" },
+          agent: { kind: "new", name: "" },
+        },
       );
       if (outcome.kind !== "ok") throw new Error("Expected a new agent.");
       expect(connectedRules(db, outcome.agent_id)).toMatchObject([
