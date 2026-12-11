@@ -98,6 +98,8 @@ async function setupSendHarness(
     method: "key",
     key_hash: await sha256Hex(agentKey),
     oauth_client_id: null,
+    app_name: null,
+    app_key: null,
     created_at: clock.now(),
   });
 

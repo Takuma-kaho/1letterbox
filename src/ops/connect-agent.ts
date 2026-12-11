@@ -1,12 +1,11 @@
 // Connect an agent over OAuth, when the logged-in user allows it on the
-// consent page. The agent is created with the name its client gave, which
-// the user saw on the consent page. A client that is allowed again keeps its
-// agent, unless that agent was revoked.
-// The user may instead pick an existing agent to reconnect (an app that lost
-// its token or was set up again comes back as a new client). The new client
-// then belongs to that agent, whose addresses and settings stay, and the
-// agent's old OAuth connections stop working. Only the logged-in user picks,
-// so no agent can take over another by itself.
+// consent page. Each time the user allows, they pick the agent: a new one,
+// named on the page, or an existing one to reconnect. The connection is that
+// one allowance: its tokens carry the ID of its credential row, so one app
+// can hold the agents of several of its accounts, one each.
+// Reconnecting keeps the agent's addresses and settings, and its old OAuth
+// connections stop working. Only the logged-in user picks, so no agent can
+// take over another by itself.
 // New agents start with the narrowest settings, except that they may read
 // personal mail.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
@@ -24,31 +23,35 @@ import {
   CredentialId,
   newId,
   type AgentId as AgentIdType,
+  type CredentialId as CredentialIdType,
 } from "../shared/ids";
 import { findAgent, insertAgent, listAgents } from "../store/agents";
 import {
-  deleteCredentialsByOauthClientId,
   deleteOauthCredentialsByAgent,
-  findCredentialByOauthClientId,
   insertCredential,
+  listCredentialsWithoutApp,
+  oauthAppOf,
+  setCredentialApp,
 } from "../store/agent-credentials";
 import { insertAuditLog } from "../store/audit-logs";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
 import { findSessionByTokenHash } from "../store/sessions";
+import type { OAuthApp } from "./oauth-app";
 
 /** Agent names are 1 to 50 characters, as on the register form of the home screen. */
 const NAME_MAX = 50;
 
 export type ConnectInput = {
   session_token: string;
-  client_id: string;
-  client_name: string;
-  /** The existing agent the user picked to reconnect, or absent for a new one. */
-  reconnect_agent_id?: AgentIdType;
+  /** The app of the client being allowed. */
+  app: OAuthApp;
+  /** A new agent with the name typed on the page, or an existing agent. */
+  agent:
+    { kind: "new"; name: string } | { kind: "existing"; agent_id: AgentIdType };
 };
 export type ConnectOutcome =
-  | { kind: "ok"; agent_id: AgentIdType }
+  | { kind: "ok"; agent_id: AgentIdType; credential_id: CredentialIdType }
   | { kind: "unauthorized" }
   /** The picked agent does not exist or was revoked. */
   | { kind: "invalid" };
@@ -58,22 +61,63 @@ export type ReconnectChoice = {
   agent_id: AgentIdType;
   name: string;
   suspended: boolean;
+  /** Its newest OAuth connection came from the app being allowed. */
+  same_app: boolean;
 };
 
 /** The agents that can be reconnected: every one not revoked, newest first. */
-export function reconnectChoices(env: Env): Promise<ReconnectChoice[]> {
-  return getDataStore(env).reconnectChoices();
+export function reconnectChoices(
+  env: Env,
+  appKey: string,
+): Promise<ReconnectChoice[]> {
+  return getDataStore(env).reconnectChoices(appKey);
 }
 
 /** reconnectChoices, inside the data store. */
-export function reconnectChoicesInStore(deps: { db: Db }): ReconnectChoice[] {
+export function reconnectChoicesInStore(
+  deps: { db: Db },
+  appKey: string,
+): ReconnectChoice[] {
   return listAgents(deps.db)
     .filter((a) => a.status !== "revoked")
     .map((a) => ({
       agent_id: a.id,
       name: a.name,
       suspended: a.status === "suspended",
+      same_app: oauthAppOf(deps.db, a.id)?.app_key === appKey,
     }));
+}
+
+/** OAuth connections made before apps were recorded, by client ID. */
+export function connectionsWithoutApp(
+  env: Env,
+): Promise<{ id: CredentialIdType; oauth_client_id: string }[]> {
+  return getDataStore(env).connectionsWithoutApp();
+}
+
+/** connectionsWithoutApp, inside the data store. */
+export function connectionsWithoutAppInStore(deps: {
+  db: Db;
+}): { id: CredentialIdType; oauth_client_id: string }[] {
+  return listCredentialsWithoutApp(deps.db);
+}
+
+/** Record the apps of older OAuth connections, found from their clients. */
+export function recordConnectionApps(
+  env: Env,
+  apps: readonly { id: CredentialIdType; app: OAuthApp }[],
+): Promise<void> {
+  return getDataStore(env).recordConnectionApps(apps);
+}
+
+/** recordConnectionApps, inside the data store. */
+export function recordConnectionAppsInStore(
+  deps: { db: Db },
+  apps: readonly { id: CredentialIdType; app: OAuthApp }[],
+): void {
+  deps.db.transaction(() => {
+    for (const { id, app } of apps) setCredentialApp(deps.db, id, app);
+  });
 }
 
 /** Record that the user allowed an OAuth client. Runs inside the data store. */
@@ -98,19 +142,15 @@ export async function connectAgentInStore(
     if (session === null || session.expires_at <= now)
       return { kind: "unauthorized" };
 
-    if (input.reconnect_agent_id !== undefined)
-      return reconnect(deps.db, now, input.client_id, input.reconnect_agent_id);
-
-    const existing = findCredentialByOauthClientId(deps.db, input.client_id);
-    const existingAgent =
-      existing === null ? null : findAgent(deps.db, existing.agent_id);
-    if (existingAgent !== null && existingAgent.status !== "revoked")
-      return { kind: "ok", agent_id: existingAgent.id };
+    if (input.agent.kind === "existing")
+      return reconnect(deps.db, now, input.app, input.agent.agent_id);
 
     const agentId = newId(AgentId);
     insertAgent(deps.db, {
       id: agentId,
-      name: agentName(input.client_name),
+      name: agentName(
+        input.agent.name.trim() === "" ? input.app.app_name : input.agent.name,
+      ),
       status: "active",
       suspended_reason: null,
       links: "verified_only",
@@ -121,14 +161,12 @@ export async function connectAgentInStore(
       created_at: now,
       revoked_at: null,
     });
-    insertCredential(deps.db, {
-      id: newId(CredentialId),
-      agent_id: agentId,
-      method: "oauth",
-      key_hash: null,
-      oauth_client_id: input.client_id,
-      created_at: now,
-    });
+    const credentialId = insertOauthCredential(
+      deps.db,
+      now,
+      agentId,
+      input.app,
+    );
     grantPersonalAddressesToNewAgent(deps.db, agentId, now);
     insertAuditLog(deps.db, {
       id: newId(AuditLogId),
@@ -140,33 +178,25 @@ export async function connectAgentInStore(
       result: "agent_connected",
       target_id: agentId,
     });
-    return { kind: "ok", agent_id: agentId };
+    return { kind: "ok", agent_id: agentId, credential_id: credentialId };
   });
 }
 
 /**
- * Give the client to an existing agent. The agent's other OAuth clients are
- * cut off, and the client leaves any agent it had. A suspended agent stays
- * suspended until the user resumes it.
+ * Give the new connection to an existing agent. The agent's other OAuth
+ * connections are cut off; other agents of the same app keep theirs. A
+ * suspended agent stays suspended until the user resumes it.
  */
 function reconnect(
   db: Db,
   now: number,
-  clientId: string,
+  app: OAuthApp,
   agentId: AgentIdType,
 ): ConnectOutcome {
   const agent = findAgent(db, agentId);
   if (agent === null || agent.status === "revoked") return { kind: "invalid" };
   deleteOauthCredentialsByAgent(db, agentId);
-  deleteCredentialsByOauthClientId(db, clientId);
-  insertCredential(db, {
-    id: newId(CredentialId),
-    agent_id: agentId,
-    method: "oauth",
-    key_hash: null,
-    oauth_client_id: clientId,
-    created_at: now,
-  });
+  const credentialId = insertOauthCredential(db, now, agentId, app);
   insertAuditLog(db, {
     id: newId(AuditLogId),
     at: now,
@@ -177,12 +207,32 @@ function reconnect(
     result: "agent_reconnected",
     target_id: agentId,
   });
-  return { kind: "ok", agent_id: agentId };
+  return { kind: "ok", agent_id: agentId, credential_id: credentialId };
 }
 
-/** The client's name, trimmed to the agent name limit. A blank name becomes "Agent". */
-export function agentName(clientName: string): string {
-  const trimmed = clientName.trim();
+function insertOauthCredential(
+  db: Db,
+  now: number,
+  agentId: AgentIdType,
+  app: OAuthApp,
+): CredentialIdType {
+  const id = newId(CredentialId);
+  insertCredential(db, {
+    id,
+    agent_id: agentId,
+    method: "oauth",
+    key_hash: null,
+    oauth_client_id: null,
+    app_name: app.app_name,
+    app_key: app.app_key,
+    created_at: now,
+  });
+  return id;
+}
+
+/** A name trimmed to the agent name limit. A blank name becomes "Agent". */
+export function agentName(name: string): string {
+  const trimmed = name.trim();
   return trimmed === ""
     ? "Agent"
     : Array.from(trimmed).slice(0, NAME_MAX).join("");

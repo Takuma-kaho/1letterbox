@@ -26,11 +26,14 @@ import { gmailSender } from "./external/google";
 import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
 import {
   connectAgentInStore,
+  connectionsWithoutAppInStore,
   reconnectChoicesInStore,
+  recordConnectionAppsInStore,
   type ReconnectChoice,
   type ConnectInput,
   type ConnectOutcome,
 } from "./ops/connect-agent";
+import type { OAuthApp } from "./ops/oauth-app";
 import {
   checkSessionInStore,
   loginInStore,
@@ -77,7 +80,12 @@ import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
 import { UPSTREAM_REPO } from "./shared/version";
-import type { AddressId, MailConnectionId, MailId } from "./shared/ids";
+import type {
+  AddressId,
+  CredentialId,
+  MailConnectionId,
+  MailId,
+} from "./shared/ids";
 import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
 import { markConnectionReceived } from "./store/mail-connections";
@@ -272,8 +280,18 @@ export class DataStore extends StoreBase {
     return connectAgentInStore({ db: this.db, clock: systemClock }, input);
   }
 
-  reconnectChoices(): ReconnectChoice[] {
-    return reconnectChoicesInStore({ db: this.db });
+  reconnectChoices(appKey: string): ReconnectChoice[] {
+    return reconnectChoicesInStore({ db: this.db }, appKey);
+  }
+
+  connectionsWithoutApp(): { id: CredentialId; oauth_client_id: string }[] {
+    return connectionsWithoutAppInStore({ db: this.db });
+  }
+
+  recordConnectionApps(
+    apps: readonly { id: CredentialId; app: OAuthApp }[],
+  ): void {
+    recordConnectionAppsInStore({ db: this.db }, apps);
   }
 
   sendingTarget(input: {

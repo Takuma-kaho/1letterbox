@@ -32,7 +32,7 @@ import {
   RETRY_AFTER_SECONDS,
   SESSION_TTL_MS,
 } from "../shared/config";
-import { AuditLogId, WaitId, newId } from "../shared/ids";
+import { AuditLogId, WaitId, newId, type CredentialId } from "../shared/ids";
 import { errorNameOf, logEvent } from "../shared/logger";
 import type { Notice } from "../shared/notice";
 import type { OpResult, WakeKey, Waiter } from "../shared/types";
@@ -60,9 +60,14 @@ import {
 import type { RateLimiter } from "./rate-limiter";
 import { storedResultOf } from "./stored-result";
 
-/** How an agent connected: with a key, or with an OAuth connection. */
+/**
+ * How an agent connected: with a key, or with an OAuth connection. An OAuth
+ * connection names its credential row; one made before that names its client.
+ */
 export type McpCredential =
-  { method: "key"; key: string } | { method: "oauth"; client_id: string };
+  | { method: "key"; key: string }
+  | { method: "oauth"; credential_id: CredentialId }
+  | { method: "oauth"; client_id: string };
 
 /** A call as an entry received it. The input has not been checked yet. */
 export type OperationCall =

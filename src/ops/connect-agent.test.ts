@@ -2,22 +2,28 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { FakeClock } from "../../test/helpers/clock";
 import { withDb } from "../../test/helpers/db";
+import { oauthCredentialRow } from "../../test/helpers/rows";
 import { sha256Hex } from "../shared/crypto";
-import { SessionId, newId } from "../shared/ids";
+import { AgentId, CredentialId, SessionId, newId } from "../shared/ids";
 import { findAgent } from "../store/agents";
-import { findCredentialByOauthClientId } from "../store/agent-credentials";
+import {
+  findOauthCredential,
+  insertCredential,
+} from "../store/agent-credentials";
 import type { Db } from "../store/db";
 import { insertSession } from "../store/sessions";
-import { AgentId } from "../shared/ids";
-import { insertCredential } from "../store/agent-credentials";
-import { CredentialId } from "../shared/ids";
 import {
   agentName,
   connectAgentInStore,
+  connectionsWithoutAppInStore,
   reconnectChoicesInStore,
+  recordConnectionAppsInStore,
+  type ConnectInput,
 } from "./connect-agent";
 
 const TOKEN = "session-token-0123456789";
+const MUSE = { app_name: "Muse", app_key: "host:muse.example" };
+const OTHER = { app_name: "Other", app_key: "host:other.example" };
 
 async function seedSession(db: Db, expiresAt: number) {
   insertSession(db, {
@@ -29,84 +35,86 @@ async function seedSession(db: Db, expiresAt: number) {
   });
 }
 
+function asNew(app = MUSE, name = ""): ConnectInput {
+  return { session_token: TOKEN, app, agent: { kind: "new", name } };
+}
+
+function asExisting(agentId: AgentId, app = MUSE): ConnectInput {
+  return {
+    session_token: TOKEN,
+    app,
+    agent: { kind: "existing", agent_id: agentId },
+  };
+}
+
+async function connected(
+  db: Db,
+  clock: FakeClock,
+  input: ConnectInput,
+): Promise<{ agent_id: AgentId; credential_id: CredentialId }> {
+  const outcome = await connectAgentInStore({ db, clock }, input);
+  if (outcome.kind !== "ok") throw new Error("Expected ok.");
+  return outcome;
+}
+
 describe("connectAgentInStore", () => {
   it("refuses without a current login", async () => {
     const clock = new FakeClock();
     const outcome = await withDb(async (db) => {
       await seedSession(db, clock.now());
-      return connectAgentInStore(
-        { db, clock },
-        { session_token: TOKEN, client_id: "c1", client_name: "A" },
-      );
+      return connectAgentInStore({ db, clock }, asNew());
     });
     expect(outcome).toEqual({ kind: "unauthorized" });
   });
 
-  it("makes a new agent when the client's agent was revoked", async () => {
-    const clock = new FakeClock();
-    const [first, second, newest] = await withDb(async (db) => {
-      await seedSession(db, clock.now() + 1_000);
-      const input = { session_token: TOKEN, client_id: "c1", client_name: "A" };
-      const a = await connectAgentInStore({ db, clock }, input);
-      if (a.kind === "ok")
-        db.run("UPDATE agents SET status = 'revoked' WHERE id = ?", a.agent_id);
-      clock.advance(1);
-      const b = await connectAgentInStore({ db, clock }, input);
-      const credential = findCredentialByOauthClientId(db, "c1");
-      return [
-        a,
-        b,
-        credential === null ? null : findAgent(db, credential.agent_id),
-      ] as const;
-    });
-    expect(first.kind).toBe("ok");
-    expect(second.kind).toBe("ok");
-    if (first.kind === "ok" && second.kind === "ok")
-      expect(second.agent_id).not.toBe(first.agent_id);
-    expect(newest?.status).toBe("active");
-  });
-});
-
-describe("agentName", () => {
-  it("keeps up to 50 characters, and names a blank client", () => {
-    expect(agentName("  Muse  ")).toBe("Muse");
-    expect(agentName("あ".repeat(60))).toBe("あ".repeat(50));
-    expect(agentName("   ")).toBe("Agent");
-  });
-
-  it("reconnects a new client to a picked agent, keeping the agent and cutting off its old OAuth client", async () => {
+  it("makes a new agent with the typed name, or the app's name, and records the app on its own connection", async () => {
     const clock = new FakeClock();
     const result = await withDb(async (db) => {
       await seedSession(db, clock.now() + 1_000);
-      const first = await connectAgentInStore(
-        { db, clock },
-        { session_token: TOKEN, client_id: "old", client_name: "Muse" },
-      );
-      if (first.kind !== "ok") throw new Error("Expected ok.");
+      const typed = await connected(db, clock, asNew(MUSE, "  Work  "));
+      const blank = await connected(db, clock, asNew(MUSE, "   "));
+      return {
+        typed: findAgent(db, typed.agent_id)?.name,
+        blank: findAgent(db, blank.agent_id)?.name,
+        credential: findOauthCredential(db, typed.credential_id),
+      };
+    });
+    expect(result.typed).toBe("Work");
+    expect(result.blank).toBe("Muse");
+    expect(result.credential).toMatchObject({
+      method: "oauth",
+      oauth_client_id: null,
+      app_name: "Muse",
+      app_key: "host:muse.example",
+    });
+  });
+
+  it("keeps the agents of two accounts of one app apart, and reconnects one without cutting off the other", async () => {
+    const clock = new FakeClock();
+    const result = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      const work = await connected(db, clock, asNew(MUSE, "Work"));
+      const home = await connected(db, clock, asNew(MUSE, "Home"));
       // The agent also has a key; reconnecting over OAuth leaves it.
       insertCredential(db, {
         id: newId(CredentialId),
-        agent_id: first.agent_id,
+        agent_id: work.agent_id,
         method: "key",
         key_hash: "hash",
         oauth_client_id: null,
+        app_name: null,
+        app_key: null,
         created_at: clock.now(),
       });
       clock.advance(1);
-      const again = await connectAgentInStore(
-        { db, clock },
-        {
-          session_token: TOKEN,
-          client_id: "new",
-          client_name: "Muse",
-          reconnect_agent_id: first.agent_id,
-        },
-      );
+      const again = await connected(db, clock, asExisting(work.agent_id));
       return {
-        first,
+        work,
+        home,
         again,
-        old: findCredentialByOauthClientId(db, "old"),
-        fresh: findCredentialByOauthClientId(db, "new"),
+        oldWork: findOauthCredential(db, work.credential_id),
+        newWork: findOauthCredential(db, again.credential_id),
+        stillHome: findOauthCredential(db, home.credential_id),
         agents: db.all(z.object({ id: z.string() }), "SELECT id FROM agents"),
         keys: db.all(
           z.object({ n: z.number() }),
@@ -114,20 +122,19 @@ describe("agentName", () => {
         )[0]?.n,
         logged: db.all(
           z.object({ result: z.string() }),
-          "SELECT result FROM audit_logs ORDER BY at",
+          "SELECT result FROM audit_logs ORDER BY at, id",
         ),
       };
     });
-    if (result.first.kind !== "ok") throw new Error("Expected ok.");
-    expect(result.again).toEqual({
-      kind: "ok",
-      agent_id: result.first.agent_id,
-    });
-    expect(result.old).toBeNull();
-    expect(result.fresh?.agent_id).toBe(result.first.agent_id);
-    expect(result.agents).toHaveLength(1);
+    expect(result.home.agent_id).not.toBe(result.work.agent_id);
+    expect(result.again.agent_id).toBe(result.work.agent_id);
+    expect(result.oldWork).toBeNull();
+    expect(result.newWork?.agent_id).toBe(result.work.agent_id);
+    expect(result.stillHome?.agent_id).toBe(result.home.agent_id);
+    expect(result.agents).toHaveLength(2);
     expect(result.keys).toBe(1);
-    expect(result.logged.map((r) => r.result)).toEqual([
+    expect(result.logged.map((r) => r.result).sort()).toEqual([
+      "agent_connected",
       "agent_connected",
       "agent_reconnected",
     ]);
@@ -137,45 +144,86 @@ describe("agentName", () => {
     const clock = new FakeClock();
     const result = await withDb(async (db) => {
       await seedSession(db, clock.now() + 1_000);
-      const make = async (clientId: string) => {
-        const outcome = await connectAgentInStore(
-          { db, clock },
-          { session_token: TOKEN, client_id: clientId, client_name: clientId },
-        );
-        if (outcome.kind !== "ok") throw new Error("Expected ok.");
-        return outcome.agent_id;
-      };
-      const revoked = await make("r");
-      const suspended = await make("s");
+      const revoked = (await connected(db, clock, asNew(MUSE, "r"))).agent_id;
+      const suspended = (await connected(db, clock, asNew(MUSE, "s"))).agent_id;
       db.run("UPDATE agents SET status = 'revoked' WHERE id = ?", revoked);
       db.run(
         "UPDATE agents SET status = 'suspended', suspended_reason = 'anomaly' WHERE id = ?",
         suspended,
       );
       const reconnect = (agentId: AgentId) =>
-        connectAgentInStore(
-          { db, clock },
-          {
-            session_token: TOKEN,
-            client_id: "again",
-            client_name: "x",
-            reconnect_agent_id: agentId,
-          },
-        );
+        connectAgentInStore({ db, clock }, asExisting(agentId));
       return {
         revoked: await reconnect(revoked),
         unknown: await reconnect(newId(AgentId)),
         suspended: await reconnect(suspended),
         status: findAgent(db, suspended)?.status,
-        choices: reconnectChoicesInStore({ db }),
       };
     });
     expect(result.revoked).toEqual({ kind: "invalid" });
     expect(result.unknown).toEqual({ kind: "invalid" });
     expect(result.suspended.kind).toBe("ok");
     expect(result.status).toBe("suspended");
-    expect(result.choices.map((c) => [c.name, c.suspended])).toEqual([
-      ["s", true],
+  });
+});
+
+describe("reconnectChoicesInStore", () => {
+  it("offers every agent not revoked, marking those of the same app", async () => {
+    const clock = new FakeClock();
+    const choices = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      await connected(db, clock, asNew(MUSE, "Muse agent"));
+      await connected(db, clock, asNew(OTHER, "Other agent"));
+      const revoked = await connected(db, clock, asNew(MUSE, "Gone"));
+      db.run(
+        "UPDATE agents SET status = 'revoked' WHERE id = ?",
+        revoked.agent_id,
+      );
+      return reconnectChoicesInStore({ db }, MUSE.app_key);
+    });
+    expect(
+      choices
+        .map((c) => [c.name, c.same_app])
+        .sort(([a], [b]) => String(a).localeCompare(String(b))),
+    ).toEqual([
+      ["Muse agent", true],
+      ["Other agent", false],
     ]);
+  });
+});
+
+describe("older OAuth connections", () => {
+  it("are listed until their app is recorded", async () => {
+    const clock = new FakeClock();
+    const result = await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1_000);
+      const agent = await connected(db, clock, asNew(OTHER, "Old"));
+      // A connection made before apps were recorded: only its client ID.
+      const older = oauthCredentialRow(agent.agent_id, "client-1");
+      db.run(
+        "DELETE FROM agent_credentials WHERE agent_id = ?",
+        agent.agent_id,
+      );
+      insertCredential(db, older);
+      const before = connectionsWithoutAppInStore({ db });
+      recordConnectionAppsInStore({ db }, [{ id: older.id, app: MUSE }]);
+      return {
+        before,
+        after: connectionsWithoutAppInStore({ db }),
+        choices: reconnectChoicesInStore({ db }, MUSE.app_key),
+      };
+    });
+    expect(result.before).toHaveLength(1);
+    expect(result.before[0]?.oauth_client_id).toBe("client-1");
+    expect(result.after).toEqual([]);
+    expect(result.choices.map((c) => c.same_app)).toEqual([true]);
+  });
+});
+
+describe("agentName", () => {
+  it("keeps up to 50 characters, and names a blank one", () => {
+    expect(agentName("  Muse  ")).toBe("Muse");
+    expect(agentName("あ".repeat(60))).toBe("あ".repeat(50));
+    expect(agentName("   ")).toBe("Agent");
   });
 });

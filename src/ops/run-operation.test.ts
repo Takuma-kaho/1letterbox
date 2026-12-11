@@ -11,7 +11,7 @@ import {
   oauthCredentialRow,
 } from "../../test/helpers/rows";
 import { sha256Hex } from "../shared/crypto";
-import { SessionId, newId } from "../shared/ids";
+import { CredentialId, SessionId, newId } from "../shared/ids";
 import type { AgentRow } from "../store/agents";
 import { findAgent, insertAgent } from "../store/agents";
 import { insertCredential } from "../store/agent-credentials";
@@ -125,7 +125,46 @@ describe("executeOperation, step 1: who is calling", () => {
     expect(outcome).toEqual({ kind: "unauthorized" });
   });
 
-  it("accepts a known OAuth connection", async () => {
+  it("accepts a known OAuth connection by its credential row", async () => {
+    const t = await setup();
+    const outcome = await withDb((db) => {
+      const deps = t.seed(db);
+      const row = {
+        ...oauthCredentialRow(t.agent.id, "x"),
+        oauth_client_id: null,
+      };
+      insertCredential(db, row);
+      return executeOperation(deps, {
+        channel: "mcp",
+        credential: { method: "oauth", credential_id: row.id },
+        operation: "list_my_logs",
+        input: {},
+      });
+    });
+    expect(outcome).toMatchObject({ kind: "result", result: { status: "ok" } });
+  });
+
+  it("refuses a key's credential row given as an OAuth connection", async () => {
+    const t = await setup();
+    const outcome = await withDb((db) => {
+      const deps = t.seed(db);
+      const keyRow = db.first(
+        z.object({ id: CredentialId }),
+        "SELECT id FROM agent_credentials WHERE agent_id = ? AND method = 'key'",
+        t.agent.id,
+      );
+      if (keyRow === null) throw new Error("Expected a key.");
+      return executeOperation(deps, {
+        channel: "mcp",
+        credential: { method: "oauth", credential_id: keyRow.id },
+        operation: "list_my_logs",
+        input: {},
+      });
+    });
+    expect(outcome).toEqual({ kind: "unauthorized" });
+  });
+
+  it("accepts an OAuth connection made before connections had their own row", async () => {
     const t = await setup();
     const outcome = await withDb((db) => {
       const deps = t.seed(db);

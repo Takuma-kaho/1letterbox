@@ -345,6 +345,13 @@ const V9 = [
 // so the history still shows its name.
 const V10 = [`ALTER TABLE agents ADD COLUMN hidden_at INTEGER`];
 
+// The app an OAuth connection came from: its name to show, and the key that
+// tells whether two connections came from the same app.
+const V11 = [
+  `ALTER TABLE agent_credentials ADD COLUMN app_name TEXT`,
+  `ALTER TABLE agent_credentials ADD COLUMN app_key TEXT`,
+];
+
 /** Migrations in order. The store applies the ones it has not applied yet. */
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
@@ -357,4 +364,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V8,
   V9,
   V10,
+  V11,
 ];

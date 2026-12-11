@@ -156,6 +156,24 @@ describe("AgentDetailPopup", () => {
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeDefined();
   });
 
+  it("shows the app a login-connected agent came from", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AgentDetailPopup
+          agentId="agt_0000000000000001"
+          initialTab="manage"
+          onClose={vi.fn()}
+        />
+      </AppProvider>,
+    );
+
+    expect(await screen.findByText("OAuth (Muse)")).toBeDefined();
+    expect(screen.getByText("App").nextElementSibling?.textContent).toBe(
+      "Muse",
+    );
+  });
+
   it("pauses the agent from the connection pane, and the same row resumes it", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     render(

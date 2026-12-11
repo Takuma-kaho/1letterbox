@@ -42,6 +42,8 @@ export function keyCredentialRow(
     method: "key",
     key_hash: keyHash,
     oauth_client_id: null,
+    app_name: null,
+    app_key: null,
     created_at: 1_000,
   };
 }
@@ -56,6 +58,8 @@ export function oauthCredentialRow(
     method: "oauth",
     key_hash: null,
     oauth_client_id: clientId,
+    app_name: null,
+    app_key: null,
     created_at: 1_000,
   };
 }

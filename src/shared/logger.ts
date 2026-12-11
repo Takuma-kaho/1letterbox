@@ -16,6 +16,7 @@ export type LogEvent =
   | "operation_failed"
   | "login_failed"
   | "consent_failed"
+  | "client_lookup_failed"
   | "mail_rejected"
   | "mail_stage_failed"
   | "mail_failure_unrecorded"

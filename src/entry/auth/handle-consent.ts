@@ -12,16 +12,26 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { pickLocale } from "../../shared/i18n";
 import { errorNameOf, logEvent } from "../../shared/logger";
-import { AgentId } from "../../shared/ids";
-import { connectOAuthAgent, reconnectChoices } from "../../ops/connect-agent";
+import { AgentId, type CredentialId } from "../../shared/ids";
+import {
+  connectOAuthAgent,
+  connectionsWithoutApp,
+  reconnectChoices,
+  recordConnectionApps,
+  type ConnectInput,
+} from "../../ops/connect-agent";
+import { oauthAppOf, type OAuthApp } from "../../ops/oauth-app";
 import { isLoggedIn } from "../../ops/login";
 import { SESSION_COOKIE, cookieValue } from "./cookies";
 import { PAGE_HEADERS, consentPage, errorPage } from "./pages";
 
 export const AUTHORIZE_PATH = "/oauth/authorize";
 
-/** What OAuth gives to /mcp for a connection the user allowed. */
-export type OAuthProps = { method: "oauth"; client_id: string };
+/**
+ * What OAuth gives to /mcp for a connection the user allowed: the credential
+ * row of this one allowance.
+ */
+export type OAuthProps = { method: "oauth"; credential_id: CredentialId };
 
 /** Serve the consent paths. Returns null for other paths. */
 export async function handleConsent(
@@ -41,11 +51,14 @@ export async function handleConsent(
         );
       }
       const authRequest = await oauth.parseAuthRequest(request);
-      const [description, transaction, agents] = await Promise.all([
+      await recordOlderApps(env, oauth);
+      const [description, transaction, client] = await Promise.all([
         oauth.describeConsent(authRequest),
         oauth.beginConsent(authRequest),
-        reconnectChoices(env),
+        oauth.lookupClient(authRequest.clientId),
       ]);
+      const app = oauthAppOf(authRequest.clientId, client);
+      const agents = await reconnectChoices(env, app.app_key);
       const headers = new Headers(transaction.headers);
       for (const [name, value] of Object.entries(PAGE_HEADERS))
         headers.set(name, value);
@@ -54,6 +67,7 @@ export async function handleConsent(
         redirect_host: description.redirectHost,
         redirect_is_loopback: description.redirectIsLoopback,
         handle: transaction.handle,
+        app_name: app.app_name,
         agents,
       });
       return new Response(body, { headers });
@@ -76,28 +90,21 @@ export async function handleConsent(
         const denied = await oauth.denyConsent(request, handle);
         return new Response(null, { status: 302, headers: denied.headers });
       }
-      // "new" (or no choice) registers a new agent; an agent ID reconnects it.
-      const picked = form.get("agent");
-      const reconnectId =
-        picked === null || picked === "new" ? null : AgentId.safeParse(picked);
-      if (reconnectId !== null && !reconnectId.success)
-        return new Response(null, { status: 400 });
+      const agent = pickedAgent(form);
+      if (agent === null) return new Response(null, { status: 400 });
       const approved = await oauth.approveConsent(request, handle);
       const client = await oauth.lookupClient(approved.request.clientId);
       const outcome = await connectOAuthAgent(env, {
         session_token: sessionToken,
-        client_id: approved.request.clientId,
-        client_name: client?.clientName ?? approved.request.clientId,
-        ...(reconnectId === null
-          ? {}
-          : { reconnect_agent_id: reconnectId.data }),
+        app: oauthAppOf(approved.request.clientId, client),
+        agent,
       });
       if (outcome.kind === "invalid")
         return new Response(null, { status: 400 });
       if (outcome.kind !== "ok") return new Response(null, { status: 403 });
       const props: OAuthProps = {
         method: "oauth",
-        client_id: approved.request.clientId,
+        credential_id: outcome.credential_id,
       };
       const { redirectTo } = await oauth.completeAuthorization({
         request: approved.request,
@@ -122,6 +129,48 @@ export async function handleConsent(
       headers: PAGE_HEADERS,
     });
   }
+}
+
+/**
+ * The agent the user picked: "new" with the typed name, or an agent ID. A
+ * pick is required, so the page cannot be sent with nothing chosen. Null for
+ * anything else.
+ */
+function pickedAgent(form: FormData): ConnectInput["agent"] | null {
+  const picked = form.get("agent");
+  if (picked === "new") {
+    const name = form.get("name");
+    return { kind: "new", name: typeof name === "string" ? name : "" };
+  }
+  const agentId = AgentId.safeParse(picked);
+  return agentId.success ? { kind: "existing", agent_id: agentId.data } : null;
+}
+
+/**
+ * Find the apps of OAuth connections made before apps were recorded, from
+ * the clients the OAuth library keeps. A client it cannot find is tried
+ * again next time.
+ */
+async function recordOlderApps(env: Env, oauth: OAuthHelpers): Promise<void> {
+  const connections = await connectionsWithoutApp(env);
+  if (connections.length === 0) return;
+  const clientIds = [...new Set(connections.map((c) => c.oauth_client_id))];
+  const apps = new Map<string, OAuthApp>();
+  await Promise.all(
+    clientIds.map(async (clientId) => {
+      try {
+        const client = await oauth.lookupClient(clientId);
+        if (client !== null) apps.set(clientId, oauthAppOf(clientId, client));
+      } catch (error) {
+        logEvent("client_lookup_failed", { error_name: errorNameOf(error) });
+      }
+    }),
+  );
+  const found = connections.flatMap((c) => {
+    const app = apps.get(c.oauth_client_id);
+    return app === undefined ? [] : [{ id: c.id, app }];
+  });
+  if (found.length > 0) await recordConnectionApps(env, found);
 }
 
 function redirect(location: string): Response {

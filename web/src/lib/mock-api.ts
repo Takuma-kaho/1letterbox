@@ -802,6 +802,7 @@ export function createMockScreenApiClient(
           message_id: "A23",
           data: {
             ...agent,
+            app_name: agent.credential_method === "oauth" ? "Muse" : null,
             view_rules: [...agent.view_rules],
             confirm_settings: [...agent.confirm_settings],
             send_rules: [...agent.send_rules],
