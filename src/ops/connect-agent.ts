@@ -4,8 +4,9 @@
 // one allowance: its tokens carry the ID of its credential row, so one app
 // can hold the agents of several of its accounts, one each.
 // Reconnecting keeps the agent's addresses and settings. Its older OAuth
-// connections stop working once the app swaps the new code for its tokens,
-// so a failure before that leaves the old ones working. Only the logged-in user picks, so no
+// connections stop working when the new connection is first used (see
+// verifyAgentCredential), so a failure before the app has its new tokens leaves
+// the old ones working. Only the logged-in user picks, so no
 // agent can take over another by itself.
 // A new agent may not take another agent's name, so two accounts of one app
 // can be told apart on the consent page.
@@ -33,7 +34,6 @@ import {
 } from "../shared/ids";
 import { findAgent, insertAgent, listAgents } from "../store/agents";
 import {
-  deleteOlderOauthCredentials,
   findConsentRedirect,
   findCredentialByConsentHash,
   findOauthCredential,
@@ -243,28 +243,25 @@ function insertOauthCredential(
 }
 
 /**
- * When the app swaps the code for its first tokens: cut off the agent's
- * OAuth connections made before this one, and forget the redirect. Doing it
- * again changes nothing.
+ * When the app swaps the code for its first tokens: whether the connection
+ * still exists (a later reconnect of the same agent may have cut it off).
+ * The redirect is forgotten, as its code is used.
  */
-export function finishConnection(
+export function exchangeConnection(
   env: Env,
   credentialId: CredentialIdType,
-): Promise<void> {
-  return getDataStore(env).finishConnection(credentialId);
+): Promise<boolean> {
+  return getDataStore(env).exchangeConnection(credentialId);
 }
 
-/** finishConnection, inside the data store. */
-export function finishConnectionInStore(
+/** exchangeConnection, inside the data store. */
+export function exchangeConnectionInStore(
   deps: { db: Db },
   credentialId: CredentialIdType,
-): void {
-  deps.db.transaction(() => {
-    const credential = findOauthCredential(deps.db, credentialId);
-    if (credential === null) return;
-    deleteOlderOauthCredentials(deps.db, credential.agent_id, credential.id);
-    setConsentRedirect(deps.db, credential.id, null);
-  });
+): boolean {
+  if (findOauthCredential(deps.db, credentialId) === null) return false;
+  setConsentRedirect(deps.db, credentialId, null);
+  return true;
 }
 
 /** How long a second decision from the same consent page gets the first's redirect. */

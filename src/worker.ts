@@ -2,7 +2,11 @@
 // module, so it can wire the parts together and hand them to the entries.
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
 // 「4-1. 入ってくる道」
-import { GrantType, OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import {
+  GrantType,
+  OAuthError,
+  OAuthProvider,
+} from "@cloudflare/workers-oauth-provider";
 import { handleApi } from "./entry/api/handle-api";
 import { AUTHORIZE_PATH, handleConsent } from "./entry/auth/handle-consent";
 import { handleAuth } from "./entry/auth/handle-auth";
@@ -28,8 +32,8 @@ import {
   connectAgentInStore,
   connectionsWithoutAppInStore,
   earlierDecisionInStore,
-  finishConnection,
-  finishConnectionInStore,
+  exchangeConnection,
+  exchangeConnectionInStore,
   isNewNameTakenInStore,
   reconnectChoicesInStore,
   rememberConsentRedirectInStore,
@@ -147,13 +151,18 @@ function providerFor(origin: string): OAuthProvider<Env> {
       authorization_servers: [origin],
       resource_name: "1LetterBox",
     },
-    // A reconnected agent's older connections stop when the app swaps the
-    // new code for its tokens, not before.
+    // A code whose connection a later reconnect cut off gets no tokens.
     tokenExchangeCallback: async ({ grantType, props, env }) => {
       if (grantType !== GrantType.AUTHORIZATION_CODE) return;
       const credential = credentialOf(props);
-      if (credential?.method === "oauth" && "credential_id" in credential)
-        await finishConnection(env, credential.credential_id);
+      if (
+        credential?.method === "oauth" &&
+        "credential_id" in credential &&
+        !(await exchangeConnection(env, credential.credential_id))
+      )
+        throw new OAuthError("invalid_grant", {
+          description: "This connection was replaced. Connect again.",
+        });
     },
     resolveExternalToken: async ({ token, env }) => {
       const credential: McpCredential = { method: "key", key: token };
@@ -300,8 +309,8 @@ export class DataStore extends StoreBase {
     return reconnectChoicesInStore({ db: this.db }, appKey);
   }
 
-  finishConnection(credentialId: CredentialId): void {
-    finishConnectionInStore({ db: this.db }, credentialId);
+  exchangeConnection(credentialId: CredentialId): boolean {
+    return exchangeConnectionInStore({ db: this.db }, credentialId);
   }
 
   rememberConsentRedirect(credentialId: CredentialId, redirect: string): void {

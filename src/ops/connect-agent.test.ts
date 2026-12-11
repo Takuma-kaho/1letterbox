@@ -7,6 +7,7 @@ import { sha256Hex } from "../shared/crypto";
 import { AgentId, CredentialId, SessionId, newId } from "../shared/ids";
 import { findAgent } from "../store/agents";
 import {
+  deleteOlderOauthCredentials,
   findOauthCredential,
   insertCredential,
 } from "../store/agent-credentials";
@@ -18,7 +19,7 @@ import {
   CONSENT_REDIRECT_MS,
   connectionsWithoutAppInStore,
   earlierDecisionInStore,
-  finishConnectionInStore,
+  exchangeConnectionInStore,
   isNewNameTakenInStore,
   reconnectChoicesInStore,
   recordConnectionAppsInStore,
@@ -131,9 +132,9 @@ describe("connectAgentInStore", () => {
       });
       clock.advance(1);
       const again = await connected(db, clock, asExisting(work.agent_id));
-      // Until the new connection has its tokens, the old one still works.
+      // Until the new connection is first used, the old one still works.
       const beforeFinish = findOauthCredential(db, work.credential_id);
-      finishConnectionInStore({ db }, again.credential_id);
+      cutOlder(db, again);
       return {
         work,
         home,
@@ -224,7 +225,15 @@ describe("connectAgentInStore", () => {
   });
 });
 
-describe("finishConnectionInStore", () => {
+/** What the first use of a connection does (see verifyAgentCredential). */
+function cutOlder(
+  db: Db,
+  made: { agent_id: AgentId; credential_id: CredentialId },
+): void {
+  deleteOlderOauthCredentials(db, made.agent_id, made.credential_id);
+}
+
+describe("cutting off older connections", () => {
   it("cuts off only the connections allowed before, so the newest reconnect stays", async () => {
     const clock = new FakeClock();
     const result = await withDb(async (db) => {
@@ -232,14 +241,19 @@ describe("finishConnectionInStore", () => {
       const old = await connected(db, clock, asNew(MUSE, "Work"));
       const first = await connected(db, clock, asExisting(old.agent_id));
       const second = await connected(db, clock, asExisting(old.agent_id));
-      finishConnectionInStore({ db }, first.credential_id);
+      cutOlder(db, first);
       const afterFirst = {
         old: findOauthCredential(db, old.credential_id),
         second: findOauthCredential(db, second.credential_id),
       };
-      finishConnectionInStore({ db }, second.credential_id);
+      cutOlder(db, second);
+      const exchanged = {
+        first: exchangeConnectionInStore({ db }, first.credential_id),
+        second: exchangeConnectionInStore({ db }, second.credential_id),
+      };
       return {
         afterFirst,
+        exchanged,
         first: findOauthCredential(db, first.credential_id),
         second: findOauthCredential(db, second.credential_id),
       };
@@ -248,6 +262,8 @@ describe("finishConnectionInStore", () => {
     expect(result.afterFirst.second).not.toBeNull();
     expect(result.first).toBeNull();
     expect(result.second).not.toBeNull();
+    // A code for the cut-off connection gets no tokens.
+    expect(result.exchanged).toEqual({ first: false, second: true });
   });
 });
 
@@ -287,7 +303,7 @@ describe("earlierDecisionInStore", () => {
         made.credential_id,
         "https://x/cb",
       );
-      finishConnectionInStore({ db }, made.credential_id);
+      exchangeConnectionInStore({ db }, made.credential_id);
       return earlierDecisionInStore({ db, clock }, "page");
     });
     expect(after).toEqual({ kind: "pending" });

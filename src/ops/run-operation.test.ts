@@ -23,6 +23,7 @@ import type { OperationDefinition, Tier } from "./operation";
 import { RateLimiter } from "./rate-limiter";
 import { OPERATIONS } from "./registry";
 import {
+  checkAgentCredential,
   executeOperation,
   runOperation,
   type AnyOperation,
@@ -162,6 +163,36 @@ describe("executeOperation, step 1: who is calling", () => {
       });
     });
     expect(outcome).toEqual({ kind: "unauthorized" });
+  });
+
+  it("cuts off the agent's older OAuth connections when a newer one is first used", async () => {
+    const t = await setup();
+    const left = await withDb(async (db) => {
+      t.seed(db);
+      const older = {
+        ...oauthCredentialRow(t.agent.id, "x"),
+        oauth_client_id: null,
+      };
+      const newer = { ...older, id: newId(CredentialId) };
+      insertCredential(db, older);
+      insertCredential(db, newer);
+      const ok = await checkAgentCredential(
+        { db, clock: t.clock },
+        { method: "oauth", credential_id: newer.id },
+      );
+      return {
+        ok,
+        ids: db
+          .all(
+            z.object({ id: z.string(), method: z.string() }),
+            "SELECT id, method FROM agent_credentials WHERE agent_id = ?",
+            t.agent.id,
+          )
+          .map((r) => r.method + (r.id === newer.id ? ":newer" : "")),
+      };
+    });
+    expect(left.ok).toBe(true);
+    expect(left.ids.sort()).toEqual(["key", "oauth:newer"]);
   });
 
   it("accepts an OAuth connection made before connections had their own row", async () => {

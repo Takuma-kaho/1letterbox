@@ -416,7 +416,7 @@ describe("allowing an agent", () => {
     expect(await agentsOfApp(name)).toHaveLength(1);
   });
 
-  it("cuts off the old connection only when the app gets its new tokens", async () => {
+  it("cuts off the old connection only when the app uses its new tokens", async () => {
     const name = uniqueName("Muse");
     const clientId = await registerClient(name);
     const first = await connect(name, { clientId });
@@ -428,8 +428,66 @@ describe("allowing an agent", () => {
     expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(200);
 
     const token = await tokenFor(clientId, codeOf(allowed), verifier);
+    expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(200);
     expect((await mcpRequest("tools/list", {}, token)).status).toBe(200);
     expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(401);
+  });
+
+  it("keeps the old connection when storing the new tokens fails", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    const first = await connect(name, { clientId });
+
+    const { verifier, challenge } = await pkce();
+    const consent = await openConsent(clientId, challenge, await addSession());
+    const allowed = await decide(consent, "allow", ORIGIN, first.agentId);
+    const put = env.OAUTH_KV.put.bind(env.OAUTH_KV);
+    vi.spyOn(env.OAUTH_KV, "put").mockImplementation((key, ...rest) =>
+      key.startsWith("token:")
+        ? Promise.reject(new Error("KV is down"))
+        : put(key, ...rest),
+    );
+    await expect(
+      tokenFor(clientId, codeOf(allowed), verifier),
+    ).rejects.toThrow();
+    vi.restoreAllMocks();
+
+    expect((await mcpRequest("tools/list", {}, first.token)).status).toBe(200);
+  });
+
+  it("gives no tokens for a reconnect that a later one replaced", async () => {
+    const name = uniqueName("Muse");
+    const clientId = await registerClient(name);
+    const first = await connect(name, { clientId });
+    const earlier = await pkce();
+    const earlierPage = await openConsent(
+      clientId,
+      earlier.challenge,
+      await addSession(),
+    );
+    const earlierAllowed = await decide(
+      earlierPage,
+      "allow",
+      ORIGIN,
+      first.agentId,
+    );
+    const later = await connect(name, { clientId, agent: first.agentId });
+    expect((await mcpRequest("tools/list", {}, later.token)).status).toBe(200);
+
+    const response = await fetchApp("/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: codeOf(earlierAllowed),
+        redirect_uri: REDIRECT_URI,
+        client_id: clientId,
+        code_verifier: earlier.verifier,
+        resource: `${ORIGIN}/mcp`,
+      }).toString(),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_grant" });
   });
 
   it("does not show the agents again without a current login", async () => {
@@ -549,6 +607,25 @@ describe("the decision", () => {
     expect(again.status).toBe(302);
     expect(again.headers.get("Location")).toBe(first.headers.get("Location"));
     expect(await agentsOfApp(name)).toHaveLength(1);
+  });
+});
+
+describe("a decision sent again", () => {
+  it("goes back to the app only for the same login", async () => {
+    const clientId = await registerClient(uniqueName("Test Agent"));
+    const { challenge } = await pkce();
+    const session = await addSession();
+    const consent = await openConsent(clientId, challenge, session);
+    expect((await decide(consent, "allow")).status).toBe(302);
+    const otherLogin = consent.cookies.replace(session, await addSession());
+    const again = await decide(
+      { ...consent, cookies: otherLogin },
+      "allow",
+      ORIGIN,
+      "new",
+      uniqueName("Other"),
+    );
+    expect(again.status).toBe(400);
   });
 });
 

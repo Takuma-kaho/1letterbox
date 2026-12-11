@@ -42,6 +42,7 @@ import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
 import { findRequestKey, insertRequestKey } from "../store/request-keys";
 import { touchSession } from "../store/sessions";
+import { deleteOlderOauthCredentials } from "../store/agent-credentials";
 import { findWait } from "../store/waits";
 import { isOverLimits, suspendForAnomaly } from "./anomaly";
 import { requestApproval, resumeApprovalWait } from "./approvals";
@@ -128,7 +129,8 @@ export function runOperation(
 /**
  * Whether an MCP credential belongs to an agent that is not revoked. Entries
  * use it to answer 401 before anything else. A suspended agent passes, so
- * its calls get `suspended` as a tool result.
+ * its calls get `suspended` as a tool result. A valid OAuth connection cuts
+ * off its agent's older ones here (see connect-agent.ts).
  */
 export function verifyAgentCredential(
   env: Env,
@@ -149,9 +151,17 @@ export async function checkAgentCredential(
     input: null,
   };
   const secretHash = await hashCallSecret(call);
-  return (
-    authenticate(deps.db, call, secretHash, deps.clock.now()).kind === "agent"
-  );
+  const auth = authenticate(deps.db, call, secretHash, deps.clock.now());
+  if (auth.kind !== "agent") return false;
+  // The first use of a reconnected agent's new OAuth connection cuts off its
+  // older ones: only now is the app sure to hold the new tokens.
+  if ("credential_id" in credential)
+    deleteOlderOauthCredentials(
+      deps.db,
+      auth.agent.id,
+      auth.actor.credential_id,
+    );
+  return true;
 }
 
 /** Run a call through the common flow. Runs inside the data store. */

@@ -108,7 +108,9 @@ export async function handleConsent(
       }
       const agent = pickedAgent(form);
       if (agent === null) return new Response(null, { status: 400 });
-      const consentHash = await sha256Hex(handle);
+      // The page's handle with this login: a second decision gets the
+      // first's redirect only from the same login.
+      const consentHash = await sha256Hex(`${handle}:${sessionToken}`);
       if (agent.kind === "new") {
         // A taken name brings the page back, before the page's handle is
         // used up. The request is read again from the form's address. The

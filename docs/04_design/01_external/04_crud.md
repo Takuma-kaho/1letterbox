@@ -75,7 +75,7 @@
 | 記録を見る（すべてのエージェントの分） | 3 | | `audit_logs`、`agents` | | |
 | エージェントを登録する（鍵） | 3 | `agents`、`agent_credentials`、`view_rules`（普段使いのアドレスごとに、そのアドレスのメールを読める決まり。つないでいるかに関わらない） | `addresses` | | |
 | エージェントの接続を許す（ログイン連携。新しく登録する） | 3 | `agents`、`agent_credentials`（1回許すごとに1行。アプリの名前と見分ける値も入れる）、`view_rules`（鍵のときと同じ）、`audit_logs` | `sessions`、`agent_credentials`（同じアプリのエージェントを上に並べるため）、`agents` | `agent_credentials`（アプリが分からない前の接続に、アプリを埋める） | |
-| エージェントの接続を許す（ログイン連携。前のエージェントとしてつなぎ直す） | 3 | `agent_credentials`（この接続を、選んだエージェントに付ける）、`audit_logs` | `sessions`、`agents`（取り消していないか） | | `agent_credentials`（選んだエージェントの前のログイン連携の接続。アプリが新しいトークンを受け取ったときに消す。鍵と、ほかのエージェントの接続は残す） |
+| エージェントの接続を許す（ログイン連携。前のエージェントとしてつなぎ直す） | 3 | `agent_credentials`（この接続を、選んだエージェントに付ける）、`audit_logs` | `sessions`、`agents`（取り消していないか） | | `agent_credentials`（選んだエージェントの前のログイン連携の接続。新しい接続が初めて使われたときに消す。鍵と、ほかのエージェントの接続は残す） |
 | エージェントの1体ごとの設定を見る（`get_agent`） | 3 | | `agents`、`agent_credentials`、`view_rules`、`confirm_settings`、`addresses`、`services` | | |
 | 画面からエージェントの権限を変える（`change_agent_permission`） | 3 | `view_rules`、`send_rules`、`confirm_settings`、`attachment_rules` | 左と同じ | `confirm_settings`、`attachment_rules`、`agents`（リンク、認証メールを見せるか、送れる数、送るメールの添付ファイル） | `view_rules`、`send_rules`、`attachment_rules` |
 | エージェントの名前を変える | 3 | | `agents` | `agents` | |
