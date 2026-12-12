@@ -19,7 +19,8 @@ export type AgentAvatarProps = {
   /** Stable seed for monogram fallback color (defaults to name when omitted). */
   seed?: string;
   avatar?: ScreenAgentAvatar | null;
-  size?: "xs" | "sm" | "md" | "lg";
+  /** `nav` is the user's own icon in the top bar, between xs and sm. */
+  size?: "xs" | "nav" | "sm" | "md" | "lg";
   className?: string;
 };
 
