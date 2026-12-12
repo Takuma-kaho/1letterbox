@@ -114,7 +114,7 @@ export function AccountMenu({
           name={profile?.name ?? ""}
           {...(profile !== null ? { seed: profile.github_login } : {})}
           avatar={profile?.avatar ?? null}
-          size="xs"
+          size="nav"
           className={cx(styles.accountAvatar)}
         />
       </button>

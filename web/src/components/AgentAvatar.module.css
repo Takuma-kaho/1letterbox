@@ -49,6 +49,22 @@
   font-size: 12px;
 }
 
+.size_nav {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.size_nav .providerIconBox {
+  width: 15px;
+  height: 15px;
+}
+
+.size_nav.emoji {
+  font-size: 15px;
+}
+
 .size_sm {
   width: 34px;
   height: 34px;
