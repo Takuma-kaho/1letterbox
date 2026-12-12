@@ -1,0 +1,21 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "1letterbox-site",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-27",
+  // Where the login buttons go. Set at deploy with
+  // `--var APP_ORIGIN:https://<the app's host>`, the same way as the app's vars.
+  "vars": {
+    "APP_ORIGIN": "",
+  },
+  // The pages are plain files. Every request enters the Worker first so the
+  // noindex header is set on all of them.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": true,
+  },
+  "routes": [{ "pattern": "1letterbox.com", "custom_domain": true }],
+}

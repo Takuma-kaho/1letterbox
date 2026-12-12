@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>プランを選ぶ｜1LetterBox</title>
+    <meta name="description" content="AIエージェントのためのメールボックス。" />
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="/assets/auth.css" />
+  </head>
+  <body>
+    <div class="frame">
+      <div class="bg bgA"></div>
+      <a class="home" href="/"
+        ><img src="/assets/logo.png" alt="" />← 1LetterBox</a
+      >
+      <div class="card wide">
+        <div class="cb">
+          <a class="brand" href="/"
+            ><img src="/assets/logo.png" alt="" />1LetterBox</a
+          >
+          <h1>プランを選ぶ</h1>
+          <div class="pseg">
+            <span class="on">月払い</span><span>年払い</span>
+          </div>
+          <div class="plans">
+            <div class="plan">
+              <span class="rd"></span>
+              <h3>フリー</h3>
+              <p class="ds">まず試してみる</p>
+              <div class="pr">¥0</div>
+              <ul>
+                <li>アドレス 1つ</li>
+                <li>エージェント 1つ</li>
+                <li>承認の通知</li>
+              </ul>
+            </div>
+            <div class="plan on">
+              <span class="bd">おすすめ</span><span class="rd"></span>
+              <h3>スタンダード</h3>
+              <p class="ds">仕事を分担させる</p>
+              <div class="pr">¥980<small> / 月</small></div>
+              <ul>
+                <li>アドレス 10個</li>
+                <li>エージェント 5つ</li>
+                <li>見せる範囲の設定</li>
+              </ul>
+            </div>
+            <div class="plan">
+              <span class="rd"></span>
+              <h3>プロ</h3>
+              <p class="ds">たくさん任せる</p>
+              <div class="pr">¥2,980<small> / 月</small></div>
+              <ul>
+                <li>アドレス 無制限</li>
+                <li>エージェント 無制限</li>
+                <li>独自ドメイン</li>
+              </ul>
+            </div>
+          </div>
+          <a
+            class="button"
+            style="min-width: 240px"
+            id="paybtn"
+            href="#"
+            data-act="pay"
+            >スタンダードで始める</a
+          >
+          <span class="secure"
+            ><svg width="12" height="12" viewBox="0 0 16 16">
+              <rect
+                x="3"
+                y="7"
+                width="10"
+                height="7"
+                rx="1.5"
+                fill="currentColor"
+              />
+              <path
+                d="M5 7V5a3 3 0 016 0v2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              /></svg
+            >お支払いはStripeの画面で行います。プランはあとで変えられます</span
+          >
+        </div>
+        <footer class="cf">
+          <span>you@example.com</span
+          ><span
+            ><a href="/terms/">利用規約</a>　<a href="/privacy/"
+              >プライバシー</a
+            ></span
+          >
+        </footer>
+      </div>
+    </div>
+    <script src="/assets/auth.js" defer></script>
+  </body>
+</html>
