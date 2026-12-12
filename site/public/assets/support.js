@@ -198,34 +198,84 @@ if (rcptId) {
     `${by.getMonth() + 1}月${by.getDate()}日（${"日月火水木金土"[by.getDay()]}）まで`;
 }
 
-/* help article opened from a search result or the side list */
-const params = new URLSearchParams(location.search);
-if ($(".doc h1") && params.get("t")) {
-  $(".doc h1").textContent = params.get("t");
-  const crumb = $(".doc .crumb a:last-of-type");
-  if (crumb && params.get("c")) crumb.textContent = params.get("c");
-  $$(".side a").forEach((a) =>
-    a.classList.toggle("on", a.textContent === params.get("t")),
-  );
-}
+/* "was this helpful" on help articles (nothing is sent anywhere) */
+$("#helpful")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-helpful]");
+  if (!b) return;
+  e.currentTarget.innerHTML =
+    b.dataset.helpful === "yes"
+      ? "<span>ありがとうございます。</span>"
+      : '<span>ありがとうございます。わからないところは、<a class="link" href="/contact/">お問い合わせ</a>から聞いてください。</span>';
+});
 
-/* help search */
+/* help search: [title, category, slug, extra keywords] */
 const IDX = [
-  ["はじめてのエージェントをつなぐ", "はじめる"],
-  ["アカウントを作る", "はじめる"],
-  ["アドレスを作る", "アドレスとメール"],
-  ["アドレスを増やす", "アドレスとメール"],
-  ["見せる範囲を決める", "アドレスとメール"],
-  ["承認のルールを決める", "承認と権限"],
-  ["承認の期限が切れたら", "承認と権限"],
-  ["つないだエージェントを止める", "エージェントをつなぐ"],
-  ["接続を外す", "エージェントをつなぐ"],
-  ["うまくつながらないとき", "エージェントをつなぐ"],
-  ["プランを変える", "料金とお支払い"],
-  ["領収書を受け取る", "料金とお支払い"],
-  ["解約する", "料金とお支払い"],
-  ["データを書き出す", "アカウント"],
-  ["アカウントを消す", "アカウント"],
+  [
+    "はじめてのエージェントをつなぐ",
+    "はじめる",
+    "connect-agent",
+    "MCP OAuth APIキー 接続 登録 Claude Cursor ChatGPT URL",
+  ],
+  [
+    "承認の通知を受け取る",
+    "はじめる",
+    "notifications",
+    "通知 プッシュ ブラウザ Discord Telegram iPhone iPad ホーム画面",
+  ],
+  [
+    "自分のCloudflareで動かす",
+    "はじめる",
+    "self-host",
+    "セルフホスト 導入 インストール Cloudflare GitHub ドメイン デプロイ 更新 オープンソース",
+  ],
+  [
+    "専用アドレスのしくみ",
+    "アドレスとメール",
+    "addresses",
+    "アドレス 作る 増やす 止める 一時停止 再開 削除 消す 共有 引き継ぎ 移管 台帳 サービス",
+  ],
+  [
+    "普段使いのメールをつなぐ",
+    "アドレスとメール",
+    "personal-mail",
+    "Gmail 普段使い 転送 連携 メール連携 送信 Google",
+  ],
+  [
+    "見せる範囲を決める",
+    "アドレスとメール",
+    "view-rules",
+    "見せる 閲覧 範囲 読める 絞る 広げる 認証メール 決まり",
+  ],
+  [
+    "承認のしくみ",
+    "承認と安全",
+    "approvals",
+    "承認 拒否 期限 期限切れ 認証コード 送信 自動承認 リクエスト",
+  ],
+  [
+    "送れる範囲を決める",
+    "承認と安全",
+    "sending",
+    "送信 送る 宛先 自動承認 1日 上限 送れる数 添付ファイル ドメイン",
+  ],
+  [
+    "怪しいメールと隔離",
+    "承認と安全",
+    "suspicious-mail",
+    "怪しい なりすまし 隔離 フィッシング 命令 プロンプトインジェクション SPF DKIM DMARC リンク",
+  ],
+  [
+    "エージェントを止める・外す",
+    "管理",
+    "pause-revoke",
+    "停止 一時停止 止める 再開 接続解除 外す 取り消し 90日 履歴",
+  ],
+  [
+    "データを書き出す・消す",
+    "管理",
+    "data",
+    "書き出し エクスポート バックアップ zip 削除 消す 退会 保持期間 残す期間",
+  ],
 ];
 const box = $("#search"),
   q = $("#q"),
@@ -238,13 +288,15 @@ if (box) {
       /[&<>"]/g,
       (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
     );
-  const href = ([t, c]) =>
-    `/help/article/?t=${encodeURIComponent(t)}&c=${encodeURIComponent(c)}`;
+  const href = ([, , slug]) => `/help/${slug}/`;
   const find = () => {
     const v = q.value.trim(),
       tok = v.split(/\s+/).filter(Boolean);
     hits = tok.length
-      ? IDX.filter(([t, c]) => tok.every((k) => (t + c).includes(k)))
+      ? IDX.filter(([t, c, , keys]) => {
+          const hay = `${t} ${c} ${keys}`.toLowerCase();
+          return tok.every((k) => hay.includes(k.toLowerCase()));
+        })
       : IDX.slice(0, 5);
     sel = 0;
     const hl = (t) =>

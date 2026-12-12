@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>承認のしくみ｜1LetterBox</title>
+    <meta
+      name="description"
+      content="どんなときに承認が要るのか、期限が切れたらどうなるのか。"
+    />
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="/assets/support.css" />
+  </head>
+  <body>
+    <div class="dev">
+      <div class="site">
+        <header class="hdr">
+          <a class="logo" href="/"
+            ><img src="/assets/logo.png" alt="" />1LetterBox</a
+          >
+          <nav class="nav">
+            <a href="/#features">機能</a><a href="/#pricing">料金</a
+            ><a id="navhelp" class="on" href="/help/">ヘルプ</a>
+          </nav>
+          <span class="fill"></span>
+          <a
+            class="ghlink"
+            href="https://github.com/Takuma-kaho/1letterbox"
+            target="_blank"
+            rel="noopener"
+            aria-label="GitHub"
+            title="GitHub"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.66.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"
+              /></svg></a
+          ><a class="btn gh" href="/login/">ログイン</a
+          ><a class="btn pri" href="/signup/">新規作成</a
+          ><span class="menu"></span>
+        </header>
+
+        <div class="pg on" data-p="art">
+          <div class="wrap">
+            <div class="art">
+              <nav class="side" aria-label="ヘルプの記事">
+                <div class="grp">
+                  <h5>はじめる</h5>
+                  <a href="/help/connect-agent/"
+                    >はじめてのエージェントをつなぐ</a
+                  ><a href="/help/notifications/">承認の通知を受け取る</a
+                  ><a href="/help/self-host/">自分のCloudflareで動かす</a>
+                </div>
+                <div class="grp">
+                  <h5>アドレスとメール</h5>
+                  <a href="/help/addresses/">専用アドレスのしくみ</a
+                  ><a href="/help/personal-mail/">普段使いのメールをつなぐ</a
+                  ><a href="/help/view-rules/">見せる範囲を決める</a>
+                </div>
+                <div class="grp">
+                  <h5>承認と安全</h5>
+                  <a href="/help/approvals/" class="on" aria-current="page"
+                    >承認のしくみ</a
+                  ><a href="/help/sending/">送れる範囲を決める</a
+                  ><a href="/help/suspicious-mail/">怪しいメールと隔離</a>
+                </div>
+                <div class="grp">
+                  <h5>管理</h5>
+                  <a href="/help/pause-revoke/">エージェントを止める・外す</a
+                  ><a href="/help/data/">データを書き出す・消す</a>
+                </div>
+              </nav>
+              <article class="doc">
+                <div class="crumb">
+                  <a href="/help/">ヘルプ</a><i>/</i><span>承認と安全</span>
+                </div>
+                <h1 class="serif">承認のしくみ</h1>
+                <div class="meta"><span>2026年12月更新</span></div>
+                <h2 class="serif" id="a1">承認が要るとき</h2>
+                <p>
+                  ふだんの作業は、承認なしで進みます。守りを広げる操作だけ、あなたの承認を待ちます。
+                </p>
+                <ul>
+                  <li>知らない相手へ、新しくメールを送るとき</li>
+                  <li>
+                    怪しいところがあるメールや、送信元を確かめられないメールの認証コードを渡すとき
+                  </li>
+                  <li>受け取った添付ファイルを渡すとき</li>
+                  <li>見せる範囲や、送れる相手を広げるとき</li>
+                  <li>アドレスを共有するとき、引き継ぐとき</li>
+                </ul>
+                <h2 class="serif" id="a2">承認する</h2>
+                <div class="steps">
+                  <div class="step">
+                    <div>
+                      <b>承認リクエストを開く</b
+                      ><span
+                        >通知を押すか、ホームの「承認リクエスト」から開きます。</span
+                      >
+                    </div>
+                  </div>
+                  <div class="step">
+                    <div>
+                      <b>中身を確かめる</b
+                      ><span
+                        >どのエージェントが、何をしたいかが出ます。メールを送るときは、宛先と本文の全文、添付ファイルの名前と大きさも出ます。</span
+                      >
+                    </div>
+                  </div>
+                  <div class="step">
+                    <div>
+                      <b>［承認する］か［拒否する］を押す</b
+                      ><span>拒否すると、その操作は行われません。</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="note">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 16v-4M12 8h.01" />
+                  </svg>
+                  <div>
+                    メールを承認するときに「次回からこの宛先への送信を自動承認する」を選ぶと、同じ宛先には、次から承認なしで送れます。
+                  </div>
+                </div>
+                <h2 class="serif" id="a3">期限</h2>
+                <p>
+                  承認には期限があります。認証コードは10分、設定の変更は1時間、メールの送信は24時間です。
+                </p>
+                <p>
+                  期限が切れると、その操作は行われず、エージェントに「期限が切れた」と伝わります。必要なら、エージェントにもう一度頼んでもらってください。
+                </p>
+                <h2 class="serif" id="a4">承認しなくても進むこと</h2>
+                <ul>
+                  <li>自分のアドレスを作る、止める</li>
+                  <li>
+                    読めるメールの送り主へ返信する（送信元を確かめられ、怪しいところがないメールに限ります）
+                  </li>
+                  <li>台帳に載せたサービスの認証コードを受け取る</li>
+                  <li>自分の権限を狭める</li>
+                </ul>
+                <div class="help" id="helpful">
+                  <span>この記事は役に立ちましたか</span
+                  ><span class="fill"></span
+                  ><button type="button" class="btn" data-helpful="yes">
+                    <svg
+                      class="ic"
+                      style="width: 14px; height: 14px"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="M7 10v11M3 10h4l4-8a3 3 0 0 1 3 3v4h5a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"
+                      /></svg
+                    >はい</button
+                  ><button type="button" class="btn" data-helpful="no">
+                    いいえ
+                  </button>
+                </div>
+                <div class="pn">
+                  <a class="pv" href="/help/view-rules/"
+                    ><small>前の記事</small>見せる範囲を決める</a
+                  ><a class="nx" href="/help/sending/"
+                    ><small>次の記事</small>送れる範囲を決める</a
+                  >
+                </div>
+              </article>
+              <aside class="toc">
+                <h5>この記事の内容</h5>
+                <a data-t="a1" class="on">承認が要るとき</a
+                ><a data-t="a2">承認する</a><a data-t="a3">期限</a
+                ><a data-t="a4">承認しなくても進むこと</a>
+              </aside>
+            </div>
+          </div>
+        </div>
+
+        <footer class="foot">
+          <div class="fcols">
+            <div>
+              <span class="logo"
+                ><img src="/assets/logo.png" alt="" />1LetterBox</span
+              >
+              <p>AIエージェントのためのメールボックス</p>
+            </div>
+            <div>
+              <h4>プロダクト</h4>
+              <a href="/#features">機能</a><a href="/#pricing">料金</a
+              ><a
+                href="https://github.com/Takuma-kaho/1letterbox"
+                target="_blank"
+                rel="noopener"
+                >GitHub</a
+              >
+            </div>
+            <div>
+              <h4>サポート</h4>
+              <a class="on" href="/help/">ヘルプ</a
+              ><a href="/contact/">お問い合わせ</a>
+            </div>
+            <div>
+              <h4>規約</h4>
+              <a href="/terms/">利用規約</a><a href="/privacy/">プライバシー</a
+              ><a href="/tokushoho/">特定商取引法の表記</a>
+            </div>
+          </div>
+          <div class="wm">1LetterBox</div>
+        </footer>
+      </div>
+    </div>
+    <script src="/assets/support.js" defer></script>
+  </body>
+</html>
