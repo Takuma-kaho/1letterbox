@@ -12,13 +12,13 @@ afterEach(cleanup);
 
 describe("brand-icons matching and fallback", () => {
   it("matches all supported AI agent providers including specific aliases first", () => {
-    expect(PROVIDER_CATALOG).toHaveLength(24);
+    expect(PROVIDER_CATALOG).toHaveLength(23);
     expect(matchAgentProvider("Muse")).toBe("muse");
     expect(matchAgentProvider("GrokBot")).toBe("grokbot");
     expect(matchAgentProvider("Grok 3")).toBe("grok");
     expect(matchAgentProvider("OpenAI Codex")).toBe("openai");
     expect(matchAgentProvider("ChatGPT")).toBe("openai");
-    expect(matchAgentProvider("Dots")).toBe("dots");
+    expect(matchAgentProvider("Dots")).toBe("openai");
     expect(matchAgentProvider("Hermes Agent")).toBe("hermes");
     expect(matchAgentProvider("Cursor")).toBe("cursor");
     expect(matchAgentProvider("Claude Code")).toBe("claudecode");

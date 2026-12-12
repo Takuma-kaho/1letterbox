@@ -98,7 +98,6 @@ export const AVATAR_PROVIDERS = [
   "grokbot",
   "muse",
   "hermes",
-  "dots",
   "windsurf",
   "copilot",
   "deepseek",
