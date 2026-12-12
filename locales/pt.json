@@ -798,6 +798,15 @@
     "general.updateKeyNeeded": "Insira primeiro a chave do GitHub para atualizar.",
     "general.addUpdateWorkflow": "Adicionar update.yml",
     "general.legacySyncWarning": "A sincronização antiga (sync-upstream.yml), que não verifica assinaturas, ainda está aqui. Exclua-a",
-    "general.legacySyncDelete": "Excluir no GitHub"
+    "general.legacySyncDelete": "Excluir no GitHub",
+    "settings.section.account": "Conta",
+    "account.menu": "Conta e configurações",
+    "account.signedInMenu": "Conectado com o GitHub",
+    "account.signedInWith": "Conectado com o GitHub ({login})",
+    "account.rename": "Editar nome",
+    "account.name": "Nome",
+    "loggedOut.title": "Você saiu",
+    "loggedOut.body": "Este dispositivo saiu. Seus outros dispositivos continuam conectados.",
+    "loggedOut.again": "Entrar novamente com o GitHub"
   }
 }

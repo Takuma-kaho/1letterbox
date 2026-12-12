@@ -1,7 +1,7 @@
-// Top-level application frame: PC slim top bar, mobile compact header + 3-tab
-// bottom bar, global warning strip (W01, W02, W05, W08, W10), and Cmd/Ctrl+K search trigger.
+// Top-level application frame: PC slim top bar, mobile compact header + 2-tab
+// bottom bar, the user's icon with its menu (Settings, Sign out), global warning strip (W01, W02, W05, W08, W10), and Cmd/Ctrl+K search trigger.
 // See docs/04_design/01_external/11_ui_design.md「3. ナビゲーションと共通の枠」
-import { Home, Mail, Search, Settings } from "lucide-react";
+import { Home, Mail, Search } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "../components/Button";
 import { CountBadge } from "../components/CountBadge";
@@ -9,6 +9,7 @@ import { cx } from "../components/cx";
 import { WarningBanner } from "../components/WarningBanner";
 import type { HomeWarning } from "../../../src/shared/screen-api";
 import { codeLabel, msg, t, type Locale } from "../lib/i18n";
+import { AccountMenu } from "./AccountMenu";
 import { useApp } from "./AppContext";
 import styles from "./AppShell.module.css";
 
@@ -24,18 +25,13 @@ type MobileTab = {
 const MOBILE_TABS: readonly MobileTab[] = [
   { nav: "home", to: "/", icon: Home, labelKey: "nav.home" },
   { nav: "mail", to: "/mail", icon: Mail, labelKey: "nav.mail" },
-  {
-    nav: "settings",
-    to: "/settings",
-    icon: Settings,
-    labelKey: "nav.settings",
-  },
 ];
 
 const MOBILE_THUMB_POSITION: Record<ActiveNav, string | undefined> = {
   home: styles.thumbAtHome,
   mail: styles.thumbAtMail,
-  settings: styles.thumbAtSettings,
+  // Settings has no tab: it opens from the user's icon, so nothing is lit.
+  settings: styles.thumbHidden,
 };
 
 export type AppShellProps = {
@@ -169,18 +165,7 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
           >
             <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label={t(locale, "nav.settings")}
-            onClick={() => navigate("/settings")}
-            className={cx(
-              styles.iconBtn,
-              styles.pcOnly,
-              activeNav === "settings" && styles.navActive,
-            )}
-          >
-            <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          <AccountMenu settingsOpen={activeNav === "settings"} />
         </div>
       </header>
 

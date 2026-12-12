@@ -157,6 +157,29 @@ describe("router and AppShell", () => {
     expect(summaryCalls).toBe(2);
   });
 
+  it("opens the user's menu from the top bar: the name, Settings, and Sign out", async () => {
+    const navigate = vi.fn();
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={navigate} locale="en">
+        <AppShell activeNav="home" onOpenSearch={vi.fn()}>
+          <p>Content</p>
+        </AppShell>
+      </AppProvider>,
+    );
+    await act(() => Promise.resolve());
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Account and settings" }),
+    );
+    const menu = screen.getByRole("menu", { name: "Account and settings" });
+    expect(within(menu).getByText("Signed in with GitHub")).toBeDefined();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Settings" }));
+    expect(navigate).toHaveBeenCalledWith("/settings?tab=account");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("marks the current screen's bottom tab and moves the mark when the screen changes", () => {
     const navigate = vi.fn();
     const api = createMockScreenApiClient(FIXED_CLOCK);
@@ -179,8 +202,14 @@ describe("router and AppShell", () => {
     rerender(shell("mail"));
     expect(currentTabs()).toEqual([expect.stringContaining("Mail")]);
 
+    // Settings has no tab of its own: it opens from the user's icon.
     rerender(shell("settings"));
-    expect(currentTabs()).toEqual(["Settings"]);
+    expect(currentTabs()).toEqual([]);
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Mobile navigation" }),
+      ).getAllByRole("button"),
+    ).toHaveLength(2);
     fireEvent.click(
       within(
         screen.getByRole("navigation", { name: "Mobile navigation" }),

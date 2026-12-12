@@ -32,6 +32,7 @@ import { listMailConnections } from "../store/mail-connections";
 import { countQuarantinedMails } from "../store/mails";
 import { countNotificationTargets } from "../store/notification-targets";
 import { getUser } from "../store/users";
+import { screenProfileOf } from "./profile";
 import { approvalItemOf } from "./list-approvals";
 import { screenAgentAvatarOf } from "./manage-agents";
 import type { OperationDefinition } from "./operation";
@@ -172,6 +173,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
         locale: pickLocale(user?.locale ?? null),
         retention_days:
           user === null ? DEFAULT_RETENTION_DAYS : user.retention_days,
+        profile: screenProfileOf(user),
         app_version: APP_VERSION,
         update_available: updateAvailable,
       },

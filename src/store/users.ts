@@ -9,17 +9,23 @@ export const UserRow = z.object({
   github_login: z.string(),
   locale: z.string(),
   retention_days: z.number().int().nullable(),
+  /** The name shown on the screen. Null shows the GitHub login. */
+  display_name: z.string().nullable(),
+  /** The icon as JSON (emoji and color, or an image's type and version). */
+  avatar: z.string().nullable(),
   created_at: z.number().int(),
 });
 export type UserRow = z.infer<typeof UserRow>;
 
 export function insertUser(db: Db, row: UserRow): void {
   db.run(
-    "INSERT INTO users (id, github_login, locale, retention_days, created_at) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO users (id, github_login, locale, retention_days, display_name, avatar, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     row.id,
     row.github_login,
     row.locale,
     row.retention_days,
+    row.display_name,
+    row.avatar,
     row.created_at,
   );
 }
@@ -31,6 +37,16 @@ export function getUser(db: Db): UserRow | null {
 
 export function setUserLocale(db: Db, locale: string): void {
   db.run("UPDATE users SET locale = ?", locale);
+}
+
+/** The name shown on the screen. Null goes back to the GitHub login. */
+export function setUserDisplayName(db: Db, name: string | null): void {
+  db.run("UPDATE users SET display_name = ?", name);
+}
+
+/** The user's icon as stored JSON. Null goes back to the first letter. */
+export function setUserAvatar(db: Db, avatar: string | null): void {
+  db.run("UPDATE users SET avatar = ?", avatar);
 }
 
 /** Days to keep mail bodies. Null keeps them forever. */

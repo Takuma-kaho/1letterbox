@@ -66,7 +66,13 @@ import {
 } from "../store/confirm-settings";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
-import { avatarFileKey, deleteFiles, getFile, putFile } from "../store/files";
+import {
+  avatarFileKey,
+  deleteFiles,
+  getFile,
+  profileAvatarFileKey,
+  putFile,
+} from "../store/files";
 import {
   deleteSendRule,
   findSendRule,
@@ -139,7 +145,7 @@ export function screenAgentAvatarOf(
   };
 }
 
-function decodeBase64Bytes(base64: string): Uint8Array | null {
+export function decodeBase64Bytes(base64: string): Uint8Array | null {
   try {
     const binary = atob(base64);
     if (binary.length === 0 || binary.length > MAX_AVATAR_BYTES) return null;
@@ -153,7 +159,10 @@ function decodeBase64Bytes(base64: string): Uint8Array | null {
   }
 }
 
-function matchesImageMagic(bytes: Uint8Array, mime: AvatarImageMime): boolean {
+export function matchesImageMagic(
+  bytes: Uint8Array,
+  mime: AvatarImageMime,
+): boolean {
   if (mime === "image/png") {
     return (
       bytes.length >= 8 &&
@@ -188,7 +197,7 @@ function matchesImageMagic(bytes: Uint8Array, mime: AvatarImageMime): boolean {
   );
 }
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
   return copy.buffer;
@@ -210,6 +219,15 @@ export async function findAvatarForSessionInStore(
 ): Promise<AvatarLookupOutcome> {
   if (!(await checkSessionInStore(deps, input.session_token))) {
     return { kind: "unauthorized" };
+  }
+  // The user's own icon is served from the same place as the agents'.
+  if (input.agent_id === "profile") {
+    const user = getUser(deps.db);
+    const own = parseStoredAgentAvatar(user?.avatar ?? null);
+    if (user === null || own === null || own.kind !== "image") {
+      return { kind: "not_found" };
+    }
+    return { kind: "ok", mime: own.mime, key: profileAvatarFileKey(user.id) };
   }
   const parsedId = AgentId.safeParse(input.agent_id);
   if (!parsedId.success) return { kind: "not_found" };

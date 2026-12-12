@@ -798,6 +798,15 @@
     "general.updateKeyNeeded": "更新するには、先に GitHub の鍵を入れてください",
     "general.addUpdateWorkflow": "update.yml を足す",
     "general.legacySyncWarning": "署名を確かめない古い同期（sync-upstream.yml）が残っています。消してください",
-    "general.legacySyncDelete": "GitHub で消す"
+    "general.legacySyncDelete": "GitHub で消す",
+    "settings.section.account": "アカウント",
+    "account.menu": "アカウントと設定",
+    "account.signedInMenu": "GitHubでログイン中",
+    "account.signedInWith": "GitHub（{login}）でログイン",
+    "account.rename": "名前を編集",
+    "account.name": "名前",
+    "loggedOut.title": "ログアウトしました",
+    "loggedOut.body": "この端末からログアウトしました。ほかの端末は、ログインしたままです。",
+    "loggedOut.again": "GitHubでもう一度ログイン"
   }
 }

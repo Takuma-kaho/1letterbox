@@ -798,6 +798,15 @@
     "general.updateKeyNeeded": "Saisissez d'abord la clé GitHub pour mettre à jour.",
     "general.addUpdateWorkflow": "Ajouter update.yml",
     "general.legacySyncWarning": "L’ancienne synchronisation (sync-upstream.yml), qui ne vérifie pas les signatures, est encore là. Supprimez-la",
-    "general.legacySyncDelete": "Supprimer sur GitHub"
+    "general.legacySyncDelete": "Supprimer sur GitHub",
+    "settings.section.account": "Compte",
+    "account.menu": "Compte et réglages",
+    "account.signedInMenu": "Connecté avec GitHub",
+    "account.signedInWith": "Connecté avec GitHub ({login})",
+    "account.rename": "Modifier le nom",
+    "account.name": "Nom",
+    "loggedOut.title": "Vous êtes déconnecté",
+    "loggedOut.body": "Cet appareil est déconnecté. Vos autres appareils restent connectés.",
+    "loggedOut.again": "Se reconnecter avec GitHub"
   }
 }

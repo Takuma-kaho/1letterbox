@@ -9,12 +9,14 @@ import {
   History,
   Mail,
   SlidersHorizontal,
+  UserRound,
   X,
 } from "lucide-react";
 import { useId } from "react";
 import { ModalShell } from "../components/ModalShell";
 import { cx } from "../components/cx";
 import { t } from "../lib/i18n";
+import { AccountSection } from "../screens/AccountSection";
 import { ActivitySection } from "../screens/ActivitySection";
 import { DataSection } from "../screens/DataSection";
 import { GeneralSection } from "../screens/GeneralSection";
@@ -24,6 +26,7 @@ import { useApp } from "../shell/AppContext";
 import styles from "./SettingsPopup.module.css";
 
 export const SETTINGS_SECTIONS = [
+  "account",
   "general",
   "connections",
   "notifications",
@@ -33,11 +36,13 @@ export const SETTINGS_SECTIONS = [
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 function sectionOf(tab: string | undefined): SettingsSection {
-  return SETTINGS_SECTIONS.find((s) => s === tab) ?? "general";
+  return SETTINGS_SECTIONS.find((s) => s === tab) ?? "account";
 }
 
 function sectionIcon(section: SettingsSection) {
   switch (section) {
+    case "account":
+      return <UserRound size={14} strokeWidth={1.75} />;
     case "general":
       return <SlidersHorizontal size={14} strokeWidth={1.75} />;
     case "connections":
@@ -137,7 +142,9 @@ export function SettingsPopup({
 
         <main className={styles.content}>
           <div key={active} className={styles.paneFade}>
-            {active === "general" ? (
+            {active === "account" ? (
+              <AccountSection />
+            ) : active === "general" ? (
               <GeneralSection />
             ) : active === "connections" ? (
               <MailConnectionsSection />

@@ -6,7 +6,6 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SessionId, newId } from "../../../src/shared/ids";
 import { SCREEN_API } from "../../../src/shared/screen-api";
 import { parseScreenResult, type ScreenApiClient } from "../lib/api";
 import { AppProvider } from "../shell/AppContext";
@@ -16,9 +15,6 @@ import { addWorkflowUrl } from "./UpdateCard";
 afterEach(() => {
   cleanup();
 });
-
-const CURRENT = newId(SessionId);
-const OTHER = newId(SessionId);
 
 /** A screen API with settings in memory, keeping the calls. */
 function fakeApi(
@@ -63,30 +59,9 @@ function fakeApi(
             agents: [],
             locale: state.locale,
             retention_days: state.retention_days,
+            profile: { name: "Owner", github_login: "owner", avatar: null },
             app_version: "1.0.0",
             update_available: updateAvailable,
-          },
-        };
-      if (operation === "list_sessions")
-        raw = {
-          status: "ok",
-          message_id: "I05",
-          data: {
-            sessions: [
-              {
-                session_id: CURRENT,
-                device_name:
-                  "Mozilla/5.0 (Macintosh) Chrome/131.0 Safari/537.36",
-                last_used_at: "2026-12-06T00:00:00.000Z",
-                current: true,
-              },
-              {
-                session_id: OTHER,
-                device_name: "Mozilla/5.0 (iPhone) Version/18.1 Safari/604.1",
-                last_used_at: "2026-12-03T00:00:00.000Z",
-                current: false,
-              },
-            ],
           },
         };
       if (operation === "get_update_status")
@@ -138,14 +113,12 @@ function fakeApi(
 }
 
 async function renderGeneral(api: ScreenApiClient) {
-  const onSignedOut = vi.fn();
   render(
     <AppProvider api={api} navigate={vi.fn()} pollIntervalMs={0}>
-      <GeneralSection onSignedOut={onSignedOut} />
+      <GeneralSection />
     </AppProvider>,
   );
   await act(() => Promise.resolve());
-  return onSignedOut;
 }
 
 async function choose(comboName: string, option: string) {
@@ -212,27 +185,6 @@ describe("GeneralSection", () => {
     ).toMatchObject({
       days: "forever",
     });
-  });
-
-  it("lists logins by browser and system, and goes to the login page after signing this one out", async () => {
-    const { api, calls } = fakeApi();
-    const onSignedOut = await renderGeneral(api);
-    expect(screen.getByText("Chrome · Mac")).toBeTruthy();
-    expect(screen.getByText("Safari · iPhone")).toBeTruthy();
-    const [current, other] = screen.getAllByRole("button", {
-      name: "Sign out",
-    });
-    if (current === undefined || other === undefined)
-      throw new Error("Expected two logins.");
-    fireEvent.click(other);
-    await act(() => Promise.resolve());
-    expect(onSignedOut).not.toHaveBeenCalled();
-    fireEvent.click(current);
-    await act(() => Promise.resolve());
-    expect(onSignedOut).toHaveBeenCalledOnce();
-    expect(
-      calls.filter((c) => c.operation === "revoke_session").map((c) => c.input),
-    ).toEqual([{ session_id: OTHER }, { session_id: CURRENT }]);
   });
 
   it("shows the current version as up to date, and updates with one press once the key is in", async () => {

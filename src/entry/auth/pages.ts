@@ -154,6 +154,15 @@ export function loginPage(
   );
 }
 
+/** S01 after logging out: the same card says so, and logs in again from here. */
+export function loggedOutPage(locale: Locale, loginHref: string): string {
+  return authCardPage(
+    locale,
+    `<h1>${escapeHtml(screenText(locale, "loggedOut.title"))}</h1><p class="sub">${escapeHtml(screenText(locale, "loggedOut.body"))}</p><a class="button full" href="${escapeHtml(loginHref)}">${GITHUB_MARK_SVG}<span>${escapeHtml(screenText(locale, "loggedOut.again"))}</span></a>`,
+    screenText(locale, "login.ownerOnly"),
+  );
+}
+
 /** An agent the consent page offers to reconnect. */
 export type ConsentAgent = {
   agent_id: string;

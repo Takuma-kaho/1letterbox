@@ -798,6 +798,15 @@
     "general.updateKeyNeeded": "更新前请先输入 GitHub 密钥",
     "general.addUpdateWorkflow": "添加 update.yml",
     "general.legacySyncWarning": "仍有不验证签名的旧同步（sync-upstream.yml）。请将其删除",
-    "general.legacySyncDelete": "在 GitHub 上删除"
+    "general.legacySyncDelete": "在 GitHub 上删除",
+    "settings.section.account": "账户",
+    "account.menu": "账户与设置",
+    "account.signedInMenu": "已通过 GitHub 登录",
+    "account.signedInWith": "通过 GitHub（{login}）登录",
+    "account.rename": "编辑名称",
+    "account.name": "名称",
+    "loggedOut.title": "已退出登录",
+    "loggedOut.body": "此设备已退出登录。其他设备仍保持登录。",
+    "loggedOut.again": "使用 GitHub 重新登录"
   }
 }

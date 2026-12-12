@@ -28,6 +28,11 @@ export function avatarFileKey(userId: UserId, agentId: AgentId): string {
   return `${userId}/avatars/${agentId}`;
 }
 
+/** Where the user's own uploaded icon image is kept. */
+export function profileAvatarFileKey(userId: UserId): string {
+  return `${userId}/avatars/profile`;
+}
+
 export async function putFile(
   bucket: R2Bucket,
   key: string,
