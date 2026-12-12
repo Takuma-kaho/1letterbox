@@ -408,9 +408,10 @@ const LOGO = "/assets/logo.png";
   const CLOCK =
     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   function makeChat(el) {
-    el.innerHTML = `<div class="ac-ch">${GROK()}<div><b>Grok</b><div class="ac-st"><i></i><span></span></div></div><span class="ac-mcp"><img src="${LOGO}" alt="">1LetterBox</span></div><div class="ac-msgs"></div><div class="ac-inp"><span>Grokに頼む…</span><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></div>`;
+    el.innerHTML = `<div class="ac-ch">${GROK()}<div><b>Grok</b><div class="ac-st"><i></i><span></span></div></div><span class="ac-mcp"><img src="${LOGO}" alt="">1LetterBox</span></div><div class="ac-msgs"></div><div class="ac-inp"><span>Grokに頼む…</span><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></div><div class="ac-ban"><img src="${LOGO}" alt=""><div><b>1LetterBox</b><span>Grok が「お見積りのご相談」の送信を待っています</span></div></div>`;
     const list = el.querySelector(".ac-msgs"),
-      st = el.querySelector(".ac-st");
+      st = el.querySelector(".ac-st"),
+      ban = el.querySelector(".ac-ban");
     let typingEl, my;
     const add = (html) => {
       const d = document.createElement("div");
@@ -434,6 +435,10 @@ const LOGO = "/assets/logo.png";
         list.innerHTML = "";
         typingEl = null;
         this.status("idle");
+        this.banner(false);
+      },
+      banner(on) {
+        ban.classList.toggle("on", on);
       },
       status(s) {
         st.className = "ac-st " + s;
@@ -480,18 +485,27 @@ const LOGO = "/assets/logo.png";
     };
   }
   const chat = chatHost ? makeChat(chatHost) : null;
+  /* phones show one screen at a time: the chat, or the app */
+  const video = chatHost && chatHost.closest(".video");
+  const segs = video ? [...video.querySelectorAll(".ac-seg span")] : [];
+  const showScreen = (w) => {
+    video.classList.toggle("on-app", w === "app");
+    segs.forEach((s, i) =>
+      s.classList.toggle("on", (i === 1) === (w === "app")),
+    );
+  };
 
   /* The story: you ask Grok in its chat, the app shows the approval, then the reply. */
   const app = (i) => () => TL[i][1]();
   let send, read;
+  const ASK =
+      "newcoさんに、お見積りの相談メールを送っておいて。返事が来たら教えて。",
+    OK = "わかりました。schedule@agent.example.com から送ります。",
+    SENT = "送りました。返事が来たらお知らせします。",
+    REPLY =
+      "newcoさんから返事が来ました。来週火曜の14時か、木曜の10時なら打ち合わせできるそうです。どちらにしますか？";
   const STEPS = [
-    [
-      300,
-      () =>
-        chat.user(
-          "newcoさんに、お見積りの相談メールを送っておいて。返事が来たら教えて。",
-        ),
-    ],
+    [300, () => chat.user(ASK)],
     [600, app(0)],
     [
       1100,
@@ -501,11 +515,7 @@ const LOGO = "/assets/logo.png";
       },
     ],
     [1600, app(1)],
-    [
-      1800,
-      () =>
-        chat.agent("わかりました。schedule@agent.example.com から送ります。"),
-    ],
+    [1800, () => chat.agent(OK)],
     [
       3400,
       () => {
@@ -531,7 +541,7 @@ const LOGO = "/assets/logo.png";
         chat.status("busy");
       },
     ],
-    [7600, () => chat.agent("送りました。返事が来たらお知らせします。")],
+    [7600, () => chat.agent(SENT)],
     [
       9200,
       () => {
@@ -557,13 +567,7 @@ const LOGO = "/assets/logo.png";
       },
     ],
     [14300, () => read.set("done", "読みました")],
-    [
-      14800,
-      () =>
-        chat.agent(
-          "newcoさんから返事が来ました。来週火曜の14時か、木曜の10時なら打ち合わせできるそうです。どちらにしますか？",
-        ),
-    ],
+    [14800, () => chat.agent(REPLY)],
     [
       20000,
       () => {
@@ -574,14 +578,103 @@ const LOGO = "/assets/logo.png";
     ],
     [20700, () => {}],
   ];
+  /* phones: the same story, switching screens when the notification comes in */
+  const PHONE_STEPS = [
+    [400, () => chat.user(ASK)],
+    [
+      1200,
+      () => {
+        chat.status("busy");
+        chat.typing();
+      },
+    ],
+    [2000, () => chat.agent(OK)],
+    [
+      3700,
+      () => {
+        send = chat.tool("send_mail", "hello@newco.example に送っています…");
+      },
+    ],
+    [
+      4600,
+      () => {
+        send.set("wait", "承認を待っています（初めての宛先）");
+        chat.status("wait");
+      },
+    ],
+    [5100, () => chat.banner(true)],
+    [
+      6700,
+      () => {
+        chat.banner(false);
+        showScreen("app");
+        app(0)();
+      },
+    ],
+    [7200, app(2)],
+    [7800, app(3)],
+    [7950, app(4)],
+    [9200, app(5)],
+    [9450, app(6)],
+    [
+      10900,
+      () => {
+        showScreen("chat");
+        chat.status("busy");
+      },
+    ],
+    [11300, () => send.set("done", "送信しました")],
+    [11900, () => chat.agent(SENT)],
+    [13500, () => chat.status("idle")],
+    [
+      14300,
+      () => {
+        app(7)();
+        showScreen("app");
+      },
+    ],
+    [15000, app(8)],
+    [16000, app(9)],
+    [16200, app(10)],
+    [16700, app(11)],
+    [17300, app(13)],
+    [
+      18700,
+      () => {
+        app(14)();
+        showScreen("chat");
+        chat.status("busy");
+      },
+    ],
+    [
+      19200,
+      () => {
+        read = chat.tool(
+          "read_mail",
+          "hello@newco.example からの返信を読んでいます…",
+        );
+      },
+    ],
+    [20300, () => read.set("done", "読みました")],
+    [20800, () => chat.agent(REPLY)],
+    [
+      26000,
+      () => {
+        chat.status("idle");
+        chatHost.classList.add("fade");
+      },
+    ],
+    [26700, () => {}],
+  ];
   async function loop() {
     const my = ++gen;
-    const steps = chat ? STEPS : TL;
     while (my === gen) {
+      const steps = !chat ? TL : host.clientWidth < 520 ? PHONE_STEPS : STEPS;
       build();
       root.classList.remove("fade");
       if (chat) {
         chat.reset(my);
+        showScreen("chat");
         chatHost.classList.remove("fade");
       }
       let prev = 0;

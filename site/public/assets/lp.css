@@ -2673,16 +2673,102 @@ a {
   width: 11px;
   height: 11px;
 }
-/* phone: the chat sits inside the app frame, above the bottom tabs */
+/* wide screens: size the demo so the frame and the chat fit under the site header */
+.video {
+  width: min(100% + 24px, calc((100svh - 182px) * 16 / 10.4 + 44px));
+  max-width: none;
+  margin-inline: auto;
+}
+.ac-seg,
+.ac-ban {
+  display: none;
+}
+/* phones: one screen at a time; a notification switches from the chat to the app */
 @container dev (max-width:480px) {
+  .video {
+    width: auto;
+    margin-inline: -8px;
+  }
   .video .vwrap {
-    padding-bottom: 10px;
+    padding: 10px;
+  }
+  .ac-seg {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+  .ac-seg span {
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.2);
+    transition:
+      background 0.3s,
+      color 0.3s;
+  }
+  .ac-seg span.on {
+    background: #fff;
+    color: #0a0a0a;
+    font-weight: 600;
+  }
+  .vf2,
+  .achat {
+    transition:
+      opacity 0.45s,
+      transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .achat {
-    left: 20px;
-    right: 20px;
-    bottom: 66px;
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
     width: auto;
-    height: 46%;
+    height: auto;
+    aspect-ratio: 10/17.5;
+    border-radius: 18px;
+    font-size: 12px;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);
+  }
+  .video.on-app .achat,
+  .video:not(.on-app) .vf2 {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  .ac-ban {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    z-index: 5;
+    width: 92%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.92);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow:
+      0 12px 30px -10px rgba(15, 23, 42, 0.35),
+      0 0 0 1px rgba(15, 23, 42, 0.06);
+    font-size: 11.5px;
+    transform: translate(-50%, -130%);
+    transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1);
+  }
+  .ac-ban.on {
+    transform: translate(-50%, 0);
+  }
+  .ac-ban img {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .ac-ban b {
+    display: block;
+  }
+  .ac-ban span {
+    color: #52525b;
   }
 }
