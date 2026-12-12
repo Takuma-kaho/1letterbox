@@ -174,6 +174,21 @@ describe("AgentDetailPopup", () => {
     );
   });
 
+  it("marks a paused address in the address list too", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AgentDetailPopup agentId="agt_0000000000000001" onClose={vi.fn()} />
+      </AppProvider>,
+    );
+    await screen.findByText("github-a8f2@agent.example.com");
+    const nav = screen.getByRole("navigation", { name: "Muse-Main" });
+    expect(within(nav).queryByText("Paused")).toBeNull();
+
+    await click(screen.getByRole("button", { name: "Pause" }));
+    expect(await within(nav).findByText("Paused")).toBeDefined();
+  });
+
   it("pauses the agent from the connection pane, and the same row resumes it", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     render(

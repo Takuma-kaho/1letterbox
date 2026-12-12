@@ -2668,6 +2668,16 @@ export function AgentDetailPopup({
                             </span>
                             <span className={styles.navSub}>{subtitle}</span>
                           </span>
+                          {!isConn && addr.status === "paused" && (
+                            <span
+                              className={cx(
+                                styles.pillPaused,
+                                styles.navPaused,
+                              )}
+                            >
+                              {codeLabel(locale, "address_status", "paused")}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
