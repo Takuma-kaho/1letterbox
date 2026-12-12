@@ -1873,3 +1873,7 @@ fieldset.fl legend {
   opacity: 0.6;
   cursor: default;
 }
+/* The drop area has its own display, so hiding it needs an explicit rule. */
+.drop[hidden] {
+  display: none;
+}
