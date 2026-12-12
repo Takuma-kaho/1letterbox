@@ -1732,3 +1732,18 @@ html {
   width: 30px;
   height: 30px;
 }
+
+/* The header holds the nav, GitHub, login, and sign-up side by side only from
+   600px. Below that it shows the phone header, so the buttons never get cut. */
+@container dev (max-width: 600px) {
+  .nav,
+  .hdr .btn.gh {
+    display: none;
+  }
+  .menu {
+    display: block;
+  }
+  .hdr {
+    gap: 8px;
+  }
+}

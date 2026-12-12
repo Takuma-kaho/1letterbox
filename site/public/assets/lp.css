@@ -2406,3 +2406,18 @@ a {
 .tB .why {
   background: linear-gradient(180deg, #0f3570 0%, #2560b8 60%, #4f8fdf 100%);
 }
+
+/* The header holds the nav, GitHub, login, and sign-up side by side only from
+   600px. Below that it shows the phone header, so the buttons never get cut. */
+@container dev (max-width: 600px) {
+  .nav,
+  .hdr .btn.gh {
+    display: none;
+  }
+  .menu {
+    display: block;
+  }
+  .hdr {
+    gap: 8px;
+  }
+}
