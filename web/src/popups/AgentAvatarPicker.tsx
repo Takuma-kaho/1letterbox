@@ -519,6 +519,10 @@ export type AgentAvatarPickerProps = {
   saving: boolean;
   onClose: () => void;
   onSave: (next: AgentAvatarInput) => Promise<void>;
+  /** Show the brand icons tab. A person (the user) has none, so it is hidden. */
+  withProviders?: boolean;
+  /** Cover the whole screen instead of the popup it sits in. */
+  floating?: boolean;
 };
 
 export function AgentAvatarPicker({
@@ -529,11 +533,14 @@ export function AgentAvatarPicker({
   saving,
   onClose,
   onSave,
+  withProviders = true,
+  floating = false,
 }: AgentAvatarPickerProps) {
   const { locale } = useApp();
   const titleId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [tab, setTab] = useState<PickerTab>("provider");
+  const firstTab: PickerTab = withProviders ? "provider" : "emoji";
+  const [tab, setTab] = useState<PickerTab>(firstTab);
   const [providerSearch, setProviderSearch] = useState("");
   const [selectedProvider, setSelectedProvider] =
     useState<AvatarProvider>("claude");
@@ -558,7 +565,7 @@ export function AgentAvatarPicker({
     if (currentAvatar?.kind === "provider") {
       setDraftMode("provider");
       setSelectedProvider(currentAvatar.provider);
-      setTab("provider");
+      setTab(firstTab);
     } else if (currentAvatar?.kind === "emoji") {
       setDraftMode("emoji");
       setSelectedEmoji(currentAvatar.emoji);
@@ -573,9 +580,9 @@ export function AgentAvatarPicker({
       setSelectedProvider(autoProvider ?? "claude");
       setSelectedEmoji("✨");
       setSelectedColor("zinc");
-      setTab("provider");
+      setTab(firstTab);
     }
-  }, [open, currentAvatar, agentName]);
+  }, [open, currentAvatar, agentName, firstTab]);
 
   const providersToShow = useMemo(() => {
     const q = providerSearch.trim().toLowerCase();
@@ -686,7 +693,11 @@ export function AgentAvatarPicker({
   return (
     <div
       aria-hidden={!open}
-      className={cx(styles.overlay, open && styles.overlayOpen)}
+      className={cx(
+        styles.overlay,
+        floating && styles.overlayFloating,
+        open && styles.overlayOpen,
+      )}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -726,10 +737,14 @@ export function AgentAvatarPicker({
           value={tab}
           onChange={setTab}
           options={[
-            {
-              value: "provider",
-              label: t(locale, "agent.avatar.tabProvider"),
-            },
+            ...(withProviders
+              ? [
+                  {
+                    value: "provider" as const,
+                    label: t(locale, "agent.avatar.tabProvider"),
+                  },
+                ]
+              : []),
             { value: "emoji", label: t(locale, "agent.avatar.tabEmoji") },
             { value: "image", label: t(locale, "agent.avatar.tabImage") },
           ]}

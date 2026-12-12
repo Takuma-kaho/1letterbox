@@ -798,6 +798,15 @@
     "general.updateKeyNeeded": "업데이트하려면 먼저 GitHub 키를 입력하세요",
     "general.addUpdateWorkflow": "update.yml 추가",
     "general.legacySyncWarning": "서명을 확인하지 않는 예전 동기화(sync-upstream.yml)가 남아 있습니다. 삭제하세요",
-    "general.legacySyncDelete": "GitHub에서 삭제"
+    "general.legacySyncDelete": "GitHub에서 삭제",
+    "settings.section.account": "계정",
+    "account.menu": "계정 및 설정",
+    "account.signedInMenu": "GitHub로 로그인됨",
+    "account.signedInWith": "GitHub({login})로 로그인",
+    "account.rename": "이름 편집",
+    "account.name": "이름",
+    "loggedOut.title": "로그아웃되었습니다",
+    "loggedOut.body": "이 기기에서 로그아웃했습니다. 다른 기기는 로그인된 상태로 유지됩니다.",
+    "loggedOut.again": "GitHub로 다시 로그인"
   }
 }

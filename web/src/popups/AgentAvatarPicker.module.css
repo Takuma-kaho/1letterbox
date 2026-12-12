@@ -12,6 +12,11 @@
   transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.overlayFloating {
+  position: fixed;
+  z-index: 80;
+}
+
 .overlayOpen {
   opacity: 1;
   pointer-events: auto;

@@ -154,6 +154,7 @@ describe("screenResultSchema", () => {
         ],
         locale: "ja",
         retention_days: 90,
+        profile: { name: "Owner", github_login: "owner", avatar: null },
       },
       message_id: "A23",
     });

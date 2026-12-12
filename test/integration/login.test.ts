@@ -63,6 +63,20 @@ describe("GET /login", () => {
   });
 });
 
+describe("GET /logged-out", () => {
+  it("says this device is signed out, without logging in, and offers to sign in again", async () => {
+    const response = await get("/logged-out", { "Accept-Language": "ja" });
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain("ログアウトしました");
+    expect(body).toContain("ほかの端末は、ログインしたままです。");
+    expect(body).toContain('href="/auth/github/login?return=%2F"');
+    expect(response.headers.get("Content-Security-Policy")).toContain(
+      "frame-ancestors 'none'",
+    );
+  });
+});
+
 describe("GET /privacy", () => {
   it("shows the privacy policy without logging in, in the browser's language, with strict page headers", async () => {
     const ja = await get("/privacy", { "Accept-Language": "ja" });

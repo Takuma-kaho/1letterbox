@@ -66,6 +66,8 @@
 | `github_login` | TEXT | ログインできるGitHubのアカウント |
 | `locale` | TEXT | 使う言葉（`ja` など） |
 | `retention_days` | INTEGER（空可） | 本文を残す日数。空はずっと |
+| `display_name` | TEXT（空可） | 画面に出す自分の名前。空のときは `github_login` |
+| `avatar` | TEXT（空可） | 自分のアイコンの設定JSON（絵文字＋背景カラー名、またはR2保存画像のMIME・バージョン）。空のときは名前の頭文字 |
 | `created_at` | INTEGER | |
 
 ### 3-2. `sessions`

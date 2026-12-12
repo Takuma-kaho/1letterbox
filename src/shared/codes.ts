@@ -326,6 +326,8 @@ export const USER_OPERATION_NAMES = [
   "add_personal_send_rule",
   "list_logs",
   "change_locale",
+  "rename_profile",
+  "set_profile_avatar",
   "list_sessions",
   "revoke_session",
   "export_data",

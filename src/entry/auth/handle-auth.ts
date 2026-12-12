@@ -17,7 +17,7 @@ import {
   safeReturnPath,
   setCookie,
 } from "./cookies";
-import { PAGE_HEADERS, loginPage, privacyPage } from "./pages";
+import { PAGE_HEADERS, loggedOutPage, loginPage, privacyPage } from "./pages";
 import { pkceChallenge } from "./pkce";
 
 /** How long a login started at GitHub may take. */
@@ -44,6 +44,8 @@ export async function handleAuth(
         ),
       );
     }
+    case "/logged-out":
+      return html(loggedOutPage(locale, "/auth/github/login?return=%2F"));
     case "/privacy":
       return html(privacyPage(locale));
     case "/auth/github/login":

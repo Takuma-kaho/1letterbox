@@ -798,6 +798,15 @@
     "general.updateKeyNeeded": "Enter the GitHub key first to update.",
     "general.addUpdateWorkflow": "Add update.yml",
     "general.legacySyncWarning": "The old sync (sync-upstream.yml), which does not check signatures, is still here. Delete it",
-    "general.legacySyncDelete": "Delete on GitHub"
+    "general.legacySyncDelete": "Delete on GitHub",
+    "settings.section.account": "Account",
+    "account.menu": "Account and settings",
+    "account.signedInMenu": "Signed in with GitHub",
+    "account.signedInWith": "Signed in with GitHub ({login})",
+    "account.rename": "Edit name",
+    "account.name": "Name",
+    "loggedOut.title": "You are signed out",
+    "loggedOut.body": "This device is signed out. Your other devices stay signed in.",
+    "loggedOut.again": "Sign in again with GitHub"
   }
 }

@@ -67,6 +67,7 @@ import {
   unhideAgentOp,
   setAgentAvatarOp,
 } from "./manage-agents";
+import { renameProfile, setProfileAvatar } from "./profile";
 import {
   connectMail,
   disconnectMail,
@@ -154,6 +155,8 @@ export const OPERATIONS: OperationRegistry = new Map(
     addPersonalSendRule,
     listLogs,
     changeLocale,
+    renameProfile,
+    setProfileAvatar,
     listSessions,
     revokeSession,
     exportData,

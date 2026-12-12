@@ -65,6 +65,7 @@
 | 自分の待ち中の依頼を見る | 1 | | `waits`、`approval_requests` | | |
 | 保持期間を変える | 2 | | `users` | `users` | |
 | 言語を変える | 3 | | `users` | `users` | |
+| 自分の名前とアイコンを変える | 3 | | `users` | `users` | |
 | 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `address_routes`（ホスティング版）、`personal_senders`、`send_rules`（そのアドレスの分） |
 | 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い）、`address_routes`（ホスティング版）、`view_rules`（初めてつなぐアドレスのとき。取り消していないすべてのエージェントが、そのアドレスのメールを読める決まり） | `mail_connections`（前に外したもの）、`agents` | `mail_connections`（つなぎ直すとき） | |
 | 送信をつなぐ／つなぎ直す／外す（普段使いのアドレス） | 3 | | `mail_connections` | `mail_connections`（送り方、送るための鍵、つないだアカウントのアドレス、送信のつながりの状態。外すときは、鍵を消す） | `personal_senders`・`send_rules`（外すとき、そのアドレスの分） |

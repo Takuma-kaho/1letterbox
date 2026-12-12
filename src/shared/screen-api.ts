@@ -139,6 +139,32 @@ export const AgentAvatarInputSchema = z.union([
 ]);
 export type AgentAvatarInput = z.infer<typeof AgentAvatarInputSchema>;
 
+/** Input to set_profile_avatar: the same as an agent's, without brand icons (a person has none). */
+export const ProfileAvatarInputSchema = z.union([
+  z.null(),
+  z.strictObject({
+    kind: z.literal("emoji"),
+    emoji: z.string().trim().min(1).max(16),
+    color: z.enum(AVATAR_COLORS),
+  }),
+  z.strictObject({
+    kind: z.literal("image"),
+    mime: z.enum(AVATAR_IMAGE_MIMES),
+    /** Base64-encoded PNG/JPEG/WebP bytes (<= 150 KiB decoded). */
+    data_base64: z.string().min(1).max(210_000),
+  }),
+]);
+
+/** The user as the screen shows them: in the top bar and in settings. */
+export const ScreenProfileSchema = z.strictObject({
+  /** The name to show: the one the user set, or the GitHub login. */
+  name: z.string(),
+  /** The GitHub login the user signs in with. */
+  github_login: z.string(),
+  avatar: ScreenAgentAvatarSchema.nullable(),
+});
+export type ScreenProfile = z.infer<typeof ScreenProfileSchema>;
+
 /** Normalised email address or sender string. */
 export const NormalisedSender = z
   .string()
@@ -659,6 +685,7 @@ export const SCREEN_API = {
       locale: z.enum(LOCALES),
       /** Days mail is kept. Null keeps it forever. */
       retention_days: z.number().int().positive().nullable(),
+      profile: ScreenProfileSchema,
       /** Installed app version (e.g. "1.0.0"). */
       app_version: z.string().optional(),
       /** Present when the daily release check found a newer stable version (I07). */
@@ -685,6 +712,16 @@ export const SCREEN_API = {
   reject: {
     input: ApprovalDecisionInput,
     output: EmptyData,
+  },
+
+  /** The user's own name. Empty goes back to the GitHub login. */
+  rename_profile: {
+    input: z.strictObject({ name: z.string().trim().max(50) }),
+    output: EmptyData,
+  },
+  set_profile_avatar: {
+    input: z.strictObject({ avatar: ProfileAvatarInputSchema }),
+    output: z.strictObject({ avatar: ScreenAgentAvatarSchema.nullable() }),
   },
 
   // Agents & stage 5 permissions (key registration only; OAuth registers on /oauth/authorize)

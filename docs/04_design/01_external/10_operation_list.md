@@ -74,6 +74,7 @@
 | 転送用のアドレスを作り直す | `regenerate_forward_address` | 3 |
 | 通知の設定（見る、足す、外す、試す） | `list_notification_targets`、`add_notification_target`、`remove_notification_target`、`test_notification` | 3 |
 | 言語を変える | `change_locale` | 3 |
+| 自分の名前とアイコンを変える | `rename_profile`、`set_profile_avatar`（名前とアイコンは `get_home_summary` で返す） | 3 |
 | エージェントの登録と取り消し | `register_agent`、`revoke_agent` | 3 |
 | エージェントの1体ごとの設定を見る | `get_agent` | 3 |
 | 画面からエージェントの権限を変える | `change_agent_permission` | 3 |

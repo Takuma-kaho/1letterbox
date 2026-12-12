@@ -72,6 +72,8 @@ export function userRow(overrides: Partial<UserRow> = {}): UserRow {
     github_login: "Test-Owner",
     locale: "en",
     retention_days: 90,
+    display_name: null,
+    avatar: null,
     created_at: 1_000,
     ...overrides,
   };

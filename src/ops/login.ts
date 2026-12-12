@@ -133,6 +133,8 @@ export async function loginInStore(
         github_login: login,
         locale: input.locale,
         retention_days: 90,
+        display_name: null,
+        avatar: null,
         created_at: now,
       });
     }

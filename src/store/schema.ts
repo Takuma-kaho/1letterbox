@@ -359,6 +359,13 @@ const V11 = [
 ];
 
 /** Migrations in order. The store applies the ones it has not applied yet. */
+// The user's own name and icon on the screen. Null name shows the GitHub
+// login; null icon shows the name's first letter.
+const V12 = [
+  `ALTER TABLE users ADD COLUMN display_name TEXT`,
+  `ALTER TABLE users ADD COLUMN avatar TEXT`,
+];
+
 export const MIGRATIONS: readonly (readonly string[])[] = [
   V1,
   V2,
@@ -371,4 +378,5 @@ export const MIGRATIONS: readonly (readonly string[])[] = [
   V9,
   V10,
   V11,
+  V12,
 ];

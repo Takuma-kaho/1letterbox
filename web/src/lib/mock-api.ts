@@ -348,6 +348,11 @@ export function createMockScreenApiClient(
   ];
   const forwardAddress = () => `${randomPart(24)}@agent.example.com`;
 
+  const profile: ScreenOutput<"get_home_summary">["profile"] = {
+    name: "Owner",
+    github_login: "owner",
+    avatar: null,
+  };
   const settings: { locale: Locale; retention_days: number | null } = {
     locale: "ja",
     retention_days: 90,
@@ -680,6 +685,7 @@ export function createMockScreenApiClient(
               }),
             locale: settings.locale,
             retention_days: settings.retention_days,
+            profile,
           },
         };
       }
@@ -1602,6 +1608,29 @@ export function createMockScreenApiClient(
         c.send_status = "not_connected";
         c.send_account = null;
         return { status: "ok", message_id: "I05" };
+      }
+      case "rename_profile": {
+        const input = SCREEN_API.rename_profile.input.parse(rawInput);
+        profile.name = input.name === "" ? profile.github_login : input.name;
+        return { status: "ok", message_id: "I05" };
+      }
+      case "set_profile_avatar": {
+        const input = SCREEN_API.set_profile_avatar.input.parse(rawInput);
+        profile.avatar =
+          input.avatar === null
+            ? null
+            : input.avatar.kind === "emoji"
+              ? {
+                  kind: "emoji",
+                  emoji: input.avatar.emoji,
+                  color: input.avatar.color,
+                }
+              : { kind: "image", url: `/api/avatars/profile?v=${clock.now()}` };
+        return {
+          status: "ok",
+          message_id: "I05",
+          data: { avatar: profile.avatar },
+        };
       }
       case "change_locale": {
         const input = SCREEN_API.change_locale.input.parse(rawInput);
