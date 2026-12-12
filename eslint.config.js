@@ -80,6 +80,8 @@ export default defineConfig(
       "scripts/",
       // Files served as they are: the service worker runs outside the app's types.
       "web/public/",
+      // The website's pages and their scripts, served as they are.
+      "site/public/",
       "worker-configuration.d.ts",
     ],
   },

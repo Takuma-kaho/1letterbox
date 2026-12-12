@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>メールを確認｜1LetterBox</title>
+    <meta name="description" content="AIエージェントのためのメールボックス。" />
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="/assets/auth.css" />
+  </head>
+  <body>
+    <div class="frame">
+      <div class="bg bgA"></div>
+      <a class="home" href="/"
+        ><img src="/assets/logo.png" alt="" />← 1LetterBox</a
+      >
+      <div class="card">
+        <div class="cb">
+          <span class="ic mail"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+              <path d="M3 7l9 6 9-6" /></svg
+          ></span>
+          <h1>メールを確認してください</h1>
+          <p class="sub" style="margin-top: -8px">
+            <b>you@example.com</b> に<br />6桁のコードを送りました
+          </p>
+          <div class="code">
+            <i>4</i><i>8</i><i>2</i><i class="cur"></i><i></i><i></i>
+          </div>
+          <a class="button full" href="#" data-act="verify">確かめる</a>
+          <div class="links">
+            <span>コードを送り直す（0:42）</span
+            ><a href="#" data-act="backmail">別のアドレスにする</a>
+          </div>
+        </div>
+        <footer class="cf">
+          <span>© 1LetterBox</span
+          ><span
+            ><a href="/terms/">利用規約</a>　<a href="/privacy/"
+              >プライバシー</a
+            ></span
+          >
+        </footer>
+      </div>
+    </div>
+    <script src="/assets/auth.js" defer></script>
+  </body>
+</html>

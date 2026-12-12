@@ -12,6 +12,7 @@
     "build": "npm run build:web",
     "build:web": "vite build",
     "deploy": "npm run build:web && wrangler deploy",
+    "deploy:site": "wrangler deploy -c site/wrangler.jsonc",
     "types": "wrangler types",
     "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json --noEmit",
     "lint": "eslint .",
