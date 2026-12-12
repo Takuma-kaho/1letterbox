@@ -2329,3 +2329,80 @@ a {
 #pricing {
   scroll-margin-top: 76px;
 }
+
+/* ===== header and footer polish ===== */
+.nav {
+  gap: 2px;
+}
+.nav a {
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.nav a:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #000;
+}
+.nav a.on {
+  color: #000;
+  font-weight: 600;
+}
+.ghlink {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: #3f3f46;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.ghlink:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #000;
+}
+.ghlink svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+.foot .logo {
+  font-size: 17px;
+  gap: 9px;
+}
+.foot .logo img {
+  width: 30px;
+  height: 30px;
+}
+
+/* The philosophy section: the clouds stay at the edges and the middle is a
+   little darker, so the white text there stays easy to read. */
+.tB .why .wbg::before {
+  background:
+    radial-gradient(
+      24% 20% at 6% 88%,
+      rgba(255, 255, 255, 0.4),
+      transparent 70%
+    ),
+    radial-gradient(
+      26% 22% at 94% 12%,
+      rgba(255, 255, 255, 0.3),
+      transparent 70%
+    );
+}
+.tB .why .wbg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    60% 62% at 50% 50%,
+    rgba(8, 28, 66, 0.32),
+    rgba(8, 28, 66, 0) 75%
+  );
+}
+.tB .why {
+  background: linear-gradient(180deg, #0f3570 0%, #2560b8 60%, #4f8fdf 100%);
+}
