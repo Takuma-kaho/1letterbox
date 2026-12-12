@@ -46,12 +46,157 @@ tocLinks.forEach((l) =>
 );
 spy();
 
-/* contact: kind of question */
-$$("#kinds .kind").forEach((e) =>
-  e.addEventListener("click", () =>
-    $$("#kinds .kind").forEach((x) => x.classList.toggle("on", x === e)),
-  ),
-);
+/* contact form: real checks before sending, then the sent page */
+const KIND_LABELS = {
+  usage: "使い方",
+  billing: "料金・請求",
+  bug: "不具合",
+  other: "その他",
+};
+const form = $("#contact");
+if (form) {
+  const kinds = $$("#kinds .kind");
+  kinds.forEach((k) =>
+    k
+      .querySelector("input")
+      .addEventListener("change", () =>
+        kinds.forEach((x) =>
+          x.classList.toggle("on", x.querySelector("input").checked),
+        ),
+      ),
+  );
+
+  const MAX_IMAGE = 10 * 1024 * 1024;
+  const TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+  const image = $("#image"),
+    drop = $("#drop"),
+    file = $("#file"),
+    imageErr = $("#imageErr");
+  let chosen = null,
+    previewUrl = null;
+  const clearFile = () => {
+    chosen = null;
+    image.value = "";
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    file.hidden = true;
+    drop.hidden = false;
+  };
+  const pick = (f) => {
+    imageErr.classList.remove("show");
+    if (!f) return;
+    if (!TYPES.includes(f.type)) {
+      imageErr.textContent = "PNG / JPG / WebP / GIF の画像を選んでください";
+      imageErr.classList.add("show");
+      return;
+    }
+    if (f.size > MAX_IMAGE) {
+      imageErr.textContent = "10MBまでの画像にしてください";
+      imageErr.classList.add("show");
+      return;
+    }
+    chosen = f;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(f);
+    $("#filePreview").src = previewUrl;
+    $("#fileName").textContent = f.name;
+    file.hidden = false;
+    drop.hidden = true;
+  };
+  image.addEventListener("change", () => pick(image.files[0]));
+  ["dragenter", "dragover"].forEach((t) =>
+    drop.addEventListener(t, (e) => {
+      e.preventDefault();
+      drop.classList.add("over");
+    }),
+  );
+  ["dragleave", "drop"].forEach((t) =>
+    drop.addEventListener(t, () => drop.classList.remove("over")),
+  );
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    pick(e.dataTransfer.files[0]);
+  });
+  $("#fileRemove").addEventListener("click", clearFile);
+
+  const field = (n) => form.elements.namedItem(n);
+  const errOf = (n) => form.querySelector(`.err[data-for="${n}"]`);
+  const setBad = (n, bad) => {
+    errOf(n).classList.toggle("show", bad);
+    field(n).classList.toggle("bad", bad);
+  };
+  ["name", "email", "body"].forEach((n) =>
+    field(n).addEventListener("input", () => setBad(n, false)),
+  );
+  field("agree").addEventListener("change", () => setBad("agree", false));
+  const validate = () => {
+    const checks = {
+      name: field("name").value.trim() !== "",
+      email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field("email").value.trim()),
+      body: field("body").value.trim() !== "",
+      agree: field("agree").checked,
+    };
+    let first = null;
+    for (const [n, ok] of Object.entries(checks)) {
+      setBad(n, !ok);
+      if (!ok && first === null) first = n;
+    }
+    if (first !== null) field(first).focus();
+    return first === null;
+  };
+
+  const send = $("#send"),
+    formErr = $("#formErr");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    formErr.hidden = true;
+    if (!validate()) return;
+    // The file input is empty when the image was dropped, so send the one chosen.
+    const data = new FormData(form);
+    data.set("image", chosen ?? new Blob([]), chosen?.name ?? "");
+    send.disabled = true;
+    send.textContent = "送信しています…";
+    let result = null;
+    try {
+      const res = await fetch("/api/contact", { method: "POST", body: data });
+      result = await res.json();
+    } catch {
+      result = null;
+    }
+    if (result?.ok) {
+      location.href = `/contact/sent/?id=${encodeURIComponent(result.id)}&kind=${encodeURIComponent(data.get("kind"))}`;
+      return;
+    }
+    send.disabled = false;
+    send.textContent = "送信する";
+    formErr.textContent =
+      result?.error === "limit"
+        ? "短いあいだに何度も送られました。少し待ってから送ってください。"
+        : result?.error === "invalid"
+          ? "入力を確かめてください。"
+          : "送れませんでした。時間をおいてもう一度試すか、support@1letterbox.com に直接送ってください。";
+    formErr.hidden = false;
+  });
+}
+
+/* sent page: the receipt number, the kind, and when to expect a reply */
+const rcptId = $("#rcptId");
+if (rcptId) {
+  const p = new URLSearchParams(location.search);
+  const id = p.get("id");
+  if (id) rcptId.textContent = `#${id}`;
+  const kind = p.get("kind");
+  $("#rcptKind").textContent = KIND_LABELS[kind] ?? "—";
+  // Two business days for most questions, one for a bug.
+  const days = kind === "bug" ? 1 : 2;
+  const by = new Date();
+  for (let left = days; left > 0;) {
+    by.setDate(by.getDate() + 1);
+    if (by.getDay() !== 0 && by.getDay() !== 6) left--;
+  }
+  $("#rcptBy").textContent =
+    `${by.getMonth() + 1}月${by.getDate()}日（${"日月火水木金土"[by.getDay()]}）まで`;
+}
 
 /* help article opened from a search result or the side list */
 const params = new URLSearchParams(location.search);

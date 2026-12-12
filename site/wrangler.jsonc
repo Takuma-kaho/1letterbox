@@ -17,5 +17,17 @@
     "not_found_handling": "404-page",
     "run_worker_first": true,
   },
+  // The contact form mails the support inbox through Email Routing. The inbox
+  // is the secret CONTACT_TO (`wrangler secret put CONTACT_TO -c
+  // site/wrangler.jsonc`) and must be a verified Email Routing destination.
+  "send_email": [{ "name": "CONTACT_MAIL" }],
+  // A few contact sends per minute per address.
+  "ratelimits": [
+    {
+      "name": "CONTACT_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 3, "period": 60 },
+    },
+  ],
   "routes": [{ "pattern": "1letterbox.com", "custom_domain": true }],
 }

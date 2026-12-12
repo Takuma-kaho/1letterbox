@@ -1,9 +1,11 @@
 // The website (1letterbox.com): serves the static pages in site/public, keeps
 // them out of search results while their content is a draft, and sends the
-// login button to the running app's GitHub login.
+// login button to the running app's GitHub login, and takes the contact form.
 // See docs/05_development/00_test_plan.md「2-1. 版の分け方」.
 
-type SiteEnv = {
+import { handleContact, type ContactEnv } from "./contact";
+
+type SiteEnv = ContactEnv & {
   readonly ASSETS: Fetcher;
   /** Origin of the running app, such as https://app.example.com. Empty until set at deploy. */
   readonly APP_ORIGIN: string;
@@ -11,6 +13,8 @@ type SiteEnv = {
 
 /** Path the login buttons point to; the Worker forwards it to the app. */
 const LOGIN_PATH = "/go/login";
+/** Where the contact form posts. */
+const CONTACT_PATH = "/api/contact";
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -23,6 +27,7 @@ export default {
       target.searchParams.set("return", "/");
       return Response.redirect(target.toString(), 302);
     }
+    if (url.pathname === CONTACT_PATH) return handleContact(request, env);
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
     // Draft content (prices, terms) must not show up in search results.
