@@ -36,8 +36,8 @@ $$(".pseg span").forEach((p, k, all) =>
   p.addEventListener("click", () => {
     all.forEach((x) => x.classList.toggle("on", x === p));
     const pr = $$(".pr");
-    pr[1].firstChild.textContent = k ? "¥816" : "¥980";
-    pr[2].firstChild.textContent = k ? "¥2,483" : "¥2,980";
+    pr[1].firstChild.textContent = k ? "¥9,800" : "¥980";
+    pr[1].lastChild.textContent = k ? " / 年" : " / 月";
   }),
 );
 
