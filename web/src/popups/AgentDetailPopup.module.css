@@ -326,6 +326,13 @@
   color: var(--text-primary);
 }
 
+/* A paused address is marked in the list too, so it is seen without opening it. */
+.navPaused {
+  flex: none;
+  padding: 1px 6px;
+  font-size: 10.5px;
+}
+
 .navCopy {
   min-width: 0;
   flex: 1;
