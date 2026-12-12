@@ -142,11 +142,9 @@ new ResizeObserver(upd).observe(tr);
 
 /* pricing */
 const psel = seg($("#psel"), (n) => {
-  $(".p1").textContent = n ? "¥816" : "¥980";
-  $(".p2").textContent = n ? "¥2,483" : "¥2,980";
-  $$(".plan .pr small").forEach(
-    (s) => (s.textContent = n ? " / 月（年払い）" : " / 月"),
-  );
+  $(".p1").textContent = n ? "¥9,800" : "¥980";
+  $$(".plan .pr small").forEach((s) => (s.textContent = n ? " / 年" : " / 月"));
+  $(".plan .save").hidden = !n;
 });
 
 arm();
