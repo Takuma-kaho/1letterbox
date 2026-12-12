@@ -45,64 +45,136 @@
                 <p class="ld">
                   使い方、料金、不具合など、なんでもどうぞ。<br />ふだんは2営業日以内に、メールでお返事します。
                 </p>
-                <div class="form">
-                  <div class="fl">
-                    種類
+                <form class="form" id="contact" novalidate>
+                  <fieldset class="fl">
+                    <legend>種類</legend>
                     <div class="kinds" id="kinds">
-                      <span class="kind on"
-                        >使い方<small class="ph">操作がわからない</small></span
+                      <label class="kind on"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="usage"
+                          checked
+                        />使い方<small class="ph"
+                          >操作がわからない</small
+                        ></label
                       >
-                      <span class="kind"
-                        >料金・請求<small class="ph"
+                      <label class="kind"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="billing"
+                        />料金・請求<small class="ph"
                           >プラン、領収書</small
-                        ></span
+                        ></label
                       >
-                      <span class="kind"
-                        >不具合<small class="ph">動きがおかしい</small></span
+                      <label class="kind"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="bug"
+                        />不具合<small class="ph">動きがおかしい</small></label
                       >
-                      <span class="kind"
-                        >その他<small class="ph">導入の相談など</small></span
+                      <label class="kind"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="other"
+                        />その他<small class="ph">導入の相談など</small></label
                       >
                     </div>
-                  </div>
+                  </fieldset>
                   <div class="row2">
                     <label class="fl"
-                      >お名前<input class="inp" placeholder="山田 花子"
-                    /></label>
+                      >お名前<input
+                        class="inp"
+                        name="name"
+                        autocomplete="name"
+                        maxlength="100"
+                        required
+                        placeholder="山田 花子"
+                      /><span class="err" data-for="name"
+                        >お名前を入れてください</span
+                      ></label
+                    >
                     <label class="fl"
                       >返信先のメールアドレス<input
                         class="inp"
+                        name="email"
+                        type="email"
+                        autocomplete="email"
+                        maxlength="254"
+                        required
                         placeholder="you@example.com"
-                    /></label>
+                      /><span class="err" data-for="email"
+                        >メールアドレスの形で入れてください</span
+                      ></label
+                    >
                   </div>
                   <label class="fl"
                     >内容<small
                       >どの画面で、何をしたら、どうなったかを書いてもらえると早いです。</small
                     ><textarea
                       class="inp"
+                      name="body"
+                      maxlength="5000"
+                      required
                       placeholder="例：エージェントの許可の画面で「許可する」を押しても、先に進みません。"
-                    ></textarea>
+                    ></textarea
+                    ><span class="err" data-for="body"
+                      >内容を入れてください</span
+                    >
                   </label>
                   <div class="fl">
-                    画面の写真 <small>任意・10MBまで</small>
-                    <div class="drop">
-                      <svg class="ic" viewBox="0 0 24 24">
+                    画面の写真
+                    <small>任意・PNG / JPG / WebP / GIF・10MBまで</small>
+                    <label class="drop" id="drop"
+                      ><input
+                        type="file"
+                        name="image"
+                        id="image"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        hidden
+                      /><svg class="ic" viewBox="0 0 24 24">
                         <path
                           d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"
                         /></svg
-                      >ここにドラッグ、または選ぶ
+                      ><span id="dropText"
+                        >ここにドラッグ、または選ぶ</span
+                      ></label
+                    >
+                    <div class="file" id="file" hidden>
+                      <img id="filePreview" alt="" /><span id="fileName"></span
+                      ><button type="button" class="fileRemove" id="fileRemove">
+                        外す
+                      </button>
                     </div>
+                    <span class="err" data-for="image" id="imageErr"></span>
                   </div>
+                  <!-- Left empty by people; bots that fill every field are ignored. -->
+                  <input
+                    class="hp"
+                    type="text"
+                    name="website"
+                    tabindex="-1"
+                    autocomplete="off"
+                    aria-hidden="true"
+                  />
                   <div class="fbtm">
-                    <span class="agree"
-                      ><i></i
+                    <label class="agree"
+                      ><input type="checkbox" name="agree" required /><i></i
                       ><span
-                        ><a href="/privacy/">プライバシーポリシー</a
+                        ><a href="/privacy/" target="_blank"
+                          >プライバシーポリシー</a
                         >に同意する</span
-                      ></span
-                    ><a class="btn pri lg" href="/contact/sent/">送信する</a>
+                      ></label
+                    ><button type="submit" class="btn pri lg" id="send">
+                      送信する
+                    </button>
                   </div>
-                </div>
+                  <span class="err" data-for="agree">同意すると送れます</span>
+                  <p class="formErr" id="formErr" role="alert" hidden></p>
+                </form>
               </div>
               <div class="aside">
                 <div class="box">

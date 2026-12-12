@@ -46,17 +46,13 @@
                 </svg>
               </div>
               <h1 class="serif">受け付けました</h1>
-              <p>
-                控えを
-                <b class="mono" style="font-size: 12.5px; color: #000"
-                  >you@example.com</b
-                >
-                に送りました。<br />お返事も、このアドレスに届きます。
-              </p>
+              <p>お返事は、入力したメールアドレスに届きます。</p>
               <div class="rcpt">
-                <div><span>受付番号</span><b class="mono">#24817</b></div>
-                <div><span>種類</span><b>使い方</b></div>
-                <div><span>お返事の目安</span><b>12月15日（月）まで</b></div>
+                <div>
+                  <span>受付番号</span><b class="mono" id="rcptId">—</b>
+                </div>
+                <div><span>種類</span><b id="rcptKind">—</b></div>
+                <div><span>お返事の目安</span><b id="rcptBy">—</b></div>
               </div>
               <div style="display: flex; gap: 8px; margin-top: 8px">
                 <a class="btn" href="/help/">ヘルプに戻る</a
