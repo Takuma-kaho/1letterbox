@@ -399,13 +399,193 @@ const LOGO = "/assets/logo.png";
     ],
     [13800, () => {}],
   ];
+  /* ---- the agent's chat, floating over the app ---- */
+  const chatHost = document.getElementById("achat");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const GROK = () => `<span class="ac-av">${svgFor("grok")}</span>`;
+  const CHECK =
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#047857" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const CLOCK =
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  function makeChat(el) {
+    el.innerHTML = `<div class="ac-ch">${GROK()}<div><b>Grok</b><div class="ac-st"><i></i><span></span></div></div><span class="ac-mcp"><img src="${LOGO}" alt="">1LetterBox</span></div><div class="ac-msgs"></div><div class="ac-inp"><span>Grokに頼む…</span><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></div>`;
+    const list = el.querySelector(".ac-msgs"),
+      st = el.querySelector(".ac-st");
+    let typingEl, my;
+    const add = (html) => {
+      const d = document.createElement("div");
+      d.innerHTML = html;
+      const n = d.firstElementChild;
+      n.classList.add("ac-m");
+      list.append(n);
+      while (list.children.length > 10) list.firstElementChild.remove();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => n.classList.add("in")),
+      );
+      return n;
+    };
+    const dropTyping = () => {
+      if (typingEl) typingEl.remove();
+      typingEl = null;
+    };
+    return {
+      reset(g) {
+        my = g;
+        list.innerHTML = "";
+        typingEl = null;
+        this.status("idle");
+      },
+      status(s) {
+        st.className = "ac-st " + s;
+        st.lastElementChild.textContent =
+          s === "busy"
+            ? "作業中"
+            : s === "wait"
+              ? "承認を待っています"
+              : "待機中";
+      },
+      user(t) {
+        add(`<div class="ac-u">${t}</div>`);
+      },
+      typing() {
+        typingEl = add(
+          `<div class="ac-a">${GROK()}<div class="ac-dots"><i></i><i></i><i></i></div></div>`,
+        );
+      },
+      async agent(t) {
+        dropTyping();
+        const g = my;
+        const tx = add(
+          `<div class="ac-a">${GROK()}<div class="ac-tx"></div></div>`,
+        ).lastElementChild;
+        for (let i = 1; i <= t.length && g === my; i++) {
+          tx.textContent = t.slice(0, i);
+          await sleep(28);
+        }
+      },
+      tool(name, label) {
+        dropTyping();
+        const n = add(
+          `<div class="ac-tool"><img src="${LOGO}" alt=""><div><code>${name}</code><span class="ac-s">${label}</span></div><span class="ac-ic"><span class="ac-sp"></span></span></div>`,
+        );
+        return {
+          set(state, label2) {
+            n.className = `ac-tool ac-m in ${state}`;
+            n.querySelector(".ac-s").textContent = label2;
+            n.querySelector(".ac-ic").innerHTML =
+              state === "done" ? CHECK : CLOCK;
+          },
+        };
+      },
+    };
+  }
+  const chat = chatHost ? makeChat(chatHost) : null;
+
+  /* The story: you ask Grok in its chat, the app shows the approval, then the reply. */
+  const app = (i) => () => TL[i][1]();
+  let send, read;
+  const STEPS = [
+    [
+      300,
+      () =>
+        chat.user(
+          "newcoさんに、お見積りの相談メールを送っておいて。返事が来たら教えて。",
+        ),
+    ],
+    [600, app(0)],
+    [
+      1100,
+      () => {
+        chat.status("busy");
+        chat.typing();
+      },
+    ],
+    [1600, app(1)],
+    [
+      1800,
+      () =>
+        chat.agent("わかりました。schedule@agent.example.com から送ります。"),
+    ],
+    [
+      3400,
+      () => {
+        send = chat.tool("send_mail", "hello@newco.example に送っています…");
+      },
+    ],
+    [
+      4200,
+      () => {
+        send.set("wait", "承認を待っています（初めての宛先）");
+        chat.status("wait");
+        app(2)();
+      },
+    ],
+    [4900, app(3)],
+    [5050, app(4)],
+    [6400, app(5)],
+    [6650, app(6)],
+    [
+      7000,
+      () => {
+        send.set("done", "送信しました");
+        chat.status("busy");
+      },
+    ],
+    [7600, () => chat.agent("送りました。返事が来たらお知らせします。")],
+    [
+      9200,
+      () => {
+        app(7)();
+        chat.status("idle");
+      },
+    ],
+    [9400, app(8)],
+    [10500, app(9)],
+    [10700, app(10)],
+    [11200, app(11)],
+    [11800, app(12)],
+    [12500, app(13)],
+    [
+      13300,
+      () => {
+        app(14)();
+        chat.status("busy");
+        read = chat.tool(
+          "read_mail",
+          "hello@newco.example からの返信を読んでいます…",
+        );
+      },
+    ],
+    [14300, () => read.set("done", "読みました")],
+    [
+      14800,
+      () =>
+        chat.agent(
+          "newcoさんから返事が来ました。来週火曜の14時か、木曜の10時なら打ち合わせできるそうです。どちらにしますか？",
+        ),
+    ],
+    [
+      20000,
+      () => {
+        chat.status("idle");
+        root.classList.add("fade");
+        chatHost.classList.add("fade");
+      },
+    ],
+    [20700, () => {}],
+  ];
   async function loop() {
     const my = ++gen;
+    const steps = chat ? STEPS : TL;
     while (my === gen) {
       build();
       root.classList.remove("fade");
+      if (chat) {
+        chat.reset(my);
+        chatHost.classList.remove("fade");
+      }
       let prev = 0;
-      for (const [t, fn] of TL) {
+      for (const [t, fn] of steps) {
         await new Promise((r) => setTimeout(r, t - prev));
         prev = t;
         if (my !== gen) return;
