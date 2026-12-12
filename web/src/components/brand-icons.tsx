@@ -32,7 +32,7 @@ export type ProviderCatalogEntry = {
   readonly tint: BrandTint;
 };
 
-/** Ordered list of 24 built-in AI agent / IDE / model providers (4x6 grid). */
+/** Ordered list of 23 built-in AI agent / IDE / model providers. */
 export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
   {
     id: "claude",
@@ -48,9 +48,10 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
   },
   {
     id: "openai",
-    label: "OpenAI",
-    keywords: ["openai", "chatgpt", "codex", "gpt"],
-    tint: "emerald",
+    label: "ChatGPT",
+    // dots runs inside ChatGPT, so it shows the ChatGPT icon.
+    keywords: ["openai", "chatgpt", "codex", "gpt", "dots"],
+    tint: "neutral",
   },
   {
     id: "gemini",
@@ -93,12 +94,6 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
     label: "Hermes",
     keywords: ["hermes", "nous"],
     tint: "sky",
-  },
-  {
-    id: "dots",
-    label: "Dots",
-    keywords: ["dots", "dots studio", "dotsstudio"],
-    tint: "neutral",
   },
   {
     id: "windsurf",
@@ -192,13 +187,12 @@ const PROVIDER_MATCH_ORDER: readonly {
   { id: "openclaw", terms: ["openclaw", "open claw", "open-claw"] },
   { id: "copilot", terms: ["github copilot", "copilot"] },
   { id: "claude", terms: ["claude", "anthropic"] },
-  { id: "openai", terms: ["openai", "chatgpt", "codex"] },
+  { id: "openai", terms: ["openai", "chatgpt", "codex", "dots"] },
   { id: "gemini", terms: ["gemini"] },
   { id: "cursor", terms: ["cursor"] },
   { id: "grok", terms: ["grok"] },
   { id: "muse", terms: ["muse"] },
   { id: "hermes", terms: ["hermes"] },
-  { id: "dots", terms: ["dots"] },
   { id: "windsurf", terms: ["windsurf", "codeium"] },
   { id: "deepseek", terms: ["deepseek"] },
   { id: "perplexity", terms: ["perplexity"] },
@@ -327,7 +321,7 @@ const SERVICE_META: Readonly<Record<ServiceBrandId, ServiceBrandMeta>> = {
     domains: ["notion.so", "notion.site"],
   },
   openai: {
-    tint: "emerald",
+    tint: "neutral",
     names: ["openai", "chatgpt"],
     domains: ["openai.com", "chatgpt.com"],
   },
