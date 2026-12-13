@@ -3,12 +3,26 @@
 // Workers Static Assets (wrangler.jsonc).
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { licenseText } from "./scripts/licenses.ts";
 
 const WORKER_DEV_ORIGIN = "http://127.0.0.1:8787";
 
 export default defineConfig({
   root: "web",
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "license-notices",
+      apply: "build",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "licenses.txt",
+          source: licenseText(import.meta.dirname),
+        });
+      },
+    },
+  ],
   build: {
     outDir: "../dist/web",
     emptyOutDir: true,
