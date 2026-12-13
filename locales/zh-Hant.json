@@ -493,6 +493,8 @@
     "mail.blockedImages": "已封鎖外部圖片。",
     "mail.showImages": "顯示圖片",
     "mail.addDomain": "將寄件者網域加入服務",
+    "mail.chooseService": "選擇服務",
+    "mail.domainHelp": "來自 {domain} 的驗證碼將歸入所選服務。",
     "mail.quarantine.discard": "捨棄",
     "mail.quarantine.release": "交給代理",
     "mail.htmlFrameTitle": "HTML 郵件內文",

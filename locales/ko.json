@@ -493,6 +493,8 @@
     "mail.blockedImages": "외부 이미지를 차단했습니다.",
     "mail.showImages": "이미지 표시",
     "mail.addDomain": "보낸 사람 도메인을 서비스에 추가",
+    "mail.chooseService": "서비스 선택",
+    "mail.domainHelp": "{domain}에서 보낸 인증 코드를 선택한 서비스의 코드로 처리합니다.",
     "mail.quarantine.discard": "폐기",
     "mail.quarantine.release": "에이전트에게 넘기기",
     "mail.htmlFrameTitle": "HTML 메일 본문",

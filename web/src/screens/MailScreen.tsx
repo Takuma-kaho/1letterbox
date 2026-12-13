@@ -9,6 +9,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Link2,
   MoreHorizontal,
   Paperclip,
   Search,
@@ -48,6 +49,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "../components/SegmentedControl";
+import { Popup } from "../components/Popup";
 import { Select } from "../components/Select";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { StatusTag } from "../components/StatusTag";
@@ -185,7 +187,8 @@ export function MailScreen({
     initialMailId ?? null,
   );
   const [detail, setDetail] = useState<MailDetail | null>(null);
-  const [domainServiceId, setDomainServiceId] = useState("");
+  const [domainServiceId, setDomainServiceId] = useState<string | null>(null);
+  const [addingDomain, setAddingDomain] = useState(false);
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [resolvingApproval, setResolvingApproval] = useState(false);
   const [allowRecipients, setAllowRecipients] = useState(false);
@@ -351,9 +354,6 @@ export function MailScreen({
             reloaded.result.data !== undefined
           ) {
             setDetail(reloaded.result.data);
-            setDomainServiceId(
-              reloaded.result.data.candidate_services[0]?.service_id ?? "",
-            );
             setAllowRecipients(false);
             setMails((prev) =>
               prev.map((m) =>
@@ -364,7 +364,6 @@ export function MailScreen({
           }
         }
         setDetail(data);
-        setDomainServiceId(data.candidate_services[0]?.service_id ?? "");
         setAllowRecipients(false);
         setMails((prev) =>
           prev.map((m) =>
@@ -383,6 +382,7 @@ export function MailScreen({
 
   useEffect(() => {
     setMoreOpen(false);
+    setDomainServiceId(null);
     if (selectedId === null) {
       setDetail(null);
       return;
@@ -641,21 +641,49 @@ export function MailScreen({
     }
   }
 
+  function closeDomainPopup() {
+    if (addingDomain) return;
+    setDomainServiceId(null);
+    moreBtnRef.current?.focus();
+  }
+
   async function handleAddDomain() {
-    if (detail === null) return;
+    if (addingDomain || detail === null || detail.mail_id !== selectedId)
+      return;
     const parsedMailId = MailId.safeParse(detail.mail_id);
     if (!parsedMailId.success) return;
     const svc = detail.candidate_services.find(
       (s) => s.service_id === domainServiceId,
     );
     if (svc === undefined) return;
-    const res = await api.call("add_service_domain", {
-      mail_id: parsedMailId.data,
-      service_id: svc.service_id,
-    });
-    if (res.kind === "result" && res.result.status === "ok") {
-      showToast({ message: msg(locale, "I05") });
-      await loadDetail(detail.mail_id);
+    setAddingDomain(true);
+    try {
+      const res = await api.call("add_service_domain", {
+        mail_id: parsedMailId.data,
+        service_id: svc.service_id,
+      });
+      if (res.kind === "result") {
+        showToast({
+          message: msg(
+            locale,
+            res.result.message_id,
+            res.result.message_params,
+          ),
+        });
+        if (res.result.status === "ok") {
+          setDomainServiceId(null);
+          moreBtnRef.current?.focus();
+          setDetail((current) =>
+            current?.mail_id === detail.mail_id
+              ? { ...current, candidate_services: [] }
+              : current,
+          );
+        }
+      } else if (res.kind === "network_error") {
+        showToast({ message: msg(locale, res.message_id) });
+      }
+    } finally {
+      setAddingDomain(false);
     }
   }
 
@@ -697,10 +725,11 @@ export function MailScreen({
     !dismissedNotices.has(blockedImagesNoticeKey);
   const showNoticeStack =
     detail !== null &&
-    (detail.risk.length > 0 ||
-      showUnverifiedNotice ||
-      showBlockedImagesNotice ||
-      detail.candidate_services.length > 0);
+    (detail.risk.length > 0 || showUnverifiedNotice || showBlockedImagesNotice);
+  const canAddDomain =
+    detail?.direction === "received" &&
+    detail.mail_id === selectedId &&
+    detail.candidate_services.length > 0;
 
   const pendingApproval = detail?.pending_approval ?? null;
   const allowableRecipients =
@@ -1356,27 +1385,6 @@ export function MailScreen({
                       </button>
                     </div>
                   )}
-
-                  {detail.candidate_services.length > 0 && (
-                    <div className={styles.domainRow}>
-                      <Select
-                        ariaLabel={t(locale, "mail.addDomain")}
-                        value={domainServiceId}
-                        options={detail.candidate_services.map((s) => ({
-                          value: s.service_id,
-                          label: s.name,
-                        }))}
-                        onChange={setDomainServiceId}
-                      />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => void handleAddDomain()}
-                      >
-                        {t(locale, "mail.addDomain")}
-                      </Button>
-                    </div>
-                  )}
                 </div>
               ) : null}
 
@@ -1454,6 +1462,21 @@ export function MailScreen({
               <Copy size={13} strokeWidth={1.8} aria-hidden="true" />
               <span>{t(locale, "mail.action.copySender")}</span>
             </button>
+            {canAddDomain && (
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="dialog"
+                className={styles.moreItem}
+                onClick={() => {
+                  setMoreOpen(false);
+                  setDomainServiceId("");
+                }}
+              >
+                <Link2 size={13} strokeWidth={1.8} aria-hidden="true" />
+                <span>{t(locale, "mail.addDomain")}</span>
+              </button>
+            )}
             {detail.direction === "received" && (
               <>
                 <div className={styles.moreDivider} />
@@ -1482,6 +1505,59 @@ export function MailScreen({
           </div>,
           document.body,
         )}
+
+      {canAddDomain && domainServiceId !== null && (
+        <Popup
+          open
+          size="sm"
+          title={t(locale, "mail.addDomain")}
+          closeLabel={t(locale, "common.close")}
+          onClose={closeDomainPopup}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={closeDomainPopup}
+                disabled={addingDomain}
+              >
+                {t(locale, "common.cancel")}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!domainServiceId}
+                isLoading={addingDomain}
+                onClick={() => void handleAddDomain()}
+              >
+                {t(locale, "common.add")}
+              </Button>
+            </>
+          }
+        >
+          <Text
+            variant="secondary"
+            tone="secondary"
+            className={cx(styles.domainHelp)}
+          >
+            {t(locale, "mail.domainHelp", { domain: detail.sender_domain })}
+          </Text>
+          {!detail.sender_verified && (
+            <Text variant="secondary" tone="danger">
+              {msg(locale, "W03")}
+            </Text>
+          )}
+          <Select
+            label={t(locale, "agent.service.nameLabel")}
+            placeholder={t(locale, "mail.chooseService")}
+            value={domainServiceId}
+            options={detail.candidate_services.map((s) => ({
+              value: s.service_id,
+              label: s.name,
+            }))}
+            disabled={addingDomain}
+            onChange={setDomainServiceId}
+          />
+        </Popup>
+      )}
 
       <ConfirmPopup
         open={confirmRelease}
