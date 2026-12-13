@@ -2,11 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AgentAvatar } from "./AgentAvatar";
 import { ServiceIcon } from "./ServiceIcon";
-import {
-  PROVIDER_CATALOG,
-  matchAgentProvider,
-  matchServiceBrand,
-} from "./brand-icons";
+import { PROVIDER_CATALOG, matchAgentProvider } from "./brand-icons";
 
 afterEach(cleanup);
 
@@ -70,28 +66,36 @@ describe("brand-icons matching and fallback", () => {
     expect(jp.container.textContent).toBe("営");
   });
 
-  it("matches web services by name or sender domain and falls back to 1-letter monogram", () => {
-    expect(matchServiceBrand("Instagram", ["mail.instagram.com"])).toBe(
-      "instagram",
-    );
-    expect(matchServiceBrand("Custom Name", ["github.com"])).toBe("github");
-    expect(matchServiceBrand("Stripe")).toBe("stripe");
-    expect(matchServiceBrand("user@gmail.com")).toBe("gmail");
-    expect(matchServiceBrand("Google", ["accounts.google.com"])).toBe("google");
-    expect(matchServiceBrand("mail.acme.co")).toBeNull();
-
-    const known = render(
-      <ServiceIcon name="Stripe" domains={["stripe.com"]} />,
-    );
-    expect(known.container.querySelector("svg")).not.toBeNull();
-    cleanup();
-
-    const unknownDomain = render(<ServiceIcon name="mail.acme.co" />);
-    expect(unknownDomain.container.querySelector("svg")).toBeNull();
-    expect(unknownDomain.container.textContent).toBe("A");
-    cleanup();
-
-    const unknownService = render(<ServiceIcon name="Example SaaS" />);
-    expect(unknownService.container.textContent).toBe("E");
+  it.each([
+    ["notifications@github.com", "G"],
+    ["user@gmail.com", "G"],
+    ["noreply@mail.figma.com", "F"],
+    ["alerts@outlook.com", "O"],
+    ["Stripe", "S"],
+    ["Pineapple", "P"],
+    ["mail.acme.co", "A"],
+  ])("uses a monogram for %s without inferring a brand", (name, initial) => {
+    const { container } = render(<ServiceIcon name={name} />);
+    expect(container.textContent).toBe(initial);
+    expect(container.querySelector("svg")).toBeNull();
   });
+
+  it("uses a service name or domain for the monogram even for known domains", () => {
+    const { container, rerender } = render(
+      <ServiceIcon name="Custom Name" domains={["discord.com"]} />,
+    );
+    expect(container.textContent).toBe("C");
+    rerender(<ServiceIcon domains={["mail.telegram.org"]} />);
+    expect(container.textContent).toBe("T");
+  });
+
+  it.each(["gmail", "discord", "telegram"] as const)(
+    "keeps the explicit %s integration icon in badges and buttons",
+    (brand) => {
+      const { container, rerender } = render(<ServiceIcon brand={brand} />);
+      expect(container.querySelector("svg path")).not.toBeNull();
+      rerender(<ServiceIcon brand={brand} bare />);
+      expect(container.querySelector("svg path")).not.toBeNull();
+    },
+  );
 });

@@ -116,33 +116,12 @@
 .tint_neutral {
   background: var(--brand-tint-neutral);
 }
-.tint_orange {
-  background: var(--brand-tint-orange);
-}
-.tint_emerald {
-  background: var(--brand-tint-emerald);
-}
-.tint_blue {
-  background: var(--brand-tint-blue);
-}
-.tint_indigo {
+.brand_discord {
   background: var(--brand-tint-indigo);
 }
-.tint_violet {
-  background: var(--brand-tint-violet);
-}
-.tint_rose {
+.brand_gmail {
   background: var(--brand-tint-rose);
 }
-.tint_teal {
-  background: var(--brand-tint-teal);
-}
-.tint_amber {
-  background: var(--brand-tint-amber);
-}
-.tint_sky {
+.brand_telegram {
   background: var(--brand-tint-sky);
-}
-.tint_pink {
-  background: var(--brand-tint-pink);
 }
