@@ -39,10 +39,10 @@ describe("GET /login", () => {
     const body = await response.text();
     expect(body).toContain("GitHubでログイン");
     expect(body).toContain('href="/auth/github/login?return=%2F"');
-    expect(body).toContain('class="scenic"');
-    expect(body).toContain("/login-bg-desktop.jpg");
-    expect(body).toContain("/login-bg-tablet.jpg");
-    expect(body).toContain("/login-bg-mobile.jpg");
+    expect(body).toContain('class="auth-bg" aria-hidden="true"');
+    expect(body).toContain("linear-gradient(170deg");
+    expect(body).toContain("/auth-grain.svg");
+    expect(body).not.toContain("login-bg-");
     expect(body).toContain('href="/privacy"');
     expect(response.headers.get("Content-Security-Policy")).toContain(
       "frame-ancestors 'none'",

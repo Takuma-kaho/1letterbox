@@ -1,6 +1,6 @@
 // Standalone zero-JS SSR pages for login, OAuth agent consent, errors, and
-// privacy policy. Login, consent, and error pages share one Pure White popup
-// card shell over the 3-breakpoint responsive sky-and-postbox background,
+// privacy policy. Login, logout, consent, and error pages share one Pure White popup
+// card shell over the same blue gradient as the website signup screen,
 // matching the SPA modal cards in docs/04_design/01_external/11_ui_design.md.
 // Text comes from the locale files. Every value is escaped.
 import { messageBody, screenText, type Locale } from "../../shared/i18n";
@@ -10,10 +10,19 @@ const STYLE = `
 html,body{min-height:100%}
 body{position:relative;display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:24px 20px;background:#fafafa;color:#09090b;
 font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Hiragino Kaku Gothic ProN",Meiryo,sans-serif;-webkit-font-smoothing:antialiased}
-body.scenic{background-color:#3ba2f4;background-image:url("/login-bg-desktop.jpg");background-size:cover;background-position:center bottom;background-repeat:no-repeat}
-@media (min-aspect-ratio:3/4) and (max-aspect-ratio:11/8){body.scenic{background-image:url("/login-bg-tablet.jpg")}}
-@media (max-aspect-ratio:3/4){body.scenic{background-image:url("/login-bg-mobile.jpg");padding:20px 16px 12dvh}}
-body.scenic::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.03) 0%,rgba(12,46,92,.09) 100%)}
+body.auth{isolation:isolate}
+@media (max-aspect-ratio:3/4){body.auth{padding:20px 16px 12dvh}}
+/* Match .bgA in site/public/assets/auth.css. Serve the grain locally for img-src 'self'. */
+.auth-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:
+radial-gradient(34% 40% at 16% 74%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%),
+radial-gradient(40% 34% at 86% 22%,rgba(255,255,255,.7),rgba(255,255,255,0) 70%),
+linear-gradient(170deg,#3c86e8 0%,#79b3f3 48%,#cfe4fb 100%)}
+.auth-bg::before{content:"";position:absolute;inset:-20%;background:
+radial-gradient(20% 16% at 30% 62%,rgba(255,255,255,.65),transparent 70%),
+radial-gradient(24% 18% at 72% 38%,rgba(255,255,255,.5),transparent 70%);
+filter:blur(16px);animation:drift 30s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(5%,-3%)}}
+.auth-bg::after{content:"";position:absolute;inset:0;opacity:.55;mix-blend-mode:overlay;background-image:url("/auth-grain.svg")}
 @keyframes cardEnter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 main.card{position:relative;z-index:1;width:100%;max-width:384px;border-radius:18px;background:#fff;border:1px solid rgba(228,228,231,.92);
 box-shadow:0 24px 60px rgba(15,23,42,.2),0 4px 14px rgba(15,23,42,.08);overflow:hidden;text-align:center;animation:cardEnter 240ms cubic-bezier(.22,1,.36,1)}
@@ -69,7 +78,7 @@ main.doc{display:flex;flex-direction:column;align-items:stretch;gap:14px;width:1
 main.doc .brand{font-size:14px;color:#71717a}
 h1{font-size:18px;font-weight:600}
 @media (max-width:420px){.card-body{padding:24px 20px 18px}.card-footer{padding:10px 18px}}
-@media (prefers-reduced-motion:reduce){main.card{animation:none}.button,.other-agents summary,.other-agents summary::before{transition:none}}
+@media (prefers-reduced-motion:reduce){main.card,.auth-bg::before{animation:none}.button,.other-agents summary,.other-agents summary::before{transition:none}}
 `;
 
 /**
@@ -105,7 +114,7 @@ const BRAND_DOC_HTML =
 
 /**
  * A whole page around the given body, which must already be escaped. A "card"
- * page renders the shared scenic sky background + Pure White popup shell; a
+ * page renders the shared website gradient + Pure White popup shell; a
  * "doc" page is wider and left-aligned for reading text such as privacy.
  */
 export function page(
@@ -113,11 +122,13 @@ export function page(
   body: string,
   kind: "card" | "doc" = "card",
 ): string {
-  const bodyAttr = kind === "card" ? ' class="scenic"' : "";
-  const main = kind === "doc" ? '<main class="doc">' : '<main class="card">';
+  const shell =
+    kind === "doc"
+      ? '<body><main class="doc">'
+      : '<body class="auth"><div class="auth-bg" aria-hidden="true"></div><main class="card">';
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="/icon-192.png"><title>1LetterBox</title>
-<style>${STYLE}</style></head><body${bodyAttr}>${main}${body}</main></body></html>`;
+<style>${STYLE}</style></head>${shell}${body}</main></body></html>`;
 }
 
 /** Shared Pure White popup layout used by login, OAuth consent, and error pages. */
