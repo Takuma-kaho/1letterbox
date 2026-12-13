@@ -493,6 +493,8 @@
     "mail.blockedImages": "External images are blocked.",
     "mail.showImages": "Show images",
     "mail.addDomain": "Add sender domain to service",
+    "mail.chooseService": "Choose a service",
+    "mail.domainHelp": "Verification codes from {domain} will be associated with the selected service.",
     "mail.quarantine.discard": "Discard",
     "mail.quarantine.release": "Release to agent",
     "mail.htmlFrameTitle": "HTML mail body",

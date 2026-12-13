@@ -597,13 +597,6 @@
   color: var(--text-primary);
 }
 
-.domainRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .bodyWrap {
   flex: 1;
   min-height: 0;
@@ -692,10 +685,14 @@
   padding: 12px;
 }
 
+.domainHelp {
+  overflow-wrap: anywhere;
+}
+
 .moreMenu {
   position: fixed;
   z-index: 70;
-  width: 224px;
+  width: min(248px, calc(100vw - 32px));
   padding: 6px;
   border-radius: var(--radius-lg);
   background: var(--bg-canvas);

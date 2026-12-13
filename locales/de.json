@@ -493,6 +493,8 @@
     "mail.blockedImages": "Externe Bilder sind blockiert.",
     "mail.showImages": "Bilder anzeigen",
     "mail.addDomain": "Absenderdomain zum Dienst hinzufügen",
+    "mail.chooseService": "Dienst auswählen",
+    "mail.domainHelp": "Bestätigungscodes von {domain} werden dem ausgewählten Dienst zugeordnet.",
     "mail.quarantine.discard": "Verwerfen",
     "mail.quarantine.release": "An den Agenten übergeben",
     "mail.htmlFrameTitle": "HTML-Mailtext",

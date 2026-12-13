@@ -74,6 +74,54 @@ describe("MailScreen", () => {
     expect(attachmentLink.getAttribute("download")).toBe("diff-summary.txt");
   });
 
+  it("only links an unfamiliar domain after choosing a service and confirming in More actions", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const call = vi.spyOn(api, "call");
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <MailScreen />
+      </AppProvider>,
+    );
+
+    const action = "Add sender domain to service";
+    const more = () => screen.getByRole("button", { name: "More actions" });
+    const open = () => {
+      fireEvent.click(more());
+      fireEvent.click(screen.getByRole("menuitem", { name: action }));
+      return within(screen.getByRole("dialog", { name: action }));
+    };
+    fireEvent.click(await screen.findByText(/Your invoice is ready/));
+    await screen.findByText("The sender could not be verified.");
+    expect(screen.queryByText(action)).toBeNull();
+    const popup = open();
+    expect(popup.getByText(/new-billing.example/)).toBeDefined();
+    expect(popup.getByText("The sender could not be verified.")).toBeDefined();
+    expect(
+      popup.getByRole("button", { name: "Add" }).hasAttribute("disabled"),
+    ).toBe(true);
+    fireEvent.click(popup.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const reopened = open();
+    fireEvent.click(reopened.getByRole("combobox", { name: "Service name" }));
+    fireEvent.click(screen.getByRole("option", { name: "Acme Shop" }));
+    expect(call).not.toHaveBeenCalledWith(
+      "add_service_domain",
+      expect.anything(),
+    );
+    fireEvent.click(reopened.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(call).toHaveBeenCalledWith("add_service_domain", {
+      mail_id: "m_0000000000000002",
+      service_id: "svc_0000000000000002",
+    });
+    fireEvent.click(more());
+    expect(screen.queryByRole("menuitem", { name: action })).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: "Copy sender address" }),
+    ).toBeDefined();
+  });
+
   it("blocks external images quietly on unverified/risky HTML mail and lets the user opt in", async () => {
     const base = createMockScreenApiClient(FIXED_CLOCK);
     const riskyId = newId(MailId);

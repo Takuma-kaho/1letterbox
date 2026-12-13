@@ -493,6 +493,8 @@
     "mail.blockedImages": "已阻止外部图片。",
     "mail.showImages": "显示图片",
     "mail.addDomain": "将发件人域名添加到服务",
+    "mail.chooseService": "选择服务",
+    "mail.domainHelp": "来自 {domain} 的验证码将归入所选服务。",
     "mail.quarantine.discard": "丢弃",
     "mail.quarantine.release": "交给代理",
     "mail.htmlFrameTitle": "HTML 邮件正文",
