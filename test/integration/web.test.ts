@@ -63,7 +63,7 @@ describe("Web SPA delivery and routing priority", () => {
     expect(text).toContain("1LetterBox third-party notices");
   });
 
-  it("serves the service worker, manifest and icons without a login", async () => {
+  it("serves the service worker, manifest, icons and authentication texture without a login", async () => {
     const sw = await get("/sw.js");
     expect(sw.status).toBe(200);
     expect(sw.headers.get("Cache-Control")).toBe("no-cache");
@@ -74,9 +74,12 @@ describe("Web SPA delivery and routing priority", () => {
     expect(await manifest.json()).toMatchObject({ display: "standalone" });
     expect((await get("/logo.png")).status).toBe(200);
     expect((await get("/apple-touch-icon.png")).status).toBe(200);
-    expect((await get("/login-bg-desktop.jpg")).status).toBe(200);
-    expect((await get("/login-bg-tablet.jpg")).status).toBe(200);
-    expect((await get("/login-bg-mobile.jpg")).status).toBe(200);
+    const grain = await get("/auth-grain.svg");
+    expect(grain.status).toBe(200);
+    expect(grain.headers.get("Content-Type")).toContain("image/svg+xml");
+    expect((await get("/login-bg-desktop.jpg")).status).toBe(404);
+    expect((await get("/login-bg-tablet.jpg")).status).toBe(404);
+    expect((await get("/login-bg-mobile.jpg")).status).toBe(404);
     // Other top-level files are not served.
     expect((await get("/index.html")).status).toBe(404);
   });

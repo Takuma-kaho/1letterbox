@@ -13,7 +13,7 @@ const ASSET_PREFIX = "/assets/";
 /**
  * Files at the top of the site, served without a login: the service worker
  * (it must be at the top to handle notices for the whole app), the app
- * manifest, license notices and icons for the home screen. None holds user data.
+ * manifest, license notices, the auth texture and home screen icons. None holds user data.
  */
 const PUBLIC_FILES: ReadonlyMap<string, string> = new Map([
   // Checked again on each visit, so a new version takes over soon.
@@ -24,9 +24,7 @@ const PUBLIC_FILES: ReadonlyMap<string, string> = new Map([
   ["/icon-192.png", "public, max-age=86400"],
   ["/icon-512.png", "public, max-age=86400"],
   ["/apple-touch-icon.png", "public, max-age=86400"],
-  ["/login-bg-desktop.jpg", "public, max-age=86400"],
-  ["/login-bg-tablet.jpg", "public, max-age=86400"],
-  ["/login-bg-mobile.jpg", "public, max-age=86400"],
+  ["/auth-grain.svg", "public, max-age=86400"],
 ]);
 
 /**
