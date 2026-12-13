@@ -1,22 +1,15 @@
-// Rounded-square color service/integration badge with bundled SVG brand icons
-// and a clean 1-letter monogram fallback for unrecognized services/domains.
-// Also supports bare inline icon rendering inside buttons.
+// Use monograms for mail and service names. Only explicit integrations get logos.
 import { Bell, Mail } from "lucide-react";
-import {
-  ServiceVector,
-  matchServiceBrand,
-  serviceTintOf,
-  type ServiceBrandId,
-} from "./brand-icons";
+import { ServiceVector, type ServiceBrandId } from "./brand-icons";
 import { cx } from "./cx";
 import styles from "./ServiceIcon.module.css";
 
 export type ServiceIconProps = {
-  /** Explicit brand override (e.g. "gmail", "discord", "telegram", "browser"). */
+  /** Set only for a known integration or a browser notification. */
   brand?: ServiceBrandId | "browser";
-  /** Service display name (or sender/domain) used for auto-matching and fallback monogram. */
+  /** Service name, email address or domain for the monogram. */
   name?: string | null;
-  /** Associated domains used for auto-matching and fallback monogram. */
+  /** Fallback domains when the name is empty. */
   domains?: readonly string[];
   size?: "xs" | "sm" | "md" | "lg";
   /** When true, renders just the bare vector icon without a background container. */
@@ -121,16 +114,14 @@ export function ServiceIcon({
     );
   }
 
-  const matched = brand ?? matchServiceBrand(name, domains);
-
   if (bare) {
-    if (matched !== null) {
+    if (brand !== undefined) {
       return (
         <span
           aria-hidden="true"
           className={cx(styles.bareWrap, styles[`bare_${size}`], className)}
         >
-          <ServiceVector brand={matched} className={styles.vector} />
+          <ServiceVector brand={brand} className={styles.vector} />
         </span>
       );
     }
@@ -146,20 +137,19 @@ export function ServiceIcon({
     );
   }
 
-  if (matched !== null) {
-    const tint = serviceTintOf(matched);
+  if (brand !== undefined) {
     return (
       <span
         aria-hidden="true"
         className={cx(
           styles.badge,
           styles[`size_${size}`],
-          styles[`tint_${tint}`],
+          styles[`brand_${brand}`],
           className,
         )}
       >
         <span className={styles.iconBox}>
-          <ServiceVector brand={matched} className={styles.vector} />
+          <ServiceVector brand={brand} className={styles.vector} />
         </span>
       </span>
     );
