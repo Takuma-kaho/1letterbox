@@ -12,8 +12,10 @@ import {
   ORIGIN,
   addAgent,
   addSession,
+  callTool,
   mcpRequest,
   rpcBody,
+  toolContentOf,
   toolNamesOf,
   withAppDb,
 } from "../helpers/app";
@@ -219,7 +221,51 @@ describe("OAuth discovery", () => {
       authorization_endpoint: `${ORIGIN}/oauth/authorize`,
       token_endpoint: `${ORIGIN}/oauth/token`,
       registration_endpoint: `${ORIGIN}/oauth/register`,
+      client_id_metadata_document_supported: true,
     });
+  });
+});
+
+describe("OAuth client ID metadata documents", () => {
+  function mockClientDocument() {
+    const name = uniqueName("URL Client");
+    const clientId = `https://client.example/${randomPart(12)}.json`;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url !== clientId) throw new Error("Unexpected metadata URL");
+      return Promise.resolve(
+        Response.json({
+          client_id: clientId,
+          client_name: name,
+          redirect_uris: [REDIRECT_URI],
+          token_endpoint_auth_method: "none",
+        }),
+      );
+    });
+    return { name, clientId };
+  }
+
+  it("allows a URL client to use MCP after consent without dynamic registration", async () => {
+    const { name, clientId } = mockClientDocument();
+    const { consent, token } = await connect(name, { clientId });
+    expect(consent.body).toContain(name);
+    const permissions = toolContentOf(
+      await callTool(token, "get_my_permissions"),
+    );
+    expect(permissions.structured).toMatchObject({ status: "ok" });
+  });
+
+  it("refuses a redirect URI missing from the client document", async () => {
+    const { clientId } = mockClientDocument();
+    const { challenge } = await pkce();
+    const { response } = await openConsent(
+      clientId,
+      challenge,
+      await addSession(),
+      "https://client.example/other",
+    );
+    expect(response.status).toBe(400);
+    expect(response.headers.has("Location")).toBe(false);
   });
 });
 
