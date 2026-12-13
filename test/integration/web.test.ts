@@ -52,6 +52,17 @@ describe("Web SPA delivery and routing priority", () => {
     expect(asset.headers.get("Cache-Control")).toContain("immutable");
   });
 
+  it("serves code, brand and third-party notices without a login", async () => {
+    const response = await get("/licenses.txt");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toContain("text/plain");
+    expect(response.headers.get("Cache-Control")).toBe("no-cache");
+    const text = await response.text();
+    expect(text).toContain("Apache License");
+    expect(text).toContain("1LetterBox brand policy");
+    expect(text).toContain("1LetterBox third-party notices");
+  });
+
   it("serves the service worker, manifest and icons without a login", async () => {
     const sw = await get("/sw.js");
     expect(sw.status).toBe(200);

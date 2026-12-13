@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse, parseFragment, serialize } from "parse5";
 import { preprocessCSS, resolveConfig } from "vite";
+import { licenseText } from "./licenses.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SRC = path.join(ROOT, "site/public");
@@ -261,6 +262,7 @@ function langMenu(links, current, label) {
 async function build() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.cpSync(SRC, OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, "licenses.txt"), licenseText(ROOT));
   await buildLocaleStyles();
 
   const pages = [];
