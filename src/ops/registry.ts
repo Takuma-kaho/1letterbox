@@ -1,0 +1,171 @@
+// The operations that exist in this version, by name.
+// See docs/04_design/01_external/10_operation_list.md「4. 版ごとの範囲」
+import { decisionOperations } from "./approve";
+import { changePermission } from "./change-permission";
+import { createAddress } from "./create-address";
+import { getAttachment } from "./get-attachment";
+import {
+  getUpdateStatus,
+  removeUpdateKey,
+  setUpdateKey,
+  startUpdate,
+} from "./update";
+import { getCode } from "./get-code";
+import { getMyPermissions } from "./get-my-permissions";
+import { getHomeSummary } from "./home-summary";
+import { listApprovals } from "./list-approvals";
+import { listLedger } from "./list-ledger";
+import { listLogs } from "./list-logs";
+import { deleteAllData } from "./delete-all-data";
+import { exportData } from "./export-data";
+import {
+  addNotificationTarget,
+  listNotificationTargetsOp,
+  removeNotificationTarget,
+  testNotification,
+} from "./notification-targets";
+import {
+  changeLocale,
+  changeRetention,
+  listSessions,
+  revokeSession,
+} from "./general-settings";
+import { listMails } from "./list-mails";
+import { listMyLogs } from "./list-my-logs";
+import { listMyWaits } from "./list-my-waits";
+import {
+  addAddressService,
+  deleteAddress,
+  listAddresses,
+  removeAddressService,
+  setSenderKind,
+  shareAgentAddress,
+  transferAgentAddress,
+  unshareAgentAddress,
+  updateAddressService,
+} from "./manage-addresses";
+import {
+  addServiceDomain,
+  deleteMailOp,
+  discardQuarantined,
+  listAllMails,
+  readAnyMail,
+  releaseQuarantined,
+  restoreMailOp,
+  restoreQuarantined,
+  setMailHiddenOp,
+} from "./manage-mails";
+import {
+  changeAgentPermission,
+  getAgent,
+  registerAgent,
+  renameAgentOp,
+  hideAgentOp,
+  pauseAgentOp,
+  resumeAgentOp,
+  revokeAgentOp,
+  unhideAgentOp,
+  setAgentAvatarOp,
+} from "./manage-agents";
+import { renameProfile, setProfileAvatar } from "./profile";
+import {
+  connectMail,
+  disconnectMail,
+  disconnectSending,
+  listMailConnections,
+  regenerateForwardAddress,
+} from "./mail-connections";
+import { pauseAddress, resumeAddress } from "./pause-address";
+import { addPersonalSendRule, allowPersonalSender } from "./personal-senders";
+import { readMail } from "./read-mail";
+import { registerService } from "./register-service";
+import type { AnyOperation, OperationRegistry } from "./run-operation";
+import { sendMail } from "./send-mail";
+import { suspendSelf } from "./suspend-self";
+import { unregisterService } from "./unregister-service";
+import { unshareAddress } from "./unshare-address";
+import { shareAddress, transferAddress } from "./hand-over-address";
+
+const DEFINITIONS: readonly AnyOperation[] = [
+  createAddress,
+  registerService,
+  listLedger,
+  unregisterService,
+  listMails,
+  readMail,
+  getCode,
+  getAttachment,
+  sendMail,
+  pauseAddress,
+  resumeAddress,
+  unshareAddress,
+  getMyPermissions,
+  changePermission,
+  suspendSelf,
+  listMyLogs,
+  listMyWaits,
+  deleteAddress,
+  transferAddress,
+  shareAddress,
+  setSenderKind,
+  changeRetention,
+  disconnectMail,
+];
+
+export const OPERATIONS: OperationRegistry = new Map(
+  [
+    ...DEFINITIONS,
+    getUpdateStatus,
+    setUpdateKey,
+    removeUpdateKey,
+    startUpdate,
+    listApprovals,
+    getHomeSummary,
+    registerAgent,
+    getAgent,
+    renameAgentOp,
+    setAgentAvatarOp,
+    revokeAgentOp,
+    hideAgentOp,
+    unhideAgentOp,
+    pauseAgentOp,
+    resumeAgentOp,
+    changeAgentPermission,
+    listAddresses,
+    addAddressService,
+    updateAddressService,
+    removeAddressService,
+    transferAgentAddress,
+    shareAgentAddress,
+    unshareAgentAddress,
+    listAllMails,
+    readAnyMail,
+    deleteMailOp,
+    restoreMailOp,
+    setMailHiddenOp,
+    addServiceDomain,
+    releaseQuarantined,
+    discardQuarantined,
+    restoreQuarantined,
+    listMailConnections,
+    connectMail,
+    regenerateForwardAddress,
+    disconnectSending,
+    allowPersonalSender,
+    addPersonalSendRule,
+    listLogs,
+    changeLocale,
+    renameProfile,
+    setProfileAvatar,
+    listSessions,
+    revokeSession,
+    exportData,
+    deleteAllData,
+    listNotificationTargetsOp,
+    addNotificationTarget,
+    removeNotificationTarget,
+    testNotification,
+    // approve runs approved operations, found here when it runs.
+    ...decisionOperations((name) => OPERATIONS.get(name)),
+  ].map((op) => [op.name, op]),
+);

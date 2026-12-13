@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>お問い合わせ｜1LetterBox</title>
+    <meta name="description" content="AIエージェントのためのメールボックス。" />
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="/assets/support.css" />
+  </head>
+  <body>
+    <div class="dev">
+      <div class="site">
+        <header class="hdr">
+          <a class="logo" href="/"
+            ><img src="/assets/logo.png" alt="" />1LetterBox</a
+          >
+          <nav class="nav">
+            <a href="/#features">機能</a><a href="/#pricing">料金</a
+            ><a id="navhelp" href="/help/">ヘルプ</a>
+          </nav>
+          <span class="fill"></span>
+          <a
+            class="ghlink"
+            href="https://github.com/Takuma-kaho/1letterbox"
+            target="_blank"
+            rel="noopener"
+            aria-label="GitHub"
+            title="GitHub"
+            ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.66.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"
+              /></svg></a
+          ><a class="btn gh" href="/login/">ログイン</a
+          ><a class="btn pri" href="/signup/">新規作成</a
+          ><span class="menu"></span>
+        </header>
+
+        <div class="pg on" data-p="contact">
+          <div class="wrap">
+            <div class="ct">
+              <div>
+                <h1 class="serif">お問い合わせ</h1>
+                <p class="ld">
+                  使い方、料金、不具合など、なんでもどうぞ。<br />ふだんは2営業日以内に、メールでお返事します。
+                </p>
+                <form class="form" id="contact" novalidate>
+                  <fieldset class="fl">
+                    <legend>種類</legend>
+                    <div class="kinds" id="kinds">
+                      <label class="kind on"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="usage"
+                          checked
+                        />使い方<small class="ph"
+                          >操作がわからない</small
+                        ></label
+                      >
+                      <label class="kind"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="billing"
+                        />料金・請求<small class="ph"
+                          >プラン、領収書</small
+                        ></label
+                      >
+                      <label class="kind"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="bug"
+                        />不具合<small class="ph">動きがおかしい</small></label
+                      >
+                      <label class="kind"
+                        ><input
+                          type="radio"
+                          name="kind"
+                          value="other"
+                        />その他<small class="ph">導入の相談など</small></label
+                      >
+                    </div>
+                  </fieldset>
+                  <div class="row2">
+                    <label class="fl"
+                      >お名前<input
+                        class="inp"
+                        name="name"
+                        autocomplete="name"
+                        maxlength="100"
+                        required
+                        placeholder="山田 花子"
+                      /><span class="err" data-for="name"
+                        >お名前を入れてください</span
+                      ></label
+                    >
+                    <label class="fl"
+                      >返信先のメールアドレス<input
+                        class="inp"
+                        name="email"
+                        type="email"
+                        autocomplete="email"
+                        maxlength="254"
+                        required
+                        placeholder="you@example.com"
+                      /><span class="err" data-for="email"
+                        >メールアドレスの形で入れてください</span
+                      ></label
+                    >
+                  </div>
+                  <label class="fl"
+                    >内容<small
+                      >どの画面で、何をしたら、どうなったかを書いてもらえると早いです。</small
+                    ><textarea
+                      class="inp"
+                      name="body"
+                      maxlength="5000"
+                      required
+                      placeholder="例：エージェントの許可の画面で「許可する」を押しても、先に進みません。"
+                    ></textarea
+                    ><span class="err" data-for="body"
+                      >内容を入れてください</span
+                    >
+                  </label>
+                  <div class="fl">
+                    画面の写真
+                    <small>任意・PNG / JPG / WebP / GIF・10MBまで</small>
+                    <label class="drop" id="drop"
+                      ><input
+                        type="file"
+                        name="image"
+                        id="image"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        hidden
+                      /><svg class="ic" viewBox="0 0 24 24">
+                        <path
+                          d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"
+                        /></svg
+                      ><span id="dropText"
+                        >ここにドラッグ、または選ぶ</span
+                      ></label
+                    >
+                    <div class="file" id="file" hidden>
+                      <img id="filePreview" alt="" /><span id="fileName"></span
+                      ><button type="button" class="fileRemove" id="fileRemove">
+                        外す
+                      </button>
+                    </div>
+                    <span class="err" data-for="image" id="imageErr"></span>
+                  </div>
+                  <!-- Left empty by people; bots that fill every field are ignored. -->
+                  <input
+                    class="hp"
+                    type="text"
+                    name="website"
+                    tabindex="-1"
+                    autocomplete="off"
+                    aria-hidden="true"
+                  />
+                  <div class="fbtm">
+                    <label class="agree"
+                      ><input type="checkbox" name="agree" required /><i></i
+                      ><span
+                        ><a href="/privacy/" target="_blank"
+                          >プライバシーポリシー</a
+                        >に同意する</span
+                      ></label
+                    ><button type="submit" class="btn pri lg" id="send">
+                      送信する
+                    </button>
+                  </div>
+                  <span class="err" data-for="agree">同意すると送れます</span>
+                  <p class="formErr" id="formErr" role="alert" hidden></p>
+                </form>
+              </div>
+              <div class="aside">
+                <div class="box">
+                  <h5>先にこちらも</h5>
+                  <a href="/help/connect-agent/"
+                    >はじめてのエージェントをつなぐ<svg
+                      class="ic"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                  ></a>
+                  <a href="/help/approvals/"
+                    >承認の期限が切れたら<svg class="ic" viewBox="0 0 24 24">
+                      <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                  ></a>
+                  <a href="/help/personal-mail/"
+                    >普段使いのメールをつなぐ<svg
+                      class="ic"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                  ></a>
+                </div>
+                <div class="box">
+                  <h5>お返事の目安</h5>
+                  <div class="kv" style="padding-top: 0">
+                    <span>使い方・料金</span><b>2営業日以内</b>
+                  </div>
+                  <div class="kv"><span>不具合</span><b>1営業日以内</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="foot">
+          <div class="fcols">
+            <div>
+              <span class="logo"
+                ><img src="/assets/logo.png" alt="" />1LetterBox</span
+              >
+              <p>AIエージェントのためのメールボックス</p>
+            </div>
+            <div>
+              <h4>プロダクト</h4>
+              <a href="/#features">機能</a><a href="/#pricing">料金</a
+              ><a
+                href="https://github.com/Takuma-kaho/1letterbox"
+                target="_blank"
+                rel="noopener"
+                >GitHub</a
+              >
+            </div>
+            <div>
+              <h4>サポート</h4>
+              <a href="/help/">ヘルプ</a
+              ><a class="on" href="/contact/">お問い合わせ</a>
+            </div>
+            <div>
+              <h4>規約</h4>
+              <a href="/terms/">利用規約</a><a href="/privacy/">プライバシー</a
+              ><a href="/tokushoho/">特定商取引法の表記</a>
+            </div>
+          </div>
+          <div class="wm">1LetterBox</div>
+        </footer>
+      </div>
+    </div>
+    <script src="/assets/support.js" defer></script>
+  </body>
+</html>

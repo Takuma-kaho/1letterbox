@@ -1,0 +1,37 @@
+.matrix {
+  --matrix-base: var(--border-default);
+  --matrix-active: var(--text-primary);
+  display: inline-grid;
+  flex: none;
+  vertical-align: middle;
+}
+
+.matrix i {
+  display: block;
+  background: var(--matrix-base);
+}
+
+.matrix .gap {
+  visibility: hidden;
+}
+
+.matrix .dot {
+  animation: matrix-pulse 1200ms ease-in-out infinite;
+}
+
+@keyframes matrix-pulse {
+  0%,
+  45%,
+  100% {
+    background-color: var(--matrix-base);
+  }
+  15% {
+    background-color: var(--matrix-active);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matrix .dot {
+    animation: none;
+  }
+}

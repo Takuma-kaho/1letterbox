@@ -1,0 +1,303 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+}
+
+/* The page reaches under the iPhone's status bar and home indicator
+   (viewport-fit=cover), so the bars keep clear of them with the safe-area
+   insets. The insets are 0 where there is nothing to keep clear of. */
+.topBar {
+  height: calc(50px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0
+    max(16px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.left,
+.right,
+.pcNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+}
+
+.logoIcon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.navBtn,
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.iconBtn {
+  width: 32px;
+  padding: 0;
+}
+
+.navBtn:hover,
+.iconBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.navActive,
+.navActive:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--warning-bg);
+  border-bottom: 1px solid var(--warning-border);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.mainHome {
+  background: var(--bg-page);
+}
+
+.mobileTabs {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .pcNav,
+  .pcOnly {
+    display: none;
+  }
+
+  .main {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+
+  .mobileTabs {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    padding: 6px max(8px, env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-default);
+  }
+
+  /* The highlight sits under the two equal columns: 8px side padding and a
+     4px gap, so each step is one thumb width plus one gap. */
+  .mobileThumb {
+    position: absolute;
+    top: 6px;
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    width: calc(
+      (
+          100% - max(8px, env(safe-area-inset-left)) -
+            max(8px, env(safe-area-inset-right)) - 4px
+        ) /
+        2
+    );
+    border-radius: var(--radius-md);
+    background: var(--bg-active);
+    pointer-events: none;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .thumbAtHome {
+    transform: translateX(0);
+  }
+
+  .thumbAtMail {
+    transform: translateX(calc(100% + 4px));
+  }
+
+  /* Settings has no tab of its own. */
+  .thumbHidden {
+    opacity: 0;
+  }
+
+  .mobileTab {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 40px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast);
+  }
+
+  .mobileTabActive {
+    color: var(--text-primary);
+  }
+
+  /* Hover only where a real pointer can hover, so a tapped tab on a phone
+     does not keep a stuck hover background. The current tab keeps the
+     sliding highlight instead of a hover background. */
+  @media (hover: hover) {
+    .mobileTab:hover:not(.mobileTabActive) {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+  }
+}
+
+/* The user's own icon and its menu (Settings, Sign out). */
+.accountBtn {
+  padding: 0;
+}
+
+.accountAvatar {
+  box-shadow: none;
+}
+
+.accountMenu {
+  position: fixed;
+  z-index: 70;
+  width: 224px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: accountMenuIn var(--motion-fast);
+}
+
+@keyframes accountMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.accountWho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 6px;
+}
+
+.accountWhoText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.accountName {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountSub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+
+.menuItem:hover {
+  background: var(--bg-subtle);
+}
+
+.menuItem svg {
+  color: var(--text-muted);
+}
+
+.menuItemDanger,
+.menuItemDanger svg {
+  color: var(--danger);
+}
+
+.menuDivider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accountMenu {
+    animation: none;
+  }
+}

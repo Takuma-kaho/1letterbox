@@ -1,0 +1,148 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--avatar-border-subtle);
+  background: var(--bg-subtle);
+  user-select: none;
+}
+
+.size_xs {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.size_xs .iconBox {
+  width: 11px;
+  height: 11px;
+}
+
+.size_sm {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.size_sm .iconBox {
+  width: 13px;
+  height: 13px;
+}
+
+.size_md {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.size_md .iconBox {
+  width: 16px;
+  height: 16px;
+}
+
+.size_lg {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.size_lg .iconBox {
+  width: 18px;
+  height: 18px;
+}
+
+.iconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vector {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bareWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bare_xs {
+  width: 12px;
+  height: 12px;
+}
+
+.bare_sm {
+  width: 14px;
+  height: 14px;
+}
+
+.bare_md {
+  width: 15px;
+  height: 15px;
+}
+
+.bare_lg {
+  width: 18px;
+  height: 18px;
+}
+
+.bareIcon {
+  flex-shrink: 0;
+}
+
+.bellGlyph {
+  color: var(--text-primary);
+}
+
+.monogram {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.tint_neutral {
+  background: var(--brand-tint-neutral);
+}
+.tint_orange {
+  background: var(--brand-tint-orange);
+}
+.tint_emerald {
+  background: var(--brand-tint-emerald);
+}
+.tint_blue {
+  background: var(--brand-tint-blue);
+}
+.tint_indigo {
+  background: var(--brand-tint-indigo);
+}
+.tint_violet {
+  background: var(--brand-tint-violet);
+}
+.tint_rose {
+  background: var(--brand-tint-rose);
+}
+.tint_teal {
+  background: var(--brand-tint-teal);
+}
+.tint_amber {
+  background: var(--brand-tint-amber);
+}
+.tint_sky {
+  background: var(--brand-tint-sky);
+}
+.tint_pink {
+  background: var(--brand-tint-pink);
+}

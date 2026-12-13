@@ -1,0 +1,164 @@
+/* Design tokens for 1LetterBox (light mode fixed, semantic names for future dark mode).
+ * See docs/04_design/01_external/11_ui_design.md「2. デザイントークン」 */
+:root {
+  /* Surfaces */
+  --bg-canvas: #ffffff;
+  --bg-surface: #fafafa;
+  --bg-page: #f7f7f8;
+  --bg-subtle: #f4f4f5;
+  --bg-hover: #ececef;
+  --bg-active: #e4e4e7;
+  --bg-pressed: #d4d4d8;
+  --bg-backdrop: rgba(0, 0, 0, 0.4);
+
+  /* Borders */
+  --border-subtle: #efefef;
+  --border-default: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  /* Text */
+  --text-primary: #000000;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  /* Primary button */
+  --btn-primary-bg: #000000;
+  --btn-primary-hover: #27272a;
+  --btn-primary-text: #ffffff;
+
+  /* Accent (badges, links, outgoing indicator) */
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-subtle: #eff6ff;
+  --accent-border: #bfdbfe;
+
+  /* Warning */
+  --warning: #b45309;
+  --warning-strong: #92400e;
+  --warning-icon: #d97706;
+  --warning-bg: #fffbeb;
+  --warning-border: #fcd34d;
+
+  /* Danger */
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+
+  /* Success (active agent status) */
+  --success: #047857;
+  --success-dot: #10b981;
+  --success-bg: #ecfdf5;
+  --success-border: #a7f3d0;
+
+  /* Elevation (floating cards) */
+  --shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 18px -4px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover:
+    0 2px 4px rgba(0, 0, 0, 0.05), 0 12px 26px -6px rgba(0, 0, 0, 0.1);
+  --shadow-avatar:
+    0 2px 10px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-toast:
+    0 4px 12px rgba(0, 0, 0, 0.18), 0 14px 32px -4px rgba(0, 0, 0, 0.3);
+  --shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.12);
+
+  /* Toast (high-contrast inverted dark pill) */
+  --toast-bg: #18181b;
+  --toast-text: #ffffff;
+  --toast-muted: #a1a1aa;
+  --toast-border: rgba(255, 255, 255, 0.1);
+  --toast-action-bg: rgba(255, 255, 255, 0.14);
+  --toast-action-hover: rgba(255, 255, 255, 0.24);
+  --toast-success-bg: rgba(16, 185, 129, 0.2);
+  --toast-success-fg: #34d399;
+  --toast-danger-bg: rgba(239, 68, 68, 0.2);
+  --toast-danger-fg: #f87171;
+  --toast-neutral-bg: rgba(255, 255, 255, 0.14);
+  --toast-neutral-fg: #f4f4f5;
+
+  /* Avatar background palette (18 named swatches) */
+  --avatar-bg-zinc: #f4f4f5;
+  --avatar-bg-cream: #fef3c7;
+  --avatar-bg-yellow: #fde68a;
+  --avatar-bg-peach: #fed7aa;
+  --avatar-bg-coral: #fecaca;
+  --avatar-bg-pink: #fbcfe8;
+  --avatar-bg-lavender: #e9d5ff;
+  --avatar-bg-violet: #ddd6fe;
+  --avatar-bg-sky: #bfdbfe;
+  --avatar-bg-ice: #bae6fd;
+  --avatar-bg-mint: #a7f3d0;
+  --avatar-bg-green: #bbf7d0;
+  --avatar-bg-lime: #d9f99d;
+  --avatar-bg-silver: #e4e4e7;
+  --avatar-bg-slate: #cbd5e1;
+  --avatar-bg-steel: #94a3b8;
+  --avatar-bg-charcoal: #3f3f46;
+  --avatar-bg-obsidian: #18181b;
+  --avatar-border-subtle: rgba(0, 0, 0, 0.08);
+  --avatar-overlay-scrim: rgba(0, 0, 0, 0.45);
+
+  /* Brand icon badge subtle pastel tints */
+  --brand-tint-neutral: #f4f4f5;
+  --brand-tint-orange: #fff7f2;
+  --brand-tint-emerald: #f0fdf7;
+  --brand-tint-blue: #eff6ff;
+  --brand-tint-indigo: #eef2ff;
+  --brand-tint-violet: #f5f3ff;
+  --brand-tint-rose: #fff1f2;
+  --brand-tint-teal: #f0fdfa;
+  --brand-tint-amber: #fffbeb;
+  --brand-tint-sky: #f0f9ff;
+  --brand-tint-pink: #fdf2f8;
+
+  /* Monogram fallback tones for agents without a matched provider icon */
+  --mono-bg-0: #eef2ff;
+  --mono-fg-0: #3730a3;
+  --mono-bg-1: #ecfdf5;
+  --mono-fg-1: #065f46;
+  --mono-bg-2: #fffbeb;
+  --mono-fg-2: #92400e;
+  --mono-bg-3: #fff1f2;
+  --mono-fg-3: #9f1239;
+  --mono-bg-4: #f0f9ff;
+  --mono-fg-4: #075985;
+  --mono-bg-5: #f5f3ff;
+  --mono-fg-5: #5b21b6;
+  --mono-bg-6: #f0fdfa;
+  --mono-fg-6: #115e59;
+  --mono-bg-7: #fff7ed;
+  --mono-fg-7: #9a3412;
+  --mono-bg-8: #fdf2f8;
+  --mono-fg-8: #9d174d;
+  --mono-bg-9: #f1f5f9;
+  --mono-fg-9: #334155;
+
+  --shadow-popover:
+    0 16px 40px -8px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.07);
+  --shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.14);
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Motion & shared modal dimensions */
+  --motion-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-overlay: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-modal: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-pane: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --modal-panel-width: 840px;
+  --modal-panel-height: min(600px, 88vh);
+  --modal-command-width: 620px;
+  --modal-command-height: min(500px, 82vh);
+  --modal-compact-width: 520px;
+  --modal-compact-height: min(444px, 88vh);
+}

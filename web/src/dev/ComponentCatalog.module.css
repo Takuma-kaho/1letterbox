@@ -1,0 +1,95 @@
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 28px 20px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.swatchCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.swatchCard > div {
+  height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+}
+
+.swCanvas {
+  background: var(--bg-canvas);
+}
+
+.swSurface {
+  background: var(--bg-surface);
+}
+
+.swSubtle {
+  background: var(--bg-subtle);
+}
+
+.swHover {
+  background: var(--bg-hover);
+}
+
+.swActive {
+  background: var(--bg-active);
+}
+
+.swAccent {
+  background: var(--accent);
+}
+
+.swWarning {
+  background: var(--warning-bg);
+}
+
+.swDanger {
+  background: var(--danger-bg);
+}

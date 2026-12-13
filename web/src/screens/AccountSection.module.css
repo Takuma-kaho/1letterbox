@@ -1,0 +1,133 @@
+/* The name and icon use the same header form as the agent detail. */
+.profileCard {
+  padding: 16px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.avatarBtn {
+  position: relative;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.avatarBtn:hover .avatarScrim,
+.avatarBtn:focus-visible .avatarScrim {
+  opacity: 1;
+}
+
+.avatarBtn:hover .avatarCornerBadge {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.avatarScrim {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--avatar-overlay-scrim);
+  color: var(--btn-primary-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+
+.avatarCornerBadge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-thumb);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    border-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.identityCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nameBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.nameBtn:hover {
+  background: var(--bg-hover);
+}
+
+.nameBtn:hover .nameEditIcon {
+  color: var(--text-primary);
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.nameEditIcon {
+  color: var(--text-muted);
+  transition: color var(--motion-fast);
+}
+
+.nameInput {
+  height: 30px;
+  width: 190px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.nameInput:focus {
+  outline: none;
+  border-color: var(--text-primary);
+}
+
+.metaLine {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}

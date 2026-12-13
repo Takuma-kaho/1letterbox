@@ -1,0 +1,96 @@
+{
+  "name": "1letterbox",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:web": "vite",
+    "build": "npm run build:web",
+    "build:web": "vite build",
+    "deploy": "npm run build:web && wrangler deploy",
+    "build:site": "node scripts/build-site.mjs",
+    "deploy:site": "wrangler deploy -c site/wrangler.jsonc",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:worker": "vitest run",
+    "test:web": "vitest run --config vitest.web.config.ts",
+    "test": "npm run test:worker && npm run test:web",
+    "setup-secrets": "node scripts/setup-secrets.mjs",
+    "setup-secrets:put": "node scripts/setup-secrets.mjs --json | wrangler secret bulk",
+    "vapid-keys": "node scripts/vapid-keys.mjs",
+    "vapid-keys:put": "node scripts/vapid-keys.mjs --json | wrangler secret bulk",
+    "test:coverage": "vitest run --coverage && vitest run --config vitest.web.config.ts"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADDRESS_DOMAIN": {
+        "description": "Dedicated apex domain managed in Cloudflare for agent addresses (e.g. `example-agents.com`). Do not use a subdomain or a domain that already receives mail."
+      },
+      "ALLOWED_GITHUB_LOGIN": {
+        "description": "Your GitHub username. Only this account is allowed to sign in to the dashboard."
+      },
+      "GITHUB_CLIENT_ID": {
+        "description": "Client ID of your GitHub OAuth App. Enter `unset` for now and replace it after creating the OAuth App at [GitHub OAuth Apps](https://github.com/settings/applications/new) (README Step 4)."
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "description": "Client Secret of your GitHub OAuth App. Enter `unset` for now and replace it after creating the OAuth App (README Step 4)."
+      },
+      "ENCRYPTION_KEY": {
+        "description": "32 random bytes in base64 for encrypting codes and tokens. Generate with `openssl rand -base64 32`."
+      },
+      "VAPID_PUBLIC_KEY": {
+        "description": "Web Push VAPID public key for browser notifications. Enter `unset` for now and set the key pair with `npm run vapid-keys:put` after deploy (README Step 2)."
+      },
+      "VAPID_PRIVATE_KEY": {
+        "description": "Web Push VAPID private key for browser notifications. Enter `unset` for now and set the key pair with `npm run vapid-keys:put` after deploy (README Step 2)."
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "Optional. Google Cloud OAuth Client ID, only needed to send mail from a connected personal Gmail address. Enter `unset` if you don't use it."
+      },
+      "GOOGLE_CLIENT_SECRET": {
+        "description": "Optional. Google Cloud OAuth Client Secret, only needed to send mail from a connected personal Gmail address. Enter `unset` if you don't use it."
+      }
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.1",
+    "@eslint/js": "10.0.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "parse5": "8.1.1",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261127.1": true
+  },
+  "packageManager": "npm@11.16.0",
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@zip.js/zip.js": "2.25.1",
+    "lucide-react": "1.87.0",
+    "postal-mime": "4.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  }
+}

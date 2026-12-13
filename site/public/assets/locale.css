@@ -1,0 +1,69 @@
+/* Korean and Chinese headings use the same local sans-serif as the body. */
+html:lang(ko) {
+  --local-font:
+    system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+    sans-serif;
+}
+html:lang(zh-Hans) {
+  --local-font:
+    system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+html:lang(zh-Hant) {
+  --local-font:
+    system-ui, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+}
+html:is(:lang(ko), :lang(zh)) body {
+  font-family: var(--local-font);
+}
+html:is(:lang(ko), :lang(zh)) .site {
+  --serif: var(--local-font);
+}
+
+/* Keep longer navigation labels and both account links visible on tablets. */
+@container dev (min-width: 601px) and (max-width: 760px) {
+  .hdr:not(:lang(ja)) {
+    gap: 6px;
+  }
+  .hdr:not(:lang(ja)) .nav a,
+  .hdr:not(:lang(ja)) .btn {
+    padding-inline: 6px;
+  }
+}
+
+/* The build prepends the app's design tokens and Select.module.css. */
+.langsw_trigger,
+.langsw_menu {
+  width: 148px;
+  line-height: 1.55;
+  font-family: var(--font-sans);
+}
+.foot .langsw_trigger {
+  margin-top: 18px;
+}
+.langsw_menu[hidden] {
+  display: none;
+}
+.langsw_menu {
+  overscroll-behavior: contain;
+}
+.langsw_option {
+  flex: none;
+}
+.langsw_option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.langsw_trigger:focus-visible,
+.langsw_option[data-active] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .langsw_menu,
+  .langsw_chevron,
+  .langsw_trigger,
+  .langsw_option {
+    animation: none;
+    transition: none;
+  }
+}

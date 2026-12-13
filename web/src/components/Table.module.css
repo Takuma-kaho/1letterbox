@@ -1,0 +1,45 @@
+.wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.headCell {
+  padding: 9px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row + .row .cell {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.row:hover .cell {
+  background: var(--bg-hover);
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.cell {
+  padding: 10px 12px;
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.right {
+  text-align: right;
+}
