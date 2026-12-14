@@ -12,7 +12,10 @@
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」
 import { runExport } from "../../ops/export-data";
 import { downloadAvatar } from "../../ops/agents/manage-agents";
-import { downloadAttachment, downloadMailHtml } from "../../ops/manage-mails";
+import {
+  downloadAttachment,
+  downloadMailHtml,
+} from "../../ops/mails/manage-mails";
 import { runOperation } from "../../ops/core/run-operation";
 import { SESSION_COOKIE, cookieValue } from "../auth/cookies";
 

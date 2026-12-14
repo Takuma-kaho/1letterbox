@@ -27,7 +27,10 @@ import { cloudflareEmailSender } from "./external/email-service";
 import { fetchLatestRelease } from "./external/github";
 import { githubUpdater } from "./external/github-update";
 import { gmailSender } from "./external/google";
-import { servicesWithDomainsInStore, type ServiceDomains } from "./ops/risk";
+import {
+  servicesWithDomainsInStore,
+  type ServiceDomains,
+} from "./ops/receive/risk";
 import {
   connectAgentInStore,
   connectionsWithoutAppInStore,
@@ -55,7 +58,7 @@ import {
   findMailRawKeyForHtmlInStore,
   type AttachmentLookupOutcome,
   type MailHtmlLookupOutcome,
-} from "./ops/manage-mails";
+} from "./ops/mails/manage-mails";
 import {
   findAvatarForSessionInStore,
   type AvatarLookupOutcome,
@@ -74,9 +77,12 @@ import {
   decideRecipientInStore,
   saveConfirmCodeInStore,
   type RecipientDecision,
-} from "./ops/receive-mail";
+} from "./ops/receive/receive-mail";
 import { OPERATIONS } from "./ops/core/registry";
-import { storeReceivedMailInStore, type MailRecord } from "./ops/store-mail";
+import {
+  storeReceivedMailInStore,
+  type MailRecord,
+} from "./ops/receive/store-mail";
 import {
   checkAgentCredential,
   executeOperation,
@@ -100,7 +106,7 @@ import { DataStore as StoreBase } from "./store/data-store";
 import { Waiters } from "./store/waiters";
 import { markConnectionReceived } from "./store/mail-connections";
 import { mailExists } from "./store/mails";
-import { recordMailFailure } from "./ops/mail-failure";
+import { recordMailFailure } from "./ops/receive/mail-failure";
 
 const MCP_PATH = "/mcp";
 

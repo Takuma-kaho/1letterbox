@@ -6,8 +6,8 @@
 // Anything else goes on as personal mail, so a mail that only looks like the
 // confirmation cannot put a code on the screen.
 // See docs/04_design/02_internal/03_processing_logic.md「3-1. 受け付け（emailの入口）」
-import { isSenderVerified, type KeyLookup } from "./dkim";
-import { parseMailContent } from "./mail-content";
+import { isSenderVerified, type KeyLookup } from "./receive/dkim";
+import { parseMailContent } from "./receive/mail-content";
 
 /** The sender of Gmail's forwarding confirmation mail. */
 const GMAIL_FORWARDING_SENDER = "forwarding-noreply@google.com";

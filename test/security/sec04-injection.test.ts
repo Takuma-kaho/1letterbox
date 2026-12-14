@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { storeMail } from "../../src/ops/store-mail";
+import { storeMail } from "../../src/ops/receive/store-mail";
 import { AddressId, MailId, newId } from "../../src/shared/ids";
 import type { MailJob } from "../../src/shared/mail-job";
 import { AGENT_MESSAGES } from "../../src/shared/messages";

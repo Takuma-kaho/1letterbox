@@ -5,7 +5,7 @@ import {
   canonicalBody,
   canonicalHeader,
   type HeaderField,
-} from "../../src/ops/dkim";
+} from "../../src/ops/receive/dkim";
 
 export type SigningKey = { privateKey: CryptoKey; record: string };
 
