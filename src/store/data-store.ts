@@ -1,12 +1,21 @@
-// The data store: one Durable Object (SQLite) that holds every table.
-// Operations run inside it, so writes across tables can be done in one
-// transaction, and calls that wait for a code or an approval wait here.
-// See docs/04_design/02_internal/00_internal_design.md「2-2. データの置き場を1つにする理由」
+// Store selection is server-side and scoped to one invocation. A named
+// personal store must also contain a matching local owner.
+// See docs/04_design/02_internal/00_internal_design.md「2-2. ユーザーごとのデータの置き場」
 import { DurableObject } from "cloudflare:workers";
+import { edition, type TenantContext } from "../shared/tenant";
+import { UserId } from "../shared/ids";
 import { openDb, type Db } from "./db";
+import { getUser } from "./users";
 
-/** The name of the single data store. There is one user, so one store. */
-const STORE_NAME = "main";
+const scopedOwner = Symbol("verified store owner");
+type ScopedEnv = Env & { readonly [scopedOwner]?: UserId };
+
+/** Names never overlap the legacy installation, including on bad input. */
+export function storeName(tenant: TenantContext): string {
+  return tenant.edition === "self-hosted"
+    ? "main"
+    : `user:${UserId.parse(tenant.user_id)}`;
+}
 
 export class DataStore extends DurableObject<Env> {
   protected readonly db: Db;
@@ -15,13 +24,43 @@ export class DataStore extends DurableObject<Env> {
     super(ctx, env);
     this.db = openDb(ctx.storage);
   }
+
+  /** Compare durable IDs, since the name may be unavailable after a restart. */
+  protected owner(): UserId | null {
+    if (edition(this.env) !== "hosted") return null;
+    const user = getUser(this.db);
+    if (user === null) return null;
+    const name = storeName({ edition: "hosted", user_id: user.id });
+    return this.ctx.id.equals(this.env.DATA_STORE.idFromName(name))
+      ? user.id
+      : null;
+  }
+
+  /** Never bootstrap a missing account as a side effect of a lookup. */
+  belongsTo(userId: UserId): boolean {
+    return this.owner() === userId;
+  }
 }
 
-/**
- * The stub of the data store, for code running outside it. Its type comes
- * from the class bound in wrangler.jsonc, so it has the methods that
- * worker.ts adds.
- */
+/** Scope a new environment after a directory lookup. Never mutate shared bindings. */
+export async function openPersonalStore(
+  env: Env,
+  userId: UserId,
+): Promise<Env | null> {
+  if (edition(env) !== "hosted") return null;
+  const scoped: ScopedEnv = { ...env, [scopedOwner]: userId };
+  return (await getDataStore(scoped).belongsTo(userId)) ? scoped : null;
+}
+
+/** A hosted caller has no default, even if there is only one account. */
+export function tenantOf(env: ScopedEnv): TenantContext {
+  if (edition(env) === "self-hosted") return { edition: "self-hosted" };
+  const id = env[scopedOwner];
+  if (id === undefined) throw new Error("Missing personal store");
+  return { edition: "hosted", user_id: id };
+}
+
+/** Resolve the one authorised store for all operation call sites. */
 export function getDataStore(env: Env) {
-  return env.DATA_STORE.getByName(STORE_NAME);
+  return env.DATA_STORE.getByName(storeName(tenantOf(env)));
 }
