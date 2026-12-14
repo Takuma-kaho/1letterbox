@@ -15,7 +15,8 @@ import { hostedStage } from "../../src/ops/receive/hosted-jobs";
 import { STAGES } from "../../src/pipeline/stages";
 import { handleQueueBatch } from "../../src/pipeline/handle-queue-batch";
 import { HostedJob } from "../../src/shared/mail-job";
-import { randomPart } from "../../src/shared/ids";
+import { insertMailConnection } from "../../src/store/mail-connections";
+import { newId, MailConnectionId, randomPart } from "../../src/shared/ids";
 import { systemClock } from "../../src/shared/clock";
 import { rawMailStream } from "../helpers/mail";
 import { addressRow, mailRow } from "../helpers/rows";
@@ -166,4 +167,95 @@ it("keeps the same receipt if submitting the first message fails", async () => {
   expect(
     await runInDurableObject(a.stub, (_, state) => state.storage.getAlarm()),
   ).not.toBeNull();
+});
+
+it("SEC17 rejects a replay after the directory withdraws an address", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  const msg = HostedJob.parse(send.mock.calls[0]?.[0]);
+  await directory(env)
+    .db.prepare("UPDATE address_routes SET status='reserved' WHERE user_id=?")
+    .bind(a.id)
+    .run();
+  const run = vi.fn(() => Promise.resolve(null));
+  await hostedStage(env, msg, run);
+  expect(run).not.toHaveBeenCalled();
+  await personal(a.id, (db) => db.run("UPDATE addresses SET status='deleted'"));
+  await hostedStage(env, msg, run);
+  expect(run).not.toHaveBeenCalled();
+});
+
+it("SEC17 recovers a stalled receipt, expires grants and caps failed retries", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  const msg = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const key = "job:" + msg.receipt_id;
+  async function due(attempts: number) {
+    await runInDurableObject(a.stub, (_, state) => {
+      const kv = state.storage.kv;
+      kv.put(key, {
+        ...kv.get<object>(key),
+        retry_at: 1,
+        attempts,
+        lease: "stalled",
+      });
+      kv.put("daily", 1);
+      kv.put("hourly", 1);
+      kv.put("grant:expired", { expires: 1 });
+      kv.put("grant:current", { expires: systemClock.now() + 60000 });
+    });
+    expect(await runDurableObjectAlarm(a.stub)).toBe(true);
+    return runInDurableObject(a.stub, (_, state) => {
+      const kv = state.storage.kv;
+      expect(kv.get("grant:expired")).toBeUndefined();
+      expect(kv.get("grant:current")).toBeDefined();
+      return kv.get(key);
+    });
+  }
+  expect(await due(0)).toMatchObject({ attempts: 1 });
+  expect(send.mock.calls[1]?.[0]).toEqual(msg);
+  expect(await due(3)).toBeUndefined();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("SEC17 stops on a disconnected forwarding alias before the next stage", async () => {
+  const a = await inbox();
+  const personalAddress = addressRow({
+    address: "me@example.net",
+    kind: "personal",
+  });
+  await personal(a.id, (db) => {
+    insertAddress(db, personalAddress);
+    insertMailConnection(db, {
+      id: newId(MailConnectionId),
+      address_id: personalAddress.id,
+      mail_service: "gmail",
+      forward_address: a.address.address,
+      confirm_code: null,
+      status: "connected",
+      last_received_at: null,
+      send_method: null,
+      send_secret: null,
+      send_account: null,
+      send_status: "not_connected",
+      created_at: 1,
+    });
+  });
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  await deliver(send.mock.calls[0]?.[0]);
+  expect(send).toHaveBeenCalledTimes(2);
+  await personal(a.id, (db) =>
+    db.run("UPDATE mail_connections SET status='disconnected'"),
+  );
+  await deliver(send.mock.calls[1]?.[0]);
+  expect(send).toHaveBeenCalledTimes(2);
 });

@@ -28,7 +28,7 @@
     "setup-secrets:put": "node scripts/setup-secrets.mjs --json | wrangler secret bulk",
     "vapid-keys": "node scripts/vapid-keys.mjs",
     "vapid-keys:put": "node scripts/vapid-keys.mjs --json | wrangler secret bulk",
-    "test:coverage": "vitest run --coverage && npm run test:hosted && vitest run --config vitest.web.config.ts"
+    "test:coverage": "vitest run --coverage && npm run test:hosted -- --coverage && vitest run --config vitest.web.config.ts"
   },
   "cloudflare": {
     "bindings": {

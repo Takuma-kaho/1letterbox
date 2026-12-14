@@ -16,6 +16,7 @@ import { upsertAttachmentRule } from "../../src/store/attachment-rules";
 import { deleteCredentialsByAgent } from "../../src/store/agent-credentials";
 import { personalKey, provisionKey } from "../../src/store/personal-key";
 import { personalFiles } from "../../src/store/personal-files";
+import { directory } from "../../src/store/directory";
 import { storeName } from "../../src/store/data-store";
 import { mailRow, addressRow } from "../helpers/rows";
 import { callTool, toolContentOf } from "../helpers/app";
@@ -105,6 +106,12 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
       await (await exports.default.fetch(url)).arrayBuffer(),
     ),
   ).toBe("test");
+  await env.FILES.delete(key);
+  expect((await exports.default.fetch(url)).status).toBe(404);
+  await env.FILES.put(key, "test");
+  await personal(a.id, (db) => db.run("UPDATE mails SET delete_at=1"));
+  expect((await exports.default.fetch(url)).status).toBe(404);
+  await personal(a.id, (db) => db.run("UPDATE mails SET delete_at=NULL"));
   await personal(a.id, (db) =>
     upsertAttachmentRule(db, { ...rule, mode: "withhold" }, 2),
   );
@@ -114,4 +121,23 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
     deleteCredentialsByAgent(db, a.agent.id);
   });
   expect((await exports.default.fetch(url)).status).toBe(404);
+  await directory(env)
+    .db.prepare("DELETE FROM access_routes WHERE kind='link' AND user_id=?")
+    .bind(a.id)
+    .run();
+  expect((await exports.default.fetch(url)).status).toBe(404);
+});
+
+it("SEC20 refuses missing keys instead of recreating them", async () => {
+  const a = await account("lost-key");
+  await runInDurableObject(
+    env.DATA_STORE.getByName(storeName({ edition: "hosted", user_id: a.id })),
+    async (_, state) => {
+      state.storage.kv.delete("data-key:v1");
+      await expect(personalKey(state.storage.kv, env, a.id)).rejects.toThrow(
+        "Missing personal key",
+      );
+      expect(state.storage.kv.get("data-key:v1")).toBeUndefined();
+    },
+  );
 });
