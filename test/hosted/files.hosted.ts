@@ -1,0 +1,117 @@
+// Hosted file, key and download isolation.
+import { env, exports } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import { beforeAll, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  newId,
+  ViewRuleId,
+  AttachmentId,
+  type UserId,
+} from "../../src/shared/ids";
+import { insertViewRule } from "../../src/store/view-rules";
+import { insertAddress } from "../../src/store/addresses";
+import { insertMail, insertAttachment } from "../../src/store/mails";
+import { upsertAttachmentRule } from "../../src/store/attachment-rules";
+import { deleteCredentialsByAgent } from "../../src/store/agent-credentials";
+import { personalKey, provisionKey } from "../../src/store/personal-key";
+import { personalFiles } from "../../src/store/personal-files";
+import { storeName } from "../../src/store/data-store";
+import { mailRow, addressRow } from "../helpers/rows";
+import { callTool, toolContentOf } from "../helpers/app";
+import { account, setup, personal } from "./fixtures";
+
+beforeAll(async () => {
+  await setup();
+});
+it("SEC15 denies foreign reads, writes, lists and mixed batch deletes", async () => {
+  const a = await account("a"),
+    b = await account("b");
+  const store = personalFiles(env.FILES, a.id);
+  const own = a.id + "/ok",
+    foreign = b.id + "/other";
+  await store.put(own, new ArrayBuffer(3));
+  await expect(store.get(foreign)).rejects.toThrow();
+  await expect(store.put(foreign, new ArrayBuffer(3))).rejects.toThrow();
+  await expect(store.list({ prefix: b.id })).rejects.toThrow();
+  await expect(store.delete([own, foreign])).rejects.toThrow();
+  expect((await store.list()).objects.map((o) => o.key)).toEqual([own]);
+  expect((await store.get(own))?.size).toBe(3);
+  await store.delete(own);
+  expect(await store.get(own)).toBeNull();
+});
+it("SEC20 binds a wrapped key to its original account and never replaces it", async () => {
+  const a = await account("first"),
+    b = await account("other");
+  function store(id: UserId) {
+    return env.DATA_STORE.getByName(
+      storeName({ edition: "hosted", user_id: id }),
+    );
+  }
+  await runInDurableObject(store(a.id), async (_, state) => {
+    const key = await personalKey(state.storage.kv, env, a.id);
+    await expect(provisionKey(state.storage.kv, env, a.id)).rejects.toThrow();
+    await expect(personalKey(state.storage.kv, env, b.id)).rejects.toThrow();
+    expect(await personalKey(state.storage.kv, env, a.id)).toBe(key);
+  });
+});
+it("SEC16 checks access again on a signed grant after policy changes and revocation", async () => {
+  const a = await account("first");
+  const address = addressRow(),
+    mail = mailRow({ address_id: address.id });
+  const id = newId(AttachmentId),
+    key = a.id + "/" + mail.id + "/" + id;
+  await env.FILES.put(key, "test");
+  const rule = { agent_id: a.agent.id, sender: mail.from_address };
+  await personal(a.id, (db) => {
+    insertAddress(db, address);
+    insertMail(db, mail);
+    insertViewRule(db, {
+      id: newId(ViewRuleId),
+      agent_id: a.agent.id,
+      address_id: address.id,
+      sender: null,
+      service_id: null,
+      mail_kind: null,
+      origin: "manual",
+      origin_id: null,
+      created_at: 1,
+    });
+    upsertAttachmentRule(db, { ...rule, mode: "provide" }, 1);
+    insertAttachment(db, {
+      id,
+      mail_id: mail.id,
+      name: "example.pdf",
+      type: "application/pdf",
+      size: 4,
+      checked: true,
+      blocked: null,
+      content_key: key,
+    });
+  });
+  const reply = toolContentOf(
+    await callTool(a.key, "get_attachment", {
+      attachment_id: id,
+      request_key: "download-test",
+    }),
+  );
+  const { url } = z.object({ url: z.string() }).parse(reply.structured);
+  expect(new URL(url).pathname).toMatch(
+    /^\/files\/[a-z0-9]{40}\.[a-f0-9]{64}$/,
+  );
+  expect((await exports.default.fetch(url + "x")).status).toBe(404);
+  expect(
+    new TextDecoder().decode(
+      await (await exports.default.fetch(url)).arrayBuffer(),
+    ),
+  ).toBe("test");
+  await personal(a.id, (db) =>
+    upsertAttachmentRule(db, { ...rule, mode: "withhold" }, 2),
+  );
+  expect((await exports.default.fetch(url)).status).toBe(404);
+  await personal(a.id, (db) => {
+    upsertAttachmentRule(db, { ...rule, mode: "provide" }, 3);
+    deleteCredentialsByAgent(db, a.agent.id);
+  });
+  expect((await exports.default.fetch(url)).status).toBe(404);
+});

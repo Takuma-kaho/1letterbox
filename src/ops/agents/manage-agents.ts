@@ -3,6 +3,7 @@
 // hide_agent, unhide_agent, pause_agent, resume_agent, and change_agent_permission (stage 5 permissions only).
 // See docs/04_design/01_external/04_crud.md「2-3. 権限と設定」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-7. S03 エージェント」
+import { filesFor } from "../../store/personal-files";
 import {
   deleteAttachmentRule,
   listAttachmentRules,
@@ -256,7 +257,7 @@ export async function downloadAvatar(
     agent_id: input.agent_id,
   });
   if (lookup.kind !== "ok") return lookup;
-  const bytes = await getFile(env.FILES, lookup.key);
+  const bytes = await getFile(filesFor(env), lookup.key);
   if (bytes === null) return { kind: "not_found" };
   return { kind: "ok", mime: lookup.mime, bytes };
 }

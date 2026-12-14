@@ -168,7 +168,7 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
       return { status: "not_available", message_id: "A18" };
     return stillGiven(ctx, ctx.actor.agent_id, keptResult(first));
   },
-  async finish(config, result, prepared) {
+  async finish(config, result, prepared, actor) {
     const data = result.data;
     if (
       result.status !== "ok" ||
@@ -195,12 +195,17 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
     }
     // The link is checked against the clock of the Worker that serves it.
     const expiresAt = systemClock.now() + FILE_LINK_TTL_MS;
-    const path = await makeFileLinkPath(config.encryption_key, {
-      content_key: prepared.content_key,
-      name: prepared.name,
-      type: prepared.type,
-      expires_at: expiresAt,
-    });
+    if (config.issue_link && actor?.type !== "agent")
+      return { status: "not_found", message_id: "A07" };
+    const path =
+      config.issue_link && actor?.type === "agent"
+        ? await config.issue_link(actor, prepared.id, expiresAt)
+        : await makeFileLinkPath(config.encryption_key, {
+            content_key: prepared.content_key,
+            name: prepared.name,
+            type: prepared.type,
+            expires_at: expiresAt,
+          });
     return {
       ...result,
       message_id: "A33",

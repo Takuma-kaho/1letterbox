@@ -4,6 +4,7 @@
 // first; the rows are then written in one transaction in the data store.
 // A stage can run twice (a lost ack), so a mail already written is skipped.
 // See docs/04_design/02_internal/03_processing_logic.md「3-4. 取り出しと保存（store）」
+import { filesFor } from "../../store/personal-files";
 import type { Clock } from "../../shared/clock";
 import type {
   MailKind,
@@ -69,7 +70,7 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
   const store = getDataStore(env);
   if (await store.isMailStored(job.mail_id)) return next;
 
-  const raw = await getFile(env.FILES, job.raw_key);
+  const raw = await getFile(filesFor(env), job.raw_key);
   if (raw === null) throw new Error("The raw mail is missing.");
   const content = await parseMailContent(raw);
   const risk = riskOf(content, await store.servicesWithDomains());
@@ -102,7 +103,7 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
     content.attachments.map(async (file) => {
       const id = newId(AttachmentId);
       const contentKey = `${folder}${id}`;
-      await putFile(env.FILES, contentKey, toArrayBuffer(file.bytes));
+      await putFile(filesFor(env), contentKey, toArrayBuffer(file.bytes));
       return {
         id,
         name: file.name,

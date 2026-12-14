@@ -21,6 +21,9 @@ import {
 import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
 import { hostedWeb } from "./entry/web/hosted";
+import { personalFiles } from "./store/personal-files";
+import { frameKey, personalKey } from "./store/personal-key";
+import { issueGrant, readGrant } from "./ops/mails/hosted-links";
 import { directory } from "./store/directory";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
@@ -123,6 +126,13 @@ const hostedNames = new Set([
   "list_all_mails",
   "get_home_summary",
   "get_agent",
+  "get_attachment",
+  "read_any_mail",
+  "read_mail",
+  "export_data",
+  "set_agent_avatar",
+  "set_profile_avatar",
+  "revoke_agent",
 ]);
 const hostedOperations = new Map(
   [...OPERATIONS].filter(([name]) => hostedNames.has(name)),
@@ -272,16 +282,28 @@ export class DataStore extends StoreBase {
     );
   }
 
-  execute(call: OperationCall): Promise<OperationOutcome> {
-    return executeOperation(this.#executorDeps(), call);
+  downloadGrant(handle: string) {
+    if (!this.owner()) return null;
+    return readGrant(this.db, this.ctx.storage.kv, handle, systemClock.now());
+  }
+
+  async execute(call: OperationCall): Promise<OperationOutcome> {
+    return executeOperation(await this.#executorDeps(), call);
   }
 
   /** export_data: answered with the file itself when it succeeds. */
-  exportData(call: ExportCall): Promise<ExportOutcome> {
-    return exportInStore(this.#executorDeps(), call);
+  async exportData(call: ExportCall): Promise<ExportOutcome> {
+    return exportInStore(await this.#executorDeps(), call);
   }
 
-  #executorDeps(): ExecutorDeps {
+  async #executorDeps(): Promise<ExecutorDeps> {
+    const id = this.owner();
+    if (edition(this.env) === "hosted" && !id)
+      throw new Error("Incorrect store");
+    const kv = this.ctx.storage.kv;
+    const key = id
+      ? await personalKey(kv, this.env, id)
+      : this.env.ENCRYPTION_KEY;
     return {
       db: this.db,
       clock: systemClock,
@@ -289,9 +311,16 @@ export class DataStore extends StoreBase {
       operations: operationsFor(this.env),
       config: {
         address_domain: this.env.ADDRESS_DOMAIN,
-        encryption_key: this.env.ENCRYPTION_KEY,
-        files: this.env.FILES,
-        notifier: this.#notifier(),
+        encryption_key: key,
+        files: id ? personalFiles(this.env.FILES, id) : this.env.FILES,
+        notifier: this.#notifier(key),
+        ...(id
+          ? {
+              frame_key: await frameKey(this.env, id),
+              issue_link: (actor, attachment, expires) =>
+                issueGrant(this.env, kv, id, actor, attachment, expires),
+            }
+          : {}),
         ...(edition(this.env) === "self-hosted"
           ? { github_updater: githubUpdater() }
           : {}),
@@ -467,11 +496,11 @@ export class DataStore extends StoreBase {
     );
   }
 
-  #notifier(): Notifier {
+  #notifier(key = this.env.ENCRYPTION_KEY): Notifier {
     return createNotifier({
       db: this.db,
       clock: systemClock,
-      encryption_key: this.env.ENCRYPTION_KEY,
+      encryption_key: key,
       vapid: vapidKeysOf(this.env),
       fetch: (input, init) => fetch(input, init),
     });

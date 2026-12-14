@@ -3,6 +3,8 @@
 // release_quarantined, discard_quarantined, and restore_quarantined.
 // See docs/04_design/01_external/04_crud.md「2-1」「2-2」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」「3-5. S05 隔離」
+import { frameKey } from "../../store/personal-key";
+import { filesFor } from "../../store/personal-files";
 import { z } from "zod";
 import { systemClock, type Clock } from "../../shared/clock";
 import { CODE_TTL_MS } from "../../shared/config";
@@ -164,7 +166,7 @@ export async function downloadMailHtml(
   }
   const allowImages = input.images === "1";
   const valid = await verifyHmacHex(
-    env.ENCRYPTION_KEY,
+    await frameKey(env),
     mailHtmlTokenPayload(input.mail_id, allowImages, exp),
     input.sig,
   );
@@ -174,7 +176,7 @@ export async function downloadMailHtml(
     mail_id: input.mail_id,
   });
   if (lookup.kind !== "ok") return lookup;
-  const raw = await getFile(env.FILES, lookup.raw_key);
+  const raw = await getFile(filesFor(env), lookup.raw_key);
   if (raw === null) return { kind: "not_found" };
   const content = await parseMailContent(raw);
   if (content.html === undefined || content.html === null) {
@@ -296,7 +298,7 @@ export async function downloadAttachment(
     attachment_id: input.attachment_id,
   });
   if (lookup.kind !== "ok") return lookup;
-  const bytes = await getFile(env.FILES, lookup.attachment.content_key);
+  const bytes = await getFile(filesFor(env), lookup.attachment.content_key);
   if (bytes === null) return { kind: "not_found" };
   return {
     kind: "ok",
@@ -532,7 +534,7 @@ export const readAnyMail: OperationDefinition<
       sanitized === null
         ? null
         : await mailHtmlFramePath(
-            config.encryption_key,
+            config.frame_key ?? config.encryption_key,
             mail.id,
             allowExternalImages,
           );

@@ -6,6 +6,7 @@
 // disconnected. While it waits for confirmation, Gmail's confirmation mail is
 // only read for its code; it is not kept as mail.
 // See docs/04_design/02_internal/03_processing_logic.md「3-1. 受け付け（emailの入口）」
+import { filesFor } from "../../store/personal-files";
 import { lookupTxt } from "../../external/dns";
 import { systemClock, type Clock } from "../../shared/clock";
 import { encryptSecret, importSecretKey } from "../../shared/crypto";
@@ -99,7 +100,7 @@ export async function receiveMail(
     }
   }
   const rawKey = rawMailKey(decision.user_id, decision.mail_id);
-  await putFile(env.FILES, rawKey, raw);
+  await putFile(filesFor(env), rawKey, raw);
   const job: MailJob = {
     stage: "verify",
     raw_key: rawKey,

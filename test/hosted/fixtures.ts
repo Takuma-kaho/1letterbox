@@ -10,6 +10,7 @@ import {
   routeHash,
   type RouteKind,
 } from "../../src/store/directory";
+import { provisionKey } from "../../src/store/personal-key";
 import { storeName } from "../../src/store/data-store";
 import { insertUser } from "../../src/store/users";
 import { insertSession } from "../../src/store/sessions";
@@ -51,6 +52,10 @@ export async function account(name: string) {
   const agent = agentRow({ name });
   const credential = keyCredentialRow(agent.id, await sha256Hex(key));
   const oauth = oauthCredentialRow(agent.id, "shared-client");
+  await runInDurableObject(
+    env.DATA_STORE.getByName(storeName({ edition: "hosted", user_id: id })),
+    (_instance, state) => provisionKey(state.storage.kv, env, id),
+  );
   await personal(id, (db) => {
     insertUser(db, { ...userRow(), id });
     insertSession(db, {
