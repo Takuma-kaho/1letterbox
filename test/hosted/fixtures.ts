@@ -1,6 +1,7 @@
 // Provision synthetic accounts without adding a registration endpoint.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
+import recipients from "../../migrations/hosted/0002_recipients.sql?raw";
 import schema from "../../migrations/hosted/0001_directory.sql?raw";
 import { newId, randomPart, SessionId, UserId } from "../../src/shared/ids";
 import { sha256Hex } from "../../src/shared/crypto";
@@ -25,7 +26,9 @@ import {
 import { ORIGIN } from "../helpers/app";
 
 export function setup() {
-  return directory(env).db.exec(schema.replace(/^--.*$/gm, "").trim());
+  return directory(env).db.exec(
+    (schema + "\n" + recipients).replace(/^--.*$/gm, "").trim(),
+  );
 }
 export function personal<T>(id: UserId, fn: (db: Db) => T) {
   return runInDurableObject(

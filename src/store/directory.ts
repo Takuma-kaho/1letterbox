@@ -61,3 +61,37 @@ export async function resolveRoute(
   const id = UserId.safeParse(row.user_id);
   return id.success ? openPersonalStore(env, id.data) : null;
 }
+
+/** Never route by the message's To header. */
+export async function recipientRoute(
+  env: Env,
+  address: string,
+): Promise<Env | null> {
+  if (edition(env) === "self-hosted") return env;
+  const { db } = directory(env);
+  const lookup = await routeHash(
+    env,
+    "recipient",
+    address.trim().toLowerCase(),
+  );
+  const row = await db
+    .prepare(
+      "SELECT r.user_id FROM address_routes r JOIN accounts a ON a.user_id=r.user_id WHERE r.lookup=? AND r.status='active' AND a.status='active'",
+    )
+    .bind(lookup)
+    .first();
+  const user = UserId.safeParse(row?.user_id);
+  return user.success ? openPersonalStore(env, user.data) : null;
+}
+
+/** Delayed work never trusts a queue message as proof of an active account. */
+export async function activeAccount(env: Env, id: UserId) {
+  return (
+    (await directory(env)
+      .db.prepare(
+        "SELECT user_id FROM accounts WHERE user_id=? AND status='active'",
+      )
+      .bind(id)
+      .first()) !== null
+  );
+}
