@@ -21,6 +21,7 @@ import {
 import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
 import { hostedWeb } from "./entry/web/hosted";
+import { accountLimits } from "./store/limits";
 import { activeAccount } from "./store/directory";
 import { encryptSecret, importSecretKey } from "./shared/crypto";
 import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
@@ -292,7 +293,8 @@ export class DataStore extends StoreBase {
 
   async execute(call: OperationCall): Promise<OperationOutcome> {
     try {
-      return await executeOperation(await this.#executorDeps(), call);
+      const deps = await this.#executorDeps();
+      return deps ? await executeOperation(deps, call) : { kind: "failed" };
     } finally {
       if (this.owner()) await this.#schedule();
     }
@@ -300,13 +302,20 @@ export class DataStore extends StoreBase {
 
   /** export_data: answered with the file itself when it succeeds. */
   async exportData(call: ExportCall): Promise<ExportOutcome> {
-    return exportInStore(await this.#executorDeps(), call);
+    const deps = await this.#executorDeps();
+    return deps ? exportInStore(deps, call) : { kind: "failed" };
   }
 
-  async #executorDeps(): Promise<ExecutorDeps> {
+  async #executorDeps(): Promise<ExecutorDeps | null> {
     const id = this.owner();
     if (edition(this.env) === "hosted" && !id)
       throw new Error("Incorrect store");
+    const limits = await accountLimits(
+      this.env,
+      id ? { edition: "hosted", user_id: id } : { edition: "self-hosted" },
+      systemClock.now(),
+    );
+    if (!limits) return null;
     const kv = this.ctx.storage.kv;
     const key = id
       ? await personalKey(kv, this.env, id)
@@ -317,6 +326,7 @@ export class DataStore extends StoreBase {
       rateLimiter: this.#rateLimiter,
       operations: operationsFor(this.env),
       config: {
+        limits,
         address_domain: this.env.ADDRESS_DOMAIN,
         encryption_key: key,
         files: id ? personalFiles(this.env.FILES, id) : this.env.FILES,

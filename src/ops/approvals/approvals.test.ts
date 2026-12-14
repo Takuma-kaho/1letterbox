@@ -29,6 +29,7 @@ function context(db: Db, actor: OperationContext["actor"]): OperationContext {
     db,
     actor,
     now: 10_000,
+    limits: { edition: "self-hosted" },
     wake: () => undefined,
     notify: () => undefined,
   };
