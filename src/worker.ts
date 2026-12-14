@@ -19,6 +19,9 @@ import {
   type SendingTarget,
 } from "./ops/connections/connect-sending";
 import { handleGoogle } from "./entry/auth/handle-google";
+import { agentRoute } from "./ops/auth/route";
+import { hostedWeb } from "./entry/web/hosted";
+import { directory } from "./store/directory";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
 import { runScheduled } from "./entry/scheduled/run-scheduled";
@@ -109,6 +112,24 @@ import { markConnectionReceived } from "./store/mail-connections";
 import { mailExists } from "./store/mails";
 import { recordMailFailure } from "./ops/receive/mail-failure";
 
+// Only expose operations whose storage dependencies are already scoped.
+const hostedNames = new Set([
+  "list_sessions",
+  "revoke_session",
+  "get_my_permissions",
+  "list_logs",
+  "list_my_logs",
+  "list_mails",
+  "list_all_mails",
+  "get_home_summary",
+  "get_agent",
+]);
+const hostedOperations = new Map(
+  [...OPERATIONS].filter(([name]) => hostedNames.has(name)),
+);
+function operationsFor(env: Env) {
+  return edition(env) === "hosted" ? hostedOperations : OPERATIONS;
+}
 const MCP_PATH = "/mcp";
 
 /**
@@ -127,11 +148,20 @@ function providerFor(origin: string): OAuthProvider<Env> {
   const provider = new OAuthProvider<Env>({
     apiRoute: MCP_PATH,
     apiHandler: {
-      fetch: (request, env, ctx) =>
-        handleMcp(request, env, credentialOf(ctx.props), OPERATIONS),
+      async fetch(request, env, ctx) {
+        const credential = credentialOf(ctx.props);
+        const scoped = await agentRoute(env, credential);
+        if (!scoped)
+          return new Response(null, {
+            status: 401,
+            headers: { "WWW-Authenticate": "Bearer" },
+          });
+        return handleMcp(request, scoped, credential, operationsFor(scoped));
+      },
     },
     defaultHandler: {
       async fetch(request, env, ctx) {
+        if (edition(env) === "hosted") return hostedWeb(request, env);
         const { pathname } = new URL(request.url);
         if (pathname.startsWith("/api/")) return handleApi(request, env);
         const file = await handleFileLink(request, env, systemClock.now());
@@ -160,8 +190,21 @@ function providerFor(origin: string): OAuthProvider<Env> {
     },
     // A code whose connection a later reconnect cut off gets no tokens.
     tokenExchangeCallback: async ({ grantType, props, env }) => {
-      if (grantType !== GrantType.AUTHORIZATION_CODE) return;
       const credential = credentialOf(props);
+      if (edition(env) === "hosted") {
+        const scoped = await agentRoute(env, credential);
+        if (
+          !scoped ||
+          credential?.method !== "oauth" ||
+          !("credential_id" in credential) ||
+          !(await verifyAgentCredential(scoped, credential))
+        )
+          throw new OAuthError("invalid_grant", {
+            description: "Invalid connection.",
+          });
+        env = scoped;
+      }
+      if (grantType !== GrantType.AUTHORIZATION_CODE) return;
       if (
         credential?.method === "oauth" &&
         "credential_id" in credential &&
@@ -173,7 +216,8 @@ function providerFor(origin: string): OAuthProvider<Env> {
     },
     resolveExternalToken: async ({ token, env }) => {
       const credential: McpCredential = { method: "key", key: token };
-      return (await verifyAgentCredential(env, credential))
+      const scoped = await agentRoute(env, credential);
+      return scoped && (await verifyAgentCredential(scoped, credential))
         ? { props: credential, audience: resource }
         : null;
     },
@@ -184,7 +228,7 @@ function providerFor(origin: string): OAuthProvider<Env> {
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    if (edition(env) === "hosted") return new Response(null, { status: 503 });
+    if (edition(env) === "hosted") directory(env);
     return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
   async email(message, env) {
@@ -242,13 +286,15 @@ export class DataStore extends StoreBase {
       db: this.db,
       clock: systemClock,
       rateLimiter: this.#rateLimiter,
-      operations: OPERATIONS,
+      operations: operationsFor(this.env),
       config: {
         address_domain: this.env.ADDRESS_DOMAIN,
         encryption_key: this.env.ENCRYPTION_KEY,
         files: this.env.FILES,
         notifier: this.#notifier(),
-        github_updater: githubUpdater(),
+        ...(edition(this.env) === "self-hosted"
+          ? { github_updater: githubUpdater() }
+          : {}),
         ...(deliversFilesAsLinks(this.env)
           ? { attachment_delivery: "url" as const }
           : {}),

@@ -1,0 +1,86 @@
+// Provision synthetic accounts without adding a registration endpoint.
+import { env, exports } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import schema from "../../migrations/hosted/0001_directory.sql?raw";
+import { newId, randomPart, SessionId, UserId } from "../../src/shared/ids";
+import { sha256Hex } from "../../src/shared/crypto";
+import { openDb, type Db } from "../../src/store/db";
+import {
+  directory,
+  routeHash,
+  type RouteKind,
+} from "../../src/store/directory";
+import { storeName } from "../../src/store/data-store";
+import { insertUser } from "../../src/store/users";
+import { insertSession } from "../../src/store/sessions";
+import { insertAgent } from "../../src/store/agents";
+import { insertCredential } from "../../src/store/agent-credentials";
+import {
+  agentRow,
+  keyCredentialRow,
+  oauthCredentialRow,
+  userRow,
+} from "../helpers/rows";
+import { ORIGIN } from "../helpers/app";
+
+export function setup() {
+  return directory(env).db.exec(schema.replace(/^--.*$/gm, "").trim());
+}
+export function personal<T>(id: UserId, fn: (db: Db) => T) {
+  return runInDurableObject(
+    env.DATA_STORE.getByName(storeName({ edition: "hosted", user_id: id })),
+    (_instance, state) => fn(openDb(state.storage)),
+  );
+}
+export async function route(
+  id: UserId,
+  kind: RouteKind,
+  token: string,
+  expiry: number | null = null,
+) {
+  await directory(env)
+    .db.prepare("INSERT INTO access_routes VALUES (?,?,?,?)")
+    .bind(kind, await routeHash(env, kind, token), id, expiry)
+    .run();
+}
+export async function account(name: string) {
+  const id = newId(UserId),
+    token = randomPart(32),
+    key = randomPart(40);
+  const tokenHash = await sha256Hex(token);
+  const agent = agentRow({ name });
+  const credential = keyCredentialRow(agent.id, await sha256Hex(key));
+  const oauth = oauthCredentialRow(agent.id, "shared-client");
+  await personal(id, (db) => {
+    insertUser(db, { ...userRow(), id });
+    insertSession(db, {
+      id: newId(SessionId),
+      token_hash: tokenHash,
+      device_name: name,
+      last_used_at: 1,
+      expires_at: 4102444800000,
+    });
+    insertAgent(db, agent);
+    insertCredential(db, credential);
+    insertCredential(db, oauth);
+  });
+  await directory(env)
+    .db.prepare("INSERT INTO accounts(user_id,status) VALUES (?, 'active')")
+    .bind(id)
+    .run();
+  await route(id, "session", token);
+  await route(id, "key", key);
+  await route(id, "oauth", oauth.id);
+  return { id, token, key, agent, credential, oauth };
+}
+export function api(
+  token: string,
+  operation = "list_sessions",
+  input: unknown = {},
+) {
+  return exports.default.fetch(ORIGIN + "/api/ops/" + operation, {
+    method: "POST",
+    headers: { Origin: ORIGIN, Cookie: "__Host-session=" + token },
+    body: JSON.stringify(input),
+  });
+}
