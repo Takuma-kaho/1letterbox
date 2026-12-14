@@ -1,6 +1,6 @@
 // The operations that exist in this version, by name.
 // See docs/04_design/01_external/10_operation_list.md「4. 版ごとの範囲」
-import { decisionOperations } from "../approve";
+import { decisionOperations } from "../approvals/approve";
 import { changePermission } from "../agents/change-permission";
 import { createAddress } from "../addresses/create-address";
 import { getAttachment } from "../mails/get-attachment";
@@ -13,7 +13,7 @@ import {
 import { getCode } from "../mails/get-code";
 import { getMyPermissions } from "../agents/get-my-permissions";
 import { getHomeSummary } from "../home-summary";
-import { listApprovals } from "../list-approvals";
+import { listApprovals } from "../approvals/list-approvals";
 import { listLedger } from "../addresses/list-ledger";
 import { listLogs } from "../list-logs";
 import { deleteAllData } from "../delete-all-data";
@@ -32,7 +32,7 @@ import {
 } from "../general-settings";
 import { listMails } from "../mails/list-mails";
 import { listMyLogs } from "../list-my-logs";
-import { listMyWaits } from "../list-my-waits";
+import { listMyWaits } from "../approvals/list-my-waits";
 import {
   addAddressService,
   deleteAddress,
@@ -76,11 +76,14 @@ import {
   regenerateForwardAddress,
 } from "../mail-connections";
 import { pauseAddress, resumeAddress } from "../addresses/pause-address";
-import { addPersonalSendRule, allowPersonalSender } from "../personal-senders";
+import {
+  addPersonalSendRule,
+  allowPersonalSender,
+} from "../send/personal-senders";
 import { readMail } from "../mails/read-mail";
 import { registerService } from "../addresses/register-service";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
-import { sendMail } from "../send-mail";
+import { sendMail } from "../send/send-mail";
 import { suspendSelf } from "../agents/suspend-self";
 import { unregisterService } from "../addresses/unregister-service";
 import { unshareAddress } from "../addresses/unshare-address";

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { approvalHarness } from "../../test/helpers/approvals";
-import { AGENT_OPERATIONS } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
-import { hasPersonalSender } from "../store/personal-senders";
-import { listSendRulesForPersonalAddress } from "../store/send-rules";
-import type { OperationOutcome } from "./core/run-operation";
+import { approvalHarness } from "../../../test/helpers/approvals";
+import { AGENT_OPERATIONS } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { SCREEN_API, screenResultSchema } from "../../shared/screen-api";
+import { hasPersonalSender } from "../../store/personal-senders";
+import { listSendRulesForPersonalAddress } from "../../store/send-rules";
+import type { OperationOutcome } from "../core/run-operation";
 
 const PERSONAL = "someone@personal.example";
 

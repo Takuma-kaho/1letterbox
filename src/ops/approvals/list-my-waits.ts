@@ -4,12 +4,12 @@
 // stored results, codes, or mail contents (SEC07/SEC08).
 // See docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」「3-6. 待つときの流れ」
 import { z } from "zod";
-import type { ToolName, WaitStatus } from "../shared/codes";
-import { toIso } from "../shared/time";
-import { findApproval } from "../store/approval-requests";
-import type { Db } from "../store/db";
-import { listWaitsByAgent, type WaitRow } from "../store/waits";
-import type { OperationDefinition } from "./core/operation";
+import type { ToolName, WaitStatus } from "../../shared/codes";
+import { toIso } from "../../shared/time";
+import { findApproval } from "../../store/approval-requests";
+import type { Db } from "../../store/db";
+import { listWaitsByAgent, type WaitRow } from "../../store/waits";
+import type { OperationDefinition } from "../core/operation";
 
 const Input = z.strictObject({
   limit: z.number().int().min(1).max(50).default(20),

@@ -87,7 +87,7 @@ import {
   listSharedAgentsForAddress,
   transferAddressViewRules,
 } from "../../store/view-rules";
-import { ENDED_RESULTS, endWaits } from "../approvals";
+import { ENDED_RESULTS, endWaits } from "../approvals/approvals";
 import type {
   OperationConfig,
   OperationContext,

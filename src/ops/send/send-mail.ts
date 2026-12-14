@@ -7,17 +7,17 @@
 // See docs/04_design/02_internal/03_processing_logic.md「7. メールを送る（`send_mail`）」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」「3-7. 送るメールの添付ファイル」
 import { z } from "zod";
-import { blockOf, isBlockedAttachment } from "../shared/file-safety";
+import { blockOf, isBlockedAttachment } from "../../shared/file-safety";
 import type {
   OutgoingEmailAttachment,
   OutgoingEmailPayload,
   SendMailOutcome,
-} from "../external/email-service";
-import type { SendAttachmentMode } from "../shared/codes";
+} from "../../external/email-service";
+import type { SendAttachmentMode } from "../../shared/codes";
 import {
   OUTGOING_ATTACHMENTS_MAX_BYTES,
   SEND_APPROVAL_TTL_MS,
-} from "../shared/config";
+} from "../../shared/config";
 import {
   AddressId,
   AgentId,
@@ -29,29 +29,29 @@ import {
   WaitId,
   newId,
   randomPart,
-} from "../shared/ids";
-import { decryptSecret, importSecretKey } from "../shared/crypto";
-import { RequestKey } from "../shared/inputs";
+} from "../../shared/ids";
+import { decryptSecret, importSecretKey } from "../../shared/crypto";
+import { RequestKey } from "../../shared/inputs";
 import {
   findAddress,
   isAddressOwner,
   type AddressRow,
-} from "../store/addresses";
-import { findAgent } from "../store/agents";
-import { insertApproval } from "../store/approval-requests";
-import type { Db } from "../store/db";
-import { getFile, outgoingAttachmentKey, putFile } from "../store/files";
+} from "../../store/addresses";
+import { findAgent } from "../../store/agents";
+import { insertApproval } from "../../store/approval-requests";
+import type { Db } from "../../store/db";
+import { getFile, outgoingAttachmentKey, putFile } from "../../store/files";
 import {
   expireSending,
   findMailConnectionByAddress,
-} from "../store/mail-connections";
+} from "../../store/mail-connections";
 import {
   findAttachment,
   findMail,
   findVisibleMail,
   hasAnswerableMailFrom,
   markAttachmentChecked,
-} from "../store/mails";
+} from "../../store/mails";
 import {
   countSentRecipientsSince,
   findOutgoingMail,
@@ -60,26 +60,26 @@ import {
   listOutgoingAttachments,
   markOutgoingMailSent,
   updateOutgoingMailStatus,
-} from "../store/outgoing-mails";
-import { hasPersonalSender } from "../store/personal-senders";
-import { updateRequestKeyResult } from "../store/request-keys";
+} from "../../store/outgoing-mails";
+import { hasPersonalSender } from "../../store/personal-senders";
+import { updateRequestKeyResult } from "../../store/request-keys";
 import {
   allRecipientsAllowed,
   listSendRules,
   listSendRulesForPersonalAddress,
   type SendRuleRow,
-} from "../store/send-rules";
-import type { OpResult } from "../shared/types";
-import { getUser } from "../store/users";
-import { insertWait } from "../store/waits";
+} from "../../store/send-rules";
+import type { OpResult } from "../../shared/types";
+import { getUser } from "../../store/users";
+import { insertWait } from "../../store/waits";
 import { buildMime } from "./build-mime";
-import { SEND_SECRET_CONTEXT } from "./connect-sending";
-import { attachmentAccess } from "./mails/attachment-access";
+import { SEND_SECRET_CONTEXT } from "../connect-sending";
+import { attachmentAccess } from "../mails/attachment-access";
 import type {
   AfterCommitEnv,
   OperationContext,
   OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RECIPIENTS = 50;

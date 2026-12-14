@@ -7,7 +7,7 @@
 import {
   buildThreadingHeaders,
   type OutgoingEmailPayload,
-} from "../external/email-service";
+} from "../../external/email-service";
 
 const CRLF = "\r\n";
 const LINE_LENGTH = 76;

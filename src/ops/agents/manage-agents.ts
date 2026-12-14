@@ -91,7 +91,7 @@ import {
   insertViewRule,
   listViewRulesByAgent,
 } from "../../store/view-rules";
-import { cancelAgentRequests } from "../approvals";
+import { cancelAgentRequests } from "../approvals/approvals";
 import { checkSessionInStore } from "../auth/login";
 import type { OperationContext, OperationDefinition } from "../core/operation";
 

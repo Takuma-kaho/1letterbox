@@ -14,7 +14,10 @@ import type { Db } from "../../store/db";
 import { listDedicatedOutgoingRecipientsSince } from "../../store/outgoing-mails";
 import { countRequestKeysSince } from "../../store/request-keys";
 import { allRecipientsAllowed, listSendRules } from "../../store/send-rules";
-import { cancelAgentRequests, type ExpiryContext } from "../approvals";
+import {
+  cancelAgentRequests,
+  type ExpiryContext,
+} from "../approvals/approvals";
 
 /**
  * Whether an agent went over any limit, counting what it did up to `now`:

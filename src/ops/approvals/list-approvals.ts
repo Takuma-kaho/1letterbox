@@ -13,34 +13,34 @@ import {
   MailId,
   OutgoingMailId,
   ServiceId,
-} from "../shared/ids";
+} from "../../shared/ids";
 import {
   SCREEN_API,
   type ApprovalItem,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import { findAddress, findAddressOwner } from "../store/addresses";
-import { findAgent, listAgents } from "../store/agents";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import { findAddress, findAddressOwner } from "../../store/addresses";
+import { findAgent, listAgents } from "../../store/agents";
 import {
   findApproval,
   listPendingApprovals,
   type ApprovalRow,
-} from "../store/approval-requests";
-import { findGivableCode } from "../store/codes";
-import { findMail, listAttachmentsByMail } from "../store/mails";
-import type { Db } from "../store/db";
+} from "../../store/approval-requests";
+import { findGivableCode } from "../../store/codes";
+import { findMail, listAttachmentsByMail } from "../../store/mails";
+import type { Db } from "../../store/db";
 import {
   findOutgoingMail,
   listOutgoingAttachments,
-} from "../store/outgoing-mails";
-import { listSendRules, unmatchedRecipients } from "../store/send-rules";
-import { findService } from "../store/services";
-import { attachmentAccess } from "./mails/attachment-access";
-import { codeForAgent } from "./mails/get-code";
-import { screenAgentAvatarOf } from "./agents/manage-agents";
-import type { OperationDefinition } from "./core/operation";
+} from "../../store/outgoing-mails";
+import { listSendRules, unmatchedRecipients } from "../../store/send-rules";
+import { findService } from "../../store/services";
+import { attachmentAccess } from "../mails/attachment-access";
+import { codeForAgent } from "../mails/get-code";
+import { screenAgentAvatarOf } from "../agents/manage-agents";
+import type { OperationDefinition } from "../core/operation";
 
 export type { ApprovalItem };
 

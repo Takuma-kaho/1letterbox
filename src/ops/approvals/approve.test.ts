@@ -8,12 +8,12 @@ import {
   onlyApprovalId,
   ownAddress,
   requestIdOf,
-} from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
+} from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
 import { decisionOperations } from "./approve";
-import { AuditLogId, ApprovalId, newId } from "../shared/ids";
-import { insertAuditLog, listAuditLogsByAgent } from "../store/audit-logs";
-import type { Db } from "../store/db";
+import { AuditLogId, ApprovalId, newId } from "../../shared/ids";
+import { insertAuditLog, listAuditLogsByAgent } from "../../store/audit-logs";
+import type { Db } from "../../store/db";
 
 async function setup(db: Db) {
   const { op, state } = approvableOperation();

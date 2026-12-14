@@ -76,7 +76,7 @@ import {
 import { getUser } from "../../store/users";
 import { findLoginLinks, findMailCode } from "../receive/extract-codes";
 import { Cursor, encodeCursor } from "../core/inputs";
-import { approvalItemOf } from "../list-approvals";
+import { approvalItemOf } from "../approvals/list-approvals";
 import { checkSessionInStore } from "../auth/login";
 import { parseMailContent } from "../receive/mail-content";
 import { screenAgentAvatarOf } from "../agents/manage-agents";

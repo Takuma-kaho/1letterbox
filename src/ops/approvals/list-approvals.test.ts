@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { onlyApprovalId } from "../../test/helpers/approvals";
-import { codeSetup } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { agentRow } from "../../test/helpers/rows";
-import { insertAgent } from "../store/agents";
+import { onlyApprovalId } from "../../../test/helpers/approvals";
+import { codeSetup } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { agentRow } from "../../../test/helpers/rows";
+import { insertAgent } from "../../store/agents";
 
 describe("list_approvals", () => {
   it("shows what an operation would do, without request_key, and names the agent of one request", async () => {

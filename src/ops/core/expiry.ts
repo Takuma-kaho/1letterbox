@@ -34,7 +34,7 @@ import {
 import { deleteRequestKeysBefore } from "../../store/request-keys";
 import { deleteEndedSessions } from "../../store/sessions";
 import { endWait, listOverdueArrivalWaits } from "../../store/waits";
-import { expireApproval, type ExpiryContext } from "../approvals";
+import { expireApproval, type ExpiryContext } from "../approvals/approvals";
 
 /** The hour (UTC) the daily jobs run at. */
 const DAILY_HOUR_UTC = 0;
