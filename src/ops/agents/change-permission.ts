@@ -13,55 +13,58 @@ import {
   ATTACHMENT_MODES,
   SEND_ATTACHMENT_MODES,
   SEND_RULE_SCOPES,
-} from "../shared/codes";
-import { DAILY_SEND_LIMIT_MAX, DAILY_SEND_LIMIT_MIN } from "../shared/config";
+} from "../../shared/codes";
+import {
+  DAILY_SEND_LIMIT_MAX,
+  DAILY_SEND_LIMIT_MIN,
+} from "../../shared/config";
 import {
   AddressId,
   SendRuleId,
   ServiceId,
   ViewRuleId,
   newId,
-} from "../shared/ids";
-import { RequestKey } from "../shared/inputs";
+} from "../../shared/ids";
+import { RequestKey } from "../../shared/inputs";
 import {
   AttachmentSender,
   NormalisedSender,
   SendRuleRecipient,
-} from "../shared/screen-api";
-import { findAddress, isAddressOwner } from "../store/addresses";
+} from "../../shared/screen-api";
+import { findAddress, isAddressOwner } from "../../store/addresses";
 import {
   findAgent,
   setAgentAuthMails,
   setAgentDailySendLimit,
   setAgentLinks,
   setAgentSendAttachment,
-} from "../store/agents";
+} from "../../store/agents";
 import {
   confirmModeOf,
   hasConfirmSetting,
   upsertConfirmSetting,
-} from "../store/confirm-settings";
+} from "../../store/confirm-settings";
 import {
   findAttachmentRuleFor,
   upsertAttachmentRule,
-} from "../store/attachment-rules";
-import { agentUsesService } from "../store/ledger-entries";
+} from "../../store/attachment-rules";
+import { agentUsesService } from "../../store/ledger-entries";
 import {
   stopPersonalSender,
   hasPersonalSender,
-} from "../store/personal-senders";
+} from "../../store/personal-senders";
 import {
   deleteSendRule,
   findSendRule,
   insertSendRule,
-} from "../store/send-rules";
+} from "../../store/send-rules";
 import {
   deleteViewRule,
   findViewRule,
   hasViewRuleNaming,
   insertViewRule,
-} from "../store/view-rules";
-import type { OperationDefinition } from "./core/operation";
+} from "../../store/view-rules";
+import type { OperationDefinition } from "../core/operation";
 
 const CHANGE_PERMISSION_ITEMS = [
   "view_rule",

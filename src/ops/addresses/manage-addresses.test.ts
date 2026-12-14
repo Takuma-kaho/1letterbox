@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { onlyApprovalId } from "../../test/helpers/approvals";
-import { codeSetup } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { agentRow, mailRow } from "../../test/helpers/rows";
+import { onlyApprovalId } from "../../../test/helpers/approvals";
+import { codeSetup } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { agentRow, mailRow } from "../../../test/helpers/rows";
 import { z } from "zod";
-import { sha256Hex } from "../shared/crypto";
-import { ApprovalId } from "../shared/ids";
-import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
+import { sha256Hex } from "../../shared/crypto";
+import { ApprovalId } from "../../shared/ids";
+import { SCREEN_API, screenResultSchema } from "../../shared/screen-api";
 import {
   findAddress,
   findAddressOwner,
   isRetiredAddress,
-} from "../store/addresses";
-import { insertAgent } from "../store/agents";
-import { findApproval } from "../store/approval-requests";
-import { listLedgerEntriesByAddress } from "../store/ledger-entries";
-import { findMail, insertMail } from "../store/mails";
-import { findSenderKind } from "../store/sender-kinds";
-import { listViewRulesByAgent } from "../store/view-rules";
+} from "../../store/addresses";
+import { insertAgent } from "../../store/agents";
+import { findApproval } from "../../store/approval-requests";
+import { listLedgerEntriesByAddress } from "../../store/ledger-entries";
+import { findMail, insertMail } from "../../store/mails";
+import { findSenderKind } from "../../store/sender-kinds";
+import { listViewRulesByAgent } from "../../store/view-rules";
 
 describe("address and ledger management operations", () => {
   it("lists owned and shared addresses, shares/unshares individually and globally, and transfers ownership", async () => {

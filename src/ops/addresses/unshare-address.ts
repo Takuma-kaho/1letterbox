@@ -6,11 +6,14 @@
 // See docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」 and
 // docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」
 import { z } from "zod";
-import { AddressId } from "../shared/ids";
-import { RequestKey } from "../shared/inputs";
-import { findAddress, isAddressOwner } from "../store/addresses";
-import { deleteSharedViewRules, hasSharedViewRule } from "../store/view-rules";
-import type { OperationDefinition } from "./core/operation";
+import { AddressId } from "../../shared/ids";
+import { RequestKey } from "../../shared/inputs";
+import { findAddress, isAddressOwner } from "../../store/addresses";
+import {
+  deleteSharedViewRules,
+  hasSharedViewRule,
+} from "../../store/view-rules";
+import type { OperationDefinition } from "../core/operation";
 
 const UnshareAddressInput = z.strictObject({
   address_id: AddressId,

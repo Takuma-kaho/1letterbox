@@ -10,8 +10,8 @@ import { z } from "zod";
 import {
   ADDRESSES_PER_AGENT,
   ADDRESS_LOCAL_PART_LENGTH,
-} from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
+} from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AddressId,
   LedgerEntryId,
@@ -20,19 +20,19 @@ import {
   newId,
   randomPart,
   type ServiceId as ServiceIdType,
-} from "../shared/ids";
+} from "../../shared/ids";
 import {
   addressExists,
   countOwnedAddresses,
   insertAddress,
   isRetiredAddress,
-} from "../store/addresses";
-import type { Db } from "../store/db";
-import { insertLedgerEntry } from "../store/ledger-entries";
-import { findServiceByName, insertService } from "../store/services";
-import { insertViewRule } from "../store/view-rules";
-import { RequestKey } from "./core/inputs";
-import type { OperationConfig, OperationDefinition } from "./core/operation";
+} from "../../store/addresses";
+import type { Db } from "../../store/db";
+import { insertLedgerEntry } from "../../store/ledger-entries";
+import { findServiceByName, insertService } from "../../store/services";
+import { insertViewRule } from "../../store/view-rules";
+import { RequestKey } from "../core/inputs";
+import type { OperationConfig, OperationDefinition } from "../core/operation";
 
 /**
  * Candidates made before the transaction. A random address is almost never

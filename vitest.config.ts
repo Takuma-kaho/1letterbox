@@ -11,18 +11,18 @@ const SECURITY_LOGIC = [
   "src/shared/ids.ts",
   "src/shared/crypto.ts",
   "src/ops/auth/login.ts",
-  "src/ops/connect-agent.ts",
+  "src/ops/agents/connect-agent.ts",
   "src/entry/auth/cookies.ts",
   "src/ops/dkim.ts",
   "src/ops/approvals.ts",
   "src/ops/approve.ts",
-  "src/ops/register-service.ts",
+  "src/ops/addresses/register-service.ts",
   "src/ops/get-code.ts",
   "src/ops/reply-match.ts",
   "src/ops/send-mail.ts",
-  "src/ops/change-permission.ts",
+  "src/ops/agents/change-permission.ts",
   "src/ops/core/expiry.ts",
-  "src/ops/anomaly.ts",
+  "src/ops/agents/anomaly.ts",
 ];
 
 // Tests run inside the Workers runtime, with the bindings from wrangler.jsonc.

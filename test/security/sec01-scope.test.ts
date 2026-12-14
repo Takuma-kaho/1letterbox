@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withDb } from "../helpers/db";
 import { agentWithAddress } from "../helpers/mailbox";
 import { AddressId, SessionId, newId } from "../../src/shared/ids";
-import { pauseAddress } from "../../src/ops/pause-address";
+import { pauseAddress } from "../../src/ops/addresses/pause-address";
 import { findAddress } from "../../src/store/addresses";
 import { z } from "zod";
 import { ApprovalId } from "../../src/shared/ids";

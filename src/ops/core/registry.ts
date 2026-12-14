@@ -1,8 +1,8 @@
 // The operations that exist in this version, by name.
 // See docs/04_design/01_external/10_operation_list.md「4. 版ごとの範囲」
 import { decisionOperations } from "../approve";
-import { changePermission } from "../change-permission";
-import { createAddress } from "../create-address";
+import { changePermission } from "../agents/change-permission";
+import { createAddress } from "../addresses/create-address";
 import { getAttachment } from "../get-attachment";
 import {
   getUpdateStatus,
@@ -11,10 +11,10 @@ import {
   startUpdate,
 } from "../update";
 import { getCode } from "../get-code";
-import { getMyPermissions } from "../get-my-permissions";
+import { getMyPermissions } from "../agents/get-my-permissions";
 import { getHomeSummary } from "../home-summary";
 import { listApprovals } from "../list-approvals";
-import { listLedger } from "../list-ledger";
+import { listLedger } from "../addresses/list-ledger";
 import { listLogs } from "../list-logs";
 import { deleteAllData } from "../delete-all-data";
 import { exportData } from "../export-data";
@@ -43,7 +43,7 @@ import {
   transferAgentAddress,
   unshareAgentAddress,
   updateAddressService,
-} from "../manage-addresses";
+} from "../addresses/manage-addresses";
 import {
   addServiceDomain,
   deleteMailOp,
@@ -66,7 +66,7 @@ import {
   revokeAgentOp,
   unhideAgentOp,
   setAgentAvatarOp,
-} from "../manage-agents";
+} from "../agents/manage-agents";
 import { renameProfile, setProfileAvatar } from "../profile";
 import {
   connectMail,
@@ -75,16 +75,16 @@ import {
   listMailConnections,
   regenerateForwardAddress,
 } from "../mail-connections";
-import { pauseAddress, resumeAddress } from "../pause-address";
+import { pauseAddress, resumeAddress } from "../addresses/pause-address";
 import { addPersonalSendRule, allowPersonalSender } from "../personal-senders";
 import { readMail } from "../read-mail";
-import { registerService } from "../register-service";
+import { registerService } from "../addresses/register-service";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
 import { sendMail } from "../send-mail";
-import { suspendSelf } from "../suspend-self";
-import { unregisterService } from "../unregister-service";
-import { unshareAddress } from "../unshare-address";
-import { shareAddress, transferAddress } from "../hand-over-address";
+import { suspendSelf } from "../agents/suspend-self";
+import { unregisterService } from "../addresses/unregister-service";
+import { unshareAddress } from "../addresses/unshare-address";
+import { shareAddress, transferAddress } from "../addresses/hand-over-address";
 
 const DEFINITIONS: readonly AnyOperation[] = [
   createAddress,

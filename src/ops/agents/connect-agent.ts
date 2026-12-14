@@ -17,13 +17,13 @@
 // personal mail.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
 // docs/04_design/02_internal/02_external_interface.md「3-1. つなぎ方」
-import type { Clock } from "../shared/clock";
+import type { Clock } from "../../shared/clock";
 import { grantPersonalAddressesToNewAgent } from "./connected-view-rules";
 import {
   DEFAULT_DAILY_SEND_LIMIT,
   DEFAULT_SEND_ATTACHMENT,
-} from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
+} from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AgentId,
   AuditLogId,
@@ -31,8 +31,8 @@ import {
   newId,
   type AgentId as AgentIdType,
   type CredentialId as CredentialIdType,
-} from "../shared/ids";
-import { findAgent, insertAgent, listAgents } from "../store/agents";
+} from "../../shared/ids";
+import { findAgent, insertAgent, listAgents } from "../../store/agents";
 import {
   findConsentRedirect,
   findCredentialByConsentHash,
@@ -42,12 +42,12 @@ import {
   oauthAppOf,
   setConsentRedirect,
   setCredentialApp,
-} from "../store/agent-credentials";
-import { insertAuditLog } from "../store/audit-logs";
-import { getDataStore } from "../store/data-store";
-import type { Db } from "../store/db";
-import { findSessionByTokenHash } from "../store/sessions";
-import type { OAuthApp } from "./auth/oauth-app";
+} from "../../store/agent-credentials";
+import { insertAuditLog } from "../../store/audit-logs";
+import { getDataStore } from "../../store/data-store";
+import type { Db } from "../../store/db";
+import { findSessionByTokenHash } from "../../store/sessions";
+import type { OAuthApp } from "../auth/oauth-app";
 
 /** Agent names are 1 to 50 characters, as on the register form of the home screen. */
 const NAME_MAX = 50;

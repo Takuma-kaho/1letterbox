@@ -3,8 +3,8 @@
 // addresses it can send from, and its current send rules and limits.
 // See docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」 and
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
-import type { AttachmentMode } from "../shared/codes";
-import { listAttachmentRules } from "../store/attachment-rules";
+import type { AttachmentMode } from "../../shared/codes";
+import { listAttachmentRules } from "../../store/attachment-rules";
 import { z } from "zod";
 import type {
   AuthMailMode,
@@ -13,24 +13,24 @@ import type {
   MailKind,
   SendAttachmentMode,
   ViewRuleOrigin,
-} from "../shared/codes";
+} from "../../shared/codes";
 import type {
   AddressId,
   SendRuleId,
   ServiceId,
   ViewRuleId,
-} from "../shared/ids";
-import { findAddress } from "../store/addresses";
-import { findAgent } from "../store/agents";
-import { listConfirmSettingsForAgent } from "../store/confirm-settings";
+} from "../../shared/ids";
+import { findAddress } from "../../store/addresses";
+import { findAgent } from "../../store/agents";
+import { listConfirmSettingsForAgent } from "../../store/confirm-settings";
 import {
   listPersonalSendersForAgent,
   type AllowedPersonalSender,
-} from "../store/personal-senders";
-import { listSendRules } from "../store/send-rules";
-import { findService } from "../store/services";
-import { listViewRulesByAgent } from "../store/view-rules";
-import type { OperationDefinition } from "./core/operation";
+} from "../../store/personal-senders";
+import { listSendRules } from "../../store/send-rules";
+import { findService } from "../../store/services";
+import { listViewRulesByAgent } from "../../store/view-rules";
+import type { OperationDefinition } from "../core/operation";
 
 const GetMyPermissionsInput = z.strictObject({});
 

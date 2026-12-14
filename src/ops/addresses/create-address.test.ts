@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { withDb } from "../../test/helpers/db";
-import { TEST_ADDRESS_DOMAIN, agentCaller } from "../../test/helpers/executor";
-import { agentRow } from "../../test/helpers/rows";
-import { ADDRESSES_PER_AGENT } from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
-import { AddressId, CredentialId, newId, type AgentId } from "../shared/ids";
-import { insertAgent } from "../store/agents";
-import type { Db } from "../store/db";
-import { listLedgerEntriesByAddress } from "../store/ledger-entries";
-import { findServiceByName } from "../store/services";
-import { listViewRulesByAgent } from "../store/view-rules";
+import { withDb } from "../../../test/helpers/db";
+import {
+  TEST_ADDRESS_DOMAIN,
+  agentCaller,
+} from "../../../test/helpers/executor";
+import { agentRow } from "../../../test/helpers/rows";
+import { ADDRESSES_PER_AGENT } from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
+import { AddressId, CredentialId, newId, type AgentId } from "../../shared/ids";
+import { insertAgent } from "../../store/agents";
+import type { Db } from "../../store/db";
+import { listLedgerEntriesByAddress } from "../../store/ledger-entries";
+import { findServiceByName } from "../../store/services";
+import { listViewRulesByAgent } from "../../store/view-rules";
 import { createAddress } from "./create-address";
-import type { OperationContext } from "./core/operation";
+import type { OperationContext } from "../core/operation";
 
 const ADDRESS_PATTERN = new RegExp(
   `^[a-z0-9]{10}@${TEST_ADDRESS_DOMAIN.replaceAll(".", "\\.")}$`,

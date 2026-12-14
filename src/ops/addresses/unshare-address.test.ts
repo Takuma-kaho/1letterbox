@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { FakeClock } from "../../test/helpers/clock";
-import { withDb } from "../../test/helpers/db";
+import { FakeClock } from "../../../test/helpers/clock";
+import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
-} from "../../test/helpers/executor";
-import { addressRow, agentRow } from "../../test/helpers/rows";
-import { FakeWaiter } from "../../test/helpers/waiter";
-import { sha256Hex } from "../shared/crypto";
+} from "../../../test/helpers/executor";
+import { addressRow, agentRow } from "../../../test/helpers/rows";
+import { FakeWaiter } from "../../../test/helpers/waiter";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AddressId,
   CredentialId,
   LedgerEntryId,
   ViewRuleId,
   newId,
-} from "../shared/ids";
-import { insertAddress } from "../store/addresses";
-import { insertCredential } from "../store/agent-credentials";
-import { insertAgent } from "../store/agents";
-import type { Db } from "../store/db";
-import { insertLedgerEntry } from "../store/ledger-entries";
-import { hasSharedViewRule, insertViewRule } from "../store/view-rules";
-import { RateLimiter } from "./core/rate-limiter";
-import { OPERATIONS } from "./core/registry";
-import { executeOperation } from "./core/run-operation";
+} from "../../shared/ids";
+import { insertAddress } from "../../store/addresses";
+import { insertCredential } from "../../store/agent-credentials";
+import { insertAgent } from "../../store/agents";
+import type { Db } from "../../store/db";
+import { insertLedgerEntry } from "../../store/ledger-entries";
+import { hasSharedViewRule, insertViewRule } from "../../store/view-rules";
+import { RateLimiter } from "../core/rate-limiter";
+import { OPERATIONS } from "../core/registry";
+import { executeOperation } from "../core/run-operation";
 
 async function setupUnshareHarness(db: Db) {
   const clock = new FakeClock(1_700_000_000_000);

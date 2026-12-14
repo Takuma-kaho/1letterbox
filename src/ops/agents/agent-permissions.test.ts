@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { onlyApprovalId, requestIdOf } from "../../test/helpers/approvals";
-import { FakeClock } from "../../test/helpers/clock";
-import { withDb } from "../../test/helpers/db";
+import { onlyApprovalId, requestIdOf } from "../../../test/helpers/approvals";
+import { FakeClock } from "../../../test/helpers/clock";
+import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
-} from "../../test/helpers/executor";
-import { addressRow, agentRow } from "../../test/helpers/rows";
-import { FakeWaiter } from "../../test/helpers/waiter";
-import { sha256Hex } from "../shared/crypto";
+} from "../../../test/helpers/executor";
+import { addressRow, agentRow } from "../../../test/helpers/rows";
+import { FakeWaiter } from "../../../test/helpers/waiter";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AddressId,
   CredentialId,
@@ -19,9 +19,9 @@ import {
   SessionId,
   ViewRuleId,
   newId,
-} from "../shared/ids";
-import { insertAddress } from "../store/addresses";
-import { insertCredential } from "../store/agent-credentials";
+} from "../../shared/ids";
+import { insertAddress } from "../../store/addresses";
+import { insertCredential } from "../../store/agent-credentials";
 import {
   findAgent,
   insertAgent,
@@ -29,33 +29,33 @@ import {
   setAgentDailySendLimit,
   setAgentLinks,
   setAgentSendAttachment,
-} from "../store/agents";
+} from "../../store/agents";
 import {
   confirmModeOf,
   insertConfirmSetting,
   upsertConfirmSetting,
-} from "../store/confirm-settings";
-import type { Db } from "../store/db";
-import { insertLedgerEntry } from "../store/ledger-entries";
+} from "../../store/confirm-settings";
+import type { Db } from "../../store/db";
+import { insertLedgerEntry } from "../../store/ledger-entries";
 import {
   hasPersonalSender,
   insertPersonalSender,
-} from "../store/personal-senders";
+} from "../../store/personal-senders";
 import {
   findSendRule,
   insertSendRule,
   listSendRules,
-} from "../store/send-rules";
-import { insertService } from "../store/services";
-import { insertSession } from "../store/sessions";
+} from "../../store/send-rules";
+import { insertService } from "../../store/services";
+import { insertSession } from "../../store/sessions";
 import {
   findViewRule,
   insertViewRule,
   listViewRulesByAgent,
-} from "../store/view-rules";
-import { RateLimiter } from "./core/rate-limiter";
-import { OPERATIONS } from "./core/registry";
-import { executeOperation } from "./core/run-operation";
+} from "../../store/view-rules";
+import { RateLimiter } from "../core/rate-limiter";
+import { OPERATIONS } from "../core/registry";
+import { executeOperation } from "../core/run-operation";
 
 async function setupPermissionsHarness(db: Db) {
   const clock = new FakeClock(1_700_000_000_000);

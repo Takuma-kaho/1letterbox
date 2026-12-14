@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { withDb } from "../../test/helpers/db";
-import { agentCaller } from "../../test/helpers/executor";
-import { findAgent } from "../store/agents";
+import { withDb } from "../../../test/helpers/db";
+import { agentCaller } from "../../../test/helpers/executor";
+import { findAgent } from "../../store/agents";
 
 describe("suspend_self", () => {
   it("suspends the caller with the reason self, and tells it to inform the user", async () => {

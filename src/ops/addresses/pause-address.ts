@@ -8,20 +8,20 @@
 // See docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」
 import { z } from "zod";
-import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
-import type { AddressId } from "../shared/ids";
+import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
+import type { AddressId } from "../../shared/ids";
 import {
   findAddress,
   isAddressOwner,
   pauseAddress as pauseRow,
   resumeAddress as resumeRow,
-} from "../store/addresses";
+} from "../../store/addresses";
 import {
   decideApproval,
   listPendingApprovals,
-} from "../store/approval-requests";
-import { ENDED_RESULTS, endWaits } from "./approvals";
-import type { OperationContext, OperationDefinition } from "./core/operation";
+} from "../../store/approval-requests";
+import { ENDED_RESULTS, endWaits } from "../approvals";
+import type { OperationContext, OperationDefinition } from "../core/operation";
 
 type Input = ParsedScreenInput<"pause_address">;
 

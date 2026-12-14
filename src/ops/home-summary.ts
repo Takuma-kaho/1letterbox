@@ -34,7 +34,7 @@ import { countNotificationTargets } from "../store/notification-targets";
 import { getUser } from "../store/users";
 import { screenProfileOf } from "./profile";
 import { approvalItemOf } from "./list-approvals";
-import { screenAgentAvatarOf } from "./manage-agents";
+import { screenAgentAvatarOf } from "./agents/manage-agents";
 import type { OperationDefinition } from "./core/operation";
 import { UPDATE_KEY_WARNING_MS } from "./update";
 

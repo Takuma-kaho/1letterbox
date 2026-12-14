@@ -45,7 +45,7 @@ import {
 } from "../store/mail-connections";
 import { deletePersonalSendersByAddress } from "../store/personal-senders";
 import { deletePersonalSendRulesByAddress } from "../store/send-rules";
-import { grantNewPersonalAddress } from "./connected-view-rules";
+import { grantNewPersonalAddress } from "./agents/connected-view-rules";
 import { isGmailConfirmLink } from "./gmail-confirmation";
 import type {
   OperationConfig,

@@ -20,7 +20,7 @@ import {
   matchesImageMagic,
   parseStoredAgentAvatar,
   toArrayBuffer,
-} from "./manage-agents";
+} from "./agents/manage-agents";
 import type { OperationDefinition } from "./core/operation";
 
 /** Where the screen fetches the user's uploaded icon. */

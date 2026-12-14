@@ -7,20 +7,20 @@ import {
   deleteAttachmentRule,
   listAttachmentRules,
   upsertAttachmentRule,
-} from "../store/attachment-rules";
+} from "../../store/attachment-rules";
 import { z } from "zod";
-import type { Clock } from "../shared/clock";
+import type { Clock } from "../../shared/clock";
 import {
   AVATAR_COLORS,
   AVATAR_IMAGE_MIMES,
   AVATAR_PROVIDERS,
   type AvatarImageMime,
-} from "../shared/codes";
+} from "../../shared/codes";
 import {
   DEFAULT_DAILY_SEND_LIMIT,
   DEFAULT_SEND_ATTACHMENT,
-} from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
+} from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AgentId,
   AuditLogId,
@@ -29,22 +29,22 @@ import {
   ViewRuleId,
   newId,
   randomPart,
-} from "../shared/ids";
+} from "../../shared/ids";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenAgentAvatar,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import { findAddress } from "../store/addresses";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import { findAddress } from "../../store/addresses";
 import { grantPersonalAddressesToNewAgent } from "./connected-view-rules";
 import {
   credentialMethodOf,
   oauthAppOf,
   deleteCredentialsByAgent,
   insertCredential,
-} from "../store/agent-credentials";
+} from "../../store/agent-credentials";
 import {
   findAgent,
   insertAgent,
@@ -58,42 +58,42 @@ import {
   setAgentLinks,
   setAgentSendAttachment,
   suspendAgent as suspendAgentRow,
-} from "../store/agents";
-import { insertAuditLog } from "../store/audit-logs";
+} from "../../store/agents";
+import { insertAuditLog } from "../../store/audit-logs";
 import {
   listConfirmSettingsForAgent,
   upsertConfirmSetting,
-} from "../store/confirm-settings";
-import { getDataStore } from "../store/data-store";
-import type { Db } from "../store/db";
+} from "../../store/confirm-settings";
+import { getDataStore } from "../../store/data-store";
+import type { Db } from "../../store/db";
 import {
   avatarFileKey,
   deleteFiles,
   getFile,
   profileAvatarFileKey,
   putFile,
-} from "../store/files";
+} from "../../store/files";
 import {
   deleteSendRule,
   findSendRule,
   insertSendRule,
   listSendRules,
-} from "../store/send-rules";
+} from "../../store/send-rules";
 import {
   listPersonalSendersForAgent,
   stopPersonalSender,
-} from "../store/personal-senders";
-import { findService } from "../store/services";
-import { getUser } from "../store/users";
+} from "../../store/personal-senders";
+import { findService } from "../../store/services";
+import { getUser } from "../../store/users";
 import {
   deleteViewRule,
   findViewRule,
   insertViewRule,
   listViewRulesByAgent,
-} from "../store/view-rules";
-import { cancelAgentRequests } from "./approvals";
-import { checkSessionInStore } from "./auth/login";
-import type { OperationContext, OperationDefinition } from "./core/operation";
+} from "../../store/view-rules";
+import { cancelAgentRequests } from "../approvals";
+import { checkSessionInStore } from "../auth/login";
+import type { OperationContext, OperationDefinition } from "../core/operation";
 
 const MAX_AVATAR_BYTES = 150 * 1024;
 

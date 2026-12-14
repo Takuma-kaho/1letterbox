@@ -25,7 +25,7 @@ import {
   insertPersonalSender,
 } from "../store/personal-senders";
 import { insertSendRule } from "../store/send-rules";
-import { recordUserSetting } from "./manage-agents";
+import { recordUserSetting } from "./agents/manage-agents";
 import type { OperationDefinition } from "./core/operation";
 
 function isLiveAgent(db: Db, agentId: AgentId): boolean {

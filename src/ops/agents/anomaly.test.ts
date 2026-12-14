@@ -1,15 +1,20 @@
 // Counting what an agent did, for stopping one that behaves unusually.
 // The common flow around it is tested in test/security/sec13-anomaly.test.ts.
 import { describe, expect, it } from "vitest";
-import { withDb } from "../../test/helpers/db";
-import { addressRow, agentRow } from "../../test/helpers/rows";
-import { ANOMALY_OUT_OF_RANGE_SENDS } from "../shared/config";
-import { OutgoingMailId, SendRuleId, newId, randomPart } from "../shared/ids";
-import { insertAddress } from "../store/addresses";
-import { insertAgent } from "../store/agents";
-import type { Db } from "../store/db";
-import { insertOutgoingMail } from "../store/outgoing-mails";
-import { insertSendRule } from "../store/send-rules";
+import { withDb } from "../../../test/helpers/db";
+import { addressRow, agentRow } from "../../../test/helpers/rows";
+import { ANOMALY_OUT_OF_RANGE_SENDS } from "../../shared/config";
+import {
+  OutgoingMailId,
+  SendRuleId,
+  newId,
+  randomPart,
+} from "../../shared/ids";
+import { insertAddress } from "../../store/addresses";
+import { insertAgent } from "../../store/agents";
+import type { Db } from "../../store/db";
+import { insertOutgoingMail } from "../../store/outgoing-mails";
+import { insertSendRule } from "../../store/send-rules";
 import { isOverLimits } from "./anomaly";
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0);

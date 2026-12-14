@@ -8,7 +8,7 @@ import type { Db } from "../store/db";
 import { getFile, profileAvatarFileKey } from "../store/files";
 import { getUser, insertUser } from "../store/users";
 import { getHomeSummary } from "./home-summary";
-import { findAvatarForSessionInStore } from "./manage-agents";
+import { findAvatarForSessionInStore } from "./agents/manage-agents";
 import { renameProfile, setProfileAvatar } from "./profile";
 
 const OPS = [renameProfile, setProfileAvatar, getHomeSummary];

@@ -5,16 +5,16 @@ import {
   ANOMALY_CODE_CALLS,
   ANOMALY_OUT_OF_RANGE_SENDS,
   ANOMALY_REJECTIONS,
-} from "../shared/config";
-import { AuditLogId, newId, type AgentId } from "../shared/ids";
-import { suspendAgent } from "../store/agents";
-import { countRejectedApprovalsSince } from "../store/approval-requests";
-import { insertAuditLog } from "../store/audit-logs";
-import type { Db } from "../store/db";
-import { listDedicatedOutgoingRecipientsSince } from "../store/outgoing-mails";
-import { countRequestKeysSince } from "../store/request-keys";
-import { allRecipientsAllowed, listSendRules } from "../store/send-rules";
-import { cancelAgentRequests, type ExpiryContext } from "./approvals";
+} from "../../shared/config";
+import { AuditLogId, newId, type AgentId } from "../../shared/ids";
+import { suspendAgent } from "../../store/agents";
+import { countRejectedApprovalsSince } from "../../store/approval-requests";
+import { insertAuditLog } from "../../store/audit-logs";
+import type { Db } from "../../store/db";
+import { listDedicatedOutgoingRecipientsSince } from "../../store/outgoing-mails";
+import { countRequestKeysSince } from "../../store/request-keys";
+import { allRecipientsAllowed, listSendRules } from "../../store/send-rules";
+import { cancelAgentRequests, type ExpiryContext } from "../approvals";
 
 /**
  * Whether an agent went over any limit, counting what it did up to `now`:

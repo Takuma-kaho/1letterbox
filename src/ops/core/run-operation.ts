@@ -44,7 +44,7 @@ import { findRequestKey, insertRequestKey } from "../../store/request-keys";
 import { touchSession } from "../../store/sessions";
 import { deleteOlderOauthCredentials } from "../../store/agent-credentials";
 import { findWait } from "../../store/waits";
-import { isOverLimits, suspendForAnomaly } from "../anomaly";
+import { isOverLimits, suspendForAnomaly } from "../agents/anomaly";
 import { requestApproval, resumeApprovalWait } from "../approvals";
 import { authenticate, hashCallSecret } from "../auth/authenticate";
 import {

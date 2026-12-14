@@ -12,11 +12,11 @@ import {
   type AddressId,
   type AgentId,
   type MailConnectionId,
-} from "../shared/ids";
-import { listAgents } from "../store/agents";
-import type { Db } from "../store/db";
-import { listPersonalConnections } from "../store/mail-connections";
-import { insertViewRule } from "../store/view-rules";
+} from "../../shared/ids";
+import { listAgents } from "../../store/agents";
+import type { Db } from "../../store/db";
+import { listPersonalConnections } from "../../store/mail-connections";
+import { insertViewRule } from "../../store/view-rules";
 
 function insertConnectedRule(
   db: Db,
