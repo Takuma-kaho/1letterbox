@@ -4,32 +4,32 @@
 // never treated as pending, even before it is cleaned up.
 // See docs/04_design/02_internal/03_processing_logic.md「8-1. 待つ（エージェントの側）」 and
 // 「9. 期限の処理」
-import { isToolName, type WaitStatus } from "../shared/codes";
-import { OPERATION_APPROVAL_TTL_MS } from "../shared/config";
+import { isToolName, type WaitStatus } from "../../shared/codes";
+import { OPERATION_APPROVAL_TTL_MS } from "../../shared/config";
 import {
   AgentId,
   ApprovalId,
   OutgoingMailId,
   WaitId,
   newId,
-} from "../shared/ids";
-import type { OpResult } from "../shared/types";
+} from "../../shared/ids";
+import type { OpResult } from "../../shared/types";
 import {
   decideApproval,
   findApproval,
   insertApproval,
   listPendingApprovalsByAgent,
   type ApprovalRow,
-} from "../store/approval-requests";
+} from "../../store/approval-requests";
 import {
   cancelWaitingOutgoingMailsByAgent,
   updateOutgoingMailStatus,
-} from "../store/outgoing-mails";
-import { endWait, insertWait, listWaitsByApproval } from "../store/waits";
-import type { WaitRow } from "../store/waits";
-import type { OperationContext, Step, Waiting } from "./core/operation";
-import type { AnyOperation } from "./core/run-operation";
-import { storedResultOf } from "./core/stored-result";
+} from "../../store/outgoing-mails";
+import { endWait, insertWait, listWaitsByApproval } from "../../store/waits";
+import type { WaitRow } from "../../store/waits";
+import type { OperationContext, Step, Waiting } from "../core/operation";
+import type { AnyOperation } from "../core/run-operation";
+import { storedResultOf } from "../core/stored-result";
 
 /** What ending a request needs: no caller, so the scheduled jobs can do it too. */
 export type ExpiryContext = Pick<

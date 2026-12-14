@@ -20,7 +20,7 @@ import {
   decideApproval,
   listPendingApprovals,
 } from "../../store/approval-requests";
-import { ENDED_RESULTS, endWaits } from "../approvals";
+import { ENDED_RESULTS, endWaits } from "../approvals/approvals";
 import type { OperationContext, OperationDefinition } from "../core/operation";
 
 type Input = ParsedScreenInput<"pause_address">;

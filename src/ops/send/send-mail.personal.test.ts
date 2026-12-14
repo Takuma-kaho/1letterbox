@@ -7,26 +7,26 @@ import {
   approvalHarness,
   onlyApprovalId,
   requestIdOf,
-} from "../../test/helpers/approvals";
-import { AGENT_OPERATIONS } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
-import { fakeNotifier } from "../../test/helpers/notifier";
-import { userRow } from "../../test/helpers/rows";
-import type { GmailSendOutcome, PersonalSender } from "../external/google";
-import { encryptSecret, importSecretKey } from "../shared/crypto";
-import { OutgoingMailId } from "../shared/ids";
-import { SCREEN_API } from "../shared/screen-api";
-import type { Db } from "../store/db";
+} from "../../../test/helpers/approvals";
+import { AGENT_OPERATIONS } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { TEST_ENCRYPTION_KEY } from "../../../test/helpers/executor";
+import { fakeNotifier } from "../../../test/helpers/notifier";
+import { userRow } from "../../../test/helpers/rows";
+import type { GmailSendOutcome, PersonalSender } from "../../external/google";
+import { encryptSecret, importSecretKey } from "../../shared/crypto";
+import { OutgoingMailId } from "../../shared/ids";
+import { SCREEN_API } from "../../shared/screen-api";
+import type { Db } from "../../store/db";
 import {
   connectSending,
   findMailConnectionByAddress,
-} from "../store/mail-connections";
-import { findOutgoingMail } from "../store/outgoing-mails";
-import { listSendRules } from "../store/send-rules";
-import { insertUser } from "../store/users";
-import { SEND_SECRET_CONTEXT } from "./connect-sending";
-import type { OperationOutcome } from "./core/run-operation";
+} from "../../store/mail-connections";
+import { findOutgoingMail } from "../../store/outgoing-mails";
+import { listSendRules } from "../../store/send-rules";
+import { insertUser } from "../../store/users";
+import { SEND_SECRET_CONTEXT } from "../connect-sending";
+import type { OperationOutcome } from "../core/run-operation";
 
 const PERSONAL = "someone@personal.example";
 

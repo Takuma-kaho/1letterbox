@@ -1,29 +1,29 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { FakeClock } from "../../test/helpers/clock";
-import { withDb } from "../../test/helpers/db";
+import { FakeClock } from "../../../test/helpers/clock";
+import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
-} from "../../test/helpers/executor";
+} from "../../../test/helpers/executor";
 import {
   addressRow,
   agentRow,
   mailRow,
   userRow,
-} from "../../test/helpers/rows";
-import { FakeWaiter } from "../../test/helpers/waiter";
+} from "../../../test/helpers/rows";
+import { FakeWaiter } from "../../../test/helpers/waiter";
 import type {
   EmailSender,
   OutgoingEmailPayload,
   SendMailOutcome,
-} from "../external/email-service";
+} from "../../external/email-service";
 import {
   OUTGOING_ATTACHMENTS_MAX_BYTES,
   SEND_APPROVAL_TTL_MS,
-} from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
+} from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AddressId,
   CredentialId,
@@ -33,38 +33,38 @@ import {
   SessionId,
   ViewRuleId,
   newId,
-} from "../shared/ids";
-import { SCREEN_API } from "../shared/screen-api";
-import { insertAddress, pauseAddress } from "../store/addresses";
-import { insertCredential } from "../store/agent-credentials";
+} from "../../shared/ids";
+import { SCREEN_API } from "../../shared/screen-api";
+import { insertAddress, pauseAddress } from "../../store/addresses";
+import { insertCredential } from "../../store/agent-credentials";
 import {
   insertAgent,
   setAgentDailySendLimit,
   setAgentSendAttachment,
   suspendAgent,
-} from "../store/agents";
-import { listPendingApprovals } from "../store/approval-requests";
-import type { Db } from "../store/db";
-import { getFile } from "../store/files";
-import { insertLedgerEntry } from "../store/ledger-entries";
-import { insertMail, type MailRow } from "../store/mails";
+} from "../../store/agents";
+import { listPendingApprovals } from "../../store/approval-requests";
+import type { Db } from "../../store/db";
+import { getFile } from "../../store/files";
+import { insertLedgerEntry } from "../../store/ledger-entries";
+import { insertMail, type MailRow } from "../../store/mails";
 import {
   findOutgoingMail,
   listOutgoingAttachments,
-} from "../store/outgoing-mails";
-import { insertSendRule, listSendRules } from "../store/send-rules";
-import { insertSession } from "../store/sessions";
-import { insertUser } from "../store/users";
-import { insertViewRule } from "../store/view-rules";
-import { RateLimiter } from "./core/rate-limiter";
-import { OPERATIONS } from "./core/registry";
-import { executeOperation } from "./core/run-operation";
+} from "../../store/outgoing-mails";
+import { insertSendRule, listSendRules } from "../../store/send-rules";
+import { insertSession } from "../../store/sessions";
+import { insertUser } from "../../store/users";
+import { insertViewRule } from "../../store/view-rules";
+import { RateLimiter } from "../core/rate-limiter";
+import { OPERATIONS } from "../core/registry";
+import { executeOperation } from "../core/run-operation";
 import {
   canSendFromAddress,
   decodeBase64Strict,
   needsSendApproval,
 } from "./send-mail";
-import { isBlockedAttachment } from "../shared/file-safety";
+import { isBlockedAttachment } from "../../shared/file-safety";
 
 async function setupSendHarness(
   db: Db,

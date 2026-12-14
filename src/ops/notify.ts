@@ -41,7 +41,7 @@ import {
 } from "../store/notification-targets";
 import { findOutgoingMail } from "../store/outgoing-mails";
 import { getUser } from "../store/users";
-import { approvalItemOf } from "./list-approvals";
+import { approvalItemOf } from "./approvals/list-approvals";
 
 /** Where the secret of a target is stored, for encryptSecret. */
 export const TARGET_SECRET_CONTEXT = "notification_targets.secret";

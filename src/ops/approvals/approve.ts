@@ -8,7 +8,7 @@
 // keeps that the user approved it.
 // See docs/04_design/02_internal/03_processing_logic.md「8-2. 決める（人間の側）」 and
 // 「8-3. 承認したときに、もう一度確かめること」
-import { CODE_AFTER_APPROVAL_MS } from "../shared/config";
+import { CODE_AFTER_APPROVAL_MS } from "../../shared/config";
 import {
   AuditLogId,
   CodeId,
@@ -16,35 +16,35 @@ import {
   OutgoingMailId,
   SendRuleId,
   newId,
-} from "../shared/ids";
-import type { ScreenMessageId } from "../shared/messages";
-import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
-import type { OpResult } from "../shared/types";
-import { findAgent } from "../store/agents";
-import { decideApproval, findApproval } from "../store/approval-requests";
-import type { ApprovalRow } from "../store/approval-requests";
-import { upsertAttachmentRule } from "../store/attachment-rules";
-import { insertAuditLog } from "../store/audit-logs";
+} from "../../shared/ids";
+import type { ScreenMessageId } from "../../shared/messages";
+import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
+import type { OpResult } from "../../shared/types";
+import { findAgent } from "../../store/agents";
+import { decideApproval, findApproval } from "../../store/approval-requests";
+import type { ApprovalRow } from "../../store/approval-requests";
+import { upsertAttachmentRule } from "../../store/attachment-rules";
+import { insertAuditLog } from "../../store/audit-logs";
 import {
   deleteCodesOfMail,
   findCode,
   findGivableCode,
   setCodeExpiry,
-} from "../store/codes";
+} from "../../store/codes";
 import {
   findOutgoingMail,
   markOutgoingMailSent,
   updateOutgoingMailStatus,
-} from "../store/outgoing-mails";
+} from "../../store/outgoing-mails";
 import {
   insertSendRule,
   listSendRules,
   unmatchedRecipients,
-} from "../store/send-rules";
-import { findVisibleMail } from "../store/mails";
-import { listWaitsByApproval } from "../store/waits";
+} from "../../store/send-rules";
+import { findVisibleMail } from "../../store/mails";
+import { listWaitsByApproval } from "../../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
-import { canStillGetCode } from "./mails/get-code";
+import { canStillGetCode } from "../mails/get-code";
 import {
   isWaiting,
   type AfterCommitEnv,
@@ -52,13 +52,13 @@ import {
   type OperationContext,
   type OperationDefinition,
   type StoredResult,
-} from "./core/operation";
-import type { AnyOperation } from "./core/run-operation";
+} from "../core/operation";
+import type { AnyOperation } from "../core/run-operation";
 import {
   deliverOutgoingMail,
   isSendingCut,
   sendableAddress,
-} from "./send-mail";
+} from "../send/send-mail";
 
 type ApproveInput = ParsedScreenInput<"approve">;
 type RejectInput = ParsedScreenInput<"reject">;

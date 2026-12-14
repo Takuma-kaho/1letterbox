@@ -40,7 +40,7 @@ import {
   type MailRow,
 } from "../../store/mails";
 import { endWait, findWait, insertWait, type WaitRow } from "../../store/waits";
-import { ENDED_RESULTS, expireApproval } from "../approvals";
+import { ENDED_RESULTS, expireApproval } from "../approvals/approvals";
 import { attachmentAccess } from "./attachment-access";
 import { RequestKey } from "../core/inputs";
 import type {

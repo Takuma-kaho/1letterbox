@@ -68,7 +68,7 @@ import {
   linkWaitToApproval,
   type WaitRow,
 } from "../../store/waits";
-import { ENDED_RESULTS, expireApproval } from "../approvals";
+import { ENDED_RESULTS, expireApproval } from "../approvals/approvals";
 import { RequestKey } from "../core/inputs";
 import type {
   OperationContext,

@@ -3,22 +3,22 @@
 // contents (SEC07/SEC08).
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { onlyApprovalId, requestIdOf } from "../../test/helpers/approvals";
-import { codeSetup } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
+import { onlyApprovalId, requestIdOf } from "../../../test/helpers/approvals";
+import { codeSetup } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
   agentCaller,
-} from "../../test/helpers/executor";
-import { addressRow, agentRow, userRow } from "../../test/helpers/rows";
-import { FakeWaiter } from "../../test/helpers/waiter";
+} from "../../../test/helpers/executor";
+import { addressRow, agentRow, userRow } from "../../../test/helpers/rows";
+import { FakeWaiter } from "../../../test/helpers/waiter";
 import {
   CALL_WAIT_MS,
   CODE_APPROVAL_TTL_MS,
   CODE_WAIT_MS,
-} from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
+} from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
 import {
   ApprovalId,
   CredentialId,
@@ -26,19 +26,19 @@ import {
   SessionId,
   WaitId,
   newId,
-} from "../shared/ids";
-import { insertAddress } from "../store/addresses";
-import { insertAgent } from "../store/agents";
-import { insertCredential } from "../store/agent-credentials";
-import { insertApproval } from "../store/approval-requests";
-import { insertLedgerEntry } from "../store/ledger-entries";
-import { insertSession } from "../store/sessions";
-import { insertUser } from "../store/users";
-import { insertWait } from "../store/waits";
-import { RateLimiter } from "./core/rate-limiter";
-import { OPERATIONS } from "./core/registry";
-import { executeOperation } from "./core/run-operation";
-import { FakeClock } from "../../test/helpers/clock";
+} from "../../shared/ids";
+import { insertAddress } from "../../store/addresses";
+import { insertAgent } from "../../store/agents";
+import { insertCredential } from "../../store/agent-credentials";
+import { insertApproval } from "../../store/approval-requests";
+import { insertLedgerEntry } from "../../store/ledger-entries";
+import { insertSession } from "../../store/sessions";
+import { insertUser } from "../../store/users";
+import { insertWait } from "../../store/waits";
+import { RateLimiter } from "../core/rate-limiter";
+import { OPERATIONS } from "../core/registry";
+import { executeOperation } from "../core/run-operation";
+import { FakeClock } from "../../../test/helpers/clock";
 
 const WaitOutput = z.strictObject({
   waits: z.array(

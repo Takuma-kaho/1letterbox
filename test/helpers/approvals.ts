@@ -2,7 +2,7 @@
 // to the given operations, for tests of approvals through the common flow.
 import { z } from "zod";
 import { TEST_ENCRYPTION_KEY } from "./executor";
-import { decisionOperations } from "../../src/ops/approve";
+import { decisionOperations } from "../../src/ops/approvals/approve";
 import { RequestKey } from "../../src/ops/core/inputs";
 import type {
   OperationConfig,

@@ -8,25 +8,25 @@ import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
+} from "../../shared/screen-api";
 import {
   PersonalSenderId,
   SendRuleId,
   newId,
   type AddressId,
   type AgentId,
-} from "../shared/ids";
-import { findAddress } from "../store/addresses";
-import { findAgent } from "../store/agents";
-import type { Db } from "../store/db";
-import { findMailConnectionByAddress } from "../store/mail-connections";
+} from "../../shared/ids";
+import { findAddress } from "../../store/addresses";
+import { findAgent } from "../../store/agents";
+import type { Db } from "../../store/db";
+import { findMailConnectionByAddress } from "../../store/mail-connections";
 import {
   hasPersonalSender,
   insertPersonalSender,
-} from "../store/personal-senders";
-import { insertSendRule } from "../store/send-rules";
-import { recordUserSetting } from "./agents/manage-agents";
-import type { OperationDefinition } from "./core/operation";
+} from "../../store/personal-senders";
+import { insertSendRule } from "../../store/send-rules";
+import { recordUserSetting } from "../agents/manage-agents";
+import type { OperationDefinition } from "../core/operation";
 
 function isLiveAgent(db: Db, agentId: AgentId): boolean {
   const agent = findAgent(db, agentId);

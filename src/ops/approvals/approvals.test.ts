@@ -4,25 +4,25 @@ import { describe, expect, it } from "vitest";
 import {
   approvableOperation,
   approvalHarness,
-} from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { agentRow } from "../../test/helpers/rows";
-import { ApprovalId, SessionId, WaitId, newId } from "../shared/ids";
-import { insertAgent } from "../store/agents";
+} from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { agentRow } from "../../../test/helpers/rows";
+import { ApprovalId, SessionId, WaitId, newId } from "../../shared/ids";
+import { insertAgent } from "../../store/agents";
 import {
   findApproval,
   insertApproval,
   type ApprovalRow,
-} from "../store/approval-requests";
-import type { Db } from "../store/db";
-import { findWait, insertWait, type WaitRow } from "../store/waits";
+} from "../../store/approval-requests";
+import type { Db } from "../../store/db";
+import { findWait, insertWait, type WaitRow } from "../../store/waits";
 import {
   expireApproval,
   requestApproval,
   resumeApprovalWait,
 } from "./approvals";
 import { decisionOperations } from "./approve";
-import type { OperationContext } from "./core/operation";
+import type { OperationContext } from "../core/operation";
 
 function context(db: Db, actor: OperationContext["actor"]): OperationContext {
   return {

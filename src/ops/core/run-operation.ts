@@ -45,7 +45,7 @@ import { touchSession } from "../../store/sessions";
 import { deleteOlderOauthCredentials } from "../../store/agent-credentials";
 import { findWait } from "../../store/waits";
 import { isOverLimits, suspendForAnomaly } from "../agents/anomaly";
-import { requestApproval, resumeApprovalWait } from "../approvals";
+import { requestApproval, resumeApprovalWait } from "../approvals/approvals";
 import { authenticate, hashCallSecret } from "../auth/authenticate";
 import {
   isWaiting,
