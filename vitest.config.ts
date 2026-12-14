@@ -5,12 +5,12 @@ import { defineConfig } from "vitest/config";
 // must stay at 90% or more for these files.
 // See docs/05_development/00_test_plan.md「4-1. 対象」 and「4-3. 合格の基準」
 const SECURITY_LOGIC = [
-  "src/ops/run-operation.ts",
-  "src/ops/authenticate.ts",
-  "src/ops/rate-limiter.ts",
+  "src/ops/core/run-operation.ts",
+  "src/ops/auth/authenticate.ts",
+  "src/ops/core/rate-limiter.ts",
   "src/shared/ids.ts",
   "src/shared/crypto.ts",
-  "src/ops/login.ts",
+  "src/ops/auth/login.ts",
   "src/ops/connect-agent.ts",
   "src/entry/auth/cookies.ts",
   "src/ops/dkim.ts",
@@ -21,7 +21,7 @@ const SECURITY_LOGIC = [
   "src/ops/reply-match.ts",
   "src/ops/send-mail.ts",
   "src/ops/change-permission.ts",
-  "src/ops/expiry.ts",
+  "src/ops/core/expiry.ts",
   "src/ops/anomaly.ts",
 ];
 

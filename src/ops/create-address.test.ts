@@ -12,7 +12,7 @@ import { listLedgerEntriesByAddress } from "../store/ledger-entries";
 import { findServiceByName } from "../store/services";
 import { listViewRulesByAgent } from "../store/view-rules";
 import { createAddress } from "./create-address";
-import type { OperationContext } from "./operation";
+import type { OperationContext } from "./core/operation";
 
 const ADDRESS_PATTERN = new RegExp(
   `^[a-z0-9]{10}@${TEST_ADDRESS_DOMAIN.replaceAll(".", "\\.")}$`,

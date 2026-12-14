@@ -92,8 +92,8 @@ import {
   listViewRulesByAgent,
 } from "../store/view-rules";
 import { cancelAgentRequests } from "./approvals";
-import { checkSessionInStore } from "./login";
-import type { OperationContext, OperationDefinition } from "./operation";
+import { checkSessionInStore } from "./auth/login";
+import type { OperationContext, OperationDefinition } from "./core/operation";
 
 const MAX_AVATAR_BYTES = 150 * 1024;
 

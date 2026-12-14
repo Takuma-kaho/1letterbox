@@ -7,7 +7,10 @@
 import { z } from "zod";
 import type { JSONObject, JSONValue, Tool } from "@modelcontextprotocol/server";
 import { isToolName, type ToolName } from "../../shared/codes";
-import type { AnyOperation, OperationRegistry } from "../../ops/run-operation";
+import type {
+  AnyOperation,
+  OperationRegistry,
+} from "../../ops/core/run-operation";
 
 const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
   create_address:

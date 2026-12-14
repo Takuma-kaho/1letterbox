@@ -13,7 +13,7 @@ import {
   verifyAgentCredential,
   type McpCredential,
   type OperationRegistry,
-} from "../../ops/run-operation";
+} from "../../ops/core/run-operation";
 import { CredentialId } from "../../shared/ids";
 import { INSTRUCTIONS } from "./instructions";
 import { listTools } from "./tools";

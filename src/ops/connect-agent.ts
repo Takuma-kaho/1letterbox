@@ -47,7 +47,7 @@ import { insertAuditLog } from "../store/audit-logs";
 import { getDataStore } from "../store/data-store";
 import type { Db } from "../store/db";
 import { findSessionByTokenHash } from "../store/sessions";
-import type { OAuthApp } from "./oauth-app";
+import type { OAuthApp } from "./auth/oauth-app";
 
 /** Agent names are 1 to 50 characters, as on the register form of the home screen. */
 const NAME_MAX = 50;

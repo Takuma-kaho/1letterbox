@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FakeClock } from "../../test/helpers/clock";
+import { FakeClock } from "../../../test/helpers/clock";
 import { RateLimiter } from "./rate-limiter";
 
 describe("RateLimiter", () => {

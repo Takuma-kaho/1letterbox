@@ -21,7 +21,7 @@ import {
   listPendingApprovals,
 } from "../store/approval-requests";
 import { ENDED_RESULTS, endWaits } from "./approvals";
-import type { OperationContext, OperationDefinition } from "./operation";
+import type { OperationContext, OperationDefinition } from "./core/operation";
 
 type Input = ParsedScreenInput<"pause_address">;
 

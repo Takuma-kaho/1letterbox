@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { approvableOperation } from "../../../test/helpers/approvals";
-import { OPERATIONS } from "../../ops/registry";
+import { OPERATIONS } from "../../ops/core/registry";
 import { listTools } from "./tools";
 
 describe("listTools", () => {

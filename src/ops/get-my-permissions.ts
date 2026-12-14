@@ -30,7 +30,7 @@ import {
 import { listSendRules } from "../store/send-rules";
 import { findService } from "../store/services";
 import { listViewRulesByAgent } from "../store/view-rules";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const GetMyPermissionsInput = z.strictObject({});
 

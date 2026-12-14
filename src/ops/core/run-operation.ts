@@ -19,34 +19,34 @@
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」 and
 // docs/04_design/01_external/06_data_exchange.md「3-6. 待つときの流れ」
 import type { z } from "zod";
-import type { Clock } from "../shared/clock";
+import type { Clock } from "../../shared/clock";
 import {
   isToolName,
   type OperationName,
   type WaitStatus,
-} from "../shared/codes";
+} from "../../shared/codes";
 import {
   API_CALLS_PER_MINUTE,
   CALL_WAIT_MS,
   MCP_CALLS_PER_MINUTE,
   RETRY_AFTER_SECONDS,
   SESSION_TTL_MS,
-} from "../shared/config";
-import { AuditLogId, WaitId, newId, type CredentialId } from "../shared/ids";
-import { errorNameOf, logEvent } from "../shared/logger";
-import type { Notice } from "../shared/notice";
-import type { OpResult, WakeKey, Waiter } from "../shared/types";
-import { findAgent, touchAgent } from "../store/agents";
-import { insertAuditLog } from "../store/audit-logs";
-import { getDataStore } from "../store/data-store";
-import type { Db } from "../store/db";
-import { findRequestKey, insertRequestKey } from "../store/request-keys";
-import { touchSession } from "../store/sessions";
-import { deleteOlderOauthCredentials } from "../store/agent-credentials";
-import { findWait } from "../store/waits";
-import { isOverLimits, suspendForAnomaly } from "./anomaly";
-import { requestApproval, resumeApprovalWait } from "./approvals";
-import { authenticate, hashCallSecret } from "./authenticate";
+} from "../../shared/config";
+import { AuditLogId, WaitId, newId, type CredentialId } from "../../shared/ids";
+import { errorNameOf, logEvent } from "../../shared/logger";
+import type { Notice } from "../../shared/notice";
+import type { OpResult, WakeKey, Waiter } from "../../shared/types";
+import { findAgent, touchAgent } from "../../store/agents";
+import { insertAuditLog } from "../../store/audit-logs";
+import { getDataStore } from "../../store/data-store";
+import type { Db } from "../../store/db";
+import { findRequestKey, insertRequestKey } from "../../store/request-keys";
+import { touchSession } from "../../store/sessions";
+import { deleteOlderOauthCredentials } from "../../store/agent-credentials";
+import { findWait } from "../../store/waits";
+import { isOverLimits, suspendForAnomaly } from "../anomaly";
+import { requestApproval, resumeApprovalWait } from "../approvals";
+import { authenticate, hashCallSecret } from "../auth/authenticate";
 import {
   isWaiting,
   type AgentActor,

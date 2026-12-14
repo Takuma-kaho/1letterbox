@@ -5,8 +5,8 @@ import { z } from "zod";
 import { AuditLogId } from "../shared/ids";
 import { IsoTime, toIso } from "../shared/time";
 import { listAuditLogsByAgent } from "../store/audit-logs";
-import { Cursor, Limit, encodeCursor } from "./inputs";
-import type { OperationDefinition } from "./operation";
+import { Cursor, Limit, encodeCursor } from "./core/inputs";
+import type { OperationDefinition } from "./core/operation";
 
 const Input = z.strictObject({
   since: IsoTime.optional(),

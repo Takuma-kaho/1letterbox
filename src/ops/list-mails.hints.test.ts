@@ -6,7 +6,7 @@ import { codeSetup, dataOf } from "../../test/helpers/codes";
 import { withDb } from "../../test/helpers/db";
 import { addressRow, mailRow } from "../../test/helpers/rows";
 import { LedgerEntryId, ViewRuleId, newId } from "../shared/ids";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationOutcome } from "./core/run-operation";
 import { insertAddress } from "../store/addresses";
 import { insertLedgerEntry } from "../store/ledger-entries";
 import { insertMail } from "../store/mails";

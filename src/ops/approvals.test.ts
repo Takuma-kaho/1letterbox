@@ -22,7 +22,7 @@ import {
   resumeApprovalWait,
 } from "./approvals";
 import { decisionOperations } from "./approve";
-import type { OperationContext } from "./operation";
+import type { OperationContext } from "./core/operation";
 
 function context(db: Db, actor: OperationContext["actor"]): OperationContext {
   return {

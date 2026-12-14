@@ -39,8 +39,12 @@ import {
   overlapsOtherService,
 } from "../store/services";
 import { hasViewRuleFor } from "../store/view-rules";
-import { RequestKey } from "./inputs";
-import type { OperationContext, OperationDefinition, Tier } from "./operation";
+import { RequestKey } from "./core/inputs";
+import type {
+  OperationContext,
+  OperationDefinition,
+  Tier,
+} from "./core/operation";
 
 /** A domain name in lower case, as `mail.example.com`. */
 const Domain = z

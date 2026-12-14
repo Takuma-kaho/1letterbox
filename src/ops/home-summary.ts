@@ -35,7 +35,7 @@ import { getUser } from "../store/users";
 import { screenProfileOf } from "./profile";
 import { approvalItemOf } from "./list-approvals";
 import { screenAgentAvatarOf } from "./manage-agents";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 import { UPDATE_KEY_WARNING_MS } from "./update";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

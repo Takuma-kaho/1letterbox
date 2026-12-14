@@ -26,7 +26,7 @@ import { findOutgoingMail } from "../store/outgoing-mails";
 import { listSendRules } from "../store/send-rules";
 import { insertUser } from "../store/users";
 import { SEND_SECRET_CONTEXT } from "./connect-sending";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationOutcome } from "./core/run-operation";
 
 const PERSONAL = "someone@personal.example";
 

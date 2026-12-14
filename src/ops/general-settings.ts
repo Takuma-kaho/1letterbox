@@ -17,12 +17,12 @@ import {
   listSessions as listSessionRows,
 } from "../store/sessions";
 import { setUserLocale, setUserRetention } from "../store/users";
-import { deleteMailsPastRetention } from "./expiry";
+import { deleteMailsPastRetention } from "./core/expiry";
 import {
   isWaiting,
   type OperationContext,
   type OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -5,7 +5,7 @@
 // login cookie and always receive strict SPA security headers; unknown paths
 // return null so the Worker answers 404.
 // See docs/04_design/02_internal/04_screen_detail.md「2-1. 画面の道（URL）」
-import { isLoggedIn } from "../../ops/login";
+import { isLoggedIn } from "../../ops/auth/login";
 import { SESSION_COOKIE, cookieValue, safeReturnPath } from "../auth/cookies";
 
 const ASSET_PREFIX = "/assets/";

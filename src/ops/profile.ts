@@ -21,7 +21,7 @@ import {
   parseStoredAgentAvatar,
   toArrayBuffer,
 } from "./manage-agents";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 /** Where the screen fetches the user's uploaded icon. */
 export const PROFILE_AVATAR_PATH = "/api/avatars/profile";

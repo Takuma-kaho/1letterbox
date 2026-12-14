@@ -14,7 +14,7 @@ import {
   findLedgerEntry,
 } from "../store/ledger-entries";
 import { deleteServiceIfUnused } from "../store/services";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 type Input = ParsedScreenInput<"unregister_service">;
 

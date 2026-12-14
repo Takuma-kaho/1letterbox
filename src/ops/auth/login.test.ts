@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { FakeClock } from "../../test/helpers/clock";
-import { withDb } from "../../test/helpers/db";
-import { fakeGitHub } from "../../test/helpers/github";
-import { sha256Hex } from "../shared/crypto";
-import { SessionId, newId } from "../shared/ids";
-import type { Db } from "../store/db";
-import { findSessionByTokenHash, insertSession } from "../store/sessions";
-import { getUser } from "../store/users";
+import { FakeClock } from "../../../test/helpers/clock";
+import { withDb } from "../../../test/helpers/db";
+import { fakeGitHub } from "../../../test/helpers/github";
+import { sha256Hex } from "../../shared/crypto";
+import { SessionId, newId } from "../../shared/ids";
+import type { Db } from "../../store/db";
+import { findSessionByTokenHash, insertSession } from "../../store/sessions";
+import { getUser } from "../../store/users";
 import { checkSessionInStore, loginInStore, type LoginDeps } from "./login";
-import { RateLimiter } from "./rate-limiter";
+import { RateLimiter } from "../core/rate-limiter";
 
 afterEach(() => {
   vi.restoreAllMocks();

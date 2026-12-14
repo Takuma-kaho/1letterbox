@@ -9,7 +9,7 @@ import { toIso } from "../shared/time";
 import { findApproval } from "../store/approval-requests";
 import type { Db } from "../store/db";
 import { listWaitsByAgent, type WaitRow } from "../store/waits";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const Input = z.strictObject({
   limit: z.number().int().min(1).max(50).default(20),

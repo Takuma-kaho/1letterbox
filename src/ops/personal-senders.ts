@@ -26,7 +26,7 @@ import {
 } from "../store/personal-senders";
 import { insertSendRule } from "../store/send-rules";
 import { recordUserSetting } from "./manage-agents";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 function isLiveAgent(db: Db, agentId: AgentId): boolean {
   const agent = findAgent(db, agentId);

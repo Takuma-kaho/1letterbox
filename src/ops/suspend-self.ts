@@ -4,8 +4,8 @@
 // See docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」
 import { z } from "zod";
 import { suspendAgent } from "../store/agents";
-import type { OperationDefinition } from "./operation";
-import { RequestKey } from "./inputs";
+import type { OperationDefinition } from "./core/operation";
+import { RequestKey } from "./core/inputs";
 
 const Input = z.strictObject({ request_key: RequestKey });
 

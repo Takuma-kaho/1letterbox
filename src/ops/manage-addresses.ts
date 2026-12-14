@@ -92,7 +92,7 @@ import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 export function recordAddressChange(
   ctx: OperationContext,

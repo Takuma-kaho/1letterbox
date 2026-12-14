@@ -11,8 +11,8 @@ import {
 } from "../shared/screen-api";
 import { toIso } from "../shared/time";
 import { listAuditLogs } from "../store/audit-logs";
-import { Cursor, encodeCursor } from "./inputs";
-import type { OperationDefinition } from "./operation";
+import { Cursor, encodeCursor } from "./core/inputs";
+import type { OperationDefinition } from "./core/operation";
 
 const LogCursor = Cursor.pipe(
   z.object({ at: z.number().int(), id: AuditLogId }),

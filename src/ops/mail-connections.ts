@@ -51,7 +51,7 @@ import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 /** The context the confirmation code is encrypted with. */
 export const CONFIRM_CODE_CONTEXT = "mail_connections.confirm_code";

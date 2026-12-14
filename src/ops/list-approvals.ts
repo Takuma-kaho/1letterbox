@@ -40,7 +40,7 @@ import { findService } from "../store/services";
 import { attachmentAccess } from "./attachment-access";
 import { codeForAgent } from "./get-code";
 import { screenAgentAvatarOf } from "./manage-agents";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 export type { ApprovalItem };
 

@@ -30,9 +30,9 @@ import {
 import { listServiceDomains } from "../store/services";
 import { insertSession } from "../store/sessions";
 import { insertUser } from "../store/users";
-import { RateLimiter } from "./rate-limiter";
-import { OPERATIONS } from "./registry";
-import { executeOperation } from "./run-operation";
+import { RateLimiter } from "./core/rate-limiter";
+import { OPERATIONS } from "./core/registry";
+import { executeOperation } from "./core/run-operation";
 import { findAttachmentForSessionInStore } from "./manage-mails";
 
 const RAW_HTML_MAIL = [

@@ -18,7 +18,7 @@ import {
   testNotification,
 } from "./notification-targets";
 import { getHomeSummary } from "./home-summary";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationOutcome } from "./core/run-operation";
 
 const OPS = [
   listNotificationTargetsOp,

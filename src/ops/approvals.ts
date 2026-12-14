@@ -27,9 +27,9 @@ import {
 } from "../store/outgoing-mails";
 import { endWait, insertWait, listWaitsByApproval } from "../store/waits";
 import type { WaitRow } from "../store/waits";
-import type { OperationContext, Step, Waiting } from "./operation";
-import type { AnyOperation } from "./run-operation";
-import { storedResultOf } from "./stored-result";
+import type { OperationContext, Step, Waiting } from "./core/operation";
+import type { AnyOperation } from "./core/run-operation";
+import { storedResultOf } from "./core/stored-result";
 
 /** What ending a request needs: no caller, so the scheduled jobs can do it too. */
 export type ExpiryContext = Pick<

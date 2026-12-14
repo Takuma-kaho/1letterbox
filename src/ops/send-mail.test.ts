@@ -56,9 +56,9 @@ import { insertSendRule, listSendRules } from "../store/send-rules";
 import { insertSession } from "../store/sessions";
 import { insertUser } from "../store/users";
 import { insertViewRule } from "../store/view-rules";
-import { RateLimiter } from "./rate-limiter";
-import { OPERATIONS } from "./registry";
-import { executeOperation } from "./run-operation";
+import { RateLimiter } from "./core/rate-limiter";
+import { OPERATIONS } from "./core/registry";
+import { executeOperation } from "./core/run-operation";
 import {
   canSendFromAddress,
   decodeBase64Strict,

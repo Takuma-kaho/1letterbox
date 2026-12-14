@@ -53,9 +53,9 @@ import {
   insertViewRule,
   listViewRulesByAgent,
 } from "../store/view-rules";
-import { RateLimiter } from "./rate-limiter";
-import { OPERATIONS } from "./registry";
-import { executeOperation } from "./run-operation";
+import { RateLimiter } from "./core/rate-limiter";
+import { OPERATIONS } from "./core/registry";
+import { executeOperation } from "./core/run-operation";
 
 async function setupPermissionsHarness(db: Db) {
   const clock = new FakeClock(1_700_000_000_000);

@@ -10,7 +10,7 @@ import { AddressId } from "../shared/ids";
 import { RequestKey } from "../shared/inputs";
 import { findAddress, isAddressOwner } from "../store/addresses";
 import { deleteSharedViewRules, hasSharedViewRule } from "../store/view-rules";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const UnshareAddressInput = z.strictObject({
   address_id: AddressId,

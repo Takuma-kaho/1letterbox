@@ -23,7 +23,7 @@ import {
   isWaiting,
   type OperationContext,
   type OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 function recordTarget(
   ctx: OperationContext,

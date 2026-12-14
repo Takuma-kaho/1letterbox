@@ -5,7 +5,7 @@ import { withDb } from "../../test/helpers/db";
 import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
 import { hasPersonalSender } from "../store/personal-senders";
 import { listSendRulesForPersonalAddress } from "../store/send-rules";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationOutcome } from "./core/run-operation";
 
 const PERSONAL = "someone@personal.example";
 

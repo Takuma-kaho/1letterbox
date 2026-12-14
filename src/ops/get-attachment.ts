@@ -42,14 +42,14 @@ import {
 import { endWait, findWait, insertWait, type WaitRow } from "../store/waits";
 import { ENDED_RESULTS, expireApproval } from "./approvals";
 import { attachmentAccess } from "./attachment-access";
-import { RequestKey } from "./inputs";
+import { RequestKey } from "./core/inputs";
 import type {
   OperationContext,
   OperationDefinition,
   Step,
   Waiting,
-} from "./operation";
-import { storedResultOf } from "./stored-result";
+} from "./core/operation";
+import { storedResultOf } from "./core/stored-result";
 
 const Input = z.strictObject({
   attachment_id: AttachmentId,

@@ -27,7 +27,7 @@ import {
 } from "../store/personal-senders";
 import { insertSendRule, listSendRules } from "../store/send-rules";
 import { deleteViewRule, listViewRulesByAgent } from "../store/view-rules";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationOutcome } from "./core/run-operation";
 import { CONFIRM_CODE_CONTEXT } from "./mail-connections";
 
 const PERSONAL = "someone@personal.example";

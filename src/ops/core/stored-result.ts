@@ -5,10 +5,10 @@ import {
   ERROR_STATUSES,
   RESULT_STATUSES,
   type OpStatus,
-} from "../shared/codes";
-import { WaitId } from "../shared/ids";
-import { isMessageId } from "../shared/messages";
-import type { OpResult } from "../shared/types";
+} from "../../shared/codes";
+import { WaitId } from "../../shared/ids";
+import { isMessageId } from "../../shared/messages";
+import type { OpResult } from "../../shared/types";
 
 /** A stored result as it was kept. It was written by this code, so only its shape is checked. */
 export function storedResultOf(value: unknown): OpResult<unknown> {

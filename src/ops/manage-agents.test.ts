@@ -14,9 +14,9 @@ import { suspendAgent } from "../store/agents";
 import { findApproval } from "../store/approval-requests";
 import { insertMail } from "../store/mails";
 import { insertService } from "../store/services";
-import { RateLimiter } from "./rate-limiter";
-import { OPERATIONS } from "./registry";
-import { executeOperation } from "./run-operation";
+import { RateLimiter } from "./core/rate-limiter";
+import { OPERATIONS } from "./core/registry";
+import { executeOperation } from "./core/run-operation";
 
 describe("home and agent management operations", () => {
   it("registers a key agent that can call MCP tools, summarizes Home, and revokes cleanly", async () => {

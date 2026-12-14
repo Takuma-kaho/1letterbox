@@ -3,15 +3,15 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { withDb } from "../../test/helpers/db";
-import { fakeNotifier } from "../../test/helpers/notifier";
-import { FakeClock } from "../../test/helpers/clock";
-import { addressRow, agentRow, mailRow } from "../../test/helpers/rows";
+import { withDb } from "../../../test/helpers/db";
+import { fakeNotifier } from "../../../test/helpers/notifier";
+import { FakeClock } from "../../../test/helpers/clock";
+import { addressRow, agentRow, mailRow } from "../../../test/helpers/rows";
 import {
   AGENT_INACTIVE_MS,
   AUDIT_LOG_RETENTION_MS,
   REQUEST_KEY_TTL_MS,
-} from "../shared/config";
+} from "../../shared/config";
 import {
   ApprovalId,
   AttachmentId,
@@ -24,34 +24,34 @@ import {
   WaitId,
   newId,
   randomPart,
-} from "../shared/ids";
-import type { Notice } from "../shared/notice";
-import type { WakeKey } from "../shared/types";
+} from "../../shared/ids";
+import type { Notice } from "../../shared/notice";
+import type { WakeKey } from "../../shared/types";
 import {
   getLatestRelease,
   getUpdateRun,
   saveUpdateKey,
   saveUpdateRun,
-} from "../store/app-state";
-import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
-import { encryptSecret, importSecretKey } from "../shared/crypto";
-import { APP_VERSION } from "../shared/version";
-import { insertAddress } from "../store/addresses";
-import { findAgent, insertAgent } from "../store/agents";
-import { findApproval, insertApproval } from "../store/approval-requests";
-import { insertAuditLog } from "../store/audit-logs";
-import { insertCode } from "../store/codes";
-import type { Db } from "../store/db";
-import { insertAttachment, insertMail } from "../store/mails";
+} from "../../store/app-state";
+import { TEST_ENCRYPTION_KEY } from "../../../test/helpers/executor";
+import { encryptSecret, importSecretKey } from "../../shared/crypto";
+import { APP_VERSION } from "../../shared/version";
+import { insertAddress } from "../../store/addresses";
+import { findAgent, insertAgent } from "../../store/agents";
+import { findApproval, insertApproval } from "../../store/approval-requests";
+import { insertAuditLog } from "../../store/audit-logs";
+import { insertCode } from "../../store/codes";
+import type { Db } from "../../store/db";
+import { insertAttachment, insertMail } from "../../store/mails";
 import {
   findOutgoingMail,
   insertOutgoingAttachment,
   insertOutgoingMail,
-} from "../store/outgoing-mails";
-import { insertRequestKey } from "../store/request-keys";
-import { insertLedgerEntry } from "../store/ledger-entries";
-import { insertSession } from "../store/sessions";
-import { findWait, insertWait } from "../store/waits";
+} from "../../store/outgoing-mails";
+import { insertRequestKey } from "../../store/request-keys";
+import { insertLedgerEntry } from "../../store/ledger-entries";
+import { insertSession } from "../../store/sessions";
+import { findWait, insertWait } from "../../store/waits";
 import {
   DELETE_BATCH_SIZE,
   cleanUpEveryDay,

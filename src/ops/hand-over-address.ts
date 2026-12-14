@@ -19,7 +19,7 @@ import type {
   ApproverChoice,
   OperationContext,
   OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 const HandOverInput = z.strictObject({
   address_id: AddressId,

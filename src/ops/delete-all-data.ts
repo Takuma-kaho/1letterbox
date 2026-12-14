@@ -9,7 +9,7 @@ import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
 import type { Db } from "../store/db";
 import { deleteFiles } from "../store/files";
 import { getUser } from "../store/users";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 /** Keys R2 lists at a time. */
 const LIST_LIMIT = 1000;

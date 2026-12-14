@@ -1,24 +1,24 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
-import { FakeClock } from "../../test/helpers/clock";
-import { withDb } from "../../test/helpers/db";
-import { FakeWaiter } from "../../test/helpers/waiter";
+import { TEST_ENCRYPTION_KEY } from "../../../test/helpers/executor";
+import { FakeClock } from "../../../test/helpers/clock";
+import { withDb } from "../../../test/helpers/db";
+import { FakeWaiter } from "../../../test/helpers/waiter";
 import {
   agentRow,
   keyCredentialRow,
   oauthCredentialRow,
-} from "../../test/helpers/rows";
-import { sha256Hex } from "../shared/crypto";
-import { CredentialId, SessionId, newId } from "../shared/ids";
-import type { AgentRow } from "../store/agents";
-import { findAgent, insertAgent } from "../store/agents";
-import { insertCredential } from "../store/agent-credentials";
-import { listAuditLogsByAgent } from "../store/audit-logs";
-import type { Db } from "../store/db";
-import { insertRequestKey } from "../store/request-keys";
-import { findSessionByTokenHash, insertSession } from "../store/sessions";
+} from "../../../test/helpers/rows";
+import { sha256Hex } from "../../shared/crypto";
+import { CredentialId, SessionId, newId } from "../../shared/ids";
+import type { AgentRow } from "../../store/agents";
+import { findAgent, insertAgent } from "../../store/agents";
+import { insertCredential } from "../../store/agent-credentials";
+import { listAuditLogsByAgent } from "../../store/audit-logs";
+import type { Db } from "../../store/db";
+import { insertRequestKey } from "../../store/request-keys";
+import { findSessionByTokenHash, insertSession } from "../../store/sessions";
 import type { OperationDefinition, Tier } from "./operation";
 import { RateLimiter } from "./rate-limiter";
 import { OPERATIONS } from "./registry";

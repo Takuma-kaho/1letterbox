@@ -52,8 +52,8 @@ import {
   type OperationContext,
   type OperationDefinition,
   type StoredResult,
-} from "./operation";
-import type { AnyOperation } from "./run-operation";
+} from "./core/operation";
+import type { AnyOperation } from "./core/run-operation";
 import {
   deliverOutgoingMail,
   isSendingCut,

@@ -43,13 +43,13 @@ import {
   type ConnectInput,
   type ConnectOutcome,
 } from "./ops/connect-agent";
-import type { OAuthApp } from "./ops/oauth-app";
+import type { OAuthApp } from "./ops/auth/oauth-app";
 import {
   checkSessionInStore,
   loginInStore,
   type LoginInput,
   type LoginOutcome,
-} from "./ops/login";
+} from "./ops/auth/login";
 import {
   findAttachmentForSessionInStore,
   findMailRawKeyForHtmlInStore,
@@ -66,16 +66,16 @@ import {
   type ExportOutcome,
 } from "./ops/export-data";
 import { createNotifier } from "./ops/notify";
-import { RateLimiter } from "./ops/rate-limiter";
+import { RateLimiter } from "./ops/core/rate-limiter";
 import type { VapidKeys } from "./external/web-push";
 import type { Notifier } from "./shared/notice";
-import { runJobsInStore, type ScheduledJobs } from "./ops/expiry";
+import { runJobsInStore, type ScheduledJobs } from "./ops/core/expiry";
 import {
   decideRecipientInStore,
   saveConfirmCodeInStore,
   type RecipientDecision,
 } from "./ops/receive-mail";
-import { OPERATIONS } from "./ops/registry";
+import { OPERATIONS } from "./ops/core/registry";
 import { storeReceivedMailInStore, type MailRecord } from "./ops/store-mail";
 import {
   checkAgentCredential,
@@ -85,7 +85,7 @@ import {
   type McpCredential,
   type OperationCall,
   type OperationOutcome,
-} from "./ops/run-operation";
+} from "./ops/core/run-operation";
 import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
 import { systemClock } from "./shared/clock";
