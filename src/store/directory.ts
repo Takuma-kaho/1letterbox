@@ -68,6 +68,12 @@ export async function recipientRoute(
   address: string,
 ): Promise<Env | null> {
   if (edition(env) === "self-hosted") return env;
+  const id = await recipientOwner(env, address);
+  return id ? openPersonalStore(env, id) : null;
+}
+
+/** Recheck a queued recipient without calling back into the same object. */
+export async function recipientOwner(env: Env, address: string) {
   const { db } = directory(env);
   const lookup = await routeHash(
     env,
@@ -81,7 +87,7 @@ export async function recipientRoute(
     .bind(lookup)
     .first();
   const user = UserId.safeParse(row?.user_id);
-  return user.success ? openPersonalStore(env, user.data) : null;
+  return user.success ? user.data : null;
 }
 
 /** Delayed work never trusts a queue message as proof of an active account. */

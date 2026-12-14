@@ -135,14 +135,16 @@ export function runOperation(
 export function verifyAgentCredential(
   env: Env,
   credential: McpCredential,
+  phase: "exchange" | "use" = "use",
 ): Promise<boolean> {
-  return getDataStore(env).verify(credential);
+  return getDataStore(env).verify(credential, phase);
 }
 
 /** verifyAgentCredential, inside the data store. */
 export async function checkAgentCredential(
   deps: Pick<ExecutorDeps, "db" | "clock">,
   credential: McpCredential,
+  phase: "exchange" | "use" = "use",
 ): Promise<boolean> {
   const call: OperationCall = {
     channel: "mcp",
@@ -155,7 +157,7 @@ export async function checkAgentCredential(
   if (auth.kind !== "agent") return false;
   // The first use of a reconnected agent's new OAuth connection cuts off its
   // older ones: only now is the app sure to hold the new tokens.
-  if ("credential_id" in credential)
+  if (phase === "use" && "credential_id" in credential)
     deleteOlderOauthCredentials(
       deps.db,
       auth.agent.id,
