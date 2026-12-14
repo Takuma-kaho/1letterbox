@@ -6,6 +6,10 @@
   "compatibility_flags": ["global_fetch_strictly_public"],
   "durable_objects": {
     "bindings": [{ "name": "DATA_STORE", "class_name": "DataStore" }],
+    // Take new code at once. The update screen polls the store, which keeps
+    // it active, so the default (deferred, up to 5 minutes) would leave the
+    // old store code judging the update and serving the new Worker.
+    "code_update_strategy": { "mode": "immediate" },
   },
   // Where the OAuth library keeps clients, grants, and tokens.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
