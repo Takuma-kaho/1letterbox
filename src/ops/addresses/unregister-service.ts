@@ -6,15 +6,15 @@
 // uses the service at any address, and the service itself once nothing
 // points at it.
 // See docs/04_design/01_external/04_crud.md「2-1. アドレスと台帳」
-import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
-import { deleteConfirmSetting } from "../store/confirm-settings";
+import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
+import { deleteConfirmSetting } from "../../store/confirm-settings";
 import {
   agentUsesService,
   deleteLedgerEntry,
   findLedgerEntry,
-} from "../store/ledger-entries";
-import { deleteServiceIfUnused } from "../store/services";
-import type { OperationDefinition } from "./core/operation";
+} from "../../store/ledger-entries";
+import { deleteServiceIfUnused } from "../../store/services";
+import type { OperationDefinition } from "../core/operation";
 
 type Input = ParsedScreenInput<"unregister_service">;
 

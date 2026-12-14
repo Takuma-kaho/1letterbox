@@ -25,7 +25,7 @@ import {
   recordConnectionApps,
   rememberConsentRedirect,
   type ConnectInput,
-} from "../../ops/connect-agent";
+} from "../../ops/agents/connect-agent";
 import { oauthAppOf, type OAuthApp } from "../../ops/auth/oauth-app";
 import { isLoggedIn } from "../../ops/auth/login";
 import { SESSION_COOKIE, cookieValue } from "./cookies";

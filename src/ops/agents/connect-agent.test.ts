@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { FakeClock } from "../../test/helpers/clock";
-import { withDb } from "../../test/helpers/db";
-import { oauthCredentialRow } from "../../test/helpers/rows";
-import { sha256Hex } from "../shared/crypto";
-import { AgentId, CredentialId, SessionId, newId } from "../shared/ids";
-import { findAgent } from "../store/agents";
+import { FakeClock } from "../../../test/helpers/clock";
+import { withDb } from "../../../test/helpers/db";
+import { oauthCredentialRow } from "../../../test/helpers/rows";
+import { sha256Hex } from "../../shared/crypto";
+import { AgentId, CredentialId, SessionId, newId } from "../../shared/ids";
+import { findAgent } from "../../store/agents";
 import {
   deleteOlderOauthCredentials,
   findOauthCredential,
   insertCredential,
-} from "../store/agent-credentials";
-import type { Db } from "../store/db";
-import { insertSession } from "../store/sessions";
+} from "../../store/agent-credentials";
+import type { Db } from "../../store/db";
+import { insertSession } from "../../store/sessions";
 import {
   agentName,
   connectAgentInStore,

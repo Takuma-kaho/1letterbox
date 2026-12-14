@@ -42,7 +42,7 @@ import {
   type ReconnectChoice,
   type ConnectInput,
   type ConnectOutcome,
-} from "./ops/connect-agent";
+} from "./ops/agents/connect-agent";
 import type { OAuthApp } from "./ops/auth/oauth-app";
 import {
   checkSessionInStore,
@@ -59,7 +59,7 @@ import {
 import {
   findAvatarForSessionInStore,
   type AvatarLookupOutcome,
-} from "./ops/manage-agents";
+} from "./ops/agents/manage-agents";
 import {
   exportInStore,
   type ExportCall,

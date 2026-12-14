@@ -6,7 +6,7 @@
 // See docs/04_design/01_external/04_crud.md「2-1. アドレスと台帳」「4」「5」 and
 // docs/04_design/02_internal/04_screen_detail.md「3-6. S02 台帳」
 import { z } from "zod";
-import { sha256Hex } from "../shared/crypto";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AddressId,
   AuditLogId,
@@ -19,15 +19,15 @@ import {
   newId,
   type AgentId,
   type ServiceId as ServiceIdType,
-} from "../shared/ids";
+} from "../../shared/ids";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenAddress,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import type { OpResult } from "../shared/types";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import type { OpResult } from "../../shared/types";
 import {
   findAddress,
   findAddressOwner,
@@ -37,17 +37,17 @@ import {
   listNonDeletedAddresses,
   markAddressDeleted,
   type AddressRow,
-} from "../store/addresses";
-import { findAgent } from "../store/agents";
-import { ApprovalRow, decideApproval } from "../store/approval-requests";
-import { insertAuditLog } from "../store/audit-logs";
-import { deleteCodesByAddress, findCode } from "../store/codes";
+} from "../../store/addresses";
+import { findAgent } from "../../store/agents";
+import { ApprovalRow, decideApproval } from "../../store/approval-requests";
+import { insertAuditLog } from "../../store/audit-logs";
+import { deleteCodesByAddress, findCode } from "../../store/codes";
 import {
   deleteConfirmSetting,
   listConfirmSettingsForAgent,
   upsertConfirmSetting,
-} from "../store/confirm-settings";
-import type { Db } from "../store/db";
+} from "../../store/confirm-settings";
+import type { Db } from "../../store/db";
 import {
   agentUsesService,
   deleteLedgerEntriesByAddress,
@@ -59,14 +59,14 @@ import {
   listLedgerEntriesByAddress,
   updateLedgerEntryAgent,
   updateLedgerEntryService,
-} from "../store/ledger-entries";
-import { listMailConnections } from "../store/mail-connections";
+} from "../../store/ledger-entries";
+import { listMailConnections } from "../../store/mail-connections";
 import {
   findMail,
   hideMailsByAddress,
   updateMailsKindBySender,
-} from "../store/mails";
-import { deleteSenderKind, upsertSenderKind } from "../store/sender-kinds";
+} from "../../store/mails";
+import { deleteSenderKind, upsertSenderKind } from "../../store/sender-kinds";
 import {
   deleteServiceIfUnused,
   findService,
@@ -77,7 +77,7 @@ import {
   listServiceDomains,
   renameService,
   replaceServiceDomains,
-} from "../store/services";
+} from "../../store/services";
 import {
   deleteSharedViewRules,
   deleteViewRulesByAddress,
@@ -86,13 +86,13 @@ import {
   isAddressReadByOthers,
   listSharedAgentsForAddress,
   transferAddressViewRules,
-} from "../store/view-rules";
-import { ENDED_RESULTS, endWaits } from "./approvals";
+} from "../../store/view-rules";
+import { ENDED_RESULTS, endWaits } from "../approvals";
 import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 export function recordAddressChange(
   ctx: OperationContext,

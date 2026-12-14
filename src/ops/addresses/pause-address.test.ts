@@ -4,14 +4,14 @@ import {
   onlyApprovalId,
   ownAddress,
   requestIdOf,
-} from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { agentWithAddress } from "../../test/helpers/mailbox";
-import { addressRow } from "../../test/helpers/rows";
-import { SessionId, newId } from "../shared/ids";
-import { findAddress, insertAddress } from "../store/addresses";
-import type { Db } from "../store/db";
-import type { OperationContext } from "./core/operation";
+} from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { agentWithAddress } from "../../../test/helpers/mailbox";
+import { addressRow } from "../../../test/helpers/rows";
+import { SessionId, newId } from "../../shared/ids";
+import { findAddress, insertAddress } from "../../store/addresses";
+import type { Db } from "../../store/db";
+import type { OperationContext } from "../core/operation";
 import { pauseAddress, resumeAddress } from "./pause-address";
 
 function userContext(db: Db): OperationContext {

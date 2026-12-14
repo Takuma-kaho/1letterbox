@@ -11,7 +11,7 @@
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」, and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」
 import { runExport } from "../../ops/export-data";
-import { downloadAvatar } from "../../ops/manage-agents";
+import { downloadAvatar } from "../../ops/agents/manage-agents";
 import { downloadAttachment, downloadMailHtml } from "../../ops/manage-mails";
 import { runOperation } from "../../ops/core/run-operation";
 import { SESSION_COOKIE, cookieValue } from "../auth/cookies";

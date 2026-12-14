@@ -79,7 +79,7 @@ import { Cursor, encodeCursor } from "./core/inputs";
 import { approvalItemOf } from "./list-approvals";
 import { checkSessionInStore } from "./auth/login";
 import { parseMailContent } from "./mail-content";
-import { screenAgentAvatarOf } from "./manage-agents";
+import { screenAgentAvatarOf } from "./agents/manage-agents";
 import type {
   OperationConfig,
   OperationContext,

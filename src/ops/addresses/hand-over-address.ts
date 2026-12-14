@@ -5,10 +5,10 @@
 // See docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」 and
 // docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」
 import { z } from "zod";
-import { AddressId, type AgentId } from "../shared/ids";
-import { RequestKey } from "../shared/inputs";
-import { isAddressOwner } from "../store/addresses";
-import type { Db } from "../store/db";
+import { AddressId, type AgentId } from "../../shared/ids";
+import { RequestKey } from "../../shared/inputs";
+import { isAddressOwner } from "../../store/addresses";
+import type { Db } from "../../store/db";
 import {
   isAddressTarget,
   isDedicatedLive,
@@ -19,7 +19,7 @@ import type {
   ApproverChoice,
   OperationContext,
   OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 const HandOverInput = z.strictObject({
   address_id: AddressId,

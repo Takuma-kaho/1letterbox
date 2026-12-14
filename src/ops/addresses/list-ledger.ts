@@ -2,9 +2,9 @@
 // used, and the rows of addresses shared with it.
 // See docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」
 import { z } from "zod";
-import { toIso } from "../shared/time";
-import { listLedgerForAgent } from "../store/ledger-entries";
-import type { OperationDefinition } from "./core/operation";
+import { toIso } from "../../shared/time";
+import { listLedgerForAgent } from "../../store/ledger-entries";
+import type { OperationDefinition } from "../core/operation";
 
 const Input = z.strictObject({});
 

@@ -4,17 +4,17 @@ import {
   approvalHarness,
   onlyApprovalId,
   requestIdOf,
-} from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { addressRow, agentRow } from "../../test/helpers/rows";
-import { AddressId, LedgerEntryId, ViewRuleId, newId } from "../shared/ids";
-import { insertAddress } from "../store/addresses";
-import type { Db } from "../store/db";
-import { findLedgerEntry, insertLedgerEntry } from "../store/ledger-entries";
-import { findServiceByName, listServiceDomains } from "../store/services";
-import { insertViewRule } from "../store/view-rules";
-import { OPERATIONS } from "./core/registry";
-import type { OperationOutcome } from "./core/run-operation";
+} from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { addressRow, agentRow } from "../../../test/helpers/rows";
+import { AddressId, LedgerEntryId, ViewRuleId, newId } from "../../shared/ids";
+import { insertAddress } from "../../store/addresses";
+import type { Db } from "../../store/db";
+import { findLedgerEntry, insertLedgerEntry } from "../../store/ledger-entries";
+import { findServiceByName, listServiceDomains } from "../../store/services";
+import { insertViewRule } from "../../store/view-rules";
+import { OPERATIONS } from "../core/registry";
+import type { OperationOutcome } from "../core/run-operation";
 
 const AGENT_OPERATIONS = [...OPERATIONS.values()].filter((op) =>
   op.actors.includes("agent"),

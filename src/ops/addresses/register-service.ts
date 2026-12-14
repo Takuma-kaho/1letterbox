@@ -22,14 +22,17 @@ import {
   ServiceId,
   newId,
   type LedgerEntryId as LedgerEntryIdType,
-} from "../shared/ids";
+} from "../../shared/ids";
 import {
   findAddress,
   findAddressByAddress,
   isAddressOwner,
   type AddressRow,
-} from "../store/addresses";
-import { findLedgerEntryFor, insertLedgerEntry } from "../store/ledger-entries";
+} from "../../store/addresses";
+import {
+  findLedgerEntryFor,
+  insertLedgerEntry,
+} from "../../store/ledger-entries";
 import {
   findServiceByName,
   insertService,
@@ -37,14 +40,14 @@ import {
   isServiceUsedByOthers,
   listServiceDomains,
   overlapsOtherService,
-} from "../store/services";
-import { hasViewRuleFor } from "../store/view-rules";
-import { RequestKey } from "./core/inputs";
+} from "../../store/services";
+import { hasViewRuleFor } from "../../store/view-rules";
+import { RequestKey } from "../core/inputs";
 import type {
   OperationContext,
   OperationDefinition,
   Tier,
-} from "./core/operation";
+} from "../core/operation";
 
 /** A domain name in lower case, as `mail.example.com`. */
 const Domain = z

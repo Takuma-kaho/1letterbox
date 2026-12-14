@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { onlyApprovalId } from "../../test/helpers/approvals";
-import { codeSetup } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
+import { onlyApprovalId } from "../../../test/helpers/approvals";
+import { codeSetup } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
   TEST_ENCRYPTION_KEY,
-} from "../../test/helpers/executor";
-import { mailRow } from "../../test/helpers/rows";
-import { FakeWaiter } from "../../test/helpers/waiter";
-import { ServiceId, newId } from "../shared/ids";
-import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
-import { suspendAgent } from "../store/agents";
-import { findApproval } from "../store/approval-requests";
-import { insertMail } from "../store/mails";
-import { insertService } from "../store/services";
-import { RateLimiter } from "./core/rate-limiter";
-import { OPERATIONS } from "./core/registry";
-import { executeOperation } from "./core/run-operation";
+} from "../../../test/helpers/executor";
+import { mailRow } from "../../../test/helpers/rows";
+import { FakeWaiter } from "../../../test/helpers/waiter";
+import { ServiceId, newId } from "../../shared/ids";
+import { SCREEN_API, screenResultSchema } from "../../shared/screen-api";
+import { suspendAgent } from "../../store/agents";
+import { findApproval } from "../../store/approval-requests";
+import { insertMail } from "../../store/mails";
+import { insertService } from "../../store/services";
+import { RateLimiter } from "../core/rate-limiter";
+import { OPERATIONS } from "../core/registry";
+import { executeOperation } from "../core/run-operation";
 
 describe("home and agent management operations", () => {
   it("registers a key agent that can call MCP tools, summarizes Home, and revokes cleanly", async () => {
