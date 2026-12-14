@@ -19,7 +19,7 @@ import {
   type MailConnectionRow,
 } from "../../store/mail-connections";
 import { getUser, insertUser } from "../../store/users";
-import { CONFIRM_CODE_CONTEXT } from "../mail-connections";
+import { CONFIRM_CODE_CONTEXT } from "../connections/mail-connections";
 import { decideRecipientInStore, receiveMail } from "./receive-mail";
 
 const FORWARD = "fwd0000000000000000000001@agent.example.com";

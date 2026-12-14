@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SEND_SECRET_CONTEXT } from "../../src/ops/connect-sending";
+import { SEND_SECRET_CONTEXT } from "../../src/ops/connections/connect-sending";
 import { decryptSecret, importSecretKey } from "../../src/shared/crypto";
 import { MailConnectionId, newId, randomPart } from "../../src/shared/ids";
 import { insertAddress } from "../../src/store/addresses";

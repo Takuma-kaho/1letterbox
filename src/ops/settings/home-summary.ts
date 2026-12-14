@@ -8,34 +8,40 @@ import {
   DEFAULT_RETENTION_DAYS,
   FORWARD_SILENT_MS,
   MAIL_FAILED_WARN_MS,
-} from "../shared/config";
-import { pickLocale } from "../shared/i18n";
-import { APP_VERSION, isNewerVersion } from "../shared/version";
+} from "../../shared/config";
+import { pickLocale } from "../../shared/i18n";
+import { APP_VERSION, isNewerVersion } from "../../shared/version";
 import {
   SCREEN_API,
   type HomeWarning,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import { countOwnedAddresses, listAddressesForAgent } from "../store/addresses";
-import { credentialMethodOf } from "../store/agent-credentials";
-import { listAgents } from "../store/agents";
-import { countAuditLogsSince, listAuditLogsByAgent } from "../store/audit-logs";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import {
+  countOwnedAddresses,
+  listAddressesForAgent,
+} from "../../store/addresses";
+import { credentialMethodOf } from "../../store/agent-credentials";
+import { listAgents } from "../../store/agents";
+import {
+  countAuditLogsSince,
+  listAuditLogsByAgent,
+} from "../../store/audit-logs";
 import {
   countPendingApprovalsByAgent,
   listPendingApprovals,
-} from "../store/approval-requests";
-import { getLatestRelease, getUpdateKey } from "../store/app-state";
-import type { Db } from "../store/db";
-import { listMailConnections } from "../store/mail-connections";
-import { countQuarantinedMails } from "../store/mails";
-import { countNotificationTargets } from "../store/notification-targets";
-import { getUser } from "../store/users";
+} from "../../store/approval-requests";
+import { getLatestRelease, getUpdateKey } from "../../store/app-state";
+import type { Db } from "../../store/db";
+import { listMailConnections } from "../../store/mail-connections";
+import { countQuarantinedMails } from "../../store/mails";
+import { countNotificationTargets } from "../../store/notification-targets";
+import { getUser } from "../../store/users";
 import { screenProfileOf } from "./profile";
-import { approvalItemOf } from "./approvals/list-approvals";
-import { screenAgentAvatarOf } from "./agents/manage-agents";
-import type { OperationDefinition } from "./core/operation";
+import { approvalItemOf } from "../approvals/list-approvals";
+import { screenAgentAvatarOf } from "../agents/manage-agents";
+import type { OperationDefinition } from "../core/operation";
 import { UPDATE_KEY_WARNING_MS } from "./update";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -9,7 +9,7 @@ import {
   completeSending,
   isGoogleSet,
   startSending,
-} from "../../ops/connect-sending";
+} from "../../ops/connections/connect-sending";
 import { AddressId, randomPart } from "../../shared/ids";
 import {
   GOOGLE_STATE_COOKIE,

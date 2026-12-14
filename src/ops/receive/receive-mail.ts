@@ -30,8 +30,8 @@ import {
 import { sendMailJob } from "../../store/mail-queue";
 import { getUser } from "../../store/users";
 import type { KeyLookup } from "./dkim";
-import { readGmailConfirmation } from "../gmail-confirmation";
-import { CONFIRM_CODE_CONTEXT } from "../mail-connections";
+import { readGmailConfirmation } from "../connections/gmail-confirmation";
+import { CONFIRM_CODE_CONTEXT } from "../connections/mail-connections";
 
 export type IncomingMail = {
   /** The envelope recipient. */

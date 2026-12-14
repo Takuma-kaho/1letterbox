@@ -6,42 +6,42 @@
 // docs/04_design/01_external/09_message_list.md「2. 通知（N）」, and
 // docs/04_design/02_internal/02_external_interface.md「7. ブラウザの通知（Web Push）」「8. Discord、Telegram」
 import { z } from "zod";
-import { sendPush, type VapidKeys } from "../external/web-push";
-import type { Clock } from "../shared/clock";
+import { sendPush, type VapidKeys } from "../../external/web-push";
+import type { Clock } from "../../shared/clock";
 import {
   decryptSecret,
   encryptSecret,
   importSecretKey,
-} from "../shared/crypto";
-import { OutgoingMailId, type NotificationTargetId } from "../shared/ids";
+} from "../../shared/crypto";
+import { OutgoingMailId, type NotificationTargetId } from "../../shared/ids";
 import {
   codeText,
   formatMessage,
   pickLocale,
   screenText,
   type Locale,
-} from "../shared/i18n";
+} from "../../shared/i18n";
 import {
   DiscordWebhookUrl,
   PushSubscription,
   TelegramBotToken,
   TelegramChatId,
-} from "../shared/inputs";
-import { errorNameOf, logEvent } from "../shared/logger";
-import type { Notice, Notifier } from "../shared/notice";
-import { findAddress } from "../store/addresses";
-import { findAgent } from "../store/agents";
-import { findApproval } from "../store/approval-requests";
-import type { Db } from "../store/db";
+} from "../../shared/inputs";
+import { errorNameOf, logEvent } from "../../shared/logger";
+import type { Notice, Notifier } from "../../shared/notice";
+import { findAddress } from "../../store/addresses";
+import { findAgent } from "../../store/agents";
+import { findApproval } from "../../store/approval-requests";
+import type { Db } from "../../store/db";
 import {
   deleteNotificationTarget,
   findNotificationTarget,
   listNotificationTargets,
   type NotificationTargetRow,
-} from "../store/notification-targets";
-import { findOutgoingMail } from "../store/outgoing-mails";
-import { getUser } from "../store/users";
-import { approvalItemOf } from "./approvals/list-approvals";
+} from "../../store/notification-targets";
+import { findOutgoingMail } from "../../store/outgoing-mails";
+import { getUser } from "../../store/users";
+import { approvalItemOf } from "../approvals/list-approvals";
 
 /** Where the secret of a target is stored, for encryptSecret. */
 export const TARGET_SECRET_CONTEXT = "notification_targets.secret";

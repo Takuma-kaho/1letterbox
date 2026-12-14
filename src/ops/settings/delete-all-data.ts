@@ -5,11 +5,11 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」 and
 // docs/04_design/02_internal/03_processing_logic.md「11. すべてのデータを消す」
 import { z } from "zod";
-import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
-import type { Db } from "../store/db";
-import { deleteFiles } from "../store/files";
-import { getUser } from "../store/users";
-import type { OperationDefinition } from "./core/operation";
+import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
+import type { Db } from "../../store/db";
+import { deleteFiles } from "../../store/files";
+import { getUser } from "../../store/users";
+import type { OperationDefinition } from "../core/operation";
 
 /** Keys R2 lists at a time. */
 const LIST_LIMIT = 1000;

@@ -2,7 +2,7 @@
 // its keep period. They run without a caller, outside runOperation.
 // See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
 import type { GitHubUpdater } from "../../external/github-update";
-import { advanceUpdate, readUpdateRun } from "../update";
+import { advanceUpdate, readUpdateRun } from "../settings/update";
 import type { LatestRelease } from "../../external/github";
 import {
   AGENT_INACTIVE_MS,

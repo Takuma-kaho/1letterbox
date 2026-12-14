@@ -2,12 +2,12 @@
 // write is kept. The text and the sending are in notify.test.ts.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { approvalHarness, ownAddress } from "../../test/helpers/approvals";
-import { AGENT_OPERATIONS, codeSetup } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { fakeNotifier } from "../../test/helpers/notifier";
-import { userRow } from "../../test/helpers/rows";
-import { insertUser } from "../store/users";
+import { approvalHarness, ownAddress } from "../../../test/helpers/approvals";
+import { AGENT_OPERATIONS, codeSetup } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { fakeNotifier } from "../../../test/helpers/notifier";
+import { userRow } from "../../../test/helpers/rows";
+import { insertUser } from "../../store/users";
 
 describe("notices from calls", () => {
   it("asks the user when get_code needs an approval (N01)", async () => {

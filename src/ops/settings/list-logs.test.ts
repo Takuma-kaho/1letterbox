@@ -1,14 +1,14 @@
 // list_logs: the user's history of everyone, with filters and pages.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { approvalHarness } from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { agentRow } from "../../test/helpers/rows";
-import type { AuditAction } from "../shared/codes";
-import { AgentId, AuditLogId, newId } from "../shared/ids";
-import { insertAgent } from "../store/agents";
-import { insertAuditLog } from "../store/audit-logs";
-import type { Db } from "../store/db";
+import { approvalHarness } from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { agentRow } from "../../../test/helpers/rows";
+import type { AuditAction } from "../../shared/codes";
+import { AgentId, AuditLogId, newId } from "../../shared/ids";
+import { insertAgent } from "../../store/agents";
+import { insertAuditLog } from "../../store/audit-logs";
+import type { Db } from "../../store/db";
 import { listLogs } from "./list-logs";
 
 function log(

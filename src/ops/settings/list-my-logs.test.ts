@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { withDb } from "../../test/helpers/db";
-import { agentCaller } from "../../test/helpers/executor";
-import { agentRow } from "../../test/helpers/rows";
+import { withDb } from "../../../test/helpers/db";
+import { agentCaller } from "../../../test/helpers/executor";
+import { agentRow } from "../../../test/helpers/rows";
 
 type Logs = {
   logs: { at: string; operation: string | null; result: string }[];

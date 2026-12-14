@@ -1,33 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { approvalHarness } from "../../test/helpers/approvals";
-import { AGENT_OPERATIONS } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
-import { agentRow } from "../../test/helpers/rows";
-import { FORWARD_SILENT_MS } from "../shared/config";
-import { encryptSecret, importSecretKey } from "../shared/crypto";
+import { approvalHarness } from "../../../test/helpers/approvals";
+import { AGENT_OPERATIONS } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { TEST_ENCRYPTION_KEY } from "../../../test/helpers/executor";
+import { agentRow } from "../../../test/helpers/rows";
+import { FORWARD_SILENT_MS } from "../../shared/config";
+import { encryptSecret, importSecretKey } from "../../shared/crypto";
 import {
   PersonalSenderId,
   SendRuleId,
   newId,
   type AddressId,
-} from "../shared/ids";
-import { SCREEN_API, screenResultSchema } from "../shared/screen-api";
-import { findAddress } from "../store/addresses";
-import { insertAgent, revokeAgent } from "../store/agents";
-import type { Db } from "../store/db";
+} from "../../shared/ids";
+import { SCREEN_API, screenResultSchema } from "../../shared/screen-api";
+import { findAddress } from "../../store/addresses";
+import { insertAgent, revokeAgent } from "../../store/agents";
+import type { Db } from "../../store/db";
 import {
   findMailConnectionByAddress,
   markConnectionReceived,
   type MailConnectionRow,
-} from "../store/mail-connections";
+} from "../../store/mail-connections";
 import {
   hasPersonalSender,
   insertPersonalSender,
-} from "../store/personal-senders";
-import { insertSendRule, listSendRules } from "../store/send-rules";
-import { deleteViewRule, listViewRulesByAgent } from "../store/view-rules";
-import type { OperationOutcome } from "./core/run-operation";
+} from "../../store/personal-senders";
+import { insertSendRule, listSendRules } from "../../store/send-rules";
+import { deleteViewRule, listViewRulesByAgent } from "../../store/view-rules";
+import type { OperationOutcome } from "../core/run-operation";
 import { CONFIRM_CODE_CONTEXT } from "./mail-connections";
 
 const PERSONAL = "someone@personal.example";

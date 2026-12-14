@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { notifyMail } from "../../src/ops/notify-mail";
+import { notifyMail } from "../../src/ops/notifications/notify-mail";
 import { systemClock } from "../../src/shared/clock";
 import { AddressId, MailId, newId } from "../../src/shared/ids";
 import { openDb } from "../../src/store/db";

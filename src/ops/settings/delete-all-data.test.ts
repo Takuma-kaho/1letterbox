@@ -2,13 +2,13 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { approvalHarness, ownAddress } from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { mailRow, userRow } from "../../test/helpers/rows";
-import { UserId, newId, randomPart } from "../shared/ids";
-import type { Db } from "../store/db";
-import { insertMail } from "../store/mails";
-import { insertUser } from "../store/users";
+import { approvalHarness, ownAddress } from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { mailRow, userRow } from "../../../test/helpers/rows";
+import { UserId, newId, randomPart } from "../../shared/ids";
+import type { Db } from "../../store/db";
+import { insertMail } from "../../store/mails";
+import { insertUser } from "../../store/users";
 import {
   deleteAllData,
   deleteAllRows,

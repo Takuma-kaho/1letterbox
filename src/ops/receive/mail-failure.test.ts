@@ -7,7 +7,7 @@ import { MAIL_FAILED_WARN_MS } from "../../shared/config";
 import { MailId, newId } from "../../shared/ids";
 import { SCREEN_API } from "../../shared/screen-api";
 import { insertUser } from "../../store/users";
-import { getHomeSummary } from "../home-summary";
+import { getHomeSummary } from "../settings/home-summary";
 import { recordMailFailure } from "./mail-failure";
 
 describe("recordMailFailure and W10", () => {

@@ -73,7 +73,7 @@ import type { OpResult } from "../../shared/types";
 import { getUser } from "../../store/users";
 import { insertWait } from "../../store/waits";
 import { buildMime } from "./build-mime";
-import { SEND_SECRET_CONTEXT } from "../connect-sending";
+import { SEND_SECRET_CONTEXT } from "../connections/connect-sending";
 import { attachmentAccess } from "../mails/attachment-access";
 import type {
   AfterCommitEnv,

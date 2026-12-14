@@ -17,7 +17,7 @@ import {
   sendingTargetInStore,
   type ConnectSendingOutcome,
   type SendingTarget,
-} from "./ops/connect-sending";
+} from "./ops/connections/connect-sending";
 import { handleGoogle } from "./entry/auth/handle-google";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
@@ -67,8 +67,8 @@ import {
   exportInStore,
   type ExportCall,
   type ExportOutcome,
-} from "./ops/export-data";
-import { createNotifier } from "./ops/notify";
+} from "./ops/settings/export-data";
+import { createNotifier } from "./ops/notifications/notify";
 import { RateLimiter } from "./ops/core/rate-limiter";
 import type { VapidKeys } from "./external/web-push";
 import type { Notifier } from "./shared/notice";
