@@ -1,18 +1,23 @@
 // The shape every operation has, so the common request flow can run any of
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
-import type { GitHubUpdater } from "../external/github-update";
+import type { GitHubUpdater } from "../../external/github-update";
 import type { z } from "zod";
-import type { PersonalSender } from "../external/google";
-import type { EmailSender } from "../external/email-service";
-import type { Clock } from "../shared/clock";
-import type { OperationName } from "../shared/codes";
-import type { WaitStatus } from "../shared/codes";
-import type { AgentId, CredentialId, SessionId, WaitId } from "../shared/ids";
-import type { Notice, Notifier } from "../shared/notice";
-import type { OpResult, WakeKey } from "../shared/types";
-import type { Db } from "../store/db";
-import type { WaitRow } from "../store/waits";
+import type { PersonalSender } from "../../external/google";
+import type { EmailSender } from "../../external/email-service";
+import type { Clock } from "../../shared/clock";
+import type { OperationName } from "../../shared/codes";
+import type { WaitStatus } from "../../shared/codes";
+import type {
+  AgentId,
+  CredentialId,
+  SessionId,
+  WaitId,
+} from "../../shared/ids";
+import type { Notice, Notifier } from "../../shared/notice";
+import type { OpResult, WakeKey } from "../../shared/types";
+import type { Db } from "../../store/db";
+import type { WaitRow } from "../../store/waits";
 
 /** The permission tier of a call. See docs/04_design/01_external/10_operation_list.md「1-2. 方針」 */
 export type Tier = 1 | 2 | 3;

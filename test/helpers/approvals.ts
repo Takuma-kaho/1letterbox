@@ -3,17 +3,17 @@
 import { z } from "zod";
 import { TEST_ENCRYPTION_KEY } from "./executor";
 import { decisionOperations } from "../../src/ops/approve";
-import { RequestKey } from "../../src/ops/inputs";
+import { RequestKey } from "../../src/ops/core/inputs";
 import type {
   OperationConfig,
   OperationDefinition,
-} from "../../src/ops/operation";
-import { RateLimiter } from "../../src/ops/rate-limiter";
+} from "../../src/ops/core/operation";
+import { RateLimiter } from "../../src/ops/core/rate-limiter";
 import {
   executeOperation,
   type AnyOperation,
   type OperationOutcome,
-} from "../../src/ops/run-operation";
+} from "../../src/ops/core/run-operation";
 import { sha256Hex } from "../../src/shared/crypto";
 import {
   AddressId,

@@ -75,16 +75,16 @@ import {
 } from "../store/services";
 import { getUser } from "../store/users";
 import { findLoginLinks, findMailCode } from "./extract-codes";
-import { Cursor, encodeCursor } from "./inputs";
+import { Cursor, encodeCursor } from "./core/inputs";
 import { approvalItemOf } from "./list-approvals";
-import { checkSessionInStore } from "./login";
+import { checkSessionInStore } from "./auth/login";
 import { parseMailContent } from "./mail-content";
 import { screenAgentAvatarOf } from "./manage-agents";
 import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAIL_HTML_TOKEN_TTL_MS = 10 * 60 * 1000;

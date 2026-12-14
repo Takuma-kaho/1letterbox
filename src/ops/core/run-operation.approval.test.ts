@@ -7,15 +7,15 @@ import {
   onlyApprovalId,
   ownAddress,
   requestIdOf,
-} from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { CALL_WAIT_MS, OPERATION_APPROVAL_TTL_MS } from "../shared/config";
-import { isAgentMessageId } from "../shared/messages";
-import type { AddressId } from "../shared/ids";
-import { findApproval } from "../store/approval-requests";
-import type { Db } from "../store/db";
-import { findRequestKey } from "../store/request-keys";
-import { findWait } from "../store/waits";
+} from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { CALL_WAIT_MS, OPERATION_APPROVAL_TTL_MS } from "../../shared/config";
+import { isAgentMessageId } from "../../shared/messages";
+import type { AddressId } from "../../shared/ids";
+import { findApproval } from "../../store/approval-requests";
+import type { Db } from "../../store/db";
+import { findRequestKey } from "../../store/request-keys";
+import { findWait } from "../../store/waits";
 import { isWaiting, type OperationDefinition } from "./operation";
 
 async function setup(db: Db) {

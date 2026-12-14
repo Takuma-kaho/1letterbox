@@ -11,7 +11,7 @@ import { insertMail } from "../store/mails";
 import { insertSession } from "../store/sessions";
 import { deleteViewRule, listViewRulesByAgent } from "../store/view-rules";
 import { connectAgentInStore } from "./connect-agent";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationOutcome } from "./core/run-operation";
 
 const PERSONAL = "someone@personal.example";
 

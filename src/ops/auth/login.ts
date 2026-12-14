@@ -4,32 +4,32 @@
 // minute per address, and every success and failure is recorded.
 // See docs/04_design/01_external/07_security.md「4-1. ユーザー」 and
 // docs/05_development/01_coding_rules.md「5-1. 守りに関わる決まり」
-import type { Clock } from "../shared/clock";
-import { LOGIN_CALLS_PER_MINUTE, SESSION_TTL_MS } from "../shared/config";
-import { sha256Hex } from "../shared/crypto";
+import type { Clock } from "../../shared/clock";
+import { LOGIN_CALLS_PER_MINUTE, SESSION_TTL_MS } from "../../shared/config";
+import { sha256Hex } from "../../shared/crypto";
 import {
   AuditLogId,
   SessionId,
   UserId,
   newId,
   randomPart,
-} from "../shared/ids";
-import { errorNameOf, logEvent } from "../shared/logger";
+} from "../../shared/ids";
+import { errorNameOf, logEvent } from "../../shared/logger";
 import {
   GITHUB_AUTHORIZE_URL,
   loginNameFromCode,
   type GitHubApp,
-} from "../external/github";
-import { insertAuditLog } from "../store/audit-logs";
-import { getDataStore } from "../store/data-store";
-import type { Db } from "../store/db";
+} from "../../external/github";
+import { insertAuditLog } from "../../store/audit-logs";
+import { getDataStore } from "../../store/data-store";
+import type { Db } from "../../store/db";
 import {
   findSessionByTokenHash,
   insertSession,
   touchSession,
-} from "../store/sessions";
-import { getUser, insertUser } from "../store/users";
-import type { RateLimiter } from "./rate-limiter";
+} from "../../store/sessions";
+import { getUser, insertUser } from "../../store/users";
+import type { RateLimiter } from "../core/rate-limiter";
 
 /** Length of the random login cookie value. */
 const SESSION_TOKEN_LENGTH = 43;

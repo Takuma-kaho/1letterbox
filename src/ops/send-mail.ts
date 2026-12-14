@@ -79,7 +79,7 @@ import type {
   AfterCommitEnv,
   OperationContext,
   OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RECIPIENTS = 50;

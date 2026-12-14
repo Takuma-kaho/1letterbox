@@ -3,7 +3,7 @@
 // store, so every call is counted in the same place. If the store restarts,
 // the counts start again from zero, which only happens after it was idle.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
-import type { Clock } from "../shared/clock";
+import type { Clock } from "../../shared/clock";
 
 const WINDOW_MS = 60_000;
 

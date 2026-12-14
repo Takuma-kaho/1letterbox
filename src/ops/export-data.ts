@@ -13,13 +13,13 @@ import { toIso } from "../shared/time";
 import { insertAuditLog } from "../store/audit-logs";
 import { getDataStore } from "../store/data-store";
 import type { Db, Row, SqlValue } from "../store/db";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 import {
   executeOperation,
   type ExecutorDeps,
   type OperationCall,
   type OperationOutcome,
-} from "./run-operation";
+} from "./core/run-operation";
 
 // Compression runs on the platform's own streams, without web workers.
 configure({ useWebWorkers: false });

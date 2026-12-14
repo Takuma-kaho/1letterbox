@@ -1,7 +1,7 @@
 // The scheduled entry: the cron trigger in wrangler.jsonc calls it every
 // minute.
 // See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
-import { runScheduledJobs } from "../../ops/expiry";
+import { runScheduledJobs } from "../../ops/core/expiry";
 import { errorNameOf, logEvent } from "../../shared/logger";
 
 export async function runScheduled(

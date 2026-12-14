@@ -1,40 +1,40 @@
 // The scheduled jobs: ending what passed its limit, and deleting what passed
 // its keep period. They run without a caller, outside runOperation.
 // See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
-import type { GitHubUpdater } from "../external/github-update";
-import { advanceUpdate, readUpdateRun } from "./update";
-import type { LatestRelease } from "../external/github";
+import type { GitHubUpdater } from "../../external/github-update";
+import { advanceUpdate, readUpdateRun } from "../update";
+import type { LatestRelease } from "../../external/github";
 import {
   AGENT_INACTIVE_MS,
   AUDIT_LOG_RETENTION_MS,
   REQUEST_KEY_TTL_MS,
-} from "../shared/config";
-import type { Clock } from "../shared/clock";
-import { AuditLogId, newId } from "../shared/ids";
-import { errorNameOf, logEvent } from "../shared/logger";
-import type { Notice, Notifier } from "../shared/notice";
-import type { OpResult, WakeKey, Waiter } from "../shared/types";
-import { saveLatestRelease } from "../store/app-state";
-import { listOverdueApprovals } from "../store/approval-requests";
-import { listInactiveAgents, suspendAgent } from "../store/agents";
-import { deleteAuditLogsBefore, insertAuditLog } from "../store/audit-logs";
-import { deleteExpiredCodes } from "../store/codes";
-import { getDataStore } from "../store/data-store";
-import type { Db } from "../store/db";
-import { deleteFiles } from "../store/files";
+} from "../../shared/config";
+import type { Clock } from "../../shared/clock";
+import { AuditLogId, newId } from "../../shared/ids";
+import { errorNameOf, logEvent } from "../../shared/logger";
+import type { Notice, Notifier } from "../../shared/notice";
+import type { OpResult, WakeKey, Waiter } from "../../shared/types";
+import { saveLatestRelease } from "../../store/app-state";
+import { listOverdueApprovals } from "../../store/approval-requests";
+import { listInactiveAgents, suspendAgent } from "../../store/agents";
+import { deleteAuditLogsBefore, insertAuditLog } from "../../store/audit-logs";
+import { deleteExpiredCodes } from "../../store/codes";
+import { getDataStore } from "../../store/data-store";
+import type { Db } from "../../store/db";
+import { deleteFiles } from "../../store/files";
 import {
   countMailsToAgentPausedAddresses,
   deleteMails,
   listMailsDueForDeletion,
-} from "../store/mails";
+} from "../../store/mails";
 import {
   deleteOutgoingMails,
   listOutgoingMailsDueForDeletion,
-} from "../store/outgoing-mails";
-import { deleteRequestKeysBefore } from "../store/request-keys";
-import { deleteEndedSessions } from "../store/sessions";
-import { endWait, listOverdueArrivalWaits } from "../store/waits";
-import { expireApproval, type ExpiryContext } from "./approvals";
+} from "../../store/outgoing-mails";
+import { deleteRequestKeysBefore } from "../../store/request-keys";
+import { deleteEndedSessions } from "../../store/sessions";
+import { endWait, listOverdueArrivalWaits } from "../../store/waits";
+import { expireApproval, type ExpiryContext } from "../approvals";
 
 /** The hour (UTC) the daily jobs run at. */
 const DAILY_HOUR_UTC = 0;

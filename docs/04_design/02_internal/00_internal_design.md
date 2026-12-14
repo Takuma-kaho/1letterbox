@@ -65,7 +65,9 @@ src/
     auth/            画面のログインと、MCPのログイン連携
     email/           メールを受け取る入口
     scheduled/       定期の処理の入口
-  ops/               操作（処理はすべてここ）
+  ops/               画面とMCPで共用する操作を機能別に置く
+    core/            操作の登録と実行、入力、回数制限、期限の処理
+    auth/            ログイン、呼び出し元の確認、OAuthアプリの識別
   pipeline/          受け取ったメールの段階ごとの処理
   store/             データの置き場と、表を読み書きする部品
   external/          外とのつながり（1つのつながりに1つ）
@@ -101,7 +103,7 @@ shared ← どこからでも使える
 | entry/auth | `handleAuth` | GitHubのログイン、MCPのログイン連携、Gmailの送信をつなぐ |
 | entry/email | `receiveEmail` | 受け付け（6章） |
 | entry/scheduled | `runScheduled` | 期限の処理を呼ぶ |
-| ops | `runOperation` | どの操作にも共通の流れ（5章）を通してから、操作を呼ぶ |
+| ops/core | `runOperation` | どの操作にも共通の流れ（5章）を通してから、操作を呼ぶ |
 | ops | 操作ごとに1つ（`createAddress`、`getCode`、`sendMail` など） | 操作一覧の操作1つに、関数1つ。名前はツール名に合わせる |
 | pipeline | `handleQueueBatch` | 段階を順に呼ぶ（6章） |
 | store | `DataStore` | データの置き場そのもの。まとめて書く `transaction`、待つ `waitFor`（コードが届く、承認が決まる、のどちらも。残り時間を受け取る）、待っている呼び出しを起こす `wake` |

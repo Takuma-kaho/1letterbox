@@ -46,7 +46,7 @@ import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./operation";
+} from "./core/operation";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

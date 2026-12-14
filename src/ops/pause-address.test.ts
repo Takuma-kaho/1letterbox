@@ -11,7 +11,7 @@ import { addressRow } from "../../test/helpers/rows";
 import { SessionId, newId } from "../shared/ids";
 import { findAddress, insertAddress } from "../store/addresses";
 import type { Db } from "../store/db";
-import type { OperationContext } from "./operation";
+import type { OperationContext } from "./core/operation";
 import { pauseAddress, resumeAddress } from "./pause-address";
 
 function userContext(db: Db): OperationContext {

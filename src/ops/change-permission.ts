@@ -61,7 +61,7 @@ import {
   hasViewRuleNaming,
   insertViewRule,
 } from "../store/view-rules";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const CHANGE_PERMISSION_ITEMS = [
   "view_rule",

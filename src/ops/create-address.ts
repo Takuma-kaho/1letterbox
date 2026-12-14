@@ -31,8 +31,8 @@ import type { Db } from "../store/db";
 import { insertLedgerEntry } from "../store/ledger-entries";
 import { findServiceByName, insertService } from "../store/services";
 import { insertViewRule } from "../store/view-rules";
-import { RequestKey } from "./inputs";
-import type { OperationConfig, OperationDefinition } from "./operation";
+import { RequestKey } from "./core/inputs";
+import type { OperationConfig, OperationDefinition } from "./core/operation";
 
 /**
  * Candidates made before the transaction. A random address is almost never

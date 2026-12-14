@@ -13,7 +13,7 @@
 import { runExport } from "../../ops/export-data";
 import { downloadAvatar } from "../../ops/manage-agents";
 import { downloadAttachment, downloadMailHtml } from "../../ops/manage-mails";
-import { runOperation } from "../../ops/run-operation";
+import { runOperation } from "../../ops/core/run-operation";
 import { SESSION_COOKIE, cookieValue } from "../auth/cookies";
 
 const OPS_PREFIX = "/api/ops/";

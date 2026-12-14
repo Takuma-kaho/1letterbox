@@ -18,8 +18,8 @@ import { findAttachmentRuleFor } from "../store/attachment-rules";
 import type { Db } from "../store/db";
 import { insertAttachment, insertMail, type MailRow } from "../store/mails";
 import { insertUser } from "../store/users";
-import type { OperationConfig } from "./operation";
-import type { OperationOutcome } from "./run-operation";
+import type { OperationConfig } from "./core/operation";
+import type { OperationOutcome } from "./core/run-operation";
 
 const PDF = new TextEncoder().encode("%PDF-1.7 made-up");
 const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0]);

@@ -3,8 +3,8 @@
 import type { RiskReason } from "../../src/shared/codes";
 import type { Notifier } from "../../src/shared/notice";
 import { z } from "zod";
-import { OPERATIONS } from "../../src/ops/registry";
-import type { OperationOutcome } from "../../src/ops/run-operation";
+import { OPERATIONS } from "../../src/ops/core/registry";
+import type { OperationOutcome } from "../../src/ops/core/run-operation";
 import { encryptSecret, importSecretKey } from "../../src/shared/crypto";
 import { AddressId, CodeId, newId } from "../../src/shared/ids";
 import { insertCode, type CodeRow } from "../../src/store/codes";

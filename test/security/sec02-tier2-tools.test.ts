@@ -13,7 +13,7 @@ import {
 import { AGENT_OPERATIONS } from "../helpers/codes";
 import { withDb } from "../helpers/db";
 import { agentRow, userRow } from "../helpers/rows";
-import type { OperationOutcome } from "../../src/ops/run-operation";
+import type { OperationOutcome } from "../../src/ops/core/run-operation";
 import { isAgentMessageId } from "../../src/shared/messages";
 import { SCREEN_API } from "../../src/shared/screen-api";
 import { findAddress, findAddressOwner } from "../../src/store/addresses";

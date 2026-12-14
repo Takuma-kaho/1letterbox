@@ -3,18 +3,18 @@
 // login cookie, and the call must come from the app's own site.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」 and
 // docs/04_design/01_external/07_security.md「4. 主体認証」
-import { sha256Hex } from "../shared/crypto";
-import { findAgent, type AgentRow } from "../store/agents";
+import { sha256Hex } from "../../shared/crypto";
+import { findAgent, type AgentRow } from "../../store/agents";
 import {
   findCredentialByKeyHash,
   findCredentialByOauthClientId,
   findOauthCredential,
-} from "../store/agent-credentials";
-import type { Db } from "../store/db";
-import { findSessionByTokenHash } from "../store/sessions";
-import type { AgentActor, UserActor } from "./operation";
-import type { CredentialId } from "../shared/ids";
-import type { OperationCall } from "./run-operation";
+} from "../../store/agent-credentials";
+import type { Db } from "../../store/db";
+import { findSessionByTokenHash } from "../../store/sessions";
+import type { AgentActor, UserActor } from "../core/operation";
+import type { CredentialId } from "../../shared/ids";
+import type { OperationCall } from "../core/run-operation";
 
 export type Authenticated =
   | {

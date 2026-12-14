@@ -1,11 +1,11 @@
 // Run calls through the real common flow, against a new data store.
 import { sha256Hex } from "../../src/shared/crypto";
-import { RateLimiter } from "../../src/ops/rate-limiter";
-import { OPERATIONS } from "../../src/ops/registry";
+import { RateLimiter } from "../../src/ops/core/rate-limiter";
+import { OPERATIONS } from "../../src/ops/core/registry";
 import {
   executeOperation,
   type OperationOutcome,
-} from "../../src/ops/run-operation";
+} from "../../src/ops/core/run-operation";
 import { insertAgent, type AgentRow } from "../../src/store/agents";
 import { insertCredential } from "../../src/store/agent-credentials";
 import type { Db } from "../../src/store/db";

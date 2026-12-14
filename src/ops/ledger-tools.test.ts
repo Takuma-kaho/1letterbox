@@ -10,8 +10,8 @@ import type { Db } from "../store/db";
 import { findLedgerEntry } from "../store/ledger-entries";
 import { findServiceByName, listServiceDomains } from "../store/services";
 import { insertViewRule } from "../store/view-rules";
-import { OPERATIONS } from "./registry";
-import type { OperationOutcome } from "./run-operation";
+import { OPERATIONS } from "./core/registry";
+import type { OperationOutcome } from "./core/run-operation";
 
 const AGENT_OPERATIONS = [...OPERATIONS.values()].filter((op) =>
   op.actors.includes("agent"),

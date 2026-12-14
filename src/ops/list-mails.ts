@@ -11,9 +11,9 @@ import { IsoTime, toIso } from "../shared/time";
 import { findAgent } from "../store/agents";
 import { listVisibleMails } from "../store/mails";
 import { isAddressInView } from "../store/view-rules";
-import { Cursor, Limit, encodeCursor } from "./inputs";
+import { Cursor, Limit, encodeCursor } from "./core/inputs";
 import { waitingCodes, type WaitingCode } from "./get-code";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const Input = z.strictObject({
   address_id: AddressId.optional(),

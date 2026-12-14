@@ -26,8 +26,8 @@ import {
   rememberConsentRedirect,
   type ConnectInput,
 } from "../../ops/connect-agent";
-import { oauthAppOf, type OAuthApp } from "../../ops/oauth-app";
-import { isLoggedIn } from "../../ops/login";
+import { oauthAppOf, type OAuthApp } from "../../ops/auth/oauth-app";
+import { isLoggedIn } from "../../ops/auth/login";
 import { SESSION_COOKIE, cookieValue } from "./cookies";
 import { PAGE_HEADERS, consentPage, errorPage } from "./pages";
 

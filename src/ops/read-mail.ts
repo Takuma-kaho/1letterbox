@@ -17,7 +17,7 @@ import type { AttachmentStatus } from "../shared/codes";
 import { findAgent } from "../store/agents";
 import { findVisibleMail, listAttachmentsByMail } from "../store/mails";
 import { attachmentAccess } from "./attachment-access";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const Input = z.strictObject({ mail_id: MailId });
 type Input = z.infer<typeof Input>;

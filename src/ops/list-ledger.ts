@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { toIso } from "../shared/time";
 import { listLedgerForAgent } from "../store/ledger-entries";
-import type { OperationDefinition } from "./operation";
+import type { OperationDefinition } from "./core/operation";
 
 const Input = z.strictObject({});
 

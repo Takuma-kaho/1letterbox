@@ -35,9 +35,9 @@ import { insertLedgerEntry } from "../store/ledger-entries";
 import { insertSession } from "../store/sessions";
 import { insertUser } from "../store/users";
 import { insertWait } from "../store/waits";
-import { RateLimiter } from "./rate-limiter";
-import { OPERATIONS } from "./registry";
-import { executeOperation } from "./run-operation";
+import { RateLimiter } from "./core/rate-limiter";
+import { OPERATIONS } from "./core/registry";
+import { executeOperation } from "./core/run-operation";
 import { FakeClock } from "../../test/helpers/clock";
 
 const WaitOutput = z.strictObject({

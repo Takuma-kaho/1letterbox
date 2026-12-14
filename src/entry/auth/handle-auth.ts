@@ -8,7 +8,7 @@
 import { SESSION_TTL_MS } from "../../shared/config";
 import { pickLocale } from "../../shared/i18n";
 import { randomPart } from "../../shared/ids";
-import { completeGitHubLogin, githubAuthorizeUrl } from "../../ops/login";
+import { completeGitHubLogin, githubAuthorizeUrl } from "../../ops/auth/login";
 import {
   LOGIN_STATE_COOKIE,
   SESSION_COOKIE,
