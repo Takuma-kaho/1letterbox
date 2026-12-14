@@ -1,14 +1,14 @@
 // The user's own name and icon.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { approvalHarness } from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { userRow } from "../../test/helpers/rows";
-import type { Db } from "../store/db";
-import { getFile, profileAvatarFileKey } from "../store/files";
-import { getUser, insertUser } from "../store/users";
+import { approvalHarness } from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { userRow } from "../../../test/helpers/rows";
+import type { Db } from "../../store/db";
+import { getFile, profileAvatarFileKey } from "../../store/files";
+import { getUser, insertUser } from "../../store/users";
 import { getHomeSummary } from "./home-summary";
-import { findAvatarForSessionInStore } from "./agents/manage-agents";
+import { findAvatarForSessionInStore } from "../agents/manage-agents";
 import { renameProfile, setProfileAvatar } from "./profile";
 
 const OPS = [renameProfile, setProfileAvatar, getHomeSummary];

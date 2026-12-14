@@ -1,24 +1,24 @@
 // The notifications tab: adding, listing, removing and testing targets.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { approvalHarness } from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { fakeNotifier } from "../../test/helpers/notifier";
-import { userRow } from "../../test/helpers/rows";
-import { MAX_NOTIFICATION_TARGETS } from "../shared/config";
-import { NotificationTargetId, newId } from "../shared/ids";
-import { SCREEN_API } from "../shared/screen-api";
-import type { Db } from "../store/db";
-import { listNotificationTargets } from "../store/notification-targets";
-import { insertUser } from "../store/users";
+import { approvalHarness } from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { fakeNotifier } from "../../../test/helpers/notifier";
+import { userRow } from "../../../test/helpers/rows";
+import { MAX_NOTIFICATION_TARGETS } from "../../shared/config";
+import { NotificationTargetId, newId } from "../../shared/ids";
+import { SCREEN_API } from "../../shared/screen-api";
+import type { Db } from "../../store/db";
+import { listNotificationTargets } from "../../store/notification-targets";
+import { insertUser } from "../../store/users";
 import {
   addNotificationTarget,
   listNotificationTargetsOp,
   removeNotificationTarget,
   testNotification,
 } from "./notification-targets";
-import { getHomeSummary } from "./home-summary";
-import type { OperationOutcome } from "./core/run-operation";
+import { getHomeSummary } from "../settings/home-summary";
+import type { OperationOutcome } from "../core/run-operation";
 
 const OPS = [
   listNotificationTargetsOp,

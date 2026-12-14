@@ -7,21 +7,21 @@ import {
   type ScreenAgentAvatar,
   type ScreenOutput,
   type ScreenProfile,
-} from "../shared/screen-api";
-import { deleteFiles, profileAvatarFileKey, putFile } from "../store/files";
+} from "../../shared/screen-api";
+import { deleteFiles, profileAvatarFileKey, putFile } from "../../store/files";
 import {
   getUser,
   setUserAvatar,
   setUserDisplayName,
   type UserRow,
-} from "../store/users";
+} from "../../store/users";
 import {
   decodeBase64Bytes,
   matchesImageMagic,
   parseStoredAgentAvatar,
   toArrayBuffer,
-} from "./agents/manage-agents";
-import type { OperationDefinition } from "./core/operation";
+} from "../agents/manage-agents";
+import type { OperationDefinition } from "../core/operation";
 
 /** Where the screen fetches the user's uploaded icon. */
 export const PROFILE_AVATAR_PATH = "/api/avatars/profile";

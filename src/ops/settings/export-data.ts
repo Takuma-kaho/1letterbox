@@ -6,20 +6,20 @@
 // docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」
 import { ZipWriter, configure } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import { z } from "zod";
-import { AuditLogId, newId } from "../shared/ids";
-import { errorNameOf, logEvent } from "../shared/logger";
-import { SCREEN_API, type ParsedScreenInput } from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import { insertAuditLog } from "../store/audit-logs";
-import { getDataStore } from "../store/data-store";
-import type { Db, Row, SqlValue } from "../store/db";
-import type { OperationDefinition } from "./core/operation";
+import { AuditLogId, newId } from "../../shared/ids";
+import { errorNameOf, logEvent } from "../../shared/logger";
+import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import { insertAuditLog } from "../../store/audit-logs";
+import { getDataStore } from "../../store/data-store";
+import type { Db, Row, SqlValue } from "../../store/db";
+import type { OperationDefinition } from "../core/operation";
 import {
   executeOperation,
   type ExecutorDeps,
   type OperationCall,
   type OperationOutcome,
-} from "./core/run-operation";
+} from "../core/run-operation";
 
 // Compression runs on the platform's own streams, without web workers.
 configure({ useWebWorkers: false });

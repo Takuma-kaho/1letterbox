@@ -5,7 +5,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { SEND_SECRET_CONTEXT } from "../../src/ops/connect-sending";
+import { SEND_SECRET_CONTEXT } from "../../src/ops/connections/connect-sending";
 import { encryptSecret, importSecretKey } from "../../src/shared/crypto";
 import { OutgoingMailId } from "../../src/shared/ids";
 import { SCREEN_API, screenResultSchema } from "../../src/shared/screen-api";

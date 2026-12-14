@@ -2,28 +2,28 @@
 // these. A target's secret is encrypted before it is stored and never given
 // back to the screen.
 // See docs/04_design/02_internal/04_screen_detail.md「3-10. S08 通知の設定（S07 設定の「通知」タブ）」
-import { MAX_NOTIFICATION_TARGETS } from "../shared/config";
-import { AuditLogId, NotificationTargetId, newId } from "../shared/ids";
+import { MAX_NOTIFICATION_TARGETS } from "../../shared/config";
+import { AuditLogId, NotificationTargetId, newId } from "../../shared/ids";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import { insertAuditLog } from "../store/audit-logs";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import { insertAuditLog } from "../../store/audit-logs";
 import {
   countNotificationTargets,
   deleteNotificationTarget,
   findNotificationTarget,
   insertNotificationTarget,
   listNotificationTargets,
-} from "../store/notification-targets";
+} from "../../store/notification-targets";
 import { sealTargetSecret, type TargetSecret } from "./notify";
 import {
   isWaiting,
   type OperationContext,
   type OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 function recordTarget(
   ctx: OperationContext,

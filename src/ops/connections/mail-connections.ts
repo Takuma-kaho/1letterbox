@@ -8,8 +8,8 @@
 // See docs/04_design/02_internal/04_screen_detail.md「3-8. S06 メールの接続（S07 設定の「メール連携」タブ）」,
 // docs/04_design/01_external/04_crud.md「2-3. 権限と設定」 and
 // docs/04_design/01_external/08_setup_operation.md「2-3. 普段使いのメールのつなぎ方」
-import { FORWARD_ADDRESS_LOCAL_PART_LENGTH } from "../shared/config";
-import { decryptSecret, importSecretKey } from "../shared/crypto";
+import { FORWARD_ADDRESS_LOCAL_PART_LENGTH } from "../../shared/config";
+import { decryptSecret, importSecretKey } from "../../shared/crypto";
 import {
   AddressId,
   AuditLogId,
@@ -18,21 +18,21 @@ import {
   randomPart,
   type AddressId as AddressIdType,
   type MailConnectionId as MailConnectionIdType,
-} from "../shared/ids";
+} from "../../shared/ids";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenMailConnection,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
 import {
   findAddress,
   findAddressByAddress,
   insertAddress,
-} from "../store/addresses";
-import { insertAuditLog } from "../store/audit-logs";
-import type { Db } from "../store/db";
+} from "../../store/addresses";
+import { insertAuditLog } from "../../store/audit-logs";
+import type { Db } from "../../store/db";
 import {
   disconnectMailConnection,
   disconnectSending as disconnectSendingRow,
@@ -42,16 +42,16 @@ import {
   listMailConnections as listConnectionRows,
   restartMailConnection,
   type MailConnectionRow,
-} from "../store/mail-connections";
-import { deletePersonalSendersByAddress } from "../store/personal-senders";
-import { deletePersonalSendRulesByAddress } from "../store/send-rules";
-import { grantNewPersonalAddress } from "./agents/connected-view-rules";
+} from "../../store/mail-connections";
+import { deletePersonalSendersByAddress } from "../../store/personal-senders";
+import { deletePersonalSendRulesByAddress } from "../../store/send-rules";
+import { grantNewPersonalAddress } from "../agents/connected-view-rules";
 import { isGmailConfirmLink } from "./gmail-confirmation";
 import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 /** The context the confirmation code is encrypted with. */
 export const CONFIRM_CODE_CONTEXT = "mail_connections.confirm_code";

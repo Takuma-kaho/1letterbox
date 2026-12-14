@@ -6,14 +6,14 @@ import {
   approvalHarness,
   onlyApprovalId,
   ownAddress,
-} from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { mailRow, userRow } from "../../test/helpers/rows";
-import { SessionId, newId, randomPart } from "../shared/ids";
-import type { Db } from "../store/db";
-import { insertMail } from "../store/mails";
-import { insertSession } from "../store/sessions";
-import { getUser, insertUser } from "../store/users";
+} from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { mailRow, userRow } from "../../../test/helpers/rows";
+import { SessionId, newId, randomPart } from "../../shared/ids";
+import type { Db } from "../../store/db";
+import { insertMail } from "../../store/mails";
+import { insertSession } from "../../store/sessions";
+import { getUser, insertUser } from "../../store/users";
 import { getHomeSummary } from "./home-summary";
 import {
   changeLocale,

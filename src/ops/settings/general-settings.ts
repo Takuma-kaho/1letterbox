@@ -1,28 +1,28 @@
 // The general section of settings: the language, how long mail is kept, and
 // the logins in use. Only the user runs these.
 // See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」
-import { AuditLogId, newId } from "../shared/ids";
+import { AuditLogId, newId } from "../../shared/ids";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { errorNameOf, logEvent } from "../shared/logger";
-import { toIso } from "../shared/time";
-import { insertAuditLog } from "../store/audit-logs";
-import { setMailsDeleteAt } from "../store/mails";
-import { setOutgoingMailsDeleteAt } from "../store/outgoing-mails";
+} from "../../shared/screen-api";
+import { errorNameOf, logEvent } from "../../shared/logger";
+import { toIso } from "../../shared/time";
+import { insertAuditLog } from "../../store/audit-logs";
+import { setMailsDeleteAt } from "../../store/mails";
+import { setOutgoingMailsDeleteAt } from "../../store/outgoing-mails";
 import {
   deleteSession,
   listSessions as listSessionRows,
-} from "../store/sessions";
-import { setUserLocale, setUserRetention } from "../store/users";
-import { deleteMailsPastRetention } from "./core/expiry";
+} from "../../store/sessions";
+import { setUserLocale, setUserRetention } from "../../store/users";
+import { deleteMailsPastRetention } from "../core/expiry";
 import {
   isWaiting,
   type OperationContext,
   type OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

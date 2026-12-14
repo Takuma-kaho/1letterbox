@@ -2,12 +2,12 @@
 // browsers, Discord and Telegram.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { putCode } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { TEST_ENCRYPTION_KEY } from "../../test/helpers/executor";
-import { FakeClock } from "../../test/helpers/clock";
-import { addressRow, agentRow, userRow } from "../../test/helpers/rows";
-import { toBase64Url } from "../external/web-push";
+import { putCode } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { TEST_ENCRYPTION_KEY } from "../../../test/helpers/executor";
+import { FakeClock } from "../../../test/helpers/clock";
+import { addressRow, agentRow, userRow } from "../../../test/helpers/rows";
+import { toBase64Url } from "../../external/web-push";
 import {
   AddressId,
   ApprovalId,
@@ -15,18 +15,18 @@ import {
   OutgoingMailId,
   newId,
   type AgentId,
-} from "../shared/ids";
-import type { Locale } from "../shared/i18n";
-import { insertAddress } from "../store/addresses";
-import { insertAgent } from "../store/agents";
-import { insertApproval } from "../store/approval-requests";
-import type { Db } from "../store/db";
+} from "../../shared/ids";
+import type { Locale } from "../../shared/i18n";
+import { insertAddress } from "../../store/addresses";
+import { insertAgent } from "../../store/agents";
+import { insertApproval } from "../../store/approval-requests";
+import type { Db } from "../../store/db";
 import {
   insertNotificationTarget,
   listNotificationTargets,
-} from "../store/notification-targets";
-import { insertOutgoingMail } from "../store/outgoing-mails";
-import { insertUser } from "../store/users";
+} from "../../store/notification-targets";
+import { insertOutgoingMail } from "../../store/outgoing-mails";
+import { insertUser } from "../../store/users";
 import {
   createNotifier,
   noticeMessage,

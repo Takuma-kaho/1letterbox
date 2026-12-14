@@ -14,21 +14,21 @@ import type {
   GitHubUpdater,
   KeyCheck,
   UpdateRunInfo,
-} from "../external/github-update";
-import { UPDATE_STEP_NAMES } from "../external/github-update";
+} from "../../external/github-update";
+import { UPDATE_STEP_NAMES } from "../../external/github-update";
 import {
   decryptSecret,
   encryptSecret,
   importSecretKey,
-} from "../shared/crypto";
+} from "../../shared/crypto";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { randomPart } from "../shared/ids";
-import { toIso } from "../shared/time";
-import { APP_VERSION, isNewerVersion } from "../shared/version";
+} from "../../shared/screen-api";
+import { randomPart } from "../../shared/ids";
+import { toIso } from "../../shared/time";
+import { APP_VERSION, isNewerVersion } from "../../shared/version";
 import {
   deleteUpdateKey,
   getLatestRelease,
@@ -38,15 +38,15 @@ import {
   saveUpdateRun,
   type UpdateKeyState,
   type UpdateRunState,
-} from "../store/app-state";
-import type { UpdateStep } from "../shared/codes";
-import type { Db } from "../store/db";
-import { errorNameOf, logEvent } from "../shared/logger";
+} from "../../store/app-state";
+import type { UpdateStep } from "../../shared/codes";
+import type { Db } from "../../store/db";
+import { errorNameOf, logEvent } from "../../shared/logger";
 import type {
   OperationConfig,
   OperationContext,
   OperationDefinition,
-} from "./core/operation";
+} from "../core/operation";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GMAIL_NOW, gmailConfirmation } from "../../test/helpers/gmail";
+import { GMAIL_NOW, gmailConfirmation } from "../../../test/helpers/gmail";
 import {
   isGmailConfirmLink,
   readGmailConfirmation,

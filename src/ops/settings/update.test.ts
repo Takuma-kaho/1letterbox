@@ -1,24 +1,24 @@
 // One-click updates: the key, starting the workflow, and following it.
 import { describe, expect, it } from "vitest";
-import { approvalHarness } from "../../test/helpers/approvals";
-import { withDb } from "../../test/helpers/db";
-import { fakeNotifier } from "../../test/helpers/notifier";
-import { userRow } from "../../test/helpers/rows";
+import { approvalHarness } from "../../../test/helpers/approvals";
+import { withDb } from "../../../test/helpers/db";
+import { fakeNotifier } from "../../../test/helpers/notifier";
+import { userRow } from "../../../test/helpers/rows";
 import type {
   GitHubUpdater,
   KeyCheck,
   UpdateRunInfo,
-} from "../external/github-update";
-import { SCREEN_API } from "../shared/screen-api";
-import { APP_VERSION } from "../shared/version";
+} from "../../external/github-update";
+import { SCREEN_API } from "../../shared/screen-api";
+import { APP_VERSION } from "../../shared/version";
 import {
   getUpdateKey,
   getUpdateRun,
   saveLatestRelease,
   saveUpdateRun,
-} from "../store/app-state";
-import type { Db } from "../store/db";
-import { insertUser } from "../store/users";
+} from "../../store/app-state";
+import type { Db } from "../../store/db";
+import { insertUser } from "../../store/users";
 import { getHomeSummary } from "./home-summary";
 import {
   advanceUpdate,

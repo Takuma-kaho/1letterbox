@@ -4,8 +4,8 @@
 // Notices for mail to a paused address (N08) are sent once an hour by the
 // scheduled jobs, not here.
 // See docs/04_design/02_internal/03_processing_logic.md「3-5. 通知（notify）」
-import type { MailJob } from "../shared/mail-job";
-import { getDataStore } from "../store/data-store";
+import type { MailJob } from "../../shared/mail-job";
+import { getDataStore } from "../../store/data-store";
 
 /** Run the notify stage. The mail is done after it. */
 export async function notifyMail(env: Env, job: MailJob): Promise<null> {

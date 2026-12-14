@@ -3,16 +3,16 @@
 // No mail content or codes are in the record.
 // See docs/04_design/02_internal/04_screen_detail.md「3-11. S09 記録（S07 設定の「履歴」タブ）」
 import { z } from "zod";
-import { AuditLogId } from "../shared/ids";
+import { AuditLogId } from "../../shared/ids";
 import {
   SCREEN_API,
   type ParsedScreenInput,
   type ScreenOutput,
-} from "../shared/screen-api";
-import { toIso } from "../shared/time";
-import { listAuditLogs } from "../store/audit-logs";
-import { Cursor, encodeCursor } from "./core/inputs";
-import type { OperationDefinition } from "./core/operation";
+} from "../../shared/screen-api";
+import { toIso } from "../../shared/time";
+import { listAuditLogs } from "../../store/audit-logs";
+import { Cursor, encodeCursor } from "../core/inputs";
+import type { OperationDefinition } from "../core/operation";
 
 const LogCursor = Cursor.pipe(
   z.object({ at: z.number().int(), id: AuditLogId }),

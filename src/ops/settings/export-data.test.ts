@@ -9,21 +9,21 @@ import {
 } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { approvalHarness, ownAddress } from "../../test/helpers/approvals";
-import { putCode } from "../../test/helpers/codes";
-import { withDb } from "../../test/helpers/db";
-import { addressRow, mailRow, userRow } from "../../test/helpers/rows";
+import { approvalHarness, ownAddress } from "../../../test/helpers/approvals";
+import { putCode } from "../../../test/helpers/codes";
+import { withDb } from "../../../test/helpers/db";
+import { addressRow, mailRow, userRow } from "../../../test/helpers/rows";
 import {
   AttachmentId,
   MailConnectionId,
   newId,
   randomPart,
-} from "../shared/ids";
-import { insertAddress } from "../store/addresses";
-import type { Db } from "../store/db";
-import { insertMailConnection } from "../store/mail-connections";
-import { insertAttachment, insertMail } from "../store/mails";
-import { insertUser } from "../store/users";
+} from "../../shared/ids";
+import { insertAddress } from "../../store/addresses";
+import type { Db } from "../../store/db";
+import { insertMailConnection } from "../../store/mail-connections";
+import { insertAttachment, insertMail } from "../../store/mails";
+import { insertUser } from "../../store/users";
 import {
   buildExport,
   exportData,

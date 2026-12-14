@@ -9,29 +9,29 @@ import {
   removeUpdateKey,
   setUpdateKey,
   startUpdate,
-} from "../update";
+} from "../settings/update";
 import { getCode } from "../mails/get-code";
 import { getMyPermissions } from "../agents/get-my-permissions";
-import { getHomeSummary } from "../home-summary";
+import { getHomeSummary } from "../settings/home-summary";
 import { listApprovals } from "../approvals/list-approvals";
 import { listLedger } from "../addresses/list-ledger";
-import { listLogs } from "../list-logs";
-import { deleteAllData } from "../delete-all-data";
-import { exportData } from "../export-data";
+import { listLogs } from "../settings/list-logs";
+import { deleteAllData } from "../settings/delete-all-data";
+import { exportData } from "../settings/export-data";
 import {
   addNotificationTarget,
   listNotificationTargetsOp,
   removeNotificationTarget,
   testNotification,
-} from "../notification-targets";
+} from "../notifications/notification-targets";
 import {
   changeLocale,
   changeRetention,
   listSessions,
   revokeSession,
-} from "../general-settings";
+} from "../settings/general-settings";
 import { listMails } from "../mails/list-mails";
-import { listMyLogs } from "../list-my-logs";
+import { listMyLogs } from "../settings/list-my-logs";
 import { listMyWaits } from "../approvals/list-my-waits";
 import {
   addAddressService,
@@ -67,14 +67,14 @@ import {
   unhideAgentOp,
   setAgentAvatarOp,
 } from "../agents/manage-agents";
-import { renameProfile, setProfileAvatar } from "../profile";
+import { renameProfile, setProfileAvatar } from "../settings/profile";
 import {
   connectMail,
   disconnectMail,
   disconnectSending,
   listMailConnections,
   regenerateForwardAddress,
-} from "../mail-connections";
+} from "../connections/mail-connections";
 import { pauseAddress, resumeAddress } from "../addresses/pause-address";
 import {
   addPersonalSendRule,

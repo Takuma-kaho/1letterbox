@@ -9,20 +9,20 @@ import {
   GOOGLE_AUTHORIZE_URL,
   GOOGLE_SCOPES,
   grantFromCode,
-} from "../external/google";
-import type { Clock } from "../shared/clock";
-import { encryptSecret, importSecretKey, sha256Hex } from "../shared/crypto";
-import { AuditLogId, newId, type AddressId } from "../shared/ids";
-import { findAddress } from "../store/addresses";
-import { insertAuditLog } from "../store/audit-logs";
-import { getDataStore } from "../store/data-store";
-import type { Db } from "../store/db";
+} from "../../external/google";
+import type { Clock } from "../../shared/clock";
+import { encryptSecret, importSecretKey, sha256Hex } from "../../shared/crypto";
+import { AuditLogId, newId, type AddressId } from "../../shared/ids";
+import { findAddress } from "../../store/addresses";
+import { insertAuditLog } from "../../store/audit-logs";
+import { getDataStore } from "../../store/data-store";
+import type { Db } from "../../store/db";
 import {
   connectSending,
   findMailConnectionByAddress,
   type MailConnectionRow,
-} from "../store/mail-connections";
-import { findSessionByTokenHash } from "../store/sessions";
+} from "../../store/mail-connections";
+import { findSessionByTokenHash } from "../../store/sessions";
 
 /** The encryption context of the refresh token. */
 export const SEND_SECRET_CONTEXT = "mail_connections.send_secret";
