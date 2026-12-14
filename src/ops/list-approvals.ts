@@ -37,8 +37,8 @@ import {
 } from "../store/outgoing-mails";
 import { listSendRules, unmatchedRecipients } from "../store/send-rules";
 import { findService } from "../store/services";
-import { attachmentAccess } from "./attachment-access";
-import { codeForAgent } from "./get-code";
+import { attachmentAccess } from "./mails/attachment-access";
+import { codeForAgent } from "./mails/get-code";
 import { screenAgentAvatarOf } from "./agents/manage-agents";
 import type { OperationDefinition } from "./core/operation";
 

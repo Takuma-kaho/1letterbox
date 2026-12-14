@@ -594,7 +594,7 @@ IETF test examples (test suite only)
 
 RFC 8291, Section 5 (2017) — src/external/web-push.test.ts
 https://www.rfc-editor.org/rfc/rfc8291.html#section-5
-RFC 8463, Appendix A (2018) — src/ops/dkim.test.ts and
+RFC 8463, Appendix A (2018) — src/ops/receive/dkim.test.ts and
 test/fixtures/mails/rfc8463-signed.eml
 https://www.rfc-editor.org/rfc/rfc8463.html#appendix-A
 

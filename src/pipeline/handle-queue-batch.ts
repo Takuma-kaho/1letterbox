@@ -5,8 +5,8 @@
 // the stage and the kind of error are logged, and Home warns about it (W10).
 // See docs/04_design/02_internal/00_internal_design.md「6. 受け取ったメールの処理（骨組み）」 and
 // docs/04_design/02_internal/03_processing_logic.md「3-6. 失敗したとき」
-import { reportMailFailure } from "../ops/mail-failure";
-import { queueMailJob } from "../ops/mail-jobs";
+import { reportMailFailure } from "../ops/receive/mail-failure";
+import { queueMailJob } from "../ops/receive/mail-jobs";
 import type { MailStage } from "../shared/codes";
 import { PIPELINE_RETRIES } from "../shared/config";
 import { errorNameOf, logEvent } from "../shared/logger";

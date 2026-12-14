@@ -3,14 +3,14 @@
 import { decisionOperations } from "../approve";
 import { changePermission } from "../agents/change-permission";
 import { createAddress } from "../addresses/create-address";
-import { getAttachment } from "../get-attachment";
+import { getAttachment } from "../mails/get-attachment";
 import {
   getUpdateStatus,
   removeUpdateKey,
   setUpdateKey,
   startUpdate,
 } from "../update";
-import { getCode } from "../get-code";
+import { getCode } from "../mails/get-code";
 import { getMyPermissions } from "../agents/get-my-permissions";
 import { getHomeSummary } from "../home-summary";
 import { listApprovals } from "../list-approvals";
@@ -30,7 +30,7 @@ import {
   listSessions,
   revokeSession,
 } from "../general-settings";
-import { listMails } from "../list-mails";
+import { listMails } from "../mails/list-mails";
 import { listMyLogs } from "../list-my-logs";
 import { listMyWaits } from "../list-my-waits";
 import {
@@ -54,7 +54,7 @@ import {
   restoreMailOp,
   restoreQuarantined,
   setMailHiddenOp,
-} from "../manage-mails";
+} from "../mails/manage-mails";
 import {
   changeAgentPermission,
   getAgent,
@@ -77,7 +77,7 @@ import {
 } from "../mail-connections";
 import { pauseAddress, resumeAddress } from "../addresses/pause-address";
 import { addPersonalSendRule, allowPersonalSender } from "../personal-senders";
-import { readMail } from "../read-mail";
+import { readMail } from "../mails/read-mail";
 import { registerService } from "../addresses/register-service";
 import type { AnyOperation, OperationRegistry } from "./run-operation";
 import { sendMail } from "../send-mail";

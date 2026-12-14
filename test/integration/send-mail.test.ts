@@ -4,7 +4,7 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { storeReceivedMailInStore } from "../../src/ops/store-mail";
+import { storeReceivedMailInStore } from "../../src/ops/receive/store-mail";
 import { systemClock } from "../../src/shared/clock";
 import {
   AddressId,

@@ -44,7 +44,7 @@ import {
 import { findVisibleMail } from "../store/mails";
 import { listWaitsByApproval } from "../store/waits";
 import { ENDED_RESULTS, endWaits, expireApproval } from "./approvals";
-import { canStillGetCode } from "./get-code";
+import { canStillGetCode } from "./mails/get-code";
 import {
   isWaiting,
   type AfterCommitEnv,

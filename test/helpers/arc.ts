@@ -4,7 +4,7 @@ import {
   canonicalBody,
   canonicalHeader,
   type HeaderField,
-} from "../../src/ops/dkim";
+} from "../../src/ops/receive/dkim";
 import type { SigningKey } from "./dkim";
 
 export type ArcSealer = {

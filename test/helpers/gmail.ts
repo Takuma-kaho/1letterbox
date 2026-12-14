@@ -1,6 +1,6 @@
 // Made-up mails shaped like Gmail's forwarding confirmation, signed with a
 // test key for google.com. No real mail content.
-import type { KeyLookup } from "../../src/ops/dkim";
+import type { KeyLookup } from "../../src/ops/receive/dkim";
 import { newSigningKey, signMail } from "./dkim";
 
 export const GMAIL_NOW = Date.UTC(2026, 11, 5);
