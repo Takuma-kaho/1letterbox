@@ -1,7 +1,7 @@
 # CRUD図
 
 状態：たたき台
-最終更新：2026-12-09
+最終更新：2026-12-14
 
 ## 1. 目的・方針
 
@@ -19,6 +19,7 @@
   - 書き込みの操作では、`request_keys` を読んで、同じ呼び出しかを確かめる。初めてなら作る
   - 待つ結果（`waiting_arrival`、`waiting_approval`）を返すときは、`waits` を作る。`request_id` を付けた呼び直しでは、`waits` を読んで変える
   - 段階2の操作をエージェントが呼んだときは、実行する前に `approval_requests` を作る
+- ホスティング版ではログイン・接続・添付リンクの照合値から `access_routes` を引き、`accounts` の利用状態と個人の保管庫の権限を確認する。利用枠を使う操作は実行時にプランと利用量を読み、必要な枠を確保してから実行する。以下の公式サービス専用の表・処理は設計案
 
 ## 2. CRUD表
 
@@ -86,12 +87,14 @@
 | エージェントを取り消す | 3 | | `agents` | `agents`、`approval_requests`（待っているものを取り消す）、`outgoing_mails`（承認待ちを取り消す） | `agent_credentials` |
 | 待っている承認を見る | 3 | | `approval_requests`、`agents`、`codes`・`mails`（送信元と、確かめられたか。値は読まない）、`addresses`、`services`、`send_rules` | | |
 | 承認する／拒否する | 3 | `send_rules`（専用アドレスの送信承認で、次回から承認なしにする指定のとき） | `approval_requests`、`codes`、`attachments`、`outgoing_mails`、`outgoing_attachments`、`send_rules` | `approval_requests`、`outgoing_mails`（もう一度確かめて駄目なら、取り消した）、`codes`（承認したとき、期限を承認から10分にする）、`waits` | `codes`（拒否したとき） |
-| ログインする | 3 | `sessions`、`users`（ホスティング版で初めてのとき）、`devices`（ホスティング版）、`waitlist`（ホスティング版で、招待なしの人数を超えたとき） | `users` | `sessions` | |
-| 順番待ちの人を招く（ホスティング版の運営者） | 3 | `users` | `waitlist` | `waitlist` | |
-| ログイン中の端末を取り消す | 3 | | `sessions`、`devices` | | `sessions`、`devices` |
-| データの書き出し | 3 | | すべて（`codes` と秘密情報は除く） | | |
-| 新しい版に更新する（セルフホスト版、次の版から） | 3 | | `users` | | |
-| アカウントを消す（ホスティング版） | 3 | `retired_addresses`（消していない専用アドレスの分も） | | | すべて（`retired_addresses` は残す） |
+| ログインする | 3 | `sessions`、初回は `users`、ホスティング版は `accounts` と確認済みの `devices` | `users`、公式では `accounts`、`devices` | `sessions` | |
+| ログイン中の端末を取り消す | 3 | | `sessions`、公式では `devices` | | 該当するログイン。公式ではその端末の登録、関連するログインとブラウザ通知先も削除 |
+| ログアウトする（ホスティング版） | 3 | | `sessions`、`notification_targets` | | 今のログインとそれに関連するブラウザ通知先。`devices` は残す |
+| データの書き出し | 3 | | ファイル仕様4-2の対象のみ | | |
+| 新しい版に更新する（セルフホスト版） | 3 | | `users` | | |
+| プランを確認・管理する（ホスティング版） | 3 | | `accounts`、`plan_usage`、現在の登録件数、契約処理から本人向けの表示項目（データ交換仕様5章） | | |
+| メールを完全削除する（ホスティング版） | 3 | | 本人のゴミ箱の対象 | 保留中の処理を無効化 | 対象のメール・添付・抽出値・検索用データとファイル |
+| 退会する（ホスティング版） | 3 | `retired_addresses`、削除の進み具合 | `accounts`、本人のデータ | 利用を停止、課金停止と削除を別々に追跡 | 宛先・接続・端末・個人データと鍵。例外はセキュリティ設計10章 |
 | すべてのデータを消す（セルフホスト版） | 3 | `retired_addresses`（消していない専用アドレスの分も） | | | すべて（`retired_addresses` は残す） |
 
 人間が画面で全体を見るときは、すべてのテーブルを読む。メールは、認証メールも含めて、元のメールから見せる。秘密情報（🔒）は見せない。
@@ -104,7 +107,10 @@
 | 普段使いのメールの転送を受け取る | `mails`、`attachments`、`codes`、`audit_logs` | `address_routes`（ホスティング版）、`users`、`mail_connections`（外した接続には受け取らない）、`addresses`、`services`・`service_domains`（送信元のドメイン）、`outgoing_mails`・`mails`（送ったメールへの返信か。Message-IDで分からなければ、宛先、件名、送った日時で見分ける）、`sender_kinds`、`notification_targets` | `mail_connections`（確認のメールなら、確認コードを置く。確認のメール以外の転送が初めて届き、ARCの署名を確かめられたら、確認待ち→つながっているにして、確認コードを消す。最後に受け取った日時（ARCの署名を確かめられたときだけ）） | |
 | メールを送る（承認の後も含む） | `audit_logs` | `outgoing_mails`、`outgoing_attachments`、`mail_connections`（普段使いのアドレスから送るとき） | `outgoing_mails`（送った／失敗、Message-ID）、`mail_connections`（送信のつながりが切れていると分かったとき） | |
 | 承認された操作を実行する | `audit_logs`。ほかは操作ごとに、2-1〜2-3と同じ | `approval_requests` | 操作ごとに、2-1〜2-3と同じ | 操作ごとに、2-1〜2-3と同じ |
-| 通知を送る | | `notification_targets`、`devices` | | |
+| 通知を送る | | `notification_targets`、公式では端末の有効性も確認 | | |
+| ログイン・接続・添付リンクの発行と失効（ホスティング版） | 発行時に `access_routes` | `accounts` と本人のログイン・接続・リンクの記録 | 本人の記録を先に無効化 | 失効した対応、退会時は本人の対応すべて |
+| 契約変更を反映する（ホスティング版） | 運営側で通知の処理記録 | 契約の最新状態、`accounts` | `accounts` のプラン・上限・適用時点 | |
+| 利用量を確定する（ホスティング版） | `plan_usage`（期間の初回） | 予約、実行結果 | `plan_usage` | 不要になった予約 |
 | おかしな動きを見つける | `audit_logs` | `audit_logs` | `agents`（止める） | |
 | 期限の処理（定期） | | すべての期限 | `approval_requests`（期限切れ）、`outgoing_mails`（期限切れ）、`codes`（期限切れ）、`waits`（期限切れ）、`agents`（90日使っていなければ止める） | `mails`、`attachments`、`codes`、`approval_requests`、`outgoing_mails`、`outgoing_attachments`、`audit_logs`、`sessions`、`request_keys`、`waits` |
 
@@ -117,8 +123,8 @@
 | テーブル | 作る操作・処理 | 消す操作・処理 |
 |---|---|---|
 | `users` | 導入、ログインする | アカウントを消す |
-| `sessions` | ログインする | ログイン中の端末を取り消す、期限の処理 |
-| `notification_targets` | 通知の設定 | 通知の設定 |
+| `sessions` | ログインする | ログアウト、ログイン中の端末を取り消す、期限の処理 |
+| `notification_targets` | 通知の設定 | 通知の設定。公式のブラウザ通知はログアウト・失効・端末解除・退会でも削除 |
 | `agents` | エージェントを登録する | アカウントを消す（取り消しは、状態を変えるだけ） |
 | `agent_credentials` | エージェントを登録する | エージェントを取り消す |
 | `request_keys` | 書き込みの操作すべて | 期限の処理 |
@@ -140,9 +146,11 @@
 | `approval_requests` | 段階2の操作、承認が要るツール | 期限の処理 |
 | `outgoing_mails`、`outgoing_attachments` | メールを送る | 期限の処理 |
 | `audit_logs` | すべての操作、裏の処理 | 期限の処理 |
-| `devices` | ログインする | ログイン中の端末を取り消す |
+| `devices` | 新端末で本人を確認する | 端末の取り消し、退会 |
 | `address_routes` | アドレスを発行する、普段使いのメールをつなぐ、転送用のアドレスを作り直す | アドレスを消す、普段使いのメールとの接続を外す、転送用のアドレスを作り直す、アカウントを消す |
-| `waitlist` | ログインする（招待なしの人数を超えたとき） | 招いた後も残す（状態を「招いた」にする）。アカウントを消すときに消す |
+| `access_routes` | ログイン・エージェント接続・添付リンクの発行 | ログアウト、解除、期限切れ、退会 |
+| `accounts` | 初回登録 | 退会処理の完了 |
+| `plan_usage` | 利用量の集計・予約 | 対象期間の終了後に照合が済んだとき、退会 |
 
 ## 4. 専用アドレスの片付け方
 
