@@ -1,3 +1,4 @@
+import { Withdrawal } from "./Withdrawal";
 import { useEffect, useState, useRef } from "react";
 import { z } from "zod";
 import { TriangleAlert, Fingerprint, ChevronRight } from "lucide-react";
@@ -10,6 +11,7 @@ import styles from "./Subscription.module.css";
 const Items = z.array(z.object({ id: z.string(), label: z.string() }));
 const Account = z.object({
   plan: Plan,
+  provider: z.enum(["github", "google"]).optional(),
   email: z.string(),
   test: z.boolean(),
   passkey: z.boolean(),
@@ -313,6 +315,9 @@ export function Subscription({
               </p>
             )}
           </>
+        )}
+        {a.provider && (
+          <Withdrawal ja={ja} provider={a.provider} navigate={navigate} />
         )}
       </section>
     );

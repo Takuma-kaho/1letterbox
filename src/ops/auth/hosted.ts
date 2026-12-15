@@ -10,7 +10,7 @@ import {
   exchangeIdentity,
   sendProof,
 } from "../../external/identity";
-import { getDataStore, storeName } from "../../store/data-store";
+import { getDataStore, storeName, tenantOf } from "../../store/data-store";
 import {
   findIdentity,
   identityKey,
@@ -25,6 +25,7 @@ import { sessionRoute } from "./route";
 const Start = z.object({
   provider: Provider,
   mode: z.enum(["signup", "login"]),
+  withdrawal: z.object({ id: UserId, session: z.string() }).optional(),
   back: z.string(),
   verifier: z.string(),
   state: z.string(),
@@ -71,6 +72,54 @@ export async function start(
     step: await stage(env, flow),
   };
 }
+async function withdrawalOwner(env: Env, session: string | null) {
+  const scoped = await sessionRoute(env, session);
+  if (!scoped || !session) throw Error("Session required");
+  const tenant = tenantOf(scoped);
+  if (tenant.edition !== "hosted") throw Error("Unavailable");
+  return { id: tenant.user_id, session: await sha256Hex(session) };
+}
+export async function startWithdrawal(
+  env: Env,
+  session: string | null,
+  provider: unknown,
+  verifier: string,
+  challenge: string,
+) {
+  const owner = await withdrawalOwner(env, session);
+  if (!(await rate(env, "withdraw:" + owner.id, 5, 600)))
+    throw Error("Throttled");
+  const state = randomPart(43);
+  const flow = Start.parse({
+    provider,
+    mode: "login",
+    back: "/settings?tab=account",
+    state,
+    verifier,
+    withdrawal: owner,
+  });
+  return {
+    url: signInUrl(env, flow.provider, state, challenge),
+    step: await stage(env, flow),
+  };
+}
+export async function withdraw(
+  env: Env,
+  session: string | null,
+  token: string,
+  input: unknown,
+) {
+  z.strictObject({ confirmed: z.literal(true) }).parse(input);
+  const owner = await withdrawalOwner(env, session);
+  const proof = z
+    .object({ purpose: z.literal("withdraw"), id: UserId, session: z.string() })
+    .parse(await readStep(env, token, true));
+  if (!session || proof.id !== owner.id || proof.session !== owner.session)
+    throw Error("Invalid confirmation");
+  if (!(await store(env, proof.id).withdraw(session, proof.id)))
+    throw Error("Expired session");
+}
+
 export async function finish(
   env: Env,
   token: string,
@@ -91,6 +140,13 @@ export async function finish(
   const key = await identityKey(env, identity),
     record = await findIdentity(env, key);
   const { back } = flow;
+  if (flow.withdrawal) {
+    if (record?.user_id !== flow.withdrawal.id) throw Error("Wrong identity");
+    return {
+      url: back + "&withdraw=confirm",
+      step: await stage(env, { purpose: "withdraw", ...flow.withdrawal }),
+    };
+  }
   if (record && (await store(env, record.user_id).belongsTo(record.user_id))) {
     const id = record.user_id;
     const result = await store(env, id).onboard({

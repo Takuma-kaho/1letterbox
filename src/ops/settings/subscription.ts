@@ -109,6 +109,7 @@ async function readSubscription(
     sends,
     expiry: upcomingExpiry(db, now),
     email,
+    provider: kv.get<string>("provider"),
     passkey: !!device(kv),
     limits: current.limits,
   };

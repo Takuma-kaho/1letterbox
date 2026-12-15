@@ -158,6 +158,25 @@ export async function hostedEntry(
       const raw = await request.text();
       if (raw.length > 65536) return new Response(null, { status: 413 });
       const body: unknown = JSON.parse(raw);
+      if (path === "/auth/withdraw/start") {
+        const verifier = randomPart(64);
+        return reply(
+          await login.startWithdrawal(
+            env,
+            session,
+            body,
+            verifier,
+            await pkceChallenge(verifier),
+          ),
+        );
+      }
+      if (path === "/auth/withdraw") {
+        await login.withdraw(env, session, step, body);
+        const response = reply({ url: "/login" });
+        for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
+          response.headers.append("Set-Cookie", clearCookie(name));
+        return response;
+      }
       if (path === "/auth/contact")
         return reply(await login.contact(env, step, body));
       if (path === "/auth/enroll")
