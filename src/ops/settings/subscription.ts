@@ -1,3 +1,4 @@
+import { upcomingExpiry, applyRetention } from "../../store/retention";
 // Only explicit sandbox deployments may change a plan. A reservation does
 // not change access or schedule deletions. Billing reconciliation is stage 5.
 import { z } from "zod";
@@ -106,6 +107,7 @@ async function readSubscription(
     addresses,
     connections,
     sends,
+    expiry: upcomingExpiry(db, now),
     email,
     passkey: !!device(kv),
     limits: current.limits,
@@ -137,6 +139,7 @@ export async function subscription(
         .prepare("UPDATE accounts SET limits_json=? WHERE user_id=?")
         .bind(JSON.stringify(planLimits(to, now)), owner),
     ]);
+    applyRetention(db, planLimits(to, now).retention_days, now, true);
     kv.delete("next-plan");
   } else {
     if (to === "free") {
