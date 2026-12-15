@@ -17,6 +17,7 @@ const boundaries = [
   "src/store/limits.ts",
   "src/store/mail-keys.ts",
   "src/store/mail-content.ts",
+  "src/store/mail-filter.ts",
   "src/store/personal-files.ts",
   "src/store/personal-key.ts",
   "src/store/receipts.ts",

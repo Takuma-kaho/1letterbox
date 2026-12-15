@@ -357,9 +357,7 @@ export const listAllMails: OperationDefinition<
         ? listPendingMailApprovalTargets(db, systemClock.now()).mailIds
         : [];
     const filter = screenFilter(input, tab, cursor.data ?? null, pending);
-    await db.mail.page(db, filter.before, filter.limit, () =>
-      listScreenMails(db, filter),
-    );
+    await db.mail.page(db, filter, () => listScreenMails(db, filter));
   },
   actors: ["user"],
   input: SCREEN_API.list_all_mails.input,

@@ -264,7 +264,11 @@ export type WaitingCode = {
  */
 export function waitingCodes(
   ctx: OperationContext,
-  filter: { address_id: AddressId | null; from: string | null },
+  filter: {
+    address_id: AddressId | null;
+    from: string | null;
+    since: number | null;
+  },
 ): WaitingCode[] {
   if (ctx.actor.type !== "agent") return [];
   const agentId = ctx.actor.agent_id;
@@ -282,7 +286,7 @@ export function waitingCodes(
   const codes = givableCodes(
     ctx.db,
     { agentId, addresses, selector: null },
-    ctx.now - CODE_LOOKBACK_MS,
+    Math.max(ctx.now - CODE_LOOKBACK_MS, filter.since ?? 0),
     ctx.now,
   ).filter((code) => filter.from === null || code.from_address === filter.from);
   const seen = new Set<string>();

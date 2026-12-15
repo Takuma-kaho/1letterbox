@@ -1,10 +1,12 @@
+import { listMails } from "../../src/ops/mails/list-mails";
+import { listAllMails } from "../../src/ops/mails/manage-mails";
 import { runInDurableObject } from "cloudflare:test";
 import { storeName } from "../../src/store/data-store";
 import { Db } from "../../src/store/db";
 import { listScreenMails } from "../../src/store/mails";
 import { MailId } from "../../src/shared/ids";
 import { env } from "cloudflare:workers";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { mailKeys } from "../../src/store/mail-keys";
 import { MailView, sealMail } from "../../src/store/mail-content";
 import { insertMail, deleteMails } from "../../src/store/mails";
@@ -99,6 +101,46 @@ it("SEC20 matches across batches, tied timestamps and literal wildcards without 
       });
       ids.push(mail.id);
     }
+    const opened = vi.spyOn(view.keys, "open");
+    const config = {
+      address_domain: "agent.example.com",
+      encryption_key: "unused",
+    };
+    for (const tab of ["quarantine", "trash", "action"])
+      await listAllMails.prepare?.(config, { tab }, db);
+    const actor = {
+      type: "agent" as const,
+      agent_id: a.agent.id,
+      credential_id: a.credential.id,
+    };
+    for (const input of [
+      { kind: "promo" },
+      { since: "2026-01-01T00:00:00Z" },
+      { address_id: address.id },
+    ]) {
+      await listMails.prepare?.(config, input, db, actor);
+    }
+    expect(opened).not.toHaveBeenCalled();
+    const action = {
+      tab: "action" as const,
+      pending_mail_ids: [ids[0]!],
+      before: null,
+      limit: 2,
+      address_id: address.id,
+      agent_id: null,
+      kind: null,
+      query: null,
+    };
+    await view.page(db, action, () => listScreenMails(db, action));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(listScreenMails(db, action).map((row) => row.id)).toEqual([ids[0]]);
+    await listAllMails.prepare?.(
+      config,
+      { tab: "all", kind: "notice", limit: 1 },
+      db,
+    );
+    expect(view.heads.size).toBe(2);
+    opened.mockRestore();
     const select = (before: { at: number; id: string } | null) =>
       listScreenMails(db, {
         tab: "inbox",
@@ -109,21 +151,33 @@ it("SEC20 matches across batches, tied timestamps and literal wildcards without 
         address_id: null,
         kind: null,
       });
-    await view.page(db, null, 2, () => select(null));
+    await view.page(db, { tab: "inbox", before: null, limit: 2 }, () =>
+      select(null),
+    );
     expect(select(null).map((r) => r.id)).toEqual([ids[2], ids[1]]);
     const before = { at: 1, id: ids[1]! };
-    await view.page(db, before, 2, () => select(before));
+    await view.page(db, { tab: "inbox", before, limit: 2 }, () =>
+      select(before),
+    );
     expect(select(before).map((r) => r.id)).toEqual([ids[0]]);
     expect(view.details.size).toBe(0);
     // Fail closed if the selector ever returns a row outside the opened batch.
     await expect(
-      view.page(db, null, 1, () => [{ id: ids[0]! }]),
+      view.page(db, { tab: "inbox", before: null, limit: 1 }, () => [
+        { id: ids[0]! },
+      ]),
     ).rejects.toThrow("Missing mail header");
-    await view.page(db, { at: 1, id: ids[0]! }, 2, () => {
-      throw new Error("No remaining rows");
-    });
+    await view.page(
+      db,
+      { tab: "inbox", before: { at: 1, id: ids[0]! }, limit: 2 },
+      () => {
+        throw new Error("No remaining rows");
+      },
+    );
     expect(view.heads.size).toBe(0);
-    await view.page(db, before, 2, () => select(before));
+    await view.page(db, { tab: "inbox", before, limit: 2 }, () =>
+      select(before),
+    );
     db.run("UPDATE mails SET status='discarded'");
     expect(select(before)).toEqual([]);
   });

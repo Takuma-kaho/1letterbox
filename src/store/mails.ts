@@ -24,6 +24,7 @@ import {
   OutgoingMailId,
 } from "../shared/ids";
 import type { Db } from "./db";
+import { mailStatus } from "./mail-filter";
 import { rawMailKey } from "./files";
 
 const Flag = z.union([z.literal(0), z.literal(1)]).transform((n) => n === 1);
@@ -432,26 +433,8 @@ export function listScreenMails(
     pending_mail_ids?: readonly MailId[];
   },
 ): ScreenMailRow[] {
-  const pendingIds = filter.pending_mail_ids ?? [];
-  let statusClause: string;
   const params: (string | number | null)[] = [];
-  if (filter.tab === "quarantine") {
-    statusClause = "m.status = 'quarantined'";
-  } else if (filter.tab === "action") {
-    if (pendingIds.length > 0) {
-      const marks = pendingIds.map(() => "?").join(", ");
-      statusClause = `(m.status = 'quarantined' OR (m.status != 'discarded' AND m.id IN (${marks})))`;
-      params.push(...pendingIds);
-    } else {
-      statusClause = "m.status = 'quarantined'";
-    }
-  } else if (filter.tab === "all") {
-    statusClause = "m.status != 'discarded'";
-  } else if (filter.tab === "trash") {
-    statusClause = "m.status = 'discarded'";
-  } else {
-    statusClause = "m.status = 'normal'";
-  }
+  const statusClause = mailStatus(filter, params);
   const likePattern =
     filter.query === null
       ? null

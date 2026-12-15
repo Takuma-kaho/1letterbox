@@ -11,7 +11,7 @@ export async function prepareHostedMail(deps: ExecutorDeps, operation: string) {
     operation,
   );
   if (approvals) await mail.approvals(deps.db);
-  if (approvals || operation === "get_code" || operation === "list_mails")
+  if (approvals || operation === "get_code")
     await mail.codes(deps.db, deps.clock.now());
 }
 
