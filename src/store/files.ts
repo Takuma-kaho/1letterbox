@@ -1,6 +1,7 @@
 // The file store (R2): raw mails and attachments, received and to send. Keys
 // start with the user ID, so all of a user's files share one prefix.
 // See docs/04_design/01_external/05_file_spec.md「7. FL5 保存したメールと添付ファイル」
+import type { FileStore } from "./personal-files";
 import type {
   AgentId,
   MailId,
@@ -34,7 +35,7 @@ export function profileAvatarFileKey(userId: UserId): string {
 }
 
 export async function putFile(
-  bucket: R2Bucket,
+  bucket: FileStore,
   key: string,
   body: ArrayBuffer,
 ): Promise<void> {
@@ -43,7 +44,7 @@ export async function putFile(
 
 /** The bytes of a stored file, or null if it is not there. */
 export async function getFile(
-  bucket: R2Bucket,
+  bucket: FileStore,
   key: string,
 ): Promise<Uint8Array | null> {
   const object = await bucket.get(key);
@@ -52,7 +53,7 @@ export async function getFile(
 
 /** The first bytes of a stored file, or null if it is not there. */
 export async function getFileHead(
-  bucket: R2Bucket,
+  bucket: FileStore,
   key: string,
   length: number,
 ): Promise<Uint8Array | null> {

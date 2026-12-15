@@ -23,13 +23,18 @@ export async function handleFileLink(
   const object = link === null ? null : await env.FILES.get(link.content_key);
   if (link === null || object === null)
     return new Response(null, { status: 404 });
-  return new Response(object.body, {
+  return fileResponse(object.body, link.name);
+}
+
+/** Both deployments serve downloads with the same restrictive headers. */
+export function fileResponse(body: ReadableStream, name: string) {
+  return new Response(body, {
     headers: {
+      "Cache-Control": "no-store",
       "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(link.name)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox; default-src 'none'",
-      "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
     },
   });

@@ -4,6 +4,7 @@
 // used. A valid chain also shows that forwarding works, so the connection is
 // marked as received, and connected if it was waiting.
 // See docs/04_design/02_internal/03_processing_logic.md「3-2. 送信元の確認（verify）」
+import { filesFor } from "../../store/personal-files";
 import { lookupTxt } from "../../external/dns";
 import { systemClock, type Clock } from "../../shared/clock";
 import { logEvent } from "../../shared/logger";
@@ -28,7 +29,7 @@ export async function verifyMail(
   deps: VerifyDeps = DEFAULT_DEPS,
 ): Promise<MailJob> {
   const next: MailJob = { ...job, stage: "store" };
-  const raw = await getFile(env.FILES, job.raw_key);
+  const raw = await getFile(filesFor(env), job.raw_key);
   // The entry stored it, so a missing raw mail is an error to retry.
   if (raw === null) throw new Error("The raw mail is missing.");
   const now = deps.clock.now();

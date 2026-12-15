@@ -1,6 +1,8 @@
 // The shape every operation has, so the common request flow can run any of
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
+import type { FileStore } from "../../store/personal-files";
+import type { AttachmentId } from "../../shared/ids";
 import type { GitHubUpdater } from "../../external/github-update";
 import type { z } from "zod";
 import type { PersonalSender } from "../../external/google";
@@ -97,7 +99,13 @@ export type OperationConfig = {
   /** The key secrets are encrypted with (base64). */
   encryption_key: string;
   /** Optional R2 file store for operations that read or write mail files. */
-  files?: R2Bucket;
+  files?: FileStore;
+  frame_key?: string;
+  issue_link?: (
+    actor: AgentActor,
+    attachment: AttachmentId,
+    expires: number,
+  ) => Promise<string>;
   /** Optional dedicated-address email sender (Cloudflare Email Service). */
   emailSender?: EmailSender;
   /** Optional personal-address sender (Gmail API), when Google is set up. */
@@ -204,6 +212,7 @@ export type OperationDefinition<I, O, P = undefined> = {
     config: OperationConfig,
     result: OpResult<O>,
     prepared: P,
+    actor?: AgentActor | UserActor,
   ): Promise<OpResult<O>>;
 } & (
   | { writes: false }

@@ -10,6 +10,7 @@
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」,
 // docs/04_design/01_external/10_operation_list.md「2-3. 権限と設定」, and
 // docs/04_design/02_internal/04_screen_detail.md「3-3. S11 メール」
+import { edition } from "../../shared/tenant";
 import { runExport } from "../../ops/settings/export-data";
 import { downloadAvatar } from "../../ops/agents/manage-agents";
 import {
@@ -113,9 +114,10 @@ async function handleAvatarDownload(
           "Content-Type": outcome.mime,
           "X-Content-Type-Options": "nosniff",
           "Cross-Origin-Resource-Policy": "same-origin",
-          "Cache-Control": hasVersion
-            ? "private, max-age=31536000, immutable"
-            : "no-store",
+          "Cache-Control":
+            hasVersion && edition(env) === "self-hosted"
+              ? "private, max-age=31536000, immutable"
+              : "no-store",
         },
       });
   }

@@ -103,7 +103,7 @@ export const exportData: OperationDefinition<
 
 export type ExportDeps = {
   db: Db;
-  files: Pick<R2Bucket, "get">;
+  files: Pick<import("../../store/personal-files").FileStore, "get">;
   now: number;
   password: string;
 };
