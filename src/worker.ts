@@ -25,6 +25,7 @@ import { challenge, prove, remember, device } from "./ops/auth/device";
 import { findSessionByTokenHash } from "./store/sessions";
 import { sha256Hex as sessionHash } from "./shared/crypto";
 import { hostedEntry } from "./entry/auth/hosted-entry";
+import { subscription } from "./ops/settings/subscription";
 import { hostedWeb } from "./entry/web/hosted";
 import { accountLimits } from "./store/limits";
 import { SCREEN_API } from "./shared/screen-api";
@@ -535,6 +536,19 @@ export class DataStore extends StoreBase {
     );
   }
 
+  subscription(token: string, change: unknown) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const owner = this.owner();
+      if (!owner) throw Error("Missing owner");
+      return subscription(
+        this.env,
+        owner,
+        { db: this.db, kv: this.ctx.storage.kv },
+        token,
+        change,
+      );
+    });
+  }
   onboard(input: Admission) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const result = await admit(

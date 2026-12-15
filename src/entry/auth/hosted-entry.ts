@@ -1,3 +1,4 @@
+import { accountInfo } from "../../ops/settings/subscription";
 import * as login from "../../ops/auth/hosted";
 import { sessionRoute } from "../../ops/auth/route";
 import { pickLocale } from "../../shared/i18n";
@@ -85,6 +86,21 @@ export async function hostedEntry(
     trusted: cookieValue(request, TRUST),
   };
   try {
+    if (path === "/api/account") {
+      if (
+        !get &&
+        (request.method !== "POST" || request.headers.get("Origin") !== origin)
+      )
+        return new Response(null, { status: 403 });
+      const data = await accountInfo(
+        env,
+        session,
+        get ? undefined : await request.json(),
+      );
+      return data
+        ? Response.json(data, { headers: { "Cache-Control": "no-store" } })
+        : new Response(null, { status: 401 });
+    }
     if (get && path.startsWith("/auth/start/")) {
       const verifier = randomPart(64);
       const value = safeReturnPath(q.get("return"));
