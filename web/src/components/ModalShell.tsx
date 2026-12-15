@@ -32,7 +32,8 @@ export function ModalShell({
   useEffect(() => {
     if (!open || !closeOnEscape) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !document.querySelector("dialog[open]"))
+        onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

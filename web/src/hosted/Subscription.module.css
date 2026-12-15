@@ -1,0 +1,115 @@
+.layout,
+.box {
+  display: grid;
+  gap: 14px;
+}
+.box,
+.dialog {
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  padding: 19px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.box h2,
+.box h3,
+.dialog h2,
+.box p {
+  margin: 0;
+}
+.box h3,
+.warning strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.box h2,
+.dialog h2 {
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.box p,
+.dialog > p {
+  color: var(--text-secondary);
+}
+.box button,
+.dialog button {
+  background: white;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 13px;
+  padding: 8px 13px;
+  justify-self: start;
+}
+.row,
+.box button.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 11px;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+.box button:hover,
+.dialog button:hover {
+  background: var(--bg-hover);
+}
+.dialog {
+  width: min(490px, calc(100% - 24px));
+  max-height: 85dvh;
+  padding: 24px;
+  box-shadow: var(--shadow-card);
+}
+.dialog::backdrop {
+  background: var(--bg-backdrop);
+}
+.dialog .primary,
+.dialog .primary:hover {
+  background: var(--btn-primary-bg);
+  color: white;
+}
+.dialog button:disabled,
+.box button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.warning {
+  margin: 16px 0;
+  padding: 14px 16px;
+  color: var(--warning-strong);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: 10px;
+}
+.dialog fieldset {
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  margin: 14px 0;
+  padding: 10px;
+}
+.dialog label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 0;
+}
+.dialog footer,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dialog footer {
+  justify-content: flex-end;
+  margin-top: 18px;
+}

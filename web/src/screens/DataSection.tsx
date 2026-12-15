@@ -1,3 +1,4 @@
+import { hosted } from "../hosted/client";
 // The data management section of Settings: export everything to one file
 // encrypted with a password, and, in the danger zone at the bottom, delete
 // everything (C13, self-hosted only). The password is not kept anywhere.
@@ -80,7 +81,6 @@ export function DataSection({
   return (
     <div className={styles.section}>
       {error && <ErrorMessage message={msg(locale, "E02")} />}
-
       <section className={styles.group}>
         <h3 className={styles.groupHeading}>{t(locale, "data.export")}</h3>
         <form
@@ -123,29 +123,31 @@ export function DataSection({
           </div>
         </form>
       </section>
-
-      <section className={styles.group}>
-        <h3 className={styles.dangerHeading}>{t(locale, "data.dangerZone")}</h3>
-        <div className={styles.dangerCard}>
-          <div className={styles.dangerCopy}>
-            <div className={styles.dangerTitle}>
-              {t(locale, "data.deleteAll")}
+      {!hosted() && (
+        <section className={styles.group}>
+          <h3 className={styles.dangerHeading}>
+            {t(locale, "data.dangerZone")}
+          </h3>
+          <div className={styles.dangerCard}>
+            <div className={styles.dangerCopy}>
+              <div className={styles.dangerTitle}>
+                {t(locale, "data.deleteAll")}
+              </div>
+              <p className={styles.dangerNote}>
+                {t(locale, "data.deleteAllNote")}
+              </p>
             </div>
-            <p className={styles.dangerNote}>
-              {t(locale, "data.deleteAllNote")}
-            </p>
+            <Button
+              variant="danger"
+              size="sm"
+              icon={<Trash2 size={14} strokeWidth={1.75} />}
+              onClick={() => setConfirmDelete(true)}
+            >
+              {t(locale, "data.deleteAll")}
+            </Button>
           </div>
-          <Button
-            variant="danger"
-            size="sm"
-            icon={<Trash2 size={14} strokeWidth={1.75} />}
-            onClick={() => setConfirmDelete(true)}
-          >
-            {t(locale, "data.deleteAll")}
-          </Button>
-        </div>
-      </section>
-
+        </section>
+      )}{" "}
       <ConfirmPopup
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}

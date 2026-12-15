@@ -5,6 +5,7 @@
 // See docs/04_design/01_external/11_ui_design.md「4. ポップアップ（モーダル）の共通規範」
 import {
   Bell,
+  CreditCard,
   Database,
   History,
   Mail,
@@ -16,6 +17,8 @@ import { useId } from "react";
 import { ModalShell } from "../components/ModalShell";
 import { cx } from "../components/cx";
 import { t } from "../lib/i18n";
+import { hosted } from "../hosted/client";
+import { Subscription } from "../hosted/Subscription";
 import { AccountSection } from "../screens/AccountSection";
 import { ActivitySection } from "../screens/ActivitySection";
 import { DataSection } from "../screens/DataSection";
@@ -27,6 +30,7 @@ import styles from "./SettingsPopup.module.css";
 
 export const SETTINGS_SECTIONS = [
   "account",
+  ...(hosted() ? (["plan"] as const) : []),
   "general",
   "connections",
   "notifications",
@@ -41,6 +45,8 @@ function sectionOf(tab: string | undefined): SettingsSection {
 
 function sectionIcon(section: SettingsSection) {
   switch (section) {
+    case "plan":
+      return <CreditCard size={14} strokeWidth={1.75} />;
     case "account":
       return <UserRound size={14} strokeWidth={1.75} />;
     case "general":
@@ -74,7 +80,12 @@ export function SettingsPopup({
   const active = sectionOf(tab);
   const items = SETTINGS_SECTIONS.map((id) => ({
     id,
-    label: t(locale, `settings.section.${id}`),
+    label:
+      id === "plan"
+        ? locale === "ja"
+          ? "プラン・契約管理"
+          : "Plan & billing"
+        : t(locale, `settings.section.${id}`),
   }));
   const activeLabel =
     items.find((item) => item.id === active)?.label ??
@@ -142,7 +153,9 @@ export function SettingsPopup({
 
         <main className={styles.content}>
           <div key={active} className={styles.paneFade}>
-            {active === "account" ? (
+            {active === "plan" ? (
+              <Subscription ja={locale === "ja"} navigate={navigate} />
+            ) : active === "account" ? (
               <AccountSection />
             ) : active === "general" ? (
               <GeneralSection />
