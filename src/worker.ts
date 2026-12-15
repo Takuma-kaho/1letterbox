@@ -1,3 +1,5 @@
+import { storeName } from "./store/data-store";
+import { closeAccount, sweepErased } from "./store/erasure";
 import { REPLY_WINDOW_MS } from "./shared/config";
 // The Worker's entry points. This is the only file allowed to import from every
 // module, so it can wire the parts together and hand them to the entries.
@@ -372,7 +374,10 @@ export default {
   },
   async scheduled(controller, env) {
     if (edition(env) === "self-hosted") await runScheduled(controller, env);
-    else if (env.HOSTED_APP_ORIGIN) await purgeSteps(env);
+    else if (env.HOSTED_APP_ORIGIN) {
+      await purgeSteps(env);
+      await sweepErased(env);
+    }
   },
 } satisfies ExportedHandler<Env>;
 
@@ -642,6 +647,39 @@ export class DataStore extends StoreBase {
     );
   }
 
+  async eraseClosed(id: UserId) {
+    if (
+      edition(this.env) !== "hosted" ||
+      !this.ctx.id.equals(
+        this.env.DATA_STORE.idFromName(
+          storeName({ edition: "hosted", user_id: id }),
+        ),
+      ) ||
+      (await accountStatus(this.env, id)) !== "closed"
+    )
+      return false;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
+    return true;
+  }
+  async withdraw(session: string, id: UserId) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const current = findSessionByTokenHash(
+        this.db,
+        await sessionHash(session),
+      );
+      if (
+        !current ||
+        current.expires_at <= systemClock.now() ||
+        this.owner() !== id
+      )
+        return false;
+      await closeAccount(this.env, id);
+      return true;
+    });
+  }
   subscription(token: string, change: unknown) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const owner = this.owner();

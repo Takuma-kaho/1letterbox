@@ -39,7 +39,7 @@ export async function claimRecipient(env: Env, owner: UserId, address: string) {
   const lookup = await routeHash(env, "recipient", address);
   return !!(await directory(env)
     .db.prepare(
-      "INSERT OR IGNORE INTO address_routes VALUES(?,?,'reserved') RETURNING lookup",
+      "INSERT OR IGNORE INTO address_routes SELECT ?1,?2,'reserved' WHERE NOT EXISTS(SELECT 1 FROM retired_recipients WHERE lookup=?1) RETURNING lookup",
     )
     .bind(lookup, owner)
     .first());
@@ -86,7 +86,9 @@ export async function releaseCandidates(
 export async function unused(env: Env, address: string) {
   const lookup = await routeHash(env, "recipient", address);
   return !(await directory(env)
-    .db.prepare("SELECT 1 FROM address_routes WHERE lookup=?")
+    .db.prepare(
+      "SELECT 1 FROM address_routes WHERE lookup=?1 UNION ALL SELECT 1 FROM retired_recipients WHERE lookup=?1",
+    )
     .bind(lookup)
     .first());
 }
