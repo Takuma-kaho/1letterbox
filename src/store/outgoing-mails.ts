@@ -58,11 +58,11 @@ export function insertOutgoingMail(db: Db, row: NewOutgoingMailRow): void {
     row.id,
     row.agent_id,
     row.from_address_id,
-    JSON.stringify(row.to),
-    JSON.stringify(row.cc),
+    JSON.stringify(db.mail ? [] : row.to),
+    JSON.stringify(db.mail ? [] : row.cc),
     row.recipient_count,
-    row.subject,
-    row.body,
+    db.mail ? "" : row.subject,
+    db.mail ? "" : row.body,
     row.message_id,
     row.reply_to_mail_id,
     row.status,
@@ -82,8 +82,8 @@ export function insertOutgoingAttachment(
       VALUES (?, ?, ?, ?, ?, ?)`,
     row.id,
     row.outgoing_mail_id,
-    row.name,
-    row.type,
+    db.mail ? "" : row.name,
+    db.mail ? "" : row.type,
     row.size,
     row.content_key,
   );
@@ -93,22 +93,33 @@ export function findOutgoingMail(
   db: Db,
   id: OutgoingMailId,
 ): OutgoingMailRow | null {
-  return db.first(
+  const row = db.first(
     OutgoingMailRow,
     "SELECT * FROM outgoing_mails WHERE id = ?",
     id,
   );
+  if (!row || !db.mail) return row;
+  const head = db.mail.outgoing.headers.get(id),
+    detail = db.mail.outgoing.details.get(id);
+  if (!head || !detail) return null;
+  return { ...row, ...head, body: detail.body };
 }
 
 export function listOutgoingAttachments(
   db: Db,
   outgoingMailId: OutgoingMailId,
 ): OutgoingAttachmentRow[] {
-  return db.all(
-    OutgoingAttachmentRow,
-    "SELECT * FROM outgoing_attachments WHERE outgoing_mail_id = ? ORDER BY id",
-    outgoingMailId,
-  );
+  return db
+    .all(
+      OutgoingAttachmentRow,
+      "SELECT * FROM outgoing_attachments WHERE outgoing_mail_id = ? ORDER BY id",
+      outgoingMailId,
+    )
+    .map((row) =>
+      db.mail
+        ? { ...row, ...db.mail.outgoing.file(row.outgoing_mail_id, row.id) }
+        : row,
+    );
 }
 
 export function findOutgoingAttachment(

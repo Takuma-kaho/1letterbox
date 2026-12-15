@@ -30,7 +30,8 @@ export function personalFiles(
     if (!keyFor) throw new Error("Missing file encryption");
     return keyFor(path, version);
   }
-  const isMail = (path: string) => check(path).startsWith(prefix + "m_");
+  const isMail = (path: string) =>
+    check(path).startsWith(prefix + "m_") || path.startsWith(prefix + "out/");
   return {
     async get(key, options) {
       if (!isMail(key)) return bucket.get(key, options);
