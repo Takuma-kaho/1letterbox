@@ -127,7 +127,7 @@ import {
   installAddressOutbox,
   publishAddresses,
   claimRecipient,
-  releaseCandidate,
+  releaseCandidates,
 } from "./store/address-routes";
 import { OPERATIONS } from "./ops/core/registry";
 import {
@@ -410,26 +410,30 @@ export class DataStore extends StoreBase {
     try {
       const deps = await this.#executorDeps(accessOnly);
       if (!deps) return { kind: "failed" };
-      const sync =
-        this.owner() &&
-        ["create_address", "delete_address", "approve"].includes(
-          call.operation,
-        );
+      const sync = ["create_address", "delete_address", "approve"].includes(
+        call.operation,
+      )
+        ? this.owner()
+        : null;
       let candidate: string | undefined;
       if (sync) {
         installAddressOutbox(this.db);
-        const id = this.owner();
-        if (id && call.operation === "create_address")
+        if (call.operation === "create_address")
           deps.config.claim_address = async (address) => {
-            if (!(await claimRecipient(this.env, id, address))) return false;
+            if (!(await claimRecipient(this.env, sync, address))) return false;
             candidate = address;
             return true;
           };
       }
-      const outcome = await executeOperation(deps, call);
+      let outcome: OperationOutcome;
+      let published = true;
+      try {
+        outcome = await executeOperation(deps, call);
+      } finally {
+        if (sync) published = await this.#flushAddresses(sync, candidate);
+      }
+      if (!published) return { kind: "failed" };
       const owner = this.owner();
-      if (sync && owner && !(await this.#flushAddresses(owner, candidate)))
-        return { kind: "failed" };
       if (
         owner &&
         call.operation === "register_agent" &&
@@ -933,17 +937,22 @@ export class DataStore extends StoreBase {
 
   async #flushAddresses(owner: UserId, candidate?: string) {
     return this.ctx.blockConcurrencyWhile(async () => {
-      try {
-        await publishAddresses(this.db, this.env, owner);
-        if (candidate)
-          await releaseCandidate(this.db, this.env, owner, candidate);
-        this.ctx.storage.kv.delete("recipient-retry");
-        return true;
-      } catch {
-        this.ctx.storage.kv.put("recipient-retry", true);
-        await scheduleRecovery(this.ctx.storage, systemClock.now());
-        return false;
-      }
+      const kv = this.ctx.storage.kv;
+      kv.put("recipient-retry", true);
+      const released = await releaseCandidates(
+        this.db,
+        this.env,
+        owner,
+        candidate,
+      ).catch(() => false);
+      const published = await publishAddresses(this.db, this.env, owner).then(
+        () => true,
+        () => false,
+      );
+      if (published && released) kv.delete("recipient-retry");
+      else await scheduleRecovery(this.ctx.storage, systemClock.now());
+      // A cleanup outage must not replace a limit or other operation result.
+      return published;
     });
   }
 
