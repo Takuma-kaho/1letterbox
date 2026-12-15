@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { MAIL_KINDS } from "../../shared/codes";
 import { AddressId, MailId } from "../../shared/ids";
+import { systemClock } from "../../shared/clock";
 import { IsoTime, toIso } from "../../shared/time";
 import { findAgent } from "../../store/agents";
 import { listVisibleMails } from "../../store/mails";
@@ -77,7 +78,15 @@ export const listMails: OperationDefinition<Input, Output> = {
     const parsed = Input.safeParse(raw);
     if (!parsed.success) return;
     const filter = filterOf(parsed.data);
-    await db.mail.page(db, filter.before, filter.limit, () =>
+    if (
+      filter.address_id &&
+      !isAddressInView(db, actor.agent_id, filter.address_id)
+    )
+      return;
+    const hideAuth = findAgent(db, actor.agent_id)?.auth_mails !== "shown";
+    if (hideAuth && !filter.before && (!filter.kind || filter.kind === "auth"))
+      await db.mail.codes(db, systemClock.now(), filter);
+    await db.mail.page(db, { ...filter, hideAuth }, () =>
       listVisibleMails(db, actor.agent_id, filter),
     );
   },
@@ -101,6 +110,7 @@ export const listMails: OperationDefinition<Input, Output> = {
         ? waitingCodes(ctx, {
             address_id: input.address_id ?? null,
             from: input.from ?? null,
+            since: input.since ?? null,
           })
         : [];
     return {

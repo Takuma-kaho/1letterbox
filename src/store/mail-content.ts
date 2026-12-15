@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { MailId, AttachmentId, AddressId } from "../shared/ids";
 import type { Db, Row } from "./db";
+import { mailCandidates, type MailFilter } from "./mail-filter";
 import type { MailKeys } from "./mail-keys";
 
 const Header = z.object({ from_address: z.string(), subject: z.string() });
@@ -41,6 +42,9 @@ export function installMailStorage(db: Db) {
  version INTEGER NOT NULL, metadata BLOB NOT NULL)`);
     db.run(
       "CREATE INDEX IF NOT EXISTS mails_by_time_id ON mails(received_at DESC,id DESC)",
+    );
+    db.run(
+      "CREATE INDEX IF NOT EXISTS mails_by_status_time ON mails(status,received_at DESC,id DESC)",
     );
   });
 }
@@ -169,14 +173,18 @@ export class MailView {
     ))
       await this.one(db, target_id);
   }
-  async codes(db: Db, now: number) {
+  async codes(db: Db, now: number, filter?: MailFilter) {
     this.senders.clear();
     const rows = db.all(
       Box,
       headers +
-        " WHERE m.id IN (SELECT mail_id FROM codes WHERE status='pending' AND expires_at>?) AND (m.delete_at IS NULL OR m.delete_at>?) AND m.status='normal'",
+        " WHERE m.id IN (SELECT mail_id FROM codes WHERE status='pending' AND expires_at>?) AND (m.delete_at IS NULL OR m.delete_at>?) AND m.status='normal' AND (? IS NULL OR m.address_id=?) AND (? IS NULL OR m.received_at>=?)",
       now,
       now,
+      filter?.address_id ?? null,
+      filter?.address_id ?? null,
+      filter?.since ?? null,
+      filter?.since ?? null,
     );
     for (const r of rows)
       this.senders.set(r.id, (await this.header(r)).from_address);
@@ -185,20 +193,25 @@ export class MailView {
   // The transaction checks the filtered page against live policy again.
   async page(
     db: Db,
-    before: { at: number; id: string } | null,
-    limit: number,
+    filter: MailFilter & {
+      before: { at: number; id: string } | null;
+      limit: number;
+    },
     select: () => { id: MailId }[],
   ) {
     const keep = new Map<string, Header>();
     const pageRow = Box.extend({ received_at: z.number() });
-    let cursor = before;
+    const { where, params } = mailCandidates(filter);
+    const { limit } = filter;
+    let cursor = filter.before;
     while (keep.size < limit) {
       const rows: z.infer<typeof pageRow>[] = db.all(
         pageRow,
         `SELECT m.id,m.address_id,m.received_at,b.version,b.header FROM mails m
  CROSS JOIN mail_boxes b ON m.id=b.mail_id
- ${cursor ? "WHERE (m.received_at,m.id)<(?,?)" : ""}
+ WHERE ${where} ${cursor ? "AND (m.received_at,m.id)<(?,?)" : ""}
  ORDER BY m.received_at DESC,m.id DESC LIMIT 128`,
+        ...params,
         ...(cursor ? [cursor.at, cursor.id] : []),
       );
       if (!rows.length) break;
