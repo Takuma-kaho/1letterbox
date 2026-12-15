@@ -55,27 +55,25 @@ export async function exchangeIdentity(
 ): Promise<Identity> {
   const { google, id, secret, redirect_uri } = client(env, provider);
   const headers = { Accept: "application/json", "User-Agent": "1LetterBox" };
-  const { access_token } = z
-    .object({ access_token: z.string().min(1) })
-    .parse(
-      await json(
-        google
-          ? "https://oauth2.googleapis.com/token"
-          : "https://github.com/login/oauth/access_token",
-        {
-          method: "POST",
-          headers,
-          body: new URLSearchParams({
-            client_id: id,
-            client_secret: secret,
-            redirect_uri,
-            code,
-            code_verifier,
-            grant_type: "authorization_code",
-          }),
-        },
-      ),
-    );
+  const { access_token } = z.object({ access_token: z.string().min(1) }).parse(
+    await json(
+      google
+        ? "https://oauth2.googleapis.com/token"
+        : "https://github.com/login/oauth/access_token",
+      {
+        method: "POST",
+        headers,
+        body: new URLSearchParams({
+          client_id: id,
+          client_secret: secret,
+          redirect_uri,
+          code,
+          code_verifier,
+          grant_type: "authorization_code",
+        }),
+      },
+    ),
+  );
   const auth = {
     headers: { ...headers, Authorization: "Bearer " + access_token },
   };
