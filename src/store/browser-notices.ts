@@ -1,0 +1,42 @@
+// Keep hosted push delivery tied to the signed-in browser that opted in.
+// Both manual revocation and scheduled expiry remove the delivery target.
+import type { Db } from "./db";
+import type { SessionId, NotificationTargetId } from "../shared/ids";
+export function attachBrowser(
+  db: Db,
+  session: SessionId,
+  target: NotificationTargetId,
+  now: number,
+) {
+  db.run(`CREATE TABLE IF NOT EXISTS browser_notices (
+ target_id TEXT PRIMARY KEY REFERENCES notification_targets(id) ON DELETE CASCADE,
+ session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE)`);
+  db.run(`CREATE TRIGGER IF NOT EXISTS forget_browser BEFORE DELETE ON sessions
+ BEGIN DELETE FROM notification_targets WHERE id IN
+ (SELECT target_id FROM browser_notices WHERE session_id=OLD.id); END`);
+  if (
+    !db.run(
+      "INSERT INTO browser_notices SELECT ?,id FROM sessions WHERE id=? AND expires_at>?",
+      target,
+      session,
+      now,
+    )
+  )
+    throw Error("Expired device");
+}
+export function supportedPush(url: string) {
+  const { hostname, username, password, port, protocol } = new URL(url);
+  return (
+    protocol === "https:" &&
+    !username &&
+    !password &&
+    !port &&
+    ([
+      "fcm.googleapis.com",
+      "updates.push.services.mozilla.com",
+      "web.push.apple.com",
+    ].includes(hostname) ||
+      hostname.endsWith(".push.apple.com") ||
+      hostname.endsWith(".notify.windows.com"))
+  );
+}

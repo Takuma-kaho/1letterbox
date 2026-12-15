@@ -2,6 +2,7 @@
 // these. A target's secret is encrypted before it is stored and never given
 // back to the screen.
 // See docs/04_design/02_internal/04_screen_detail.md「3-10. S08 通知の設定（S07 設定の「通知」タブ）」
+import { attachBrowser, supportedPush } from "../../store/browser-notices";
 import { MAX_NOTIFICATION_TARGETS } from "../../shared/config";
 import { AuditLogId, NotificationTargetId, newId } from "../../shared/ids";
 import {
@@ -111,6 +112,12 @@ export const addNotificationTarget: OperationDefinition<
         message_id: "A08",
         message_params: { field: "kind" },
       };
+    if (
+      ctx.limits.edition === "hosted" &&
+      input.kind === "web_push" &&
+      !supportedPush(input.subscription.endpoint)
+    )
+      return { status: "not_available", message_id: "A18" };
     if (countNotificationTargets(ctx.db) >= MAX_NOTIFICATION_TARGETS)
       return {
         status: "invalid_input",
@@ -155,6 +162,12 @@ export const addNotificationTarget: OperationDefinition<
         secret: sealed,
         created_at: ctx.now,
       });
+      if (
+        ctx.limits.edition === "hosted" &&
+        ctx.actor.type === "user" &&
+        input.kind === "web_push"
+      )
+        attachBrowser(ctx.db, ctx.actor.session_id, prepared.id, ctx.now);
       recordTarget(ctx, "notification_target_added", prepared.id);
     });
     return step;

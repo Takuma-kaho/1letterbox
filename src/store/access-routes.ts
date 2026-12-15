@@ -177,6 +177,7 @@ export async function pruneAccessRoutes(
       if (live.has(binding.target) && kv.get(grant)) continue;
       kv.delete(grant);
     } else if (live.has(binding.target)) continue;
+    if (binding.kind === "session") kv.delete("trusted:" + binding.target);
     stale.push([key, binding]);
   }
   try {
