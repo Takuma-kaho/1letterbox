@@ -103,7 +103,11 @@ export async function storeMail(
       kind: c.kind,
       value: toArrayBuffer(
         key === null
-          ? await store.sealIncoming(c.value, "code")
+          ? await store.sealIncoming(c.value, {
+              mail: job.mail_id,
+              address: job.address_id,
+              kind: c.kind,
+            })
           : await encryptSecret(key, c.value, "codes.value"),
       ),
     })),

@@ -70,15 +70,23 @@ export function listGivableCodes(
 ): GivableCodeRow[] {
   if (addressIds.length === 0) return [];
   const marks = addressIds.map(() => "?").join(", ");
-  return db.all(
-    GivableCodeRow,
-    `SELECT c.*, m.from_address, m.sender_verified, (m.risk IS NOT NULL) AS has_risk FROM codes c JOIN mails m ON m.id = c.mail_id
+  return db
+    .all(
+      GivableCodeRow,
+      `SELECT c.*, m.from_address, m.sender_verified, (m.risk IS NOT NULL) AS has_risk FROM codes c JOIN mails m ON m.id = c.mail_id
       WHERE c.address_id IN (${marks}) AND c.status = 'pending' AND c.received_at >= ? AND c.expires_at > ?
       ORDER BY c.received_at DESC, c.mail_id DESC, CASE c.kind WHEN 'code' THEN 0 ELSE 1 END, c.id`,
-    ...addressIds,
-    since,
-    now,
-  );
+      ...addressIds,
+      since,
+      now,
+    )
+    .flatMap((row) => withSender(db, row) ?? []);
+}
+
+function withSender(db: Db, row: GivableCodeRow | null) {
+  if (!row || !db.mail) return row;
+  const from_address = db.mail.senders.get(row.mail_id);
+  return from_address === undefined ? null : { ...row, from_address };
 }
 
 /**
@@ -87,11 +95,14 @@ export function listGivableCodes(
  * is checked by the caller, which knows which limit applies.
  */
 export function findGivableCode(db: Db, id: CodeId): GivableCodeRow | null {
-  return db.first(
-    GivableCodeRow,
-    `SELECT c.*, m.from_address, m.sender_verified, (m.risk IS NOT NULL) AS has_risk FROM codes c JOIN mails m ON m.id = c.mail_id
+  return withSender(
+    db,
+    db.first(
+      GivableCodeRow,
+      `SELECT c.*, m.from_address, m.sender_verified, (m.risk IS NOT NULL) AS has_risk FROM codes c JOIN mails m ON m.id = c.mail_id
       WHERE c.id = ? AND c.status = 'pending'`,
-    id,
+      id,
+    ),
   );
 }
 
@@ -142,4 +153,13 @@ export function assignServiceToPendingCodes(
 /** Delete codes past their limit at `now`. Returns how many were deleted. */
 export function deleteExpiredCodes(db: Db, now: number): number {
   return db.run("DELETE FROM codes WHERE expires_at <= ?", now);
+}
+
+/** A hosted code belongs to one specific receipt and address. */
+export function codeContext(
+  mail: MailId,
+  address: AddressId,
+  kind: CodeRow["kind"],
+) {
+  return JSON.stringify(["codes.value", mail, address, kind]);
 }

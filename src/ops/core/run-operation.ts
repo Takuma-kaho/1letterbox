@@ -59,6 +59,7 @@ import {
   type Waiting,
 } from "./operation";
 import type { RateLimiter } from "./rate-limiter";
+import { prepareHostedMail, sameConnection } from "./hosted-mail";
 import { storedResultOf } from "./stored-result";
 
 /**
@@ -109,6 +110,7 @@ export type AnyOperation = OperationDefinition<unknown, unknown, unknown>;
 export type OperationRegistry = ReadonlyMap<string, AnyOperation>;
 
 export type ExecutorDeps = {
+  active?: () => Promise<boolean>;
   db: Db;
   clock: Clock;
   rateLimiter: RateLimiter;
@@ -209,23 +211,13 @@ export async function executeOperation(
     const actor = auth.actor;
     const allowed =
       operation !== undefined && operation.actors.includes(actor.type);
-    if (
-      allowed &&
-      deps.db.mail &&
-      ["list_approvals", "get_home_summary", "approve"].includes(call.operation)
-    ) {
-      await deps.db.mail.approvals(deps.db);
-    }
+    if (allowed && deps.db.mail) await prepareHostedMail(deps, call.operation);
     const prepared = allowed
       ? await operation.prepare?.(deps.config, call.input, deps.db, actor)
       : undefined;
     if (deps.db.mail && allowed) {
       const current = authenticate(deps.db, call, secretHash, deps.clock.now());
-      if (
-        current.kind !== auth.kind ||
-        (current.kind === "agent" && current.agent.status !== "active")
-      )
-        return { kind: "unauthorized" };
+      if (!sameConnection(actor, current)) return { kind: "unauthorized" };
     }
     const hasAfterCommit = allowed && operation.afterCommit !== undefined;
     const { step: first, undone } = firstStep(
@@ -262,6 +254,7 @@ export async function executeOperation(
           operation,
           afterFirst,
           startedAt,
+          () => authenticate(deps.db, call, secretHash, deps.clock.now()),
         )
       : afterFirst;
     return respond(
@@ -419,6 +412,7 @@ async function waitForResult(
   operation: AnyOperation | undefined,
   first: Waiting,
   startedAt: number,
+  check: () => ReturnType<typeof authenticate>,
 ): Promise<OpResult<unknown>> {
   const callEnds = startedAt + CALL_WAIT_MS;
   const returnedBefore = first.waiting.returned_before ?? null;
@@ -435,6 +429,11 @@ async function waitForResult(
     // transaction, so a wake in between cannot be missed.
     const ms = Math.min(callEnds, waiting.until) - now;
     if (ms > 0) await deps.waiter.waitFor(waiting.wake_on, ms);
+    if (deps.db.mail) {
+      if (deps.active && !(await deps.active())) return SUSPENDED;
+      await prepareHostedMail(deps, opName ?? "");
+      if (!sameConnection(actor, check())) return SUSPENDED;
+    }
     step = inTransaction(deps, actor, opName, (ctx) =>
       resumeWait(ctx, operation, waiting.wait_id),
     );

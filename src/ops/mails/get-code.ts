@@ -35,6 +35,7 @@ import {
 } from "../../store/addresses";
 import { findApproval, insertApproval } from "../../store/approval-requests";
 import {
+  codeContext,
   deleteCodesOfMail,
   findGivableCode,
   listGivableCodes,
@@ -105,7 +106,12 @@ type Candidate = {
 };
 type Output =
   /** Inside the transaction: the value is still encrypted. */
-  | { kind: CodeKind; received_at: string; sealed: ArrayBuffer }
+  | {
+      kind: CodeKind;
+      received_at: string;
+      sealed: ArrayBuffer;
+      context: string;
+    }
   /** What the caller gets. */
   | { kind: CodeKind; received_at: string; value: string }
   /** What is kept: no value. */
@@ -176,7 +182,7 @@ export const getCode: OperationDefinition<Input, Output, CryptoKey> = {
     const value = await decryptSecret(
       key,
       new Uint8Array(data.sealed),
-      "codes.value",
+      data.context,
     );
     return {
       ...result,
@@ -510,7 +516,6 @@ function askApproval(
       expires_at: expiresAt,
     });
   else linkWaitToApproval(ctx.db, id, approvalId, expiresAt);
-  // TODO(#51): send the approval notice (N01).
   return {
     waiting: {
       wait_id: id,
@@ -532,7 +537,14 @@ function give(
   const received_at = toIso(code.received_at);
   const result: OpResult<Output> = {
     status: "ok",
-    data: { kind: code.kind, received_at, sealed: code.value },
+    data: {
+      kind: code.kind,
+      received_at,
+      sealed: code.value,
+      context: ctx.db.mail
+        ? codeContext(code.mail_id, code.address_id, code.kind)
+        : "codes.value",
+    },
     message_id: isApproved ? "A30" : "A23",
   };
   if (waitId !== null) endWait(ctx.db, waitId, "done", stored(result));

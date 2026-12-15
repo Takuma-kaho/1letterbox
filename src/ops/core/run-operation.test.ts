@@ -1,3 +1,4 @@
+import { MailView } from "../../store/mail-content";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -748,3 +749,32 @@ it("passes the deployment's own limits into the transaction", async () => {
     expect(check).toHaveBeenLastCalledWith(limits);
   });
 });
+
+it.each(["account", "credential", "active"])(
+  "SEC16 rechecks hosted %s after waiting for approval",
+  async (mode) => {
+    const t = await setup({
+      operations: [{ ...testOperation({ tier: 2 }), approvable: true }],
+    });
+    const result = await withDb((db) => {
+      // This operation only needs an empty per-call mail view.
+      const view = new MailView({
+        version: 1,
+        seal: vi.fn(),
+        open: vi.fn(),
+        file: vi.fn(),
+      });
+      const deps = t.seed(Object.assign(db, { mail: view }));
+      deps.waiter.onWait = () => {
+        if (mode === "credential") db.run("DELETE FROM agent_credentials");
+      };
+      return executeOperation(
+        { ...deps, active: () => Promise.resolve(mode !== "account") },
+        mcpCall("change_permission", { request_key: "hosted-check", value: 1 }),
+      );
+    });
+    expect(result).toMatchObject({
+      result: { status: mode === "active" ? "waiting_approval" : "suspended" },
+    });
+  },
+);
