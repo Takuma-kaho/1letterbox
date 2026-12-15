@@ -1,0 +1,253 @@
+// Each transition consumes its encrypted browser-bound handle. The browser
+// never supplies an identity, a verified contact flag or a tenant ID.
+import { z } from "zod";
+import { Provider, Plan } from "../../shared/contract";
+import { randomPart, UserId } from "../../shared/ids";
+import { sha256Hex } from "../../shared/crypto";
+import {
+  signInUrl,
+  exchangeIdentity,
+  sendProof,
+} from "../../external/identity";
+import { getDataStore, storeName } from "../../store/data-store";
+import {
+  findIdentity,
+  identityKey,
+  rate,
+  readStep,
+  reserveIdentity,
+  stage,
+} from "../../store/registration";
+import { sessionRoute } from "./route";
+
+const Start = z.object({
+  provider: Provider,
+  mode: z.enum(["signup", "login"]),
+  back: z.string(),
+  verifier: z.string(),
+  state: z.string(),
+});
+const Contact = z.object({
+  key: z.string(),
+  provider: Provider,
+  email: z.email().nullable(),
+  back: z.string(),
+  code: z.string().optional(),
+});
+const Gate = z.object({ id: UserId, back: z.string() });
+function decodeOptions(raw: string) {
+  return z.looseObject({ challenge: z.string() }).parse(JSON.parse(raw));
+}
+const Action = z.enum(["enable", "disable", "login", "replace"]);
+const Challenge = z.object({
+  action: Action,
+  expected: z.string(),
+  gate: Gate.optional(),
+  session: z.string().optional(),
+});
+type Browser = { browser: string; trusted: string | null; locale: string };
+function store(env: Env, id: UserId) {
+  return env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: id }),
+  );
+}
+export async function start(
+  env: Env,
+  provider: string,
+  mode: string,
+  back: string,
+  ip: string,
+  verifier: string,
+  challenge: string,
+) {
+  if (!(await rate(env, "start:" + ip, 10, 60))) throw Error("Throttled");
+  const state = randomPart(43);
+  const flow = Start.parse({ provider, mode, back, verifier, state });
+  return {
+    url: signInUrl(env, flow.provider, state, challenge),
+    step: await stage(env, flow),
+  };
+}
+export async function finish(
+  env: Env,
+  token: string,
+  provider: string,
+  state: string,
+  code: string,
+  browser: Browser,
+) {
+  const flow = Start.parse(await readStep(env, token, true));
+  if (!state || flow.state !== state || provider !== flow.provider || !code)
+    throw Error("Invalid callback");
+  const identity = await exchangeIdentity(
+    env,
+    flow.provider,
+    code,
+    flow.verifier,
+  );
+  const key = await identityKey(env, identity),
+    record = await findIdentity(env, key);
+  const { back } = flow;
+  if (record && (await store(env, record.user_id).belongsTo(record.user_id))) {
+    const id = record.user_id;
+    const result = await store(env, id).onboard({
+      ...browser,
+      id,
+      signup: null,
+    });
+    if (result) return { url: back, ...result };
+    return { url: "/verify", step: await stage(env, { id, back }) };
+  }
+  if (flow.mode !== "signup")
+    return { url: "/login?error=missing&return=" + encodeURIComponent(back) };
+  return {
+    url: "/join",
+    step: await stage(env, { provider, key, email: identity.email, back }),
+  };
+}
+export async function pending(env: Env, token: string) {
+  const { email, code, provider } = Contact.parse(
+    await readStep(env, token, false),
+  );
+  return {
+    email,
+    verified: !!email && !code,
+    provider,
+    paid: env.HOSTED_TEST_PLANS === "enabled",
+    site: env.HOSTED_SITE_ORIGIN,
+  };
+}
+export async function contact(env: Env, token: string, input: unknown) {
+  const { email } = z.object({ email: z.email().max(254) }).parse(input);
+  const flow = Contact.parse(await readStep(env, token, false));
+  if (
+    !(await rate(env, "contact:" + flow.key, 3, 600)) ||
+    !(await rate(env, "to:" + email.toLowerCase(), 3, 600))
+  )
+    throw Error("Throttled");
+  const code = randomPart(8);
+  await sendProof(env, email, code);
+  if (!(await readStep(env, token, true))) throw Error("Expired");
+  return {
+    step: await stage(env, { ...flow, email, code: await sha256Hex(code) }),
+  };
+}
+export async function enroll(
+  env: Env,
+  token: string,
+  input: unknown,
+  browser: Browser,
+) {
+  const { code, plan } = z
+    .object({
+      code: z.string().optional(),
+      plan: Plan,
+      accepted: z.literal(true),
+    })
+    .parse(input);
+  const flow = Contact.parse(await readStep(env, token, false));
+  if (
+    !flow.email ||
+    (flow.code &&
+      (!code ||
+        !(await rate(env, "code:" + flow.key, 5, 600)) ||
+        flow.code !== (await sha256Hex(code))))
+  )
+    throw Error("Verify contact");
+  if (plan !== "free" && env.HOSTED_TEST_PLANS !== "enabled")
+    throw Error("Billing unavailable");
+  if (!(await readStep(env, token, true))) throw Error("Expired");
+  const record = await reserveIdentity(env, flow.key, plan),
+    id = record.user_id;
+  const result = await store(env, id).onboard({
+    ...browser,
+    id,
+    signup: {
+      provider: flow.provider,
+      email: flow.email,
+      locale: browser.locale,
+      plan: record.plan,
+      accepted: record.accepted_at,
+    },
+  });
+  return result
+    ? { url: flow.back, ...result }
+    : { url: "/verify", step: await stage(env, { id, back: flow.back }) };
+}
+export async function options(
+  env: Env,
+  token: string,
+  session: string | null,
+  input: unknown,
+) {
+  const { action } = z.object({ action: Action }).parse(input);
+  if (action === "login" || action === "replace") {
+    const gate = Gate.parse(await readStep(env, token, false));
+    const options = decodeOptions(
+      await store(env, gate.id).deviceChallenge(action === "replace"),
+    );
+    return {
+      options,
+      step: await stage(env, { action, gate, expected: options.challenge }),
+    };
+  }
+  const scoped = await sessionRoute(env, session);
+  if (!scoped || !session) throw Error("Unauthorized");
+  const options = decodeOptions(
+    await getDataStore(scoped).deviceChallenge(action === "enable"),
+  );
+  return {
+    options,
+    step: await stage(env, {
+      action,
+      session: await sha256Hex(session),
+      expected: options.challenge,
+    }),
+  };
+}
+export async function verify(
+  env: Env,
+  token: string,
+  attempt: string,
+  session: string | null,
+  input: unknown,
+  browser: Browser,
+) {
+  const { response, recovery } = z
+    .object({ response: z.unknown(), recovery: z.string().optional() })
+    .parse(input);
+  const {
+    gate,
+    expected,
+    action,
+    session: hash,
+  } = Challenge.parse(await readStep(env, attempt, true));
+  if (action === "enable" || action === "disable") {
+    const scoped = await sessionRoute(env, session);
+    if (!scoped || !session || hash !== (await sha256Hex(session)))
+      throw Error("Unauthorized");
+    return getDataStore(scoped).changeDevice(
+      session,
+      action,
+      expected,
+      response,
+    );
+  }
+  if (!gate || !(await rate(env, "verify:" + gate.id, 8, 600)))
+    throw Error("Invalid challenge");
+  if (action === "replace" && !recovery) throw Error("Missing recovery");
+  const current = Gate.parse(await readStep(env, token, true));
+  if (current.id !== gate.id) throw Error("Invalid flow");
+  const result = await store(env, gate.id).onboard({
+    ...browser,
+    id: gate.id,
+    signup: null,
+    proof: {
+      challenge: expected,
+      response,
+      ...(action === "replace" && recovery ? { recovery } : {}),
+    },
+  });
+  if (!result) throw Error("Device rejected");
+  return { ...result, url: current.back };
+}

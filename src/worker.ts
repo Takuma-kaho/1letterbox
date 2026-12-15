@@ -20,6 +20,11 @@ import {
 } from "./ops/connections/connect-sending";
 import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
+import { admit, type Admission } from "./ops/auth/onboard";
+import { challenge, prove, remember, device } from "./ops/auth/device";
+import { findSessionByTokenHash } from "./store/sessions";
+import { sha256Hex as sessionHash } from "./shared/crypto";
+import { hostedEntry } from "./entry/auth/hosted-entry";
 import { hostedWeb } from "./entry/web/hosted";
 import { accountLimits } from "./store/limits";
 import { pruneAccessRoutes } from "./store/access-routes";
@@ -194,7 +199,10 @@ function providerFor(origin: string): OAuthProvider<Env> {
     },
     defaultHandler: {
       async fetch(request, env, ctx) {
-        if (edition(env) === "hosted") return hostedWeb(request, env);
+        if (edition(env) === "hosted")
+          return env.HOSTED_APP_ORIGIN
+            ? hostedEntry(request, env, (work) => ctx.waitUntil(work))
+            : hostedWeb(request, env);
         const { pathname } = new URL(request.url);
         if (pathname.startsWith("/api/")) return handleApi(request, env);
         const file = await handleFileLink(request, env, systemClock.now());
@@ -261,7 +269,15 @@ function providerFor(origin: string): OAuthProvider<Env> {
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    if (edition(env) === "hosted") directory(env);
+    if (edition(env) === "hosted") {
+      directory(env);
+      if (
+        env.HOSTED_APP_ORIGIN &&
+        (!env.HOSTED_APP_ORIGIN.startsWith("https://") ||
+          new URL(request.url).origin !== env.HOSTED_APP_ORIGIN)
+      )
+        return new Response(null, { status: 403 });
+    }
     return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
   async email(message, env) {
@@ -429,6 +445,60 @@ export class DataStore extends StoreBase {
       },
       input,
     );
+  }
+
+  onboard(input: Admission) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const result = await admit(
+        this.env,
+        { db: this.db, kv: this.ctx.storage.kv },
+        this.ctx.id,
+        input,
+      );
+      if (result) await this.#schedule();
+      return result;
+    });
+  }
+  async deviceChallenge(create: boolean) {
+    const owner = this.owner();
+    if (!owner || !this.env.HOSTED_APP_ORIGIN) throw Error("Unavailable");
+    return JSON.stringify(
+      await challenge(
+        this.ctx.storage.kv,
+        this.env.HOSTED_APP_ORIGIN,
+        owner,
+        create,
+      ),
+    );
+  }
+  changeDevice(
+    token: string,
+    action: "enable" | "disable",
+    expected: string,
+    response: unknown,
+  ) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const session = findSessionByTokenHash(this.db, await sessionHash(token));
+      if (
+        !this.owner() ||
+        !this.env.HOSTED_APP_ORIGIN ||
+        !session ||
+        session.expires_at <= systemClock.now()
+      )
+        throw Error("Unavailable");
+      const kv = this.ctx.storage.kv;
+      const backup = await prove(
+        kv,
+        this.env.HOSTED_APP_ORIGIN,
+        expected,
+        response,
+        action,
+      );
+      return {
+        backup,
+        trust: device(kv) ? await remember(kv, session.id) : null,
+      };
+    });
   }
 
   checkSession(sessionToken: string): Promise<boolean> {
