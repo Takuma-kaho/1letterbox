@@ -150,7 +150,11 @@ export const createAddress: OperationDefinition<
   storedResult: (result) => result,
 };
 
-async function makeCandidates(config: OperationConfig): Promise<Candidate[]> {
+async function makeCandidates(
+  config: OperationConfig,
+  raw?: unknown,
+): Promise<Candidate[]> {
+  if (config.claim_address && !Input.safeParse(raw).success) return [];
   // Without the setting, there is no address to give. This is a setup mistake.
   if (config.address_domain === "")
     throw new Error("The address domain is not set.");
@@ -161,9 +165,9 @@ async function makeCandidates(config: OperationConfig): Promise<Candidate[]> {
       return { address, hash: await sha256Hex(address) };
     }),
   );
-  if (!config.unused_address) return candidates;
+  if (!config.claim_address) return candidates;
   for (const candidate of candidates)
-    if (await config.unused_address(candidate.address)) return [candidate];
+    if (await config.claim_address(candidate.address)) return [candidate];
   return [];
 }
 

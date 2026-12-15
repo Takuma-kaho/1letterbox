@@ -83,14 +83,19 @@ export async function stage(env: Env, step: unknown) {
     JSON.stringify(step),
     "step:" + key,
   );
+  await db
+    .prepare("INSERT INTO auth_steps VALUES(?,?,?)")
+    .bind(key, btoa(String.fromCharCode(...bytes)), now + 600000)
+    .run();
+  return token;
+}
+export async function purgeSteps(env: Env) {
+  const { db } = directory(env),
+    now = systemClock.now();
   await db.batch([
     db.prepare("DELETE FROM auth_steps WHERE expires_at<=?").bind(now),
     db.prepare("DELETE FROM auth_limits WHERE expires_at<=?").bind(now),
-    db
-      .prepare("INSERT INTO auth_steps VALUES(?,?,?)")
-      .bind(key, btoa(String.fromCharCode(...bytes)), now + 600000),
   ]);
-  return token;
 }
 export async function readStep(
   env: Env,

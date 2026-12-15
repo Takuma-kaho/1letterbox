@@ -1,3 +1,6 @@
+import { env, exports } from "cloudflare:workers";
+import { z } from "zod";
+import { stage } from "../../src/store/registration";
 import { beforeAll, expect, it } from "vitest";
 import { isoBase64URL, isoCBOR } from "@simplewebauthn/server/helpers";
 import { setup, account, api, personal } from "./fixtures";
@@ -193,4 +196,44 @@ it("verifies signed assertions, rejects replay and rotates the recovery secret",
     );
     expect(device(kv)).toBeUndefined();
   });
+});
+
+it("binds a new device login to the provider step and clears it after verification", async () => {
+  const user = await account("Signed in");
+  const client = await authenticator();
+  const post = (path: string, cookie: string, body: unknown) =>
+    exports.default.fetch(ORIGIN + "/auth/" + path, {
+      method: "POST",
+      headers: { Origin: ORIGIN, Cookie: cookie },
+      body: JSON.stringify(body),
+    });
+  async function begin(cookie: string, action: string) {
+    const result = await post("options", cookie, { action });
+    const { options } = z
+      .object({ options: z.object({ challenge: z.string() }) })
+      .parse(await result.json());
+    return {
+      challenge: options.challenge,
+      cookie: cookie + "; " + result.headers.get("Set-Cookie")?.split(";")[0],
+    };
+  }
+  const session = "__Host-session=" + user.token;
+  const setup = await begin(session, "enable");
+  const enabled = await post("verify", setup.cookie, {
+    response: client.register(setup.challenge),
+  });
+  expect(enabled.status).toBe(200);
+  expect(
+    z.object({ backup: z.string().length(26) }).safeParse(await enabled.json())
+      .success,
+  ).toBe(true);
+  expect((await post("options", "", "login")).status).toBe(400);
+  const flow = await stage(env, { id: user.id, back: "/settings" });
+  const attempt = await begin("__Host-onboard=" + flow, "login");
+  const proof = { response: await client.login(attempt.challenge) };
+  const result = await post("verify", attempt.cookie, proof);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({ url: "/settings" });
+  expect(result.headers.getSetCookie().join(" ")).toContain("__Host-session=");
+  expect((await post("verify", attempt.cookie, proof)).status).toBe(400);
 });

@@ -97,7 +97,7 @@ export function isWaiting<O>(step: Step<O>): step is Waiting {
 /** Settings from the setup that some operations need. */
 export type OperationConfig = {
   limits?: AccountLimits;
-  unused_address?: (address: string) => Promise<boolean>;
+  claim_address?: (address: string) => Promise<boolean>;
   /** The domain of dedicated addresses, as `agent.example.com`. */
   address_domain: string;
   /** The key secrets are encrypted with (base64). */

@@ -46,7 +46,8 @@ export function nextCycle(start: number, annual: boolean, now: number) {
 }
 function validateKeep(rows: { id: string }[], keep: string[], max: number) {
   if (
-    new Set(keep).size !== Math.min(rows.length, max) ||
+    new Set(keep).size !== keep.length ||
+    keep.length !== Math.min(rows.length, max) ||
     keep.some((id) => !rows.some((a) => a.id === id))
   )
     throw Error("Review the selected items");

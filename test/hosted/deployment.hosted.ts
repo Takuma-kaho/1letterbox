@@ -21,6 +21,7 @@ import { newId, UserId } from "../../src/shared/ids";
 it("keeps existing bindings when the deployment has no hosted configuration", async () => {
   const legacy: Env = { ...env, ENCRYPTION_KEY: btoa("e".repeat(32)) };
   delete legacy.EDITION;
+  delete legacy.HOSTED_APP_ORIGIN;
   delete legacy.HOSTED_DB;
   delete legacy.HOSTED_ROUTE_KEY;
   delete legacy.HOSTED_WRAP_KEY;
