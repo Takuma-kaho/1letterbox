@@ -2,7 +2,8 @@
 import { newSigningKey, signMail } from "../helpers/dkim";
 import { verifyMail } from "../../src/ops/receive/verify-mail";
 import { env } from "cloudflare:workers";
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { rotateMailKey } from "../../src/store/mail-keys";
+import { runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { storeName } from "../../src/store/data-store";
@@ -137,41 +138,48 @@ async function approval(a: Box) {
   return { approval_id: (await item())!.id };
 }
 
-it("SEC20 wakes the correct waiter, gives a verified code once and retains only the owner's original", async () => {
-  const a = await mailbox(),
-    b = await mailbox();
-  const pending = a.code();
-  await vi.waitFor(async () =>
-    expect(
-      await personal(a.id, (db) =>
-        db.first(
-          z.object({ id: z.string() }),
-          "SELECT id FROM waits WHERE status='waiting_arrival'",
+it.each([false, true])(
+  "SEC20 wakes the correct waiter, gives a code once and retains the original (rotate=%s)",
+  async (rotate) => {
+    const a = await mailbox(),
+      b = await mailbox();
+    const pending = a.code();
+    await vi.waitFor(async () =>
+      expect(
+        await personal(a.id, (db) =>
+          db.first(
+            z.object({ id: z.string() }),
+            "SELECT id FROM waits WHERE status='waiting_arrival'",
+          ),
         ),
+      ).not.toBeNull(),
+    );
+    if (rotate)
+      await runInDurableObject(a.stub, async (_, state) => {
+        expect(await rotateMailKey(state.storage, env, a.id)).toBe(2);
+      });
+    const id = await receive(a, true);
+    expect(await pending).toMatchObject({
+      result: { status: "ok", data: { value: "426831" } },
+    });
+    expect(JSON.stringify(await a.code())).not.toContain("426831");
+    expect(await a.remaining()).toBe(0);
+    expect(
+      await (await api(a.token, "read_any_mail", { mail_id: id })).text(),
+    ).toContain("426831");
+    expect(
+      await (await api(b.token, "read_any_mail", { mail_id: id })).text(),
+    ).not.toContain("426831");
+    const stored = await personal(a.id, (db) =>
+      ["mails", "waits", "request_keys", "audit_logs"].map((table) =>
+        db.all(z.record(z.string(), z.unknown()), "SELECT * FROM " + table),
       ),
-    ).not.toBeNull(),
-  );
-  const id = await receive(a, true);
-  expect(await pending).toMatchObject({
-    result: { status: "ok", data: { value: "426831" } },
-  });
-  expect(JSON.stringify(await a.code())).not.toContain("426831");
-  expect(await a.remaining()).toBe(0);
-  expect(
-    await (await api(a.token, "read_any_mail", { mail_id: id })).text(),
-  ).toContain("426831");
-  expect(
-    await (await api(b.token, "read_any_mail", { mail_id: id })).text(),
-  ).not.toContain("426831");
-  const stored = await personal(a.id, (db) =>
-    ["mails", "waits", "request_keys", "audit_logs"].map((table) =>
-      db.all(z.record(z.string(), z.unknown()), "SELECT * FROM " + table),
-    ),
-  );
-  expect(JSON.stringify(stored)).not.toMatch(
-    /426831|Example receipt|example\.net|verification code/,
-  );
-});
+    );
+    expect(JSON.stringify(stored)).not.toMatch(
+      /426831|Example receipt|example\.net|verification code/,
+    );
+  },
+);
 
 it("SEC20 returns a verified login link through the hosted MCP entry", async () => {
   const a = await mailbox();

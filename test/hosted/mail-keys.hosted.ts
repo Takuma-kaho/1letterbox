@@ -18,10 +18,17 @@ it("SEC20 binds versions to the owner, record, purpose and exact object", async 
     const kv = state.storage.kv,
       first = await mailKeys(kv, env, a.id);
     const box = await first.seal("header", "one", "example");
+    await expect(first.open(2, "header", "one", box)).rejects.toThrow(
+      "Unknown mail key version",
+    );
     expect(await rotateMailKey(state.storage, env, a.id)).toBe(2);
     const second = await mailKeys(kv, env, a.id);
     const fresh = await second.seal("header", "one", "new");
     expect(await second.open(2, "header", "one", fresh)).toBe("new");
+    expect(await first.open(2, "header", "one", fresh)).toBe("new");
+    expect(await first.file(a.id + "/one", 2)).toEqual(
+      await second.file(a.id + "/one"),
+    );
     expect(await second.open(1, "header", "one", box)).toBe("example");
     for (const [kind, id] of [
       ["other", "one"],

@@ -60,7 +60,9 @@ export async function mailKeys(kv: SyncKvStorage, env: Env, owner: UserId) {
   const root = await personalKey(kv, env, owner),
     version = versionOf(kv);
   async function load(v: number) {
-    if (!Number.isSafeInteger(v) || v < 1 || v > version)
+    // Keep writes on the version stamped into the record, but allow a
+    // long-lived reader to observe a later committed rotation.
+    if (!Number.isSafeInteger(v) || v < 1 || v > versionOf(kv))
       throw new Error("Unknown mail key version");
     if (v === 1) return derive(root, "mail-key:1:" + owner);
     const sealed = kv.get(slot(v));
@@ -73,7 +75,14 @@ export async function mailKeys(kv: SyncKvStorage, env: Env, owner: UserId) {
   }
   const keys = new Map<number, Promise<CryptoKey>>();
   function key(v: number) {
-    const found = keys.get(v) ?? load(v).then(importSecretKey);
+    const cached = keys.get(v);
+    if (cached) return cached;
+    const found = load(v)
+      .then(importSecretKey)
+      .catch((error: unknown) => {
+        keys.delete(v);
+        throw error;
+      });
     keys.set(v, found);
     return found;
   }
