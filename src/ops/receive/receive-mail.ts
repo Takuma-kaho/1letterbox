@@ -56,6 +56,7 @@ export type RecipientDecision =
         id: MailConnectionId;
         status: "waiting_confirm" | "connected";
         personal_address: string;
+        version?: number;
       };
     }
   | { kind: "refuse" };
@@ -105,7 +106,14 @@ export async function receiveMail(
               value,
               CONFIRM_CODE_CONTEXT,
             );
-      await store.saveConfirmCode(connection.id, new Uint8Array(sealed).buffer);
+      if (
+        !(await store.saveConfirmCode(
+          connection.id,
+          new Uint8Array(sealed).buffer,
+          connection.version,
+        ))
+      )
+        return { kind: "refused" };
       return { kind: "accepted" };
     }
   }
@@ -120,7 +128,8 @@ export async function receiveMail(
     ...(connection === undefined ? {} : { connection_id: connection.id }),
   };
   if (edition(env) === "hosted") {
-    await store.registerReceipt(job);
+    if (!(await store.registerReceipt(job, connection?.version)))
+      return { kind: "refused" };
     await putFile(filesFor(env), rawKey, raw);
     try {
       await env.MAIL_QUEUE.send(delivery(decision.user_id, job));

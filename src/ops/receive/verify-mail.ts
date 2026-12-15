@@ -27,6 +27,7 @@ export async function verifyMail(
   env: Env,
   job: MailJob,
   deps: VerifyDeps = DEFAULT_DEPS,
+  lease?: string,
 ): Promise<MailJob> {
   const next: MailJob = { ...job, stage: "store" };
   const raw = await getFile(filesFor(env), job.raw_key);
@@ -47,7 +48,12 @@ export async function verifyMail(
       });
       return { ...next, sender_verified: false };
     }
-    await getDataStore(env).markConnectionReceived(job.connection_id, now);
+    await getDataStore(env).markConnectionReceived(
+      job.connection_id,
+      now,
+      job.mail_id,
+      lease,
+    );
     return { ...next, sender_verified: arc.check.sender_verified };
   }
   const verified = await isSenderVerified(raw, {

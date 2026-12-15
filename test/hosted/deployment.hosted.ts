@@ -1,13 +1,18 @@
 // Exercise both binding selections in the same process. No external resources.
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { sessionRoute, agentRoute } from "../../src/ops/auth/route";
 import { resolveRoute, recipientRoute } from "../../src/store/directory";
 import {
+  DataStore,
   openPersonalStore,
   storeName,
   tenantOf,
 } from "../../src/store/data-store";
+import { personal } from "./fixtures";
+import { insertUser } from "../../src/store/users";
+import { userRow } from "../helpers/rows";
 import { frameKey } from "../../src/store/personal-key";
 import { filesFor } from "../../src/store/personal-files";
 import { accountLimits } from "../../src/store/limits";
@@ -30,7 +35,17 @@ it("keeps existing bindings when the deployment has no hosted configuration", as
   expect(await accountLimits(legacy, tenantOf(legacy), 1)).toEqual({
     edition: "self-hosted",
   });
-  expect(await openPersonalStore(legacy, newId(UserId))).toBeNull();
+  // A populated personal store must not be adopted under legacy bindings.
+  const id = newId(UserId);
+  await personal(id, (db) => insertUser(db, { ...userRow(), id }));
+  expect(await openPersonalStore(legacy, id)).toBeNull();
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: id }),
+  );
+  await runInDurableObject(stub, (hosted, state) => {
+    expect(hosted.belongsTo(id)).toBe(true);
+    expect(new DataStore(state, legacy).belongsTo(id)).toBe(false);
+  });
   expect(() => filesFor(env)).toThrow();
   await expect(frameKey(env)).rejects.toThrow();
 });

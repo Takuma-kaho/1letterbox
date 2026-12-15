@@ -1,5 +1,6 @@
 // Seed existing rows directly in the original named store, bypassing the new routing.
 import { env, exports } from "cloudflare:workers";
+import { z } from "zod";
 import { it, expect } from "vitest";
 import { AttachmentId, MailId, newId } from "../../src/shared/ids";
 import { makeFileLinkPath } from "../../src/shared/file-link";
@@ -25,6 +26,12 @@ it("reads legacy settings, mail, attachments and existing signed links with no h
     expires_at: systemClock.now() + 60000,
   });
   await withAppDb((db) => {
+    expect(
+      db.first(
+        z.object({ name: z.string() }),
+        "SELECT name FROM sqlite_master WHERE name IN ('forwarding_versions','rotate_forwarding_version')",
+      ),
+    ).toBeNull();
     insertUser(db, owner);
     insertAddress(db, address);
     insertMail(db, mail);

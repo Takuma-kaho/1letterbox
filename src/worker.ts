@@ -37,6 +37,8 @@ import { logEvent, errorNameOf } from "./shared/logger";
 import { queueSweep } from "./ops/receive/receipt-cleanup";
 import {
   currentJob,
+  forwardingVersion,
+  receiptRecipient,
   receiptDeadline,
   saveReceipt,
   RETRY_MS,
@@ -517,15 +519,48 @@ export class DataStore extends StoreBase {
   }
 
   decideRecipient(to: string): RecipientDecision {
-    return decideRecipientInStore({ db: this.db, clock: systemClock }, to);
+    const decision = decideRecipientInStore(
+      { db: this.db, clock: systemClock },
+      to,
+    );
+    if (
+      edition(this.env) === "hosted" &&
+      decision.kind === "accept" &&
+      decision.connection
+    )
+      decision.connection.version = forwardingVersion(
+        this.db,
+        decision.connection.id,
+      );
+    return decision;
   }
 
-  saveConfirmCode(connectionId: MailConnectionId, sealed: ArrayBuffer): void {
+  saveConfirmCode(
+    connectionId: MailConnectionId,
+    sealed: ArrayBuffer,
+    version?: number,
+  ) {
+    if (
+      edition(this.env) === "hosted" &&
+      forwardingVersion(this.db, connectionId) !== version
+    )
+      return false;
     saveConfirmCodeInStore({ db: this.db }, connectionId, sealed);
+    return true;
   }
 
   /** Forwarded mail with a valid ARC chain came through this connection. */
-  markConnectionReceived(connectionId: MailConnectionId, at: number): void {
+  markConnectionReceived(
+    connectionId: MailConnectionId,
+    at: number,
+    mailId: MailId,
+    lease?: string,
+  ): void {
+    if (
+      edition(this.env) === "hosted" &&
+      !this.#holdsStage(mailId, "verify", lease)
+    )
+      return;
     markConnectionReceived(this.db, connectionId, at);
   }
 
@@ -543,7 +578,12 @@ export class DataStore extends StoreBase {
   }
 
   /** Wake the get_code calls waiting for a code at this address. */
-  wakeAddress(addressId: AddressId): void {
+  wakeAddress(addressId: AddressId, mailId: MailId, lease?: string): void {
+    if (
+      edition(this.env) === "hosted" &&
+      !this.#holdsStage(mailId, "notify", lease)
+    )
+      return;
     this.#waiters.wake(`address:${addressId}`);
   }
 
@@ -566,10 +606,13 @@ export class DataStore extends StoreBase {
     );
   }
 
-  async registerReceipt(job: MailJob) {
+  async registerReceipt(job: MailJob, version?: number) {
     if (!this.owner()) throw new Error("Missing owner");
-    saveReceipt(this.ctx.storage.kv, job, systemClock.now());
+    // Reading the incoming stream may have outlasted this forwarding setup.
+    if (receiptRecipient(this.db, job, version) === null) return false;
+    saveReceipt(this.ctx.storage.kv, job, systemClock.now(), version);
     await this.#schedule();
+    return true;
   }
 
   /** Only one delivery can own this stage. A crashed lease expires on the alarm. */
@@ -632,7 +675,7 @@ export class DataStore extends StoreBase {
     // R2 may hold attachments from earlier, uncommitted attempts.
     if (msg.stage === "store" && current.receipt.attempts > 1)
       queueSweep(kv, msg.receipt_id, now);
-    if (next) saveReceipt(kv, next, now);
+    if (next) saveReceipt(kv, next, now, current.receipt.forwarding_version);
     else kv.delete("job:" + msg.receipt_id);
     await this.#schedule();
     return true;
@@ -698,19 +741,28 @@ export class DataStore extends StoreBase {
     });
   }
 
-  storeReceivedMail(record: MailRecord, lease?: string): void {
+  // Verification, file writes and wakeups can all finish after a reconnect.
+  #holdsStage(
+    mailId: MailId,
+    stage: HostedJob["stage"],
+    lease: string | undefined,
+  ) {
     const owner = this.owner();
+    if (!owner || !lease) return false;
+    const receipt = currentJob(this.db, this.ctx.storage.kv, {
+      user_id: owner,
+      receipt_id: mailId,
+      stage,
+    })?.receipt;
+    return (
+      receipt?.lease === lease &&
+      receiptDeadline(receipt.job) > systemClock.now()
+    );
+  }
+
+  storeReceivedMail(record: MailRecord, lease?: string): void {
     if (edition(this.env) === "hosted") {
-      if (
-        !owner ||
-        receiptDeadline(record.job) <= systemClock.now() ||
-        !lease ||
-        currentJob(this.db, this.ctx.storage.kv, {
-          user_id: owner,
-          receipt_id: record.job.mail_id,
-          stage: "store",
-        })?.receipt.lease !== lease
-      )
+      if (!this.#holdsStage(record.job.mail_id, "store", lease))
         throw new Error("Expired receipt");
       const now = systemClock.now();
       if (!this.ctx.storage.kv.get("hourly"))
