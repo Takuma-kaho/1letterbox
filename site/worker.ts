@@ -14,6 +14,7 @@ type SiteEnv = ContactEnv &
     readonly ASSETS: Fetcher;
     /** Origin of the running app, such as https://app.example.com. Empty until set at deploy. */
     readonly APP_ORIGIN: string;
+    readonly HOSTED_APP_ORIGIN?: string;
   };
 
 /** Path the login buttons point to; the Worker forwards it to the app. */
@@ -24,9 +25,32 @@ const CONTACT_PATH = "/api/contact";
 const CHECKOUT_PATH = "/api/checkout";
 const CHECKOUT_SESSION_PATH = "/api/checkout/session";
 
+export function hostedRedirect(url: URL, origin?: string) {
+  if (origin) {
+    const app = new URL(origin);
+    if (
+      app.protocol !== "https:" ||
+      app.origin !== origin ||
+      app.origin === url.origin
+    )
+      return new Response(null, { status: 503 });
+    const dir = dirOfPath(url.pathname);
+    const path = dir ? url.pathname.slice(dir.length + 1) : url.pathname;
+    if (path === LOGIN_PATH || /^\/login(\/|$)/.test(path))
+      return Response.redirect(app.origin + "/login", 303);
+    if (/^\/signup(\/|$)/.test(path))
+      return Response.redirect(app.origin + "/signup", 303);
+    if (path === CHECKOUT_PATH || path === CHECKOUT_SESSION_PATH)
+      return new Response(null, { status: 404 });
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    const redirect = hostedRedirect(url, env.HOSTED_APP_ORIGIN);
+    if (redirect) return redirect;
     if (url.pathname === LOGIN_PATH) {
       if (!env.APP_ORIGIN.startsWith("https://")) {
         return Response.redirect(new URL("/login/", url).toString(), 302);

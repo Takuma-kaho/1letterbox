@@ -3,6 +3,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import { Join } from "./hosted/Join";
+import { hosted } from "./hosted/client";
 import { App } from "./App";
 import { registerServiceWorker } from "./lib/push";
 
@@ -10,7 +12,14 @@ const rootElement = document.getElementById("root");
 if (rootElement !== null) {
   createRoot(rootElement).render(
     <StrictMode>
-      <App />
+      {hosted() &&
+      ["/login", "/signup", "/join", "/verify"].includes(
+        window.location.pathname,
+      ) ? (
+        <Join />
+      ) : (
+        <App />
+      )}
     </StrictMode>,
   );
 }
