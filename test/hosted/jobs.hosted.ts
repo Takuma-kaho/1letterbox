@@ -491,11 +491,9 @@ it("SEC17 re-arms after a dependency fails and retries directory maintenance ind
 
 it("SEC17 rejects a late store attempt after the alarm has reassigned its lease", async () => {
   const a = await inbox();
-  const send = vi
-    .spyOn(env.MAIL_QUEUE, "send")
-    .mockResolvedValue({
-      metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
-    });
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
   await accept(a.address.address);
   await deliver(send.mock.calls[0]?.[0]);
   const msg = HostedJob.parse(send.mock.calls[1]?.[0]);
