@@ -14,6 +14,18 @@ export function installAddressOutbox(db: Db) {
   db.run(
     "CREATE TABLE IF NOT EXISTS recipient_releases (lookup TEXT PRIMARY KEY)",
   );
+  db.run(
+    "CREATE TABLE IF NOT EXISTS forwarding_changes(address TEXT PRIMARY KEY, retired INTEGER NOT NULL)",
+  );
+  db.run(`CREATE TRIGGER IF NOT EXISTS start_forwarding AFTER INSERT ON mail_connections
+   BEGIN INSERT INTO forwarding_changes VALUES(NEW.forward_address,0); END`);
+  db.run(`CREATE TRIGGER IF NOT EXISTS end_forwarding AFTER UPDATE ON mail_connections
+   WHEN OLD.forward_address<>NEW.forward_address OR (OLD.status<>'disconnected' AND NEW.status='disconnected')
+   BEGIN INSERT INTO forwarding_changes VALUES(OLD.forward_address,1)
+   ON CONFLICT(address) DO UPDATE SET retired=1; END`);
+  db.run(`CREATE TRIGGER IF NOT EXISTS replace_forwarding AFTER UPDATE ON mail_connections
+   WHEN OLD.forward_address<>NEW.forward_address
+   BEGIN INSERT INTO forwarding_changes VALUES(NEW.forward_address,0); END`);
   db.run(`CREATE TRIGGER IF NOT EXISTS issue_recipient AFTER INSERT ON addresses
  WHEN NEW.kind='dedicated' BEGIN INSERT INTO recipient_changes VALUES(NEW.id,0); END`);
   db.run(`CREATE TRIGGER IF NOT EXISTS retire_recipient AFTER UPDATE OF status ON addresses
@@ -43,6 +55,12 @@ export async function releaseCandidates(
   if (
     candidate &&
     !addressExists(db, candidate) &&
+    !db.first(
+      z.object({ ok: z.number() }),
+      "SELECT 1 ok FROM mail_connections WHERE forward_address=? UNION ALL SELECT 1 FROM forwarding_changes WHERE address=? LIMIT 1",
+      candidate,
+      candidate,
+    ) &&
     !isRetiredAddress(db, await sha256Hex(candidate))
   ) {
     const lookup = await routeHash(env, "recipient", candidate);
@@ -75,6 +93,24 @@ export async function unused(env: Env, address: string) {
 
 // Serialize this flush in the owning object, including retries. Never publish from a stale snapshot.
 export async function publishAddresses(db: Db, env: Env, owner: UserId) {
+  for (const row of db.all(
+    z.object({ address: z.string(), retired: z.number() }),
+    "SELECT address,retired FROM forwarding_changes ORDER BY retired DESC",
+  )) {
+    const lookup = await routeHash(env, "recipient", row.address);
+    const changed = await directory(env)
+      .db.prepare(
+        "UPDATE address_routes SET status=? WHERE lookup=? AND user_id=? RETURNING lookup",
+      )
+      .bind(row.retired ? "reserved" : "active", lookup, owner)
+      .first();
+    if (!changed) throw Error("Unclaimed forwarding address");
+    db.run(
+      "DELETE FROM forwarding_changes WHERE address=? AND retired=?",
+      row.address,
+      row.retired,
+    );
+  }
   const rows = db.all(
     z.object({ id: z.string(), address: z.string(), retired: z.number() }),
     "SELECT c.id,a.address,c.retired FROM recipient_changes c JOIN addresses a ON a.id=c.id",

@@ -95,6 +95,9 @@
     "E05": {
       "body": "Die Berechtigung zum Senden von Mails wurde nicht erteilt. Verbinde dich erneut und setze das Häkchen für das Senden."
     },
+    "E12": {
+      "body": "Das Postfachlimit deines Tarifs ist erreicht."
+    },
     "E11": {
       "body": "Versand unklar. Vor erneutem Senden beim Empfänger nachfragen."
     },

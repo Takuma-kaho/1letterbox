@@ -115,6 +115,10 @@ export function MailConnectionsSection({
   const [connections, setConnections] = useState<ScreenMailConnection[] | null>(
     null,
   );
+  const [limit, setLimit] = useState<number | null>(null);
+  const used =
+    connections?.filter((c) => c.status !== "disconnected").length ?? 0;
+  const full = limit !== null && used >= limit;
   const [loadError, setLoadError] = useState(false);
   const [address, setAddress] = useState("");
   const [addressError, setAddressError] = useState<string | null>(null);
@@ -133,6 +137,7 @@ export function MailConnectionsSection({
       setLoadError(true);
       return;
     }
+    setLimit(outcome.result.data.limit ?? null);
     const list = outcome.result.data.connections;
     const before = previous.current;
     if (before !== null) {
@@ -280,10 +285,12 @@ export function MailConnectionsSection({
       <section className={styles.block}>
         <Text variant="sectionTitle">
           {t(locale, "connections.connectTitle")}
+          {limit !== null && ` (${used} / ${limit})`}
         </Text>
         <Text variant="secondary" tone="secondary">
           {t(locale, "connections.connectHelp")}
         </Text>
+        {full && <Text variant="secondary">{msg(locale, "E12")}</Text>}
         <form className={styles.connectForm} onSubmit={onSubmit}>
           <Input
             id="personal-address"
@@ -296,7 +303,12 @@ export function MailConnectionsSection({
               setAddressError(null);
             }}
           />
-          <Button type="submit" variant="primary" isLoading={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={full}
+            isLoading={busy}
+          >
             {t(locale, "connections.connect")}
           </Button>
         </form>

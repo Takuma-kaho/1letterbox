@@ -65,20 +65,22 @@ const CANDIDATES = 3;
 type ForwardOutput = ScreenOutput<"connect_mail">;
 type ForwardCandidates = { domain: string; candidates: string[] };
 
-function makeForwardCandidates(
+async function makeForwardCandidates(
   config: OperationConfig,
 ): Promise<ForwardCandidates> {
   // Without the setting, there is no address to give. This is a setup mistake.
   if (config.address_domain === "")
     throw new Error("The address domain is not set.");
   const domain = config.address_domain.toLowerCase();
-  return Promise.resolve({
-    domain,
-    candidates: Array.from(
-      { length: CANDIDATES },
-      () => `${randomPart(FORWARD_ADDRESS_LOCAL_PART_LENGTH)}@${domain}`,
-    ),
-  });
+  const candidates = Array.from(
+    { length: CANDIDATES },
+    () => `${randomPart(FORWARD_ADDRESS_LOCAL_PART_LENGTH)}@${domain}`,
+  );
+  if (!config.claim_address) return { domain, candidates };
+  for (const address of candidates)
+    if (await config.claim_address(address))
+      return { domain, candidates: [address] };
+  throw Error("Forward address unavailable");
 }
 
 function pickForwardAddress(db: Db, { candidates }: ForwardCandidates): string {
@@ -146,7 +148,7 @@ type ListedConnection = Omit<ScreenMailConnection, "confirm_code"> & {
   /** The encrypted code or link, replaced after the transaction. */
   sealed_code?: number[];
 };
-type ListOutput = { connections: ListedConnection[] };
+type ListOutput = { connections: ListedConnection[]; limit?: number | null };
 
 export const listMailConnections: OperationDefinition<
   ParsedScreenInput<"list_mail_connections">,
@@ -185,7 +187,16 @@ export const listMailConnections: OperationDefinition<
         return listed;
       },
     );
-    return { status: "ok", data: { connections }, message_id: "I05" };
+    return {
+      status: "ok",
+      data: {
+        connections,
+        ...(ctx.limits.edition === "hosted"
+          ? { limit: ctx.limits.limits.personal_connections }
+          : {}),
+      },
+      message_id: "I05",
+    };
   },
   async finish(_config, result, key) {
     const data = result.data;
@@ -204,7 +215,7 @@ export const listMailConnections: OperationDefinition<
           : { ...rest, confirm_code: kept };
       }),
     );
-    return { ...result, data: { connections } };
+    return { ...result, data: { ...data, connections } };
   },
 };
 
@@ -231,6 +242,14 @@ export const connectMail: OperationDefinition<
         message_params: { field: "address" },
       };
 
+    const limit =
+      ctx.limits.edition === "hosted"
+        ? ctx.limits.limits.personal_connections
+        : null;
+    const full =
+      limit !== null &&
+      listConnectionRows(ctx.db).filter((c) => c.status !== "disconnected")
+        .length >= limit;
     const existing = findAddressByAddress(ctx.db, input.address);
     if (existing !== null) {
       if (existing.kind !== "personal" || existing.status === "deleted")
@@ -246,6 +265,7 @@ export const connectMail: OperationDefinition<
       // second click shows the same forward address.
       if (connection.status !== "disconnected")
         return forwardResult(connection);
+      if (full) return { status: "address_limit", message_id: "E12" };
       // A forward address from before may have leaked, so reconnecting gives
       // a new one. The view rules are not added again.
       const forward = pickForwardAddress(ctx.db, candidates);
@@ -260,6 +280,7 @@ export const connectMail: OperationDefinition<
     }
 
     const forward = pickForwardAddress(ctx.db, candidates);
+    if (full) return { status: "address_limit", message_id: "E12" };
     const addressId = newId(AddressId);
     const connectionId = newId(MailConnectionId);
     insertAddress(ctx.db, {

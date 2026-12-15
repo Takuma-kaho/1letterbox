@@ -975,6 +975,7 @@ export const SCREEN_API = {
     input: z.strictObject({}),
     output: z.strictObject({
       connections: z.array(ScreenMailConnectionSchema),
+      limit: z.number().int().nonnegative().nullable().optional(),
     }),
   },
   connect_mail: {

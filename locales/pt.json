@@ -95,6 +95,9 @@
     "E05": {
       "body": "A permissão para enviar e-mails não foi concedida. Conecte novamente e marque a permissão para enviar."
     },
+    "E12": {
+      "body": "Você atingiu o limite de caixas de e-mail do seu plano."
+    },
     "E11": {
       "body": "Envio incerto. Confirme com o destinatário antes de reenviar."
     },

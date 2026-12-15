@@ -95,6 +95,9 @@
     "E05": {
       "body": "L’autorisation d’envoyer des e-mails n’a pas été donnée. Reconnectez-vous et cochez l’autorisation d’envoi."
     },
+    "E12": {
+      "body": "Vous avez atteint la limite de boîtes mail de votre forfait."
+    },
     "E11": {
       "body": "Envoi incertain. Vérifiez auprès du destinataire avant de renvoyer."
     },

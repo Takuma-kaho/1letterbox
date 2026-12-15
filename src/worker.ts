@@ -172,6 +172,10 @@ import { recordMailFailure } from "./ops/receive/mail-failure";
 // Only expose operations whose storage dependencies are already scoped.
 const hostedNames = new Set([
   "send_mail",
+  "list_mail_connections",
+  "connect_mail",
+  "regenerate_forward_address",
+  "disconnect_mail",
   "list_approvals",
   "list_my_waits",
   "list_addresses",
@@ -454,15 +458,26 @@ export class DataStore extends StoreBase {
     try {
       const deps = await this.#executorDeps(accessOnly);
       if (!deps) return { kind: "failed" };
-      const sync = ["create_address", "delete_address", "approve"].includes(
-        call.operation,
-      )
+      const sync = [
+        "create_address",
+        "delete_address",
+        "approve",
+        "connect_mail",
+        "regenerate_forward_address",
+        "disconnect_mail",
+      ].includes(call.operation)
         ? this.owner()
         : null;
       let candidate: string | undefined;
       if (sync) {
         installAddressOutbox(this.db);
-        if (call.operation === "create_address")
+        if (
+          [
+            "create_address",
+            "connect_mail",
+            "regenerate_forward_address",
+          ].includes(call.operation)
+        )
           deps.config.claim_address = async (address) => {
             if (!(await claimRecipient(this.env, sync, address))) return false;
             candidate = address;

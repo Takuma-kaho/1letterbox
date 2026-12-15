@@ -95,6 +95,9 @@
     "E05": {
       "body": "No se dio permiso para enviar correo. Vuelve a conectar y marca el permiso para enviar."
     },
+    "E12": {
+      "body": "Has alcanzado el límite de buzones de tu plan."
+    },
     "E11": {
       "body": "Envío incierto. Consulta al destinatario antes de reenviar."
     },

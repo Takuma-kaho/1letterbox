@@ -95,6 +95,9 @@
     "E05": {
       "body": "Permission to send mail was not given. Connect again and tick the permission to send."
     },
+    "E12": {
+      "body": "You have reached the mailbox limit for your plan."
+    },
     "E11": {
       "body": "Delivery is uncertain. Check with the recipient before resending."
     },
