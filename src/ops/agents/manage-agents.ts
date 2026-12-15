@@ -49,6 +49,7 @@ import {
 import {
   findAgent,
   insertAgent,
+  listAgents,
   renameAgent as renameAgentRow,
   resumeAgent as resumeAgentRow,
   revokeAgent as revokeAgentRow,
@@ -300,6 +301,13 @@ export const registerAgent: OperationDefinition<
     return { key, keyHash: await sha256Hex(key) };
   },
   run(ctx, input, prepared) {
+    if (
+      ctx.limits.edition === "hosted" &&
+      ctx.limits.limits.agents !== null &&
+      listAgents(ctx.db).filter((a) => a.status !== "revoked").length >=
+        ctx.limits.limits.agents
+    )
+      return { status: "not_available", message_id: "A18" };
     const agentId = newId(AgentId);
     insertAgent(ctx.db, {
       id: agentId,

@@ -142,7 +142,7 @@ export function connectOAuthAgent(
 
 /** connectOAuthAgent, inside the data store. */
 export async function connectAgentInStore(
-  deps: { db: Db; clock: Clock },
+  deps: { db: Db; clock: Clock; maximum?: number | null },
   input: ConnectInput,
 ): Promise<ConnectOutcome> {
   const tokenHash = await sha256Hex(input.session_token);
@@ -161,6 +161,12 @@ export async function connectAgentInStore(
     if (input.agent.kind === "existing")
       return reconnect(deps.db, now, input, input.agent.agent_id);
 
+    if (
+      deps.maximum != null &&
+      listAgents(deps.db).filter((a) => a.status !== "revoked").length >=
+        deps.maximum
+    )
+      return { kind: "invalid" };
     const agentId = newId(AgentId);
     insertAgent(deps.db, {
       id: agentId,
