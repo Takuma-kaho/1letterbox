@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { FakeClock } from "../../../test/helpers/clock";
 import { installSendBudget as prepareBudget } from "../../store/send-budget";
@@ -1151,6 +1151,8 @@ it.each([
   "timeout",
   "reply",
   "hidden-reply",
+  "upload-error",
+  "pending-upload-error",
   "approve-timeout",
   "limit-before",
   "limit-after",
@@ -1200,6 +1202,30 @@ it.each([
           { name: "a.txt", type: "text/plain", content_base64: btoa("a") },
         ],
       };
+      if (mode.endsWith("upload-error")) {
+        if (mode === "pending-upload-error")
+          input.to = ["outside@elsewhere.org"];
+        const put = vi
+          .spyOn(env.FILES, "put")
+          .mockRejectedValueOnce(Error("offline"));
+        try {
+          for (let i = 0; i < 2; i++)
+            expect(await h.callAgent("send_mail", input)).toMatchObject({
+              result: { status: "send_failed", message_id: "A15" },
+            });
+          expect(put).toHaveBeenCalledTimes(1);
+          expect(h.sent).toHaveLength(0);
+          expect(listPendingApprovals(db, h.clock.now())).toHaveLength(0);
+          expect(
+            db.run(
+              "UPDATE outgoing_mails SET deleted_at=1 WHERE status='failed'",
+            ),
+          ).toBe(1);
+        } finally {
+          put.mockRestore();
+        }
+        return;
+      }
       if (mode.endsWith("reply")) {
         const original = mailRow({
           address_id: h.address.id,

@@ -40,7 +40,12 @@ import {
   type AddressRow,
 } from "../../store/addresses";
 import { findAgent } from "../../store/agents";
-import { insertApproval } from "../../store/approval-requests";
+import { endWaits } from "../approvals/approvals";
+import {
+  decideApproval,
+  findApproval,
+  insertApproval,
+} from "../../store/approval-requests";
 import type { Db } from "../../store/db";
 import { getFile, outgoingAttachmentKey, putFile } from "../../store/files";
 import {
@@ -180,6 +185,7 @@ type SendMailCarrier = {
    */
   overLimit?: Set<AttachmentId>;
   uploads?: DecodedAttachment[];
+  pending?: { approvalId: ApprovalId; outgoingId: OutgoingMailId };
   direct?: {
     outgoing_id: OutgoingMailId;
     agent_id: AgentId;
@@ -383,6 +389,18 @@ export async function deliverOutgoingMail(
   outgoingId: OutgoingMailId,
   inMemoryAttachments?: readonly DecodedAttachment[],
 ): Promise<DeliveryOutcome> {
+  try {
+    return await dispatch(env, outgoingId, inMemoryAttachments);
+  } catch {
+    // No provider call was made. Provider exceptions are handled at handoff.
+    return { kind: "failed" };
+  }
+}
+async function dispatch(
+  env: AfterCommitEnv,
+  outgoingId: OutgoingMailId,
+  inMemoryAttachments?: readonly DecodedAttachment[],
+): Promise<DeliveryOutcome> {
   const details = env.commit((ctx) => {
     const outgoing = findOutgoingMail(ctx.db, outgoingId);
     if (outgoing === null) return null;
@@ -451,7 +469,13 @@ export async function deliverOutgoingMail(
     return null;
   });
   if (blocked) return { kind: blocked };
-  if (!hosted) return env.config.emailSender.send(payload);
+  if (!hosted) {
+    try {
+      return await env.config.emailSender.send(payload);
+    } catch {
+      return { kind: "unknown" };
+    }
+  }
   try {
     logDispatch("hosted_dispatch", { count: 1 });
     const outcome = await env.config.emailSender.send(payload);
@@ -500,28 +524,32 @@ async function deliverPersonal(
       ? SEND_SECRET_CONTEXT + ":" + addressId
       : SEND_SECRET_CONTEXT,
   );
-  if (
-    env.config.limits?.edition === "hosted" &&
-    !env.commit((ctx) => {
-      if (!stillSendable(ctx.db, outgoingId) || isSendingCut(ctx.db, addressId))
-        return false;
-      updateOutgoingMailStatus(ctx.db, outgoingId, "unknown");
-      return true;
-    })
-  )
-    return { kind: "disconnected" };
-  // The mail service takes the Message-ID given, on the user's domain.
   const messageId = `<${outgoingId}@${env.config.address_domain}>`;
-  const outcome = await sender.send({
-    refresh_token: refreshToken,
-    raw: buildMime({
-      ...payload,
-      message_id: messageId,
-      date: env.clock.now(),
-      boundary: randomPart(32),
-    }),
-    large: (payload.attachments ?? []).length > 0,
+  const raw = buildMime({
+    ...payload,
+    message_id: messageId,
+    date: env.clock.now(),
+    boundary: randomPart(32),
   });
+  if (env.config.limits?.edition === "hosted") {
+    const blocked = env.commit((ctx) => {
+      if (isSendingCut(ctx.db, addressId)) return "disconnected";
+      if (!stillSendable(ctx.db, outgoingId)) return "failed";
+      updateOutgoingMailStatus(ctx.db, outgoingId, "unknown");
+      return null;
+    });
+    if (blocked) return { kind: blocked };
+  }
+  let outcome;
+  try {
+    outcome = await sender.send({
+      refresh_token: refreshToken,
+      raw,
+      large: (payload.attachments ?? []).length > 0,
+    });
+  } catch {
+    return { kind: "unknown" };
+  }
   if (outcome.kind === "sent") return { kind: "sent", message_id: messageId };
   if (outcome.kind === "disconnected") {
     env.commit((ctx) => {
@@ -776,6 +804,7 @@ export const sendMail: OperationDefinition<
         expires_at: expiresAt,
         decided_at: null,
       });
+      carrier.pending = { approvalId, outgoingId };
       ctx.notify({ kind: "approval_request", approval_id: approvalId });
       const waitId = newId(WaitId);
       insertWait(ctx.db, {
@@ -814,23 +843,39 @@ export const sendMail: OperationDefinition<
     };
   },
   async afterCommit(env, step, carrier) {
-    if (carrier.uploads !== undefined && env.config.files !== undefined) {
-      for (const file of carrier.uploads) {
+    let uploaded = true;
+    try {
+      for (const file of carrier.uploads ?? []) {
+        if (!env.config.files) throw Error("Missing file store");
         await putFile(
           env.config.files,
           file.content_key,
           toArrayBuffer(file.bytes),
         );
       }
+    } catch {
+      uploaded = false;
+    }
+    if (!uploaded && carrier.pending) {
+      const { approvalId, outgoingId } = carrier.pending;
+      const failure = { status: "send_failed", message_id: "A15" } as const;
+      env.commit((ctx) => {
+        const approval = findApproval(ctx.db, approvalId);
+        if (
+          !approval ||
+          !decideApproval(ctx.db, approvalId, "cancelled", ctx.now)
+        )
+          return;
+        updateOutgoingMailStatus(ctx.db, outgoingId, "failed");
+        endWaits(ctx, approval, "done", failure);
+      });
+      return failure;
     }
     if (carrier.direct === undefined) return step;
-
     const { outgoing_id, agent_id, request_key } = carrier.direct;
-    const outcome = await deliverOutgoingMail(
-      env,
-      outgoing_id,
-      carrier.uploads,
-    );
+    const outcome: DeliveryOutcome = uploaded
+      ? await deliverOutgoingMail(env, outgoing_id, carrier.uploads)
+      : { kind: "failed" };
     const finalResult =
       outcome.kind === "sent"
         ? ({

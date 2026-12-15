@@ -170,6 +170,7 @@ function approveOperation(
           return { status: "ok", message_id: "I16" };
         }
         if (outcome.kind === "unknown") {
+          updateOutgoingMailStatus(ctx.db, outgoing_id, "unknown");
           endWaits(ctx, approval, "done", {
             status: "send_failed",
             message_id: "A35",

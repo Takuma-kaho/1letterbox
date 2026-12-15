@@ -304,9 +304,47 @@ it.each([false, true])(
         db.run(
           "CREATE TRIGGER pause_on_approval AFTER UPDATE OF status ON approval_requests BEGIN UPDATE addresses SET status='paused', paused_by='user',paused_at=1 WHERE kind='personal';END",
         );
-      await t.userCall("approve", { approval_id: onlyApprovalId(db) });
+      const approval = resultOf(
+        await t.userCall("approve", { approval_id: onlyApprovalId(db) }),
+      );
+      if (paused)
+        expect(approval).toMatchObject({
+          status: "send_failed",
+          message_id: "E06",
+        });
       expect(sent).toHaveLength(paused ? 0 : 1);
       if (!paused) expect(sent[0]?.refresh_token).toBe("hosted-token");
+    });
+  },
+);
+
+it.each(["decrypt", "handoff"])(
+  "ends the approved Gmail wait after a %s error",
+  async (mode) => {
+    await withDb(async (db) => {
+      const t = await setup(db, {
+        send: () => Promise.reject(Error("lost response")),
+      });
+      await t.allow();
+      const pending = await t.send("friend@example.org", "request-1");
+      if (mode === "decrypt")
+        db.run("UPDATE mail_connections SET send_secret=x'01'");
+      expect(
+        resultOf(
+          await t.userCall("approve", { approval_id: onlyApprovalId(db) }),
+        ),
+      ).toMatchObject({
+        status: "send_failed",
+        message_id: mode === "decrypt" ? "E06" : "E11",
+      });
+      expect(
+        resultOf(
+          await t.agentCall("send_mail", { request_id: requestIdOf(pending) }),
+        ),
+      ).toMatchObject({
+        status: "send_failed",
+        message_id: mode === "decrypt" ? "A15" : "A35",
+      });
     });
   },
 );
