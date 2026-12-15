@@ -9,6 +9,10 @@ export type TenantContext =
 
 export interface Deployment {
   EDITION?: string;
+  HOSTED_APP_ORIGIN?: string;
+  HOSTED_SITE_ORIGIN?: string;
+  HOSTED_TEST_PLANS?: string;
+  HOSTED_CONTACT_FROM?: string;
   HOSTED_DB?: D1Database;
   HOSTED_ROUTE_KEY?: string;
   HOSTED_LINK_KEY?: string;
@@ -20,6 +24,10 @@ export function edition(env: Deployment): TenantContext["edition"] {
   if (env.EDITION === "hosted") return "hosted";
   if (
     (env.EDITION === undefined || env.EDITION === "self-hosted") &&
+    env.HOSTED_SITE_ORIGIN === undefined &&
+    env.HOSTED_CONTACT_FROM === undefined &&
+    env.HOSTED_APP_ORIGIN === undefined &&
+    env.HOSTED_TEST_PLANS === undefined &&
     env.HOSTED_DB === undefined &&
     env.HOSTED_ROUTE_KEY === undefined &&
     env.HOSTED_LINK_KEY === undefined &&

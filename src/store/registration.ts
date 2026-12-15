@@ -1,0 +1,118 @@
+import { directory } from "./directory";
+import {
+  importSecretKey,
+  encryptSecret,
+  decryptSecret,
+  signHmacHex,
+} from "../shared/crypto";
+import { UserId, randomPart, newId } from "../shared/ids";
+import { Plan, planLimits, type Identity } from "../shared/contract";
+import { systemClock } from "../shared/clock";
+import { z } from "zod";
+
+export async function identityKey(env: Env, identity: Identity) {
+  return signHmacHex(
+    directory(env).route,
+    `identity:${identity.provider}:${identity.subject}`,
+  );
+}
+const Account = z.object({
+  user_id: UserId,
+  accepted_at: z.number(),
+  plan: Plan,
+});
+export async function findIdentity(env: Env, key: string) {
+  const row = await directory(env)
+    .db.prepare(
+      "SELECT user_id,accepted_at,plan FROM identities WHERE lookup=?",
+    )
+    .bind(key)
+    .first();
+  return row ? Account.parse(row) : null;
+}
+// The first accepted registration owns the ID even when an earlier response was lost.
+export async function reserveIdentity(env: Env, key: string, plan: Plan) {
+  if (plan !== "free" && env.HOSTED_TEST_PLANS !== "enabled")
+    throw Error("Billing is unavailable");
+  const db = directory(env).db;
+  const now = systemClock.now();
+  await db
+    .prepare("INSERT OR IGNORE INTO identities VALUES(?,?,?,?,?)")
+    .bind(key, newId(UserId), now, "web-v1", plan)
+    .run();
+  const record = await findIdentity(env, key);
+  if (!record) throw Error("Unregistered identity");
+  await db
+    .prepare(
+      "INSERT OR IGNORE INTO accounts(user_id,status,limits_json) VALUES(?,'active',?)",
+    )
+    .bind(
+      record.user_id,
+      JSON.stringify(planLimits(record.plan, record.accepted_at)),
+    )
+    .run();
+  return record;
+}
+export async function rate(
+  env: Env,
+  scope: string,
+  max: number,
+  seconds: number,
+) {
+  const { db, route } = directory(env),
+    now = systemClock.now();
+  const bucket = await signHmacHex(
+    route,
+    "limit:" + scope + ":" + Math.floor(now / (seconds * 1000)),
+  );
+  const n = await db
+    .prepare(
+      "INSERT INTO auth_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts",
+    )
+    .bind(bucket, now + seconds * 1000)
+    .first<number>("attempts");
+  return n !== null && n <= max;
+}
+export async function stage(env: Env, step: unknown) {
+  const { db, wrap } = directory(env),
+    token = randomPart(48),
+    now = systemClock.now();
+  const key = await signHmacHex(directory(env).route, "step:" + token);
+  const bytes = await encryptSecret(
+    await importSecretKey(wrap),
+    JSON.stringify(step),
+    "step:" + key,
+  );
+  await db.batch([
+    db.prepare("DELETE FROM auth_steps WHERE expires_at<=?").bind(now),
+    db.prepare("DELETE FROM auth_limits WHERE expires_at<=?").bind(now),
+    db
+      .prepare("INSERT INTO auth_steps VALUES(?,?,?)")
+      .bind(key, btoa(String.fromCharCode(...bytes)), now + 600000),
+  ]);
+  return token;
+}
+export async function readStep(
+  env: Env,
+  token: string,
+  consume: boolean,
+): Promise<unknown> {
+  const { db, wrap, route } = directory(env);
+  const key = await signHmacHex(route, "step:" + token);
+  const data = await db
+    .prepare(
+      consume
+        ? "DELETE FROM auth_steps WHERE lookup=? AND expires_at>? RETURNING payload"
+        : "SELECT payload FROM auth_steps WHERE lookup=? AND expires_at>?",
+    )
+    .bind(key, systemClock.now())
+    .first<string>("payload");
+  if (!data) return null;
+  return JSON.parse(
+    await decryptSecret(
+      await importSecretKey(wrap),
+      Uint8Array.from(atob(data), (v) => v.charCodeAt(0)),
+      "step:" + key,
+    ),
+  );
+}
