@@ -188,6 +188,7 @@ export type OperationDefinition<I, O, P = undefined> = {
     rawInput?: unknown,
     db?: Db,
     actor?: AgentActor | UserActor,
+    now?: number,
   ): Promise<P>;
   /**
    * Do the work. Runs inside a transaction, so it cannot wait. It may return

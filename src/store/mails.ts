@@ -304,18 +304,23 @@ export function hasAnswerableMailFrom(
   db: Db,
   agentId: AgentId,
   address: string,
+  now: number,
 ): boolean {
+  const { source, params } = mailSource(db);
   return (
     db.first(
       z.object({ found: z.literal(1) }),
       `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
-      SELECT 1 AS found FROM mails m, me
+      SELECT 1 AS found FROM ${source} m, me
       WHERE lower(m.from_address) = lower(?)
         AND m.sender_verified = 1 AND m.risk IS NULL
+        AND (m.delete_at IS NULL OR m.delete_at>?)
         AND ${VISIBLE}
       LIMIT 1`,
       agentId,
+      ...params,
       address,
+      now,
     ) !== null
   );
 }

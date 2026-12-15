@@ -47,6 +47,21 @@ export function installMailStorage(db: Db) {
     db.run(`CREATE TABLE IF NOT EXISTS mail_boxes (
  mail_id TEXT PRIMARY KEY REFERENCES mails(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
+    if (
+      !db.first(
+        z.object({ name: z.string() }),
+        "SELECT name FROM sqlite_master WHERE name='reply_senders'",
+      )
+    ) {
+      db.run(
+        "CREATE TABLE reply_senders(mail_id TEXT PRIMARY KEY REFERENCES mails(id) ON DELETE CASCADE, tag TEXT)",
+      );
+      db.run("CREATE INDEX reply_sender_lookup ON reply_senders(tag,mail_id)");
+      // Pre-index mail is still checked against its authenticated header.
+      db.run(
+        "INSERT INTO reply_senders(mail_id) SELECT mail_id FROM mail_boxes",
+      );
+    }
     db.run(`CREATE TABLE IF NOT EXISTS sender_kind_boxes (
  tag TEXT PRIMARY KEY REFERENCES sender_kinds(sender) ON DELETE CASCADE,
  version INTEGER NOT NULL, box BLOB NOT NULL)`);
@@ -74,7 +89,8 @@ export async function sealMail(
   files: readonly (FileName & { id: AttachmentId })[],
 ) {
   const target = id + ":" + address;
-  const [head, body, metadata] = await Promise.all([
+  const [tag, head, body, metadata] = await Promise.all([
+    keys.senderTag("reply", header.from_address.toLowerCase()),
     keys.seal("header", target, JSON.stringify(header)),
     keys.seal("detail", target, JSON.stringify(detail)),
     Promise.all(
@@ -96,6 +112,7 @@ export async function sealMail(
       head,
       body,
     );
+    db.run("INSERT INTO reply_senders VALUES(?,?)", id, tag);
     for (const { file, box } of metadata)
       db.run(
         "INSERT INTO attachment_boxes VALUES(?,?,?)",
@@ -178,6 +195,43 @@ export class MailView {
     await Promise.all(attachments.map((r) => this.file(r)));
     if (agent && attachments.length)
       await this.rules.prepareMatch(agent, header.from_address);
+  }
+  // The index only narrows candidates. The opened header and live visibility
+  // must agree both now and again inside the send transaction.
+  async prepareReplies(
+    db: Db,
+    recipients: string[],
+    eligible: (sender: string) => boolean,
+  ) {
+    const pending = new Set(recipients.map((s) => s.toLowerCase()));
+    const tags = await Promise.all(
+      [...pending].map((s) => this.keys.senderTag("reply", s)),
+    );
+    let after = "";
+    while (pending.size) {
+      const rows: Box[] = db.all(
+        Box,
+        headers +
+          `
+        JOIN reply_senders t ON t.mail_id=m.id
+        WHERE (t.tag IN (SELECT value FROM json_each(?)) OR t.tag IS NULL)
+        AND m.id>? AND m.sender_verified=1 AND m.risk IS NULL
+        AND m.status='normal' AND m.hidden_from_agents=0
+        ORDER BY m.id LIMIT 64`,
+        JSON.stringify(tags),
+        after,
+      );
+      for (const row of rows) {
+        after = row.id;
+        const head = await this.header(row);
+        const from = head.from_address.toLowerCase();
+        if (!pending.has(from)) continue;
+        this.heads.set(row.id, head);
+        if (eligible(from)) pending.delete(from);
+        else this.heads.delete(row.id);
+      }
+      if (rows.length < 64) break;
+    }
   }
   async attachment(db: Db, id: string, agent?: AgentId) {
     const row = db.first(

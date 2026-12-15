@@ -557,10 +557,19 @@ export const sendMail: OperationDefinition<
     }
     return true;
   },
-  async prepare(config, rawInput, db, actor) {
+  async prepare(config, rawInput, db, actor, now = 0) {
     const parsed = SendMailInput.safeParse(rawInput);
     if (db?.mail) {
       if (!parsed.success || actor?.type !== "agent") return {};
+      if (
+        findAddress(db, parsed.data.from_address_id)?.kind === "dedicated" &&
+        canSendFromAddress(db, actor.agent_id, parsed.data.from_address_id)
+      ) {
+        const { all } = dedupeRecipients(parsed.data.to, parsed.data.cc);
+        await db.mail.prepareReplies(db, all, (sender) =>
+          hasAnswerableMailFrom(db, actor.agent_id, sender, now),
+        );
+      }
       if (parsed.data.reply_to_mail_id)
         await db.mail.one(
           db,
@@ -736,7 +745,9 @@ export const sendMail: OperationDefinition<
         : [
             ...listSendRules(ctx.db, agent.id, "dedicated"),
             ...recipients.all
-              .filter((to) => hasAnswerableMailFrom(ctx.db, agent.id, to))
+              .filter((to) =>
+                hasAnswerableMailFrom(ctx.db, agent.id, to, ctx.now),
+              )
               .map((to) => ({ recipient: to })),
           ];
     const utcDayStart = ctx.now - (ctx.now % DAY_MS);

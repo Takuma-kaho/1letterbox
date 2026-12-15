@@ -4,12 +4,17 @@ import { runInDurableObject } from "cloudflare:test";
 import { storeName } from "../../src/store/data-store";
 import { Db } from "../../src/store/db";
 import { listScreenMails } from "../../src/store/mails";
-import { MailId } from "../../src/shared/ids";
+import { MailId, newId, ViewRuleId } from "../../src/shared/ids";
 import { env } from "cloudflare:workers";
 import { beforeAll, expect, it, vi } from "vitest";
 import { mailKeys } from "../../src/store/mail-keys";
 import { MailView, sealMail } from "../../src/store/mail-content";
-import { insertMail, deleteMails } from "../../src/store/mails";
+import {
+  insertMail,
+  deleteMails,
+  hasAnswerableMailFrom,
+} from "../../src/store/mails";
+import { insertViewRule } from "../../src/store/view-rules";
 import { insertAddress } from "../../src/store/addresses";
 import { addressRow, mailRow } from "../helpers/rows";
 import { setup, account, personal } from "./fixtures";
@@ -105,6 +110,36 @@ it("SEC20 matches across batches, tied timestamps and literal wildcards without 
       ids,
     );
     expect(await view.fromSender(db, "outside@example.net")).toEqual([]);
+    const sender = "sender@example.net";
+    const eligible = (from: string) =>
+      hasAnswerableMailFrom(db, a.agent.id, from, 2);
+    await view.prepareReplies(db, [sender], eligible);
+    expect(view.heads.size).toBe(0);
+    insertViewRule(db, {
+      id: newId(ViewRuleId),
+      agent_id: a.agent.id,
+      address_id: address.id,
+      sender,
+      service_id: null,
+      mail_kind: null,
+      origin: "issued",
+      origin_id: null,
+      created_at: 1,
+    });
+    await view.prepareReplies(db, [sender], eligible);
+    expect(eligible(sender)).toBe(true);
+    expect(view.heads.size).toBe(1);
+    db.run("UPDATE mails SET hidden_from_agents=1");
+    expect(eligible(sender)).toBe(false);
+    db.run("UPDATE mails SET hidden_from_agents=0");
+    view.heads.clear();
+    db.run("UPDATE reply_senders SET tag=NULL");
+    await view.prepareReplies(db, ["other@example.org"], eligible);
+    expect(view.heads.size).toBe(0);
+    await view.prepareReplies(db, [sender], eligible);
+    expect(eligible(sender)).toBe(true);
+    view.heads.clear();
+    db.run("DELETE FROM view_rules");
     const opened = vi.spyOn(view.keys, "open");
     const config = {
       address_domain: "agent.example.com",

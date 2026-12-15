@@ -49,7 +49,11 @@ import {
 import { listPendingApprovals } from "../../store/approval-requests";
 import { Db, openDb } from "../../store/db";
 import { runInDurableObject } from "cloudflare:test";
-import { installMailStorage, MailView } from "../../store/mail-content";
+import {
+  installMailStorage,
+  MailView,
+  sealMail,
+} from "../../store/mail-content";
 import { installSendBudget } from "../../store/send-budget";
 import { planLimits } from "../../shared/contract";
 import { UserId } from "../../shared/ids";
@@ -1145,6 +1149,8 @@ it.each([
   "sent",
   "failed",
   "timeout",
+  "reply",
+  "hidden-reply",
   "approve-timeout",
   "limit-before",
   "limit-after",
@@ -1194,6 +1200,36 @@ it.each([
           { name: "a.txt", type: "text/plain", content_base64: btoa("a") },
         ],
       };
+      if (mode.endsWith("reply")) {
+        const original = mailRow({
+          address_id: h.address.id,
+          from_address: "",
+          subject: "",
+          agent_text: "",
+        });
+        const save = await sealMail(
+          view.keys,
+          original.id,
+          h.address.id,
+          { subject: "hi", from_address: "Contact@elsewhere.org" },
+          original,
+          [],
+        );
+        insertMail(db, original);
+        save(db);
+        if (mode === "hidden-reply")
+          db.run("UPDATE mails SET hidden_from_agents=1");
+        const result = await h.callAgent("send_mail", {
+          ...input,
+          to: ["contact@elsewhere.org"],
+        });
+        expect(h.sent).toHaveLength(mode === "reply" ? 1 : 0);
+        if (mode === "hidden-reply")
+          expect(result).toMatchObject({
+            result: { status: "waiting_approval" },
+          });
+        return;
+      }
       if (mode.startsWith("limit") || mode === "approve-timeout") {
         const pending = await h.callAgent("send_mail", {
           ...input,

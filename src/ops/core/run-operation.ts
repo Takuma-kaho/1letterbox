@@ -214,7 +214,13 @@ export async function executeOperation(
     if (allowed && deps.db.mail)
       await prepareHostedMail(deps, call.operation, actor);
     const prepared = allowed
-      ? await operation.prepare?.(deps.config, call.input, deps.db, actor)
+      ? await operation.prepare?.(
+          deps.config,
+          call.input,
+          deps.db,
+          actor,
+          deps.clock.now(),
+        )
       : undefined;
     if (deps.db.mail && allowed) {
       const current = authenticate(deps.db, call, secretHash, deps.clock.now());
