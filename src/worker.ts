@@ -1059,8 +1059,10 @@ export class DataStore extends StoreBase {
   }
 
   #notifier(key = this.env.ENCRYPTION_KEY, db = this.db): Notifier {
-    return createNotifier({
+    const hosted = edition(this.env) === "hosted";
+    const notifier = createNotifier({
       db,
+      hosted,
       clock: systemClock,
       encryption_key: key,
       vapid: vapidKeysOf(this.env),
@@ -1072,6 +1074,15 @@ export class DataStore extends StoreBase {
             : init,
         ),
     });
+    if (!hosted) return notifier;
+    return {
+      ...notifier,
+      send: (notices) => {
+        const sent = notifier.send(notices);
+        this.ctx.waitUntil(sent);
+        return sent;
+      },
+    };
   }
 
   // Verification, file writes and wakeups can all finish after a reconnect.
