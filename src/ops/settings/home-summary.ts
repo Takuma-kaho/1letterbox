@@ -40,7 +40,7 @@ import { countQuarantinedMails } from "../../store/mails";
 import { countNotificationTargets } from "../../store/notification-targets";
 import { getUser } from "../../store/users";
 import { screenProfileOf } from "./profile";
-import { approvalItemOf } from "../approvals/list-approvals";
+import { screenApproval } from "../approvals/list-approvals";
 import { screenAgentAvatarOf } from "../agents/manage-agents";
 import type { OperationDefinition } from "../core/operation";
 import { UPDATE_KEY_WARNING_MS } from "./update";
@@ -137,7 +137,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
           ...failedMailWarnings(ctx.db, ctx.now),
           ...updateKeyWarnings(ctx.db, ctx.now),
         ],
-        approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
+        approvals: pending.map((row) => screenApproval(ctx, row)),
         // Revoked agents the user took off the list are left out.
         agents: agents
           .filter((a) => a.hidden_at === null)

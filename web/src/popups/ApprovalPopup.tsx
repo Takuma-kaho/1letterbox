@@ -1,3 +1,4 @@
+import { SendWarning } from "../components/SendWarning";
 // S04 Responsive slide-in Approval drawer synced with /approvals/{id}.
 // Desktop shows a slim detail drawer for 1 item and a 2-pane mailbox drawer
 // when 2+ items are waiting; narrow screens switch cleanly between full-height
@@ -449,25 +450,7 @@ export function ApprovalPopup({
                     })}
                   />
                 )}
-                {current.send_blocked === "E10" && (
-                  <div>
-                    {current.send_usage && (
-                      <span>
-                        {current.send_usage.used} / {current.send_usage.limit}{" "}
-                        ·{" "}
-                      </span>
-                    )}
-                    <button onClick={() => navigate("/settings?tab=plan")}>
-                      {locale === "ja" ? "プランを確認" : "View plan"}
-                    </button>
-                  </div>
-                )}
-                {current.send_blocked && (
-                  <WarningBanner
-                    emphasis="strong"
-                    message={msg(locale, current.send_blocked)}
-                  />
-                )}
+                <SendWarning current={current} />
                 {current.sender_verified === false && (
                   <WarningBanner message={msg(locale, "W03")} />
                 )}

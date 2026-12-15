@@ -1273,6 +1273,21 @@ it.each([
           db.run(
             `CREATE TRIGGER last_slot AFTER UPDATE OF status ON approval_requests BEGIN INSERT INTO send_budget VALUES('other',${start});END`,
           );
+        if (mode === "limit-before") {
+          const detail = await h.callUser("read_any_mail", {
+            mail_id: approval.target_id,
+          });
+          expect(detail).toMatchObject({
+            result: {
+              data: {
+                pending_approval: {
+                  send_blocked: "E10",
+                  send_usage: { used: 1, limit: 1 },
+                },
+              },
+            },
+          });
+        }
         const result = await h.callUser("approve", {
           approval_id: approval.id,
         });

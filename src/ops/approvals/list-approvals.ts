@@ -41,7 +41,7 @@ import { findService } from "../../store/services";
 import { attachmentAccess } from "../mails/attachment-access";
 import { codeForAgent } from "../mails/get-code";
 import { screenAgentAvatarOf } from "../agents/manage-agents";
-import type { OperationDefinition } from "../core/operation";
+import type { OperationDefinition, OperationContext } from "../core/operation";
 
 export type { ApprovalItem };
 
@@ -57,24 +57,9 @@ export const listApprovals: OperationDefinition<Input, Output> = {
   inScope: () => true,
   run(ctx, input) {
     const full = atSendLimit(ctx);
-    const approvals = listPendingApprovals(ctx.db, ctx.now).map((row) => {
-      const item = approvalItemOf(ctx.db, row);
-      if (item.kind === "send") {
-        if (ctx.sendingPaused) item.send_blocked = "E13";
-        else if (
-          !item.from_personal &&
-          full &&
-          ctx.limits.edition === "hosted"
-        ) {
-          item.send_blocked = "E10";
-          item.send_usage = {
-            used: dedicatedUsage(ctx.db, ctx.now),
-            limit: ctx.limits.limits.monthly_dedicated_sends,
-          };
-        }
-      }
-      return item;
-    });
+    const approvals = listPendingApprovals(ctx.db, ctx.now).map((row) =>
+      screenApproval(ctx, row, full),
+    );
     const about =
       input.about === undefined ? null : findApproval(ctx.db, input.about);
     return {
@@ -90,6 +75,25 @@ export const listApprovals: OperationDefinition<Input, Output> = {
     };
   },
 };
+
+export function screenApproval(
+  ctx: OperationContext,
+  row: ApprovalRow,
+  full = atSendLimit(ctx),
+) {
+  const item = approvalItemOf(ctx.db, row);
+  if (item.kind === "send") {
+    if (ctx.sendingPaused) item.send_blocked = "E13";
+    else if (!item.from_personal && full && ctx.limits.edition === "hosted") {
+      item.send_blocked = "E10";
+      item.send_usage = {
+        used: dedicatedUsage(ctx.db, ctx.now),
+        limit: ctx.limits.limits.monthly_dedicated_sends,
+      };
+    }
+  }
+  return item;
+}
 
 /** Format a waiting approval row for the screen without ever reading secret code values. */
 export function approvalItemOf(db: Db, row: ApprovalRow): ApprovalItem {
