@@ -834,9 +834,13 @@ export const releaseQuarantined: OperationDefinition<
     if (db === undefined || config.files === undefined) return null;
     const parsed = SCREEN_API.release_quarantined.input.safeParse(rawInput);
     if (!parsed.success) return null;
-    await db.mail?.one(db, parsed.data.mail_id);
     const mail = findMail(db, parsed.data.mail_id);
     if (mail === null || mail.status !== "quarantined") return null;
+    // No code can be restored after the hosted receipt deadline. The
+    // transaction below still releases the mail and rechecks that deadline.
+    if (db.mail && mail.received_at + CODE_TTL_MS <= systemClock.now())
+      return { mail_id: mail.id, codes: [] };
+    await db.mail?.one(db, mail.id);
     const raw = await getFile(config.files, mail.raw_key);
     if (raw === null) return { mail_id: mail.id, codes: [] };
 
