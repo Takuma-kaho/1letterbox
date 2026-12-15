@@ -1,7 +1,8 @@
 // The outbox is changed in the same transaction as the address. D1 may fail
 // independently; retrying publication cannot reactivate a retired recipient.
 import { z } from "zod";
-import { addressExists } from "./addresses";
+import { sha256Hex } from "../shared/crypto";
+import { addressExists, isRetiredAddress } from "./addresses";
 import type { Db } from "./db";
 import { directory, routeHash } from "./directory";
 import type { UserId } from "../shared/ids";
@@ -9,6 +10,9 @@ import type { UserId } from "../shared/ids";
 export function installAddressOutbox(db: Db) {
   db.run(
     "CREATE TABLE IF NOT EXISTS recipient_changes (id TEXT PRIMARY KEY, retired INTEGER NOT NULL)",
+  );
+  db.run(
+    "CREATE TABLE IF NOT EXISTS recipient_releases (lookup TEXT PRIMARY KEY)",
   );
   db.run(`CREATE TRIGGER IF NOT EXISTS issue_recipient AFTER INSERT ON addresses
  WHEN NEW.kind='dedicated' BEGIN INSERT INTO recipient_changes VALUES(NEW.id,0); END`);
@@ -28,20 +32,38 @@ export async function claimRecipient(env: Env, owner: UserId, address: string) {
     .bind(lookup, owner)
     .first());
 }
-export async function releaseCandidate(
+// Persist only the lookup hash of an unused reservation. Do not enqueue
+// a recipient that has ever been issued, even if publication is pending.
+export async function releaseCandidates(
   db: Db,
   env: Env,
   owner: UserId,
-  address: string,
+  candidate?: string,
 ) {
-  if (addressExists(db, address)) return;
-  const lookup = await routeHash(env, "recipient", address);
-  await directory(env)
-    .db.prepare(
-      "DELETE FROM address_routes WHERE lookup=? AND user_id=? AND status='reserved'",
-    )
-    .bind(lookup, owner)
-    .run();
+  if (
+    candidate &&
+    !addressExists(db, candidate) &&
+    !isRetiredAddress(db, await sha256Hex(candidate))
+  ) {
+    const lookup = await routeHash(env, "recipient", candidate);
+    db.run("INSERT OR IGNORE INTO recipient_releases VALUES(?)", lookup);
+  }
+  const rows = db.all(
+    z.object({ lookup: z.string() }),
+    "SELECT lookup FROM recipient_releases LIMIT 51",
+  );
+  if (!rows.length) return true;
+  const batch = rows.slice(0, 50);
+  const target = directory(env).db;
+  const remove = target.prepare(
+    "DELETE FROM address_routes WHERE lookup=? AND user_id=? AND status='reserved'",
+  );
+  await target.batch(batch.map(({ lookup }) => remove.bind(lookup, owner)));
+  db.transaction(() => {
+    for (const { lookup } of batch)
+      db.run("DELETE FROM recipient_releases WHERE lookup=?", lookup);
+  });
+  return rows.length === batch.length;
 }
 export async function unused(env: Env, address: string) {
   const lookup = await routeHash(env, "recipient", address);

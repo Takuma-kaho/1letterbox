@@ -1,4 +1,5 @@
 import { beforeAll, it, expect } from "vitest";
+import { runDurableObjectAlarm } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { exampleLimits, setup, account, api } from "./fixtures";
@@ -51,6 +52,18 @@ it("publishes one address per request, counts paused addresses, and retires dele
       )
       .sort(),
   ).toEqual(["address_limit", "ok"]);
+  const d1 = directory(env).db;
+  await d1.exec(
+    "CREATE TRIGGER outage BEFORE DELETE ON address_routes BEGIN SELECT RAISE(ABORT,'outage'); END",
+  );
+  try {
+    expect(await issue(7)).toMatchObject({
+      result: { status: "address_limit" },
+    });
+  } finally {
+    await d1.exec("DROP TRIGGER outage");
+  }
+  expect(await runDurableObjectAlarm(store)).toBe(true);
   expect(
     await (
       await api(a.token, "delete_address", {
@@ -60,6 +73,29 @@ it("publishes one address per request, counts paused addresses, and retires dele
     ).json(),
   ).toMatchObject({ status: "ok" });
   expect(await recipientOwner(env, address)).toBeNull();
+  expect(await unused(env, address)).toBe(false);
+  const db = directory(env).db;
+  const reservations = () =>
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM address_routes WHERE user_id=? AND status='reserved'",
+      )
+      .bind(a.id)
+      .first<number>("n");
+  expect(await reservations()).toBe(1);
+  await db.exec(
+    "CREATE TRIGGER stop_release BEFORE DELETE ON address_routes BEGIN SELECT RAISE(ABORT,'outage'); END",
+  );
+  try {
+    // Replaying an earlier request reserves an unused candidate too.
+    expect(await issue(1)).toMatchObject({ result: { status: "ok" } });
+    expect(await issue(2)).toMatchObject({ result: { status: "ok" } });
+    expect(await reservations()).toBe(3);
+  } finally {
+    await db.exec("DROP TRIGGER stop_release");
+  }
+  expect(await runDurableObjectAlarm(store)).toBe(true);
+  expect(await reservations()).toBe(1);
   expect(await unused(env, address)).toBe(false);
   const other = await account("second");
   expect(await claimRecipient(env, other.id, address)).toBe(false);
@@ -110,4 +146,40 @@ it("allows sharing without an extra slot, but checks the destination on transfer
   expect(
     await (await api(a.token, "transfer_agent_address", input)).json(),
   ).toMatchObject({ status: "address_limit" });
+});
+
+it("retries publication separately without releasing a locally issued address", async () => {
+  const a = await account("Retry");
+  const store = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  const issue = () =>
+    store.execute({
+      channel: "mcp",
+      operation: "create_address",
+      input: { request_key: "transaction" },
+      credential: { method: "key", key: a.key },
+    });
+  const db = directory(env).db;
+  await db.exec(
+    "CREATE TRIGGER stop_publish BEFORE UPDATE ON address_routes BEGIN SELECT RAISE(ABORT,'outage'); END",
+  );
+  try {
+    expect(await issue()).toEqual({ kind: "failed" });
+  } finally {
+    await db.exec("DROP TRIGGER stop_publish");
+  }
+  const state = () =>
+    db
+      .prepare("SELECT status FROM address_routes WHERE user_id=?")
+      .bind(a.id)
+      .first<string>("status");
+  expect(await state()).toBe("reserved");
+  expect(await runDurableObjectAlarm(store)).toBe(true);
+  expect(await state()).toBe("active");
+  const outcome = await issue();
+  const { address } = z
+    .object({ result: z.object({ data: z.object({ address: z.string() }) }) })
+    .parse(outcome).result.data;
+  expect(await recipientOwner(env, address)).toBe(a.id);
 });
