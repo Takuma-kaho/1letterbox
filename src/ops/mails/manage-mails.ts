@@ -41,7 +41,11 @@ import {
   listPendingMailApprovalTargets,
 } from "../../store/approval-requests";
 import { insertAuditLog } from "../../store/audit-logs";
-import { assignServiceToPendingCodes, insertCode } from "../../store/codes";
+import {
+  assignServiceToPendingCodes,
+  codeContext,
+  insertCode,
+} from "../../store/codes";
 import { getDataStore } from "../../store/data-store";
 import type { Db } from "../../store/db";
 import { getFile } from "../../store/files";
@@ -750,6 +754,14 @@ export const addServiceDomain: OperationDefinition<
   name: "add_service_domain",
   actors: ["user"],
   input: SCREEN_API.add_service_domain.input,
+  async prepare(_config, raw, db) {
+    const parsed = SCREEN_API.add_service_domain.input.safeParse(raw);
+    if (parsed.success && db?.mail) {
+      await db.mail.one(db, parsed.data.mail_id);
+      await db.mail.codes(db, systemClock.now());
+    }
+    return undefined;
+  },
   writes: true,
   tier: () => 3,
   inScope(ctx, input) {
@@ -816,6 +828,7 @@ export const releaseQuarantined: OperationDefinition<
     if (db === undefined || config.files === undefined) return null;
     const parsed = SCREEN_API.release_quarantined.input.safeParse(rawInput);
     if (!parsed.success) return null;
+    await db.mail?.one(db, parsed.data.mail_id);
     const mail = findMail(db, parsed.data.mail_id);
     if (mail === null || mail.status !== "quarantined") return null;
     const raw = await getFile(config.files, mail.raw_key);
@@ -839,7 +852,13 @@ export const releaseQuarantined: OperationDefinition<
       items.map(async (item) => ({
         kind: item.kind,
         value: toArrayBuffer(
-          await encryptSecret(key, item.value, "codes.value"),
+          await encryptSecret(
+            key,
+            item.value,
+            db.mail
+              ? codeContext(mail.id, mail.address_id, item.kind)
+              : "codes.value",
+          ),
         ),
       })),
     );
@@ -867,7 +886,10 @@ export const releaseQuarantined: OperationDefinition<
       return { status: "not_found", message_id: "A07" };
     }
 
+    // Releasing an old hosted message must not renew a code's lifetime.
+    const received = ctx.db.mail ? mail.received_at : ctx.now;
     if (
+      received + CODE_TTL_MS > ctx.now &&
       prepared !== null &&
       prepared.mail_id === mail.id &&
       prepared.codes.length > 0
@@ -884,8 +906,8 @@ export const releaseQuarantined: OperationDefinition<
           kind: code.kind,
           value: code.value,
           status: "pending",
-          received_at: ctx.now,
-          expires_at: ctx.now + CODE_TTL_MS,
+          received_at: received,
+          expires_at: received + CODE_TTL_MS,
         });
       }
       ctx.wake(`address:${mail.address_id}`);
