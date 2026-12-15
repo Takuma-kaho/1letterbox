@@ -424,12 +424,7 @@ export class DataStore extends StoreBase {
 
   async downloadGrant(handle: string) {
     if (!this.owner()) return null;
-    return readGrant(
-      await this.#mailDb(),
-      this.ctx.storage.kv,
-      handle,
-      systemClock.now(),
-    );
+    return readGrant(await this.#mailDb(), this.ctx.storage.kv, handle);
   }
 
   async execute(call: OperationCall): Promise<OperationOutcome> {
@@ -710,7 +705,10 @@ export class DataStore extends StoreBase {
     mail_id: string;
   }): Promise<MailHtmlLookupOutcome> {
     if (!(await this.#canReadMail())) return { kind: "not_found" };
-    return findMailRawKeyForHtmlInStore({ db: this.db }, input);
+    return findMailRawKeyForHtmlInStore(
+      { db: this.owner() ? await this.#mailDb() : this.db },
+      input,
+    );
   }
 
   findAvatarForSession(input: {

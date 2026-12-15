@@ -107,6 +107,16 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
   ).toBe(0);
   await db.exec("DROP TRIGGER deny_link");
   const reply = toolContentOf(await download());
+  expect(JSON.stringify(reply)).toContain("example.pdf");
+  const record = await personal(a.id, (db) =>
+    db.first(
+      z.object({ result: z.string() }),
+      "SELECT result FROM request_keys WHERE operation='get_attachment'",
+    ),
+  );
+  expect(record?.result).toContain(id);
+  expect(record?.result).not.toContain("example.pdf");
+  expect(record?.result).not.toContain("application/pdf");
   const { url } = z.object({ url: z.string() }).parse(reply.structured);
   expect(new URL(url).pathname).toMatch(
     /^\/files\/[a-z0-9]{40}\.[a-f0-9]{64}$/,
@@ -121,6 +131,16 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
       await (await exports.default.fetch(url)).arrayBuffer(),
     ),
   ).toBe("test");
+  await personal(a.id, (db) =>
+    db.run(
+      "UPDATE attachments SET content_key=?",
+      a.id + "/" + mail.id + "/raw",
+    ),
+  );
+  expect((await exports.default.fetch(url)).status).toBe(404);
+  await personal(a.id, (db) =>
+    db.run("UPDATE attachments SET content_key=?", key),
+  );
   await env.FILES.delete(key);
   expect((await exports.default.fetch(url)).status).toBe(404);
   await putMailFile(a.id, key, "test");

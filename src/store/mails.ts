@@ -24,6 +24,7 @@ import {
   OutgoingMailId,
 } from "../shared/ids";
 import type { Db } from "./db";
+import { rawMailKey } from "./files";
 
 const Flag = z.union([z.literal(0), z.literal(1)]).transform((n) => n === 1);
 
@@ -266,7 +267,12 @@ export function mailExists(db: Db, id: MailId): boolean {
 export function findMail(db: Db, id: MailId): MailRow | null {
   const row = db.first(MailRow, "SELECT * FROM mails WHERE id = ?", id);
   return row && db.mail
-    ? { ...row, ...db.mail.heads.get(id), ...db.mail.details.get(id) }
+    ? {
+        ...row,
+        raw_key: rawMailKey(db.mail.keys.owner, id),
+        ...db.mail.heads.get(id),
+        ...db.mail.details.get(id),
+      }
     : row;
 }
 
@@ -329,7 +335,14 @@ export function findAttachment(db: Db, id: AttachmentId): AttachmentRow | null {
     "SELECT * FROM attachments WHERE id = ?",
     id,
   );
-  return row && db.mail ? { ...row, ...db.mail.names.get(id) } : row;
+  if (!row || !db.mail) return row;
+  const metadata = db.mail.names.get(id);
+  if (
+    !metadata ||
+    row.content_key !== db.mail.keys.owner + "/" + row.mail_id + "/" + id
+  )
+    return null;
+  return { ...row, ...metadata };
 }
 
 export function countQuarantinedMails(db: Db): number {

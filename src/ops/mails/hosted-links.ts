@@ -1,6 +1,7 @@
 // A hosted URL contains only a signed random grant. Recheck the local
 // credential, agent, message and attachment policy at download time.
 // See docs/04_design/01_external/06_data_exchange.md「3-10. 受け取った添付ファイルの受け渡し」
+import { systemClock } from "../../shared/clock";
 import { signHmacHex, verifyHmacHex } from "../../shared/crypto";
 import { FILE_LINK_PREFIX } from "../../shared/file-link";
 import { type AttachmentId, randomPart, type UserId } from "../../shared/ids";
@@ -55,16 +56,12 @@ export async function issueGrant(
 }
 
 /** Access must still be valid even if the link has time left. */
-export async function readGrant(
-  db: Db,
-  kv: SyncKvStorage,
-  handle: string,
-  now: number,
-) {
-  const grant = activeGrant({ db, kv }, handle, now);
+export async function readGrant(db: Db, kv: SyncKvStorage, handle: string) {
+  const grant = activeGrant({ db, kv }, handle, systemClock.now());
   if (!grant) return null;
   const { agent, attachment } = grant;
   await db.mail?.attachment(db, attachment);
+  const now = systemClock.now();
   if (!activeGrant({ db, kv }, handle, now)) return null;
   const file = findAttachment(db, attachment);
   if (!file) return null;
@@ -92,8 +89,14 @@ export async function hostedDownload(env: Env, token: string, now: number) {
     return null;
   const scoped = await resolveRoute(env, "link", handle, now);
   if (!scoped) return null;
-  const grant = await getDataStore(scoped).downloadGrant(handle);
+  const store = getDataStore(scoped);
+  const grant = await store.downloadGrant(handle);
   if (!grant) return null;
   const object = await filesFor(scoped).get(grant.content_key);
-  return object ? { name: grant.name, body: object.body } : null;
+  if (!object) return null;
+  // Policy can change while fetching and authenticating the object.
+  const current = await store.downloadGrant(handle);
+  return current?.content_key === grant.content_key
+    ? { name: current.name, body: object.body }
+    : null;
 }
