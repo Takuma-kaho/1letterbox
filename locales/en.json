@@ -95,6 +95,9 @@
     "E05": {
       "body": "Permission to send mail was not given. Connect again and tick the permission to send."
     },
+    "E11": {
+      "body": "Delivery is uncertain. Check with the recipient before resending."
+    },
     "E10": {
       "body": "Monthly dedicated address limit reached. The email was not sent."
     },
@@ -247,6 +250,7 @@
     "attachment_mode.withhold": "Withhold",
     "attachment_mode.ask": "Ask each time",
     "attachment_mode.provide": "Give",
+    "outgoing_status.unknown": "Delivery uncertain",
     "outgoing_status.waiting": "Waiting approval",
     "outgoing_status.sent": "Sent",
     "outgoing_status.rejected": "Rejected",

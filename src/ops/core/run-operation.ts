@@ -211,7 +211,8 @@ export async function executeOperation(
     const actor = auth.actor;
     const allowed =
       operation !== undefined && operation.actors.includes(actor.type);
-    if (allowed && deps.db.mail) await prepareHostedMail(deps, call.operation);
+    if (allowed && deps.db.mail)
+      await prepareHostedMail(deps, call.operation, actor);
     const prepared = allowed
       ? await operation.prepare?.(deps.config, call.input, deps.db, actor)
       : undefined;

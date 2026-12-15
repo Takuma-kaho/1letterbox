@@ -55,9 +55,14 @@ export class OutgoingContent {
       this.keys.seal("sent-header", key, JSON.stringify(header)),
       this.keys.seal("sent-detail", key, JSON.stringify(detail)),
     ]);
+    const tags = await Promise.all(
+      [...new Set([...header.to, ...header.cc])].map((email) =>
+        this.keys.senderTag("sent-contact", email.toLowerCase()),
+      ),
+    );
     this.headers.set(target.id, header);
     this.details.set(target.id, detail);
-    return (db: Db) =>
+    return (db: Db) => {
       db.run(
         "INSERT INTO outgoing_boxes VALUES(?,?,?,?)",
         target.id,
@@ -65,6 +70,27 @@ export class OutgoingContent {
         head,
         body,
       );
+      for (const tag of tags)
+        db.run("INSERT INTO outgoing_contacts VALUES(?,?)", tag, target.id);
+    };
+  }
+
+  async replies(db: Db, from: string, since: number) {
+    const tag = await this.keys.senderTag(
+      "sent-contact",
+      from.trim().toLowerCase(),
+    );
+    const rows = db.all(
+      z.object({ id: OutgoingMailId, parent: z.string().nullable() }),
+      `SELECT o.id,o.reply_to_mail_id parent FROM outgoing_contacts c JOIN outgoing_mails o ON o.id=c.id
+    WHERE c.tag=? AND o.status='sent' AND o.sent_at>=?`,
+      tag,
+      since,
+    );
+    for (const row of rows) {
+      await this.open(db, row.id, false);
+      if (row.parent) await db.mail?.one(db, row.parent, true);
+    }
   }
 
   async open(db: Db, id: string, detail = true) {

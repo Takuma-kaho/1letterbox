@@ -439,3 +439,63 @@ it("SEC20 reclassifies existing and future hosted mail with a private per-owner 
     result: { status: "not_available" },
   });
 });
+
+it.each([false, true])(
+  "delivers approved hosted mail once even when the provider times out (%s)",
+  async (timeout) => {
+    const a = await mailbox(),
+      b = await mailbox();
+    if (!env.EMAIL) throw Error("Missing email binding");
+    const sent = vi.spyOn(env.EMAIL, "send");
+    if (timeout) sent.mockRejectedValue(new Error("temporary timeout"));
+    else sent.mockResolvedValue({ messageId: "sent@example.net" });
+    const input = {
+      from_address_id: a.address_id,
+      to: ["notice@example.net"],
+      subject: "Re: Example receipt",
+      body: "hello recipient",
+      request_key: "hosted-send-0001",
+      attachments: [
+        { name: "hello.txt", type: "text/plain", content_base64: btoa("hi") },
+      ],
+    };
+    const pending = a.run("send_mail", input);
+    const choice = await approval(a);
+    const preview = await (await api(a.token, "list_approvals")).text();
+    expect(preview).toContain("Re: Example receipt");
+    expect(preview).toContain("hello.txt");
+    expect(await (await api(b.token, "list_approvals")).text()).not.toContain(
+      "Re: Example receipt",
+    );
+    const result = await (await api(a.token, "approve", choice)).json();
+    expect(result).toMatchObject({ status: timeout ? "send_failed" : "ok" });
+    expect(await pending).toMatchObject({
+      result: { status: timeout ? "send_failed" : "ok" },
+    });
+    await a.run("send_mail", input);
+    await api(a.token, "approve", choice);
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: input.to,
+        subject: input.subject,
+        text: input.body,
+      }),
+    );
+    const list = await (
+      await api(a.token, "list_all_mails", { tab: "sent", query: "receipt" })
+    ).text();
+    expect(list).toContain("Re: Example receipt");
+    expect(list).toContain(timeout ? "unknown" : "sent");
+    const reply = await receive(a, true, "Thank you");
+    const match = await personal(a.id, (db) =>
+      db.first(
+        z.object({ id: z.string().nullable() }),
+        "SELECT reply_to_outgoing_id id FROM mails WHERE id=?",
+        reply,
+      ),
+    );
+    if (timeout) expect(match?.id).toBeNull();
+    else expect(match?.id).toBeTruthy();
+  },
+);

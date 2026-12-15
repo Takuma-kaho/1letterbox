@@ -409,14 +409,17 @@ export function listDedicatedOutgoingRecipientsSince(
 ): string[][] {
   return db
     .all(
-      z.object({ to: StringList, cc: StringList }),
-      `SELECT o."to", o.cc FROM outgoing_mails o
+      z.object({ id: OutgoingMailId, to: StringList, cc: StringList }),
+      `SELECT o.id,o."to", o.cc FROM outgoing_mails o
         JOIN addresses a ON a.id = o.from_address_id
         WHERE o.agent_id = ? AND o.created_at >= ? AND a.kind = 'dedicated'`,
       agentId,
       since,
     )
-    .map((row) => [...row.to, ...row.cc]);
+    .map((row) => {
+      const opened = db.mail?.outgoing.headers.get(row.id) ?? row;
+      return [...opened.to, ...opened.cc];
+    });
 }
 
 /** Cancel an agent's mails still waiting for approval. */
