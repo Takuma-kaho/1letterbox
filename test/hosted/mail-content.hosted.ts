@@ -115,6 +115,15 @@ it("SEC20 matches across batches, tied timestamps and literal wildcards without 
     await view.page(db, before, 2, () => select(before));
     expect(select(before).map((r) => r.id)).toEqual([ids[0]]);
     expect(view.details.size).toBe(0);
+    // Fail closed if the selector ever returns a row outside the opened batch.
+    await expect(
+      view.page(db, null, 1, () => [{ id: ids[0]! }]),
+    ).rejects.toThrow("Missing mail header");
+    await view.page(db, { at: 1, id: ids[0]! }, 2, () => {
+      throw new Error("No remaining rows");
+    });
+    expect(view.heads.size).toBe(0);
+    await view.page(db, before, 2, () => select(before));
     db.run("UPDATE mails SET status='discarded'");
     expect(select(before)).toEqual([]);
   });
