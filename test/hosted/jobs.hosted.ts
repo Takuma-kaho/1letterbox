@@ -30,6 +30,7 @@ import { HostedJob } from "../../src/shared/mail-job";
 import { insertMailConnection } from "../../src/store/mail-connections";
 import { newId, MailConnectionId, randomPart } from "../../src/shared/ids";
 import { systemClock } from "../../src/shared/clock";
+import * as logger from "../../src/shared/logger";
 import { rawMailStream } from "../helpers/mail";
 import { addressRow, mailRow } from "../helpers/rows";
 import { account, api, personal, setup } from "./fixtures";
@@ -230,11 +231,11 @@ it("SEC17 recovers a stalled receipt, expires grants and caps failed retries", a
       return kv.get(key);
     });
   }
-  expect(await due(0)).toMatchObject({ attempts: 1 });
+  expect(await due(1)).toMatchObject({ attempts: 1 });
   expect(send.mock.calls[1]?.[0]).toEqual(msg);
   const folder = a.id + "/" + msg.receipt_id + "/";
   await env.FILES.put(folder + "partial", "partial");
-  expect(await due(3)).toBeUndefined();
+  expect(await due(4)).toBeUndefined();
   expect((await env.FILES.list({ prefix: folder })).objects).toHaveLength(0);
   expect(send).toHaveBeenCalledTimes(2);
 });
@@ -377,4 +378,139 @@ it("SEC20 retries a failed cleanup and follows all list pages", async () => {
     expect(nextSweep(kv)).toBe(Infinity);
   });
   expect((await env.FILES.list({ prefix })).objects).toHaveLength(0);
+});
+
+it("SEC17 isolates failed sends, keeps a wakeup and does not charge queue delays as executions", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  await accept(a.address.address);
+  const due = () =>
+    runInDurableObject(a.stub, (_, state) => {
+      const kv = state.storage.kv;
+      for (const [key, r] of [...kv.list<Receipt>({ prefix: "job:" })])
+        kv.put(key, { ...r, retry_at: 1 });
+    });
+  const receipts = () =>
+    runInDurableObject(a.stub, (_, state) =>
+      [...state.storage.kv.list<Receipt>({ prefix: "job:" })].map(([, r]) => r),
+    );
+  send.mockClear().mockRejectedValueOnce(new Error("unavailable"));
+  const start = systemClock.now();
+  await due();
+  await runDurableObjectAlarm(a.stub);
+  expect(send).toHaveBeenCalledTimes(2);
+  const wakeup = await runInDurableObject(a.stub, (_, state) =>
+    state.storage.getAlarm(),
+  );
+  expect(wakeup).toBeGreaterThan(start);
+  expect(wakeup).toBeLessThanOrEqual(systemClock.now() + 60000);
+  for (let round = 0; round < 4; round++) {
+    await due();
+    await runDurableObjectAlarm(a.stub);
+  }
+  expect((await receipts()).map((r) => r.attempts)).toEqual([0, 0]);
+  await deliver(send.mock.calls[0]?.[0]);
+  expect((await receipts()).some((r) => r.job.stage === "store")).toBe(true);
+});
+
+it("SEC17 stops after the initial execution and three real retries, logging only safe fields", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  const body = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const fail = vi.fn(() =>
+    Promise.reject(new TypeError("sensitive test text")),
+  );
+  const logs = vi.spyOn(logger, "logEvent").mockImplementation(() => {});
+  for (let i = 0; i < 5; i++) {
+    await handleQueueBatch(
+      createMessageBatch("mail", [
+        {
+          body,
+          id: randomPart(12),
+          timestamp: systemClock.now(),
+          attempts: i + 1,
+        },
+      ]),
+      env,
+      { ...STAGES, verify: fail },
+    );
+  }
+  expect(fail).toHaveBeenCalledTimes(4);
+  expect(logs).toHaveBeenCalledWith("mail_stage_failed", {
+    stage: "verify",
+    count: 4,
+    error_name: "TypeError",
+  });
+  expect(JSON.stringify(logs.mock.calls)).not.toContain("sensitive test text");
+  await runDurableObjectAlarm(a.stub);
+  expect(await env.FILES.get(a.id + "/" + body.receipt_id + "/raw")).toBeNull();
+});
+
+it("SEC17 re-arms after a dependency fails and retries directory maintenance independently", async () => {
+  const a = await inbox();
+  const db = directory(env).db;
+  await api(a.token);
+  await db
+    .prepare("INSERT INTO access_routes VALUES ('link','expired',?,1)")
+    .bind(a.id)
+    .run();
+  await db.exec(
+    "CREATE TRIGGER cleanup_down BEFORE DELETE ON access_routes BEGIN SELECT RAISE(ABORT, 'offline'); END;",
+  );
+  await runDurableObjectAlarm(a.stub);
+  const next = () =>
+    runInDurableObject(a.stub, (_, state) => state.storage.getAlarm());
+  expect(await next()).toBeLessThanOrEqual(systemClock.now() + 60000);
+  await db.exec("DROP TRIGGER cleanup_down");
+  await runDurableObjectAlarm(a.stub);
+  expect(
+    await db
+      .prepare("SELECT 1 FROM access_routes WHERE lookup='expired'")
+      .first(),
+  ).toBeNull();
+  const wrapped = await runInDurableObject(a.stub, (_, state) => {
+    const key = state.storage.kv.get("data-key:v1");
+    state.storage.kv.delete("data-key:v1");
+    return key;
+  });
+  await runDurableObjectAlarm(a.stub);
+  expect(await next()).toBeGreaterThan(systemClock.now());
+  expect(await next()).toBeLessThanOrEqual(systemClock.now() + 60000);
+  await runInDurableObject(a.stub, (_, state) =>
+    state.storage.kv.put("data-key:v1", wrapped),
+  );
+  await runDurableObjectAlarm(a.stub);
+  expect(await next()).not.toBeNull();
+});
+
+it("SEC17 rejects a late store attempt after the alarm has reassigned its lease", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  await deliver(send.mock.calls[0]?.[0]);
+  const msg = HostedJob.parse(send.mock.calls[1]?.[0]);
+  await expect(
+    hostedStage(env, msg, async (scoped, job, lease) => {
+      await runInDurableObject(a.stub, (_, state) => {
+        const key = "job:" + job.mail_id,
+          kv = state.storage.kv;
+        kv.put(key, { ...kv.get<Receipt>(key), retry_at: 1 });
+      });
+      await runDurableObjectAlarm(a.stub);
+      return STAGES.store(scoped, job, lease);
+    }),
+  ).rejects.toThrow("Expired receipt");
+  expect(await personal(a.id, (db) => findMail(db, msg.receipt_id))).toBeNull();
+  await deliver(msg);
+  expect(
+    await personal(a.id, (db) => findMail(db, msg.receipt_id)),
+  ).not.toBeNull();
 });

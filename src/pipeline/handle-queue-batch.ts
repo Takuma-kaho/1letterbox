@@ -1,8 +1,8 @@
 // The queue entry: runs each received mail through its current stage, then
 // puts it on the queue again for the next one. Stages are split so each run
 // stays within the CPU time of one invocation.
-// A failed stage is retried. After the last retry, the raw mail is kept, only
-// the stage and the kind of error are logged, and Home warns about it (W10).
+// Failed stages are retried. Log the stage and error type, never the mail.
+// Self-hosted failures retain the original; hosted intakes have a cleanup deadline.
 // See docs/04_design/02_internal/00_internal_design.md「6. 受け取ったメールの処理（骨組み）」 and
 // docs/04_design/02_internal/03_processing_logic.md「3-6. 失敗したとき」
 import { edition } from "../shared/tenant";
@@ -12,10 +12,14 @@ import { queueMailJob } from "../ops/receive/mail-jobs";
 import type { MailStage } from "../shared/codes";
 import { PIPELINE_RETRIES } from "../shared/config";
 import { errorNameOf, logEvent } from "../shared/logger";
-import { MailJob } from "../shared/mail-job";
+import { MailJob, HostedJob } from "../shared/mail-job";
 
 /** Run one stage. Returns the job for the next stage, or null when the mail is done. */
-export type StageHandler = (env: Env, job: MailJob) => Promise<MailJob | null>;
+export type StageHandler = (
+  env: Env,
+  job: MailJob,
+  lease?: string,
+) => Promise<MailJob | null>;
 export type StageHandlers = Readonly<Record<MailStage, StageHandler>>;
 
 export async function handleQueueBatch(
@@ -34,11 +38,17 @@ async function handleMessage(
 ): Promise<void> {
   if (edition(env) === "hosted") {
     try {
-      await hostedStage(env, message.body, (scoped, job) =>
-        stages[job.stage](scoped, job),
+      await hostedStage(env, message.body, (scoped, job, lease) =>
+        stages[job.stage](scoped, job, lease),
       );
       message.ack();
-    } catch {
+    } catch (error) {
+      const parsed = HostedJob.safeParse(message.body);
+      logEvent("mail_stage_failed", {
+        ...(parsed.success ? { stage: parsed.data.stage } : {}),
+        count: message.attempts,
+        error_name: errorNameOf(error),
+      });
       // The durable receipt remains recoverable after queue retries run out.
       if (message.attempts <= PIPELINE_RETRIES) message.retry();
       else message.ack();

@@ -10,7 +10,7 @@ import { delivery } from "../../store/receipts";
 export async function hostedStage(
   env: Env,
   body: unknown,
-  run: (scoped: Env, job: MailJob) => Promise<MailJob | null>,
+  run: (scoped: Env, job: MailJob, lease: string) => Promise<MailJob | null>,
 ) {
   const parsed = HostedJob.safeParse(body);
   if (!parsed.success) return;
@@ -23,7 +23,7 @@ export async function hostedStage(
   const job = await store.claimStage(msg, lease);
   if (!job) return;
   try {
-    const next = await run(scoped, job);
+    const next = await run(scoped, job, lease);
     if ((await store.finishStage(msg, lease, next)) && next)
       await env.MAIL_QUEUE.send(delivery(msg.user_id, next));
   } catch (error) {

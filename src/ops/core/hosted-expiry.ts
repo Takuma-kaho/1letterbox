@@ -1,5 +1,7 @@
 // Schedule the earliest outstanding deadline, not a per-minute scan of all users.
 // See docs/04_design/02_internal/03_processing_logic.md「9. 期限の処理」
+import { PIPELINE_RETRIES } from "../../shared/config";
+import { errorNameOf, logEvent } from "../../shared/logger";
 import { z } from "zod";
 import type { UserId } from "../../shared/ids";
 import type { Db } from "../../store/db";
@@ -19,6 +21,7 @@ import {
   type ScheduledDeps,
 } from "./expiry";
 
+const RECOVERY_MS = 60000;
 const HOUR = 3600000,
   DAY = 24 * HOUR;
 function boundary(now: number, step: number) {
@@ -40,6 +43,7 @@ export function nextDeadline(db: Db, kv: SyncKvStorage, now: number) {
   let due = Math.min(
     result?.due ?? Infinity,
     nextSweep(kv),
+    kv.get<number>("routes_retry") ?? Infinity,
     kv.get<number>("daily") ?? boundary(now, DAY),
     kv.get<number>("hourly") ?? Infinity,
   );
@@ -79,9 +83,20 @@ export async function schedule(
   db: Db,
   now: number,
 ) {
+  await scheduleEarlier(storage, () => nextDeadline(db, storage.kv, now));
+}
+
+/** Recover from infrastructure failure without immediately spinning on overdue work. */
+export function scheduleRecovery(storage: DurableObjectStorage, now: number) {
+  return scheduleEarlier(storage, () => now + RECOVERY_MS);
+}
+async function scheduleEarlier(
+  storage: DurableObjectStorage,
+  deadline: () => number,
+) {
   await storage.transaction(async (tx) => {
     const previous = await tx.getAlarm();
-    const due = nextDeadline(db, storage.kv, now);
+    const due = deadline();
     if (previous === null || due < previous) await tx.setAlarm(due);
   });
 }
@@ -94,6 +109,8 @@ export async function hostedExpiry(
   deps: ScheduledDeps & { files: Pick<FileStore, "list" | "delete"> },
 ) {
   const now = deps.clock.now();
+  await retryReceipts(env, id, kv, deps, now);
+  await sweepFiles(kv, deps.db, deps.files, id, now);
   const hourly = (kv.get<number>("hourly") ?? Infinity) <= now;
   const daily = (kv.get<number>("daily") ?? 0) <= now;
   await runJobsInStore(deps, { hourly, daily });
@@ -110,29 +127,50 @@ export async function hostedExpiry(
   })) {
     if (grant.expires <= now) kv.delete(key);
   }
-  await directory(env)
-    .db.prepare("DELETE FROM access_routes WHERE user_id=? AND expires_at<=?")
-    .bind(id, now)
-    .run();
+  try {
+    await directory(env)
+      .db.prepare("DELETE FROM access_routes WHERE user_id=? AND expires_at<=?")
+      .bind(id, now)
+      .run();
+    kv.delete("routes_retry");
+  } catch (error) {
+    kv.put("routes_retry", now + RECOVERY_MS);
+    logEvent("scheduled_failed", { error_name: errorNameOf(error) });
+  }
+}
+
+async function retryReceipts(
+  env: Env,
+  id: UserId,
+  kv: SyncKvStorage,
+  deps: ScheduledDeps,
+  now: number,
+) {
   // Re-read after each await so a completed stage cannot be resurrected.
   for (const [key] of [...kv.list<Receipt>({ prefix: "job:" })]) {
     const receipt = kv.get<Receipt>(key);
     if (!receipt) continue;
     const expired = receiptDeadline(receipt.job) <= now;
     if (!expired && receipt.retry_at > now) continue;
-    if (expired || receipt.attempts >= 3) {
+    if (expired || receipt.attempts > PIPELINE_RETRIES) {
       recordMailFailure(deps, receipt.job.mail_id, "cleanup_pending");
       queueSweep(kv, receipt.job.mail_id, now);
       kv.delete(key);
       continue;
     }
     const { job, attempts } = receipt;
-    kv.put<Receipt>(key, {
-      job,
-      retry_at: now + RETRY_MS,
-      attempts: attempts + 1,
-    });
-    await env.MAIL_QUEUE.send(delivery(id, job));
+    // Release a stalled lease before sending. A new claim can start during send.
+    kv.put<Receipt>(key, { job, attempts, retry_at: now + RETRY_MS });
+    try {
+      await env.MAIL_QUEUE.send(delivery(id, job));
+    } catch (error) {
+      logEvent("mail_stage_failed", {
+        stage: job.stage,
+        error_name: errorNameOf(error),
+      });
+      const current = kv.get<Receipt>(key);
+      if (current?.job.stage === job.stage && current.attempts === attempts)
+        kv.put<Receipt>(key, { ...current, retry_at: now + RECOVERY_MS });
+    }
   }
-  await sweepFiles(kv, deps.db, deps.files, id, now);
 }

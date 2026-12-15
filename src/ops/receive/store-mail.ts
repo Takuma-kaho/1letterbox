@@ -62,7 +62,11 @@ export type MailRecord = {
 };
 
 /** Run the store stage. Returns the job for the notify stage. */
-export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
+export async function storeMail(
+  env: Env,
+  job: MailJob,
+  lease?: string,
+): Promise<MailJob> {
   const { sender_verified: senderVerified } = job;
   // The verify stage always sets it, so a job without it is a bug.
   if (senderVerified === undefined)
@@ -129,23 +133,26 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
     return upload.value;
   });
 
-  await store.storeReceivedMail({
-    job: { ...job, sender_verified: senderVerified },
-    from: content.from,
-    subject: hideValues(content.subject, hidden),
-    agent_text: hideValues(content.text, hidden),
-    message_id: content.message_id,
-    in_reply_to: content.in_reply_to,
-    references: content.references,
-    hints: {
-      has_code_or_link: codes.length > 0,
-      is_bulk: content.is_bulk,
-      is_automatic: content.is_automatic,
+  await store.storeReceivedMail(
+    {
+      job: { ...job, sender_verified: senderVerified },
+      from: content.from,
+      subject: hideValues(content.subject, hidden),
+      agent_text: hideValues(content.text, hidden),
+      message_id: content.message_id,
+      in_reply_to: content.in_reply_to,
+      references: content.references,
+      hints: {
+        has_code_or_link: codes.length > 0,
+        is_bulk: content.is_bulk,
+        is_automatic: content.is_automatic,
+      },
+      risk,
+      attachments,
+      codes,
     },
-    risk,
-    attachments,
-    codes,
-  });
+    lease,
+  );
   return next;
 }
 
