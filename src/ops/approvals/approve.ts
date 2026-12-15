@@ -103,6 +103,10 @@ function approveOperation(
       const parsed = SCREEN_API.approve.input.safeParse(rawInput);
       if (!parsed.success) return {};
       const approval = findApproval(db, parsed.data.approval_id);
+      await db.mail?.prepareAttachmentChoice(
+        approval,
+        parsed.data.allow_sender,
+      );
       if (
         approval === null ||
         approval.status !== "pending" ||

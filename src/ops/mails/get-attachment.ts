@@ -100,10 +100,15 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
   // The file is found by its ID, or through the wait of a call again with
   // request_id. Nothing here says whether the agent may have it: run and
   // resume decide that, and finish only gives the file of an ok result.
-  async prepare(config, rawInput, db) {
+  async prepare(config, rawInput, db, actor) {
     if (db === undefined) return null;
     const id = attachmentIdOf(db, rawInput);
-    if (id) await db.mail?.attachment(db, id);
+    if (id)
+      await db.mail?.attachment(
+        db,
+        id,
+        actor?.type === "agent" ? actor.agent_id : undefined,
+      );
     const file = id === null ? null : findAttachment(db, id);
     if (file === null) return null;
     const head =

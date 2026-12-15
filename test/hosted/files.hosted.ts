@@ -1,4 +1,4 @@
-import { rotateMailKey } from "../../src/store/mail-keys";
+import { mailKeys, rotateMailKey } from "../../src/store/mail-keys";
 import { putMailFile, sealFixture } from "./fixtures";
 // Hosted file, key and download isolation.
 import { env, exports } from "cloudflare:workers";
@@ -7,6 +7,7 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   newId,
+  AgentId,
   ApprovalId,
   ViewRuleId,
   AttachmentId,
@@ -15,7 +16,11 @@ import {
 import { insertViewRule } from "../../src/store/view-rules";
 import { insertAddress } from "../../src/store/addresses";
 import { insertMail, insertAttachment } from "../../src/store/mails";
-import { upsertAttachmentRule } from "../../src/store/attachment-rules";
+import { PrivateAttachmentRules } from "../../src/store/private-attachment-rules";
+import {
+  AttachmentRuleRow,
+  upsertAttachmentRule,
+} from "../../src/store/attachment-rules";
 import { personalKey, provisionKey } from "../../src/store/personal-key";
 import { personalFiles } from "../../src/store/personal-files";
 import { directory } from "../../src/store/directory";
@@ -58,6 +63,22 @@ it("SEC20 binds a wrapped key to its original account and never replaces it", as
     expect(await personalKey(state.storage.kv, env, a.id)).toBe(key);
   });
 });
+async function setRule(
+  a: Awaited<ReturnType<typeof account>>,
+  sender: string,
+  mode: "withhold" | "provide" | "ask" | null,
+) {
+  const input = {
+    agent_id: a.agent.id,
+    item: "attachment",
+    action: mode === null ? "remove" : "set",
+    value: mode === null ? { sender } : { sender, mode },
+  };
+  expect(
+    await (await api(a.token, "change_agent_permission", input)).json(),
+  ).toMatchObject({ status: "ok" });
+}
+
 async function attachmentFixture(mode: "ask" | "provide") {
   const a = await account("first");
   const address = addressRow(),
@@ -101,7 +122,7 @@ async function attachmentFixture(mode: "ask" | "provide") {
   return { a, download, rule, mail, id, key };
 }
 it("SEC16 reopens the file name for approval and keeps it out of completed waits", async () => {
-  const { a, download } = await attachmentFixture("ask");
+  const { a, download, rule } = await attachmentFixture("ask");
   const requested = download();
   const lookup = () =>
     personal(a.id, (db) =>
@@ -114,11 +135,32 @@ it("SEC16 reopens the file name for approval and keeps it out of completed waits
   const approval_id = (await lookup())!.id;
   const approvals = await (await api(a.token, "list_approvals")).text();
   expect(
-    await (await api(a.token, "approve", { approval_id })).json(),
+    await (
+      await api(a.token, "approve", { approval_id, allow_sender: true })
+    ).json(),
   ).toMatchObject({ status: "ok" });
   const result = toolContentOf(await requested);
   expect(JSON.stringify(result)).toContain("example.pdf");
   expect(approvals).toContain("example.pdf");
+  expect(
+    await (await api(a.token, "get_agent", { agent_id: a.agent.id })).json(),
+  ).toMatchObject({
+    data: { attachment_rules: [{ sender: rule.sender, mode: "provide" }] },
+  });
+  expect(
+    JSON.stringify(
+      toolContentOf(await callTool(a.key, "get_my_permissions", {})).structured,
+    ),
+  ).toContain(rule.sender);
+  await personal(a.id, (db) => {
+    const saved = db.all(
+      z.object({ sender: z.string() }),
+      "SELECT sender FROM attachment_rules",
+    );
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.sender).toMatch(/^[a-f0-9]{64}$/);
+  });
+
   const waits = await personal(a.id, (db) =>
     db.all(
       z.object({ result: z.string() }),
@@ -181,13 +223,9 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
   await personal(a.id, (db) => db.run("UPDATE mails SET delete_at=1"));
   expect((await exports.default.fetch(url)).status).toBe(404);
   await personal(a.id, (db) => db.run("UPDATE mails SET delete_at=NULL"));
-  await personal(a.id, (db) =>
-    upsertAttachmentRule(db, { ...rule, mode: "withhold" }, 2),
-  );
+  await setRule(a, rule.sender, "withhold");
   expect((await exports.default.fetch(url)).status).toBe(404);
-  await personal(a.id, (db) => {
-    upsertAttachmentRule(db, { ...rule, mode: "provide" }, 3);
-  });
+  await setRule(a, rule.sender, "provide");
   await db.exec(
     "CREATE TRIGGER deny_remove BEFORE DELETE ON access_routes BEGIN SELECT RAISE(ABORT, 'offline'); END;",
   );
@@ -257,4 +295,84 @@ it("SEC20 authenticates hosted files before range reads, including across rotati
   await expect(
     personalFiles(env.FILES, a.id).put(path, bytes.buffer),
   ).rejects.toThrow();
+});
+
+it("SEC20 seals older hosted attachment rules and preserves sender priority through rotation and removal", async () => {
+  const { a, rule, mail } = await attachmentFixture("provide");
+  const status = async (value: string) => {
+    const result = toolContentOf(
+      await callTool(a.key, "read_mail", { mail_id: mail.id }),
+    );
+    expect(result.structured).toMatchObject({
+      mail_content: { attachments: [{ status: value }] },
+    });
+  };
+  await status("provided");
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  await runInDurableObject(stub, (_, state) =>
+    rotateMailKey(state.storage, env, a.id),
+  );
+  await setRule(a, "@example.net", "withhold");
+  await status("provided");
+  await personal(a.id, (db) => {
+    const rows = db.all(
+      z.object({ sender: z.string() }),
+      "SELECT sender FROM attachment_rules",
+    );
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain("@");
+  });
+  expect(
+    await (await api(a.token, "get_agent", { agent_id: a.agent.id })).text(),
+  ).toContain(rule.sender);
+  await setRule(a, rule.sender, null);
+  await status("withheld");
+  await setRule(a, "@example.net", null);
+  await status("needs_approval");
+  await personal(a.id, (db) =>
+    expect(
+      db.first(
+        z.object({ rule_id: z.string() }),
+        "SELECT rule_id FROM attachment_rule_boxes",
+      ),
+    ).toBeNull(),
+  );
+});
+
+it("SEC20 keeps attachment choices and tags separate and refuses a missing display name", async () => {
+  const a = await account("one");
+  const sender = "file@example.net",
+    other = newId(AgentId);
+  await setRule(a, sender, "ask");
+  await personal(a.id, async (db, kv) => {
+    const rules = new PrivateAttachmentRules(await mailKeys(kv, env, a.id));
+    const saved = db.first(
+      AttachmentRuleRow,
+      "SELECT * FROM attachment_rules",
+    )!;
+    await rules.prepareMatch(a.agent.id, "");
+    expect(() => rules.tag(a.agent.id, sender)).toThrow(
+      "Missing attachment lookup",
+    );
+    await rules.prepareMatch(other, sender);
+    expect(rules.tag(other, sender)).not.toBe(saved.sender);
+    await rules.prepareChoice(other, sender);
+    expect(() => rules.selected(a.agent.id, sender)).toThrow(
+      "Missing attachment choice",
+    );
+    expect(() => rules.selected(other, "@example.net")).toThrow(
+      "Missing attachment choice",
+    );
+    await expect(
+      rules.exportRow(db, { ...saved, agent_id: other }),
+    ).rejects.toThrow();
+    db.run("DELETE FROM attachment_rule_boxes WHERE rule_id=?", saved.id);
+    await rules.prepareList(db, a.agent.id);
+    expect(() => rules.label(saved.sender)).toThrow("Missing attachment label");
+    await expect(rules.exportRow(db, saved)).rejects.toThrow(
+      "Missing export label",
+    );
+  });
 });

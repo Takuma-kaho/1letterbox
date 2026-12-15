@@ -182,6 +182,16 @@ it("SEC15 isolates Web frames, raw mail, attachments and exports even with ident
       })
     ).json(),
   ).toMatchObject({ status: "ok" });
+  expect(
+    await (
+      await api(a.token, "change_agent_permission", {
+        agent_id: a.agent.id,
+        item: "attachment",
+        action: "set",
+        value: { sender: "@files.example", mode: "ask" },
+      })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
   const password = "an example test password";
   const zip = await api(a.token, "export_data", { password });
   const reader = new ZipReader(
@@ -189,6 +199,11 @@ it("SEC15 isolates Web frames, raw mail, attachments and exports even with ident
     { password },
   );
   const entries = await reader.getEntries();
+  const rules = entries.find(
+    (entry) => entry.filename === "data/attachment_rules.json",
+  );
+  if (!rules || rules.directory) throw new Error("Missing exported file rules");
+  expect(await rules.getData(new TextWriter())).toContain("@files.example");
   const kinds = entries.find(
     (entry) => entry.filename === "data/sender_kinds.json",
   );

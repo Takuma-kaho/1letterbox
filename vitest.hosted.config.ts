@@ -20,7 +20,9 @@ const boundaries = [
   "src/store/mail-filter.ts",
   "src/store/personal-files.ts",
   "src/store/personal-key.ts",
+  "src/store/private-attachment-rules.ts",
   "src/store/receipts.ts",
+  "src/store/sender-secrets.ts",
 ];
 
 export default defineConfig({

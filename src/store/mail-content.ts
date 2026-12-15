@@ -1,7 +1,9 @@
 // Hosted mail data. SQLite keeps lifecycle fields and opaque identifiers.
 // Only the per-call view holds opened headers. It is never attached to the DO.
 import { z } from "zod";
-import { MailId, AttachmentId, AddressId } from "../shared/ids";
+import { PrivateAttachmentRules } from "./private-attachment-rules";
+import { MailId, AttachmentId, AddressId, AgentId } from "../shared/ids";
+import type { ApprovalRow } from "./approval-requests";
 import type { Db, Row } from "./db";
 import { mailCandidates, type MailFilter } from "./mail-filter";
 import { openSender, SenderBox } from "./sender-secrets";
@@ -40,6 +42,9 @@ export function installMailStorage(db: Db) {
  version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
     db.run(`CREATE TABLE IF NOT EXISTS sender_kind_boxes (
  tag TEXT PRIMARY KEY REFERENCES sender_kinds(sender) ON DELETE CASCADE,
+ version INTEGER NOT NULL, box BLOB NOT NULL)`);
+    db.run(`CREATE TABLE IF NOT EXISTS attachment_rule_boxes (
+ rule_id TEXT PRIMARY KEY REFERENCES attachment_rules(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, box BLOB NOT NULL)`);
     db.run(`CREATE TABLE IF NOT EXISTS attachment_boxes (
  attachment_id TEXT PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
@@ -103,7 +108,10 @@ export class MailView {
   readonly heads = new Map<string, Header>();
   readonly details = new Map<string, Detail>();
   readonly names = new Map<string, FileName>();
-  constructor(readonly keys: MailKeys) {}
+  readonly rules: PrivateAttachmentRules;
+  constructor(readonly keys: MailKeys) {
+    this.rules = new PrivateAttachmentRules(keys);
+  }
   private async header(row: Box) {
     return Header.parse(
       JSON.parse(
@@ -131,10 +139,11 @@ export class MailView {
       ),
     );
   }
-  async one(db: Db, id: string, body = false) {
+  async one(db: Db, id: string, body = false, agent?: AgentId) {
     const row = db.first(Box, headers + " WHERE m.id=?", id);
     if (!row) return;
-    this.heads.set(row.id, await this.header(row));
+    const header = await this.header(row);
+    this.heads.set(row.id, header);
     if (body) {
       const detail = db.first(
         z.object({ detail: z.instanceof(ArrayBuffer) }),
@@ -156,26 +165,42 @@ export class MailView {
           ),
         );
     }
-    await Promise.all(
-      db
-        .all(FileBox, files + " WHERE a.mail_id=?", id)
-        .map((r) => this.file(r)),
-    );
+    const attachments = db.all(FileBox, files + " WHERE a.mail_id=?", id);
+    await Promise.all(attachments.map((r) => this.file(r)));
+    if (agent && attachments.length)
+      await this.rules.prepareMatch(agent, header.from_address);
   }
-  async attachment(db: Db, id: string) {
+  async attachment(db: Db, id: string, agent?: AgentId) {
     const row = db.first(
       z.object({ mail_id: MailId }),
       "SELECT mail_id FROM attachments WHERE id=?",
       id,
     );
-    if (row) await this.one(db, row.mail_id);
+    if (row) await this.one(db, row.mail_id, false, agent);
   }
   async approvals(db: Db) {
-    for (const { target_id } of db.all(
-      z.object({ target_id: MailId }),
-      "SELECT DISTINCT target_id FROM approval_requests WHERE kind='attachment' AND status='pending'",
+    for (const { target_id, agent_id } of db.all(
+      z.object({ target_id: MailId, agent_id: AgentId }),
+      "SELECT DISTINCT target_id,agent_id FROM approval_requests WHERE kind='attachment' AND status='pending'",
     ))
-      await this.one(db, target_id);
+      await this.one(db, target_id, false, agent_id);
+  }
+  // Only seal a rule for the pending attachment the user chose to remember.
+  // Approval and sender verification are checked again by the transaction.
+  async prepareAttachmentChoice(
+    approval: ApprovalRow | null,
+    remember?: boolean,
+  ) {
+    if (
+      !remember ||
+      approval?.kind !== "attachment" ||
+      approval.status !== "pending" ||
+      !approval.target_id
+    )
+      return;
+    const sender = this.heads.get(approval.target_id)?.from_address;
+    if (sender)
+      await this.rules.prepareChoice(approval.agent_id, sender.toLowerCase());
   }
   async codes(db: Db, now: number, filter?: MailFilter) {
     this.senders.clear();
@@ -260,6 +285,7 @@ export class MailView {
     }
   }
   async exportRow(db: Db, table: string, row: Row): Promise<Row> {
+    if (table === "attachment_rules") return this.rules.exportRow(db, row);
     if (table === "sender_kinds" && typeof row.sender === "string") {
       const box = db.first(
         SenderBox,

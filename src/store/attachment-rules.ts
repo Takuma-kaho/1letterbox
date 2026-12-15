@@ -10,6 +10,7 @@ import {
   newId,
   type AgentId as AgentIdType,
 } from "../shared/ids";
+import { saveRuleBox, senderDomainOf } from "./private-attachment-rules";
 import type { Db } from "./db";
 
 export const AttachmentRuleRow = z.object({
@@ -21,14 +22,6 @@ export const AttachmentRuleRow = z.object({
 });
 export type AttachmentRuleRow = z.infer<typeof AttachmentRuleRow>;
 
-/** The domain part of an address, as @domain, or null when it has none. */
-export function senderDomainOf(address: string): string | null {
-  const at = address.lastIndexOf("@");
-  return at === -1 || at === address.length - 1
-    ? null
-    : address.slice(at).toLowerCase();
-}
-
 /** The rule that applies to mail from this sender address, or null. */
 export function findAttachmentRuleFor(
   db: Db,
@@ -37,14 +30,18 @@ export function findAttachmentRuleFor(
 ): AttachmentRuleRow | null {
   const address = fromAddress.trim().toLowerCase();
   const domain = senderDomainOf(address);
+  const exact = db.mail ? db.mail.rules.tag(agentId, address) : address;
+  const group = db.mail
+    ? db.mail.rules.tag(agentId, domain ?? address)
+    : (domain ?? address);
   return db.first(
     AttachmentRuleRow,
     `SELECT * FROM attachment_rules WHERE agent_id = ? AND sender IN (?, ?)
       ORDER BY CASE WHEN sender = ? THEN 0 ELSE 1 END LIMIT 1`,
     agentId,
-    address,
-    domain ?? address,
-    address,
+    exact,
+    group,
+    exact,
   );
 }
 
@@ -52,11 +49,16 @@ export function listAttachmentRules(
   db: Db,
   agentId: AgentIdType,
 ): AttachmentRuleRow[] {
-  return db.all(
+  const rows = db.all(
     AttachmentRuleRow,
     "SELECT * FROM attachment_rules WHERE agent_id = ? ORDER BY sender",
     agentId,
   );
+  const rules = db.mail?.rules;
+  if (!rules) return rows;
+  return rows
+    .map((row) => ({ ...row, sender: rules.label(row.sender) }))
+    .sort((a, b) => a.sender.localeCompare(b.sender));
 }
 
 /** Set the mode for a sender, keeping the rule's ID when it exists. */
@@ -65,16 +67,28 @@ export function upsertAttachmentRule(
   row: { agent_id: AgentIdType; sender: string; mode: AttachmentMode },
   now: number,
 ): void {
+  const rule = db.mail?.rules.selected(row.agent_id, row.sender);
+  const key = rule?.tag ?? row.sender;
   db.run(
     `INSERT INTO attachment_rules (id, agent_id, sender, mode, created_at)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(agent_id, sender) DO UPDATE SET mode = excluded.mode`,
     newId(AttachmentRuleId),
     row.agent_id,
-    row.sender,
+    key,
     row.mode,
     now,
   );
+  if (rule) {
+    const saved = db.first(
+      z.object({ id: AttachmentRuleId }),
+      "SELECT id FROM attachment_rules WHERE agent_id=? AND sender=?",
+      row.agent_id,
+      key,
+    );
+    if (!saved) throw new Error("Missing attachment rule");
+    saveRuleBox(db, saved.id, rule);
+  }
 }
 
 /** Remove a sender's rule. True when there was one. */
@@ -87,7 +101,7 @@ export function deleteAttachmentRule(
     db.run(
       "DELETE FROM attachment_rules WHERE agent_id = ? AND sender = ?",
       agentId,
-      sender,
+      db.mail?.rules.selected(agentId, sender).tag ?? sender,
     ) > 0
   );
 }
