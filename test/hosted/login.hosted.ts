@@ -62,7 +62,7 @@ async function oauth(mode: string, provider = "google") {
 it("requires consent, verifies provider ownership and issues an isolated session", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
+    vi.fn((url: string) =>
       Response.json(
         url.includes("token")
           ? { access_token: "provider" }
@@ -109,7 +109,7 @@ it("requires consent, verifies provider ownership and issues an isolated session
 it("refuses unverified GitHub email and a forged verification code", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
+    vi.fn((url: string) =>
       Response.json(
         url.includes("token")
           ? { access_token: "provider" }
