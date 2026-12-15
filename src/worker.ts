@@ -187,6 +187,10 @@ const hostedNames = new Set([
   "rename_profile",
   "change_locale",
   "change_agent_permission",
+  "list_notification_targets",
+  "add_notification_target",
+  "remove_notification_target",
+  "test_notification",
   "list_sessions",
   "revoke_session",
   "get_my_permissions",
@@ -947,7 +951,13 @@ export class DataStore extends StoreBase {
       clock: systemClock,
       encryption_key: key,
       vapid: vapidKeysOf(this.env),
-      fetch: (input, init) => fetch(input, init),
+      fetch: (input, init) =>
+        fetch(
+          input,
+          edition(this.env) === "hosted"
+            ? { ...init, redirect: "error" }
+            : init,
+        ),
     });
   }
 

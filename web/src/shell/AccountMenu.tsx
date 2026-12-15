@@ -91,7 +91,7 @@ export function AccountMenu({
       showToast({ message: msg(locale, "E02"), tone: "danger" });
       return;
     }
-    if (switching) window.location.assign("/login");
+    if (switching) window.location.assign("/logged-out");
     else onSignedOut();
   }
 

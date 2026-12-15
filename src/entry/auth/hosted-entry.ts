@@ -102,6 +102,8 @@ export async function hostedEntry(
         : new Response(null, { status: 401 });
     }
     if (get && path.startsWith("/auth/start/")) {
+      if (session && (await sessionRoute(env, session)))
+        return reply({ url: "/" }, true);
       const verifier = randomPart(64);
       const value = safeReturnPath(q.get("return"));
       const back =
@@ -169,7 +171,10 @@ export async function hostedEntry(
     }
     if (get && path === "/logged-out") {
       const response = reply({ url: "/login" }, true);
-      response.headers.append("Set-Cookie", clearCookie(SESSION_COOKIE));
+      if (session && (await sessionRoute(env, session)))
+        return reply({ url: "/" }, true);
+      for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
+        response.headers.append("Set-Cookie", clearCookie(name));
       return response;
     }
     if (get && ["/login", "/signup", "/join", "/verify"].includes(path))

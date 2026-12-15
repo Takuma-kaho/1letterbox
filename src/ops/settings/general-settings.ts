@@ -126,12 +126,16 @@ export const listSessions: OperationDefinition<
     return {
       status: "ok",
       data: {
-        sessions: listSessionRows(ctx.db).map((row) => ({
-          session_id: row.id,
-          device_name: row.device_name,
-          last_used_at: toIso(row.last_used_at),
-          current: row.id === current,
-        })),
+        sessions: listSessionRows(ctx.db)
+          .filter(
+            (s) => ctx.limits.edition !== "hosted" || s.expires_at > ctx.now,
+          )
+          .map((row) => ({
+            session_id: row.id,
+            device_name: row.device_name,
+            last_used_at: toIso(row.last_used_at),
+            current: row.id === current,
+          })),
       },
       message_id: "I05",
     };
