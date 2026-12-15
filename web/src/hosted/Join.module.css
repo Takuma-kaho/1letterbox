@@ -1,0 +1,190 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  background:
+    url(/auth-grain.svg),
+    radial-gradient(ellipse at 15% 95%, #abdeff, transparent 55%),
+    linear-gradient(135deg, #1656d4, #468cff 60%, #86b7ff);
+}
+.wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 23px;
+  letter-spacing: -0.8px;
+  font-weight: 650;
+  color: white;
+  margin-bottom: 26px;
+}
+.brand img {
+  border-radius: 9px;
+}
+.card,
+.wide,
+.backup {
+  display: grid;
+  gap: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.card,
+.wide {
+  background: white;
+  margin: auto;
+  box-shadow: 0 20px 60px #12327930;
+  padding: clamp(22px, 4vw, 38px);
+  border-radius: 22px;
+  width: min(410px, calc(100vw - 32px));
+}
+.wide {
+  width: min(660px, calc(100vw - 32px));
+}
+.page h1,
+.page h2,
+.page p,
+.backup p,
+.backup h2 {
+  margin: 0;
+}
+.page h1 {
+  font-size: 21px;
+  text-align: center;
+  letter-spacing: -0.04em;
+  margin-bottom: 6px;
+}
+.page p,
+.backup p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.page p {
+  text-align: center;
+}
+.page a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.page p[role="alert"] {
+  color: var(--danger);
+}
+.page button,
+.provider,
+.backup button {
+  font-weight: 550;
+  font-size: 14px;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding: 9px 0;
+  border-radius: 10px;
+}
+.page button:disabled,
+.backup button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.page .provider,
+.page .primary,
+.backup .primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--border-default);
+  background: white;
+  color: var(--text-primary);
+  padding: 12px 14px;
+  width: 100%;
+}
+.page .provider:hover {
+  background: var(--bg-surface);
+}
+.page .primary,
+.backup .primary {
+  color: white;
+  background: var(--btn-primary-bg);
+  border-color: transparent;
+}
+.page label,
+.backup label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.page label:has(input:not([type="checkbox"])) {
+  display: grid;
+  gap: 5px;
+}
+.page input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+.row,
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feature {
+  font-size: 13px;
+  line-height: 2;
+}
+.feature svg {
+  color: var(--accent);
+}
+.row {
+  justify-content: space-between;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
+  gap: 12px;
+}
+.columns > div {
+  padding: 20px;
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+}
+.columns h2 {
+  margin: 8px 0 16px;
+}
+.columns button {
+  margin-top: 22px;
+}
+.toggle {
+  display: flex;
+  background: var(--bg-subtle);
+  border-radius: 10px;
+  padding: 3px;
+  justify-self: center;
+}
+.toggle button {
+  padding: 6px 18px;
+  color: var(--text-secondary);
+}
+.toggle button[aria-pressed="true"] {
+  background: white;
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+.backup code {
+  user-select: all;
+  background: var(--bg-subtle);
+  border-radius: 9px;
+  padding: 12px;
+  letter-spacing: 1px;
+  text-align: center;
+}
