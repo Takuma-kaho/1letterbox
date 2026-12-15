@@ -308,11 +308,47 @@ export async function downloadAttachment(
   };
 }
 
+function screenFilter(
+  input: ParsedScreenInput<"list_all_mails">,
+  tab: Exclude<NonNullable<ParsedScreenInput<"list_all_mails">["tab"]>, "sent">,
+  before: { at: number; id: string } | null,
+  pending: MailId[],
+) {
+  return {
+    tab,
+    agent_id: input.agent_id ?? null,
+    address_id: input.address_id ?? null,
+    kind: input.kind ?? null,
+    query: input.query || null,
+    before,
+    limit: input.limit + 1,
+    ...(tab === "action" ? { pending_mail_ids: pending } : {}),
+  };
+}
+
 export const listAllMails: OperationDefinition<
   ParsedScreenInput<"list_all_mails">,
   ScreenOutput<"list_all_mails">
 > = {
   name: "list_all_mails",
+  async prepare(_config, raw, db) {
+    if (!db?.mail) return;
+    const parsed = SCREEN_API.list_all_mails.input.safeParse(raw);
+    if (!parsed.success) return;
+    const input = parsed.data,
+      tab = input.tab ?? "inbox";
+    if (tab === "sent") return;
+    const cursor = MailCursor.optional().safeParse(input.cursor);
+    if (!cursor.success) return;
+    const pending =
+      tab === "action"
+        ? listPendingMailApprovalTargets(db, systemClock.now()).mailIds
+        : [];
+    const filter = screenFilter(input, tab, cursor.data ?? null, pending);
+    await db.mail.page(db, filter.before, filter.limit, () =>
+      listScreenMails(db, filter),
+    );
+  },
   actors: ["user"],
   input: SCREEN_API.list_all_mails.input,
   writes: false,
@@ -427,18 +463,10 @@ export const listAllMails: OperationDefinition<
 
     const combined: { at: number; item: ScreenMailItem }[] = [];
     if (tab !== "sent") {
-      const rows = listScreenMails(ctx.db, {
-        tab,
-        agent_id: input.agent_id ?? null,
-        address_id: input.address_id ?? null,
-        kind: input.kind ?? null,
-        query: queryText,
-        before,
-        limit: input.limit + 1,
-        ...(tab === "action"
-          ? { pending_mail_ids: pendingTargets.mailIds }
-          : {}),
-      });
+      const rows = listScreenMails(
+        ctx.db,
+        screenFilter(input, tab, before, pendingTargets.mailIds),
+      );
       for (const row of rows) combined.push(toReceivedItem(row));
     }
     if (

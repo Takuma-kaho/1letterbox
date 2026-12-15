@@ -33,6 +33,17 @@ const Input = z.strictObject({
 });
 type Input = z.infer<typeof Input>;
 
+function filterOf(input: Input) {
+  return {
+    address_id: input.address_id ?? null,
+    from: input.from ?? null,
+    kind: input.kind ?? null,
+    since: input.since ?? null,
+    before: input.cursor ?? null,
+    limit: input.limit + 1,
+  };
+}
+
 type Output = {
   mails: {
     mail_id: string;
@@ -61,18 +72,20 @@ export const listMails: OperationDefinition<Input, Output> = {
     input.address_id === undefined ||
     (ctx.actor.type === "agent" &&
       isAddressInView(ctx.db, ctx.actor.agent_id, input.address_id)),
+  async prepare(_config, raw, db, actor) {
+    if (!db?.mail || actor?.type !== "agent") return;
+    const parsed = Input.safeParse(raw);
+    if (!parsed.success) return;
+    const filter = filterOf(parsed.data);
+    await db.mail.page(db, filter.before, filter.limit, () =>
+      listVisibleMails(db, actor.agent_id, filter),
+    );
+  },
   run(ctx, input) {
     if (ctx.actor.type !== "agent")
       return { status: "not_available", message_id: "A18" };
     // Read one more than asked, to know whether there is a next page.
-    const rows = listVisibleMails(ctx.db, ctx.actor.agent_id, {
-      address_id: input.address_id ?? null,
-      from: input.from ?? null,
-      kind: input.kind ?? null,
-      since: input.since ?? null,
-      before: input.cursor ?? null,
-      limit: input.limit + 1,
-    });
+    const rows = listVisibleMails(ctx.db, ctx.actor.agent_id, filterOf(input));
     const page = rows.slice(0, input.limit);
     const last = page.at(-1);
     const hasMore = rows.length > input.limit && last !== undefined;

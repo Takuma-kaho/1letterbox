@@ -177,6 +177,22 @@ const VISIBLE = `
     )
   )`;
 
+// Only bound parameters carry decrypted strings. SQLite joins a bounded
+// in-memory page to the live row, so visibility and status are checked at use.
+function mailSource(db: Db, id?: MailId) {
+  const view = db.mail;
+  if (!view) return { source: "mails", params: [] };
+  const heads = id === undefined ? [...view.heads] : [[id, view.heads.get(id)]];
+  return {
+    source: `(SELECT r.id,r.address_id,r.sender_verified,r.agent_text,r.raw_key,
+ r.message_id,r.in_reply_to,r."references",r.reply_to_outgoing_id,r.kind,r.status,
+ r.quarantine_reason,r.hidden_from_agents,r.received_at,r.delete_at,r.risk,r.owner_read_at,
+ json_extract(h.value,'$.from_address') from_address,json_extract(h.value,'$.subject') subject
+ FROM json_each(?) h CROSS JOIN mails r ON r.id=h.key)`,
+    params: [JSON.stringify(Object.fromEntries(heads))],
+  };
+}
+
 export const MailListItem = z.object({
   id: MailId,
   address: z.string(),
@@ -204,12 +220,13 @@ export function listVisibleMails(
   },
 ): MailListItem[] {
   const { address_id, from, kind, since, before, limit } = filter;
+  const { source, params } = mailSource(db);
   return db.all(
     MailListItem,
     `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
     SELECT m.id, a.address, m.from_address, m.sender_verified, m.subject, m.kind, m.risk, m.received_at,
       EXISTS (SELECT 1 FROM attachments t WHERE t.mail_id = m.id) AS has_attachments
-    FROM mails m JOIN addresses a ON a.id = m.address_id, me
+    FROM ${source} m JOIN addresses a ON a.id = m.address_id, me
     WHERE ${VISIBLE}
       AND (? IS NULL OR m.address_id = ?)
       AND (? IS NULL OR m.from_address = ?)
@@ -219,6 +236,7 @@ export function listVisibleMails(
     ORDER BY m.received_at DESC, m.id DESC
     LIMIT ?`,
     agentId,
+    ...params,
     address_id,
     address_id,
     from,
@@ -246,7 +264,10 @@ export function mailExists(db: Db, id: MailId): boolean {
 }
 
 export function findMail(db: Db, id: MailId): MailRow | null {
-  return db.first(MailRow, "SELECT * FROM mails WHERE id = ?", id);
+  const row = db.first(MailRow, "SELECT * FROM mails WHERE id = ?", id);
+  return row && db.mail
+    ? { ...row, ...db.mail.heads.get(id), ...db.mail.details.get(id) }
+    : row;
 }
 
 /** A mail the agent may read, or null when it is out of reach or does not exist. */
@@ -255,13 +276,16 @@ export function findVisibleMail(
   agentId: AgentId,
   mailId: MailId,
 ): MailRow | null {
-  return db.first(
+  const { source, params } = mailSource(db, mailId);
+  const row = db.first(
     MailRow,
     `WITH me AS (SELECT id, auth_mails FROM agents WHERE id = ?)
-    SELECT m.* FROM mails m, me WHERE m.id = ? AND ${VISIBLE}`,
+    SELECT m.* FROM ${source} m, me WHERE m.id = ? AND ${VISIBLE}`,
     agentId,
+    ...params,
     mailId,
   );
+  return row && db.mail ? { ...row, ...db.mail.details.get(mailId) } : row;
 }
 
 /**
@@ -290,15 +314,22 @@ export function hasAnswerableMailFrom(
 }
 
 export function listAttachmentsByMail(db: Db, mailId: MailId): AttachmentRow[] {
-  return db.all(
-    AttachmentRow,
-    "SELECT * FROM attachments WHERE mail_id = ? ORDER BY id",
-    mailId,
-  );
+  return db
+    .all(
+      AttachmentRow,
+      "SELECT * FROM attachments WHERE mail_id = ? ORDER BY id",
+      mailId,
+    )
+    .map((row) => ({ ...row, ...db.mail?.names.get(row.id) }));
 }
 
 export function findAttachment(db: Db, id: AttachmentId): AttachmentRow | null {
-  return db.first(AttachmentRow, "SELECT * FROM attachments WHERE id = ?", id);
+  const row = db.first(
+    AttachmentRow,
+    "SELECT * FROM attachments WHERE id = ?",
+    id,
+  );
+  return row && db.mail ? { ...row, ...db.mail.names.get(id) } : row;
 }
 
 export function countQuarantinedMails(db: Db): number {
@@ -444,12 +475,13 @@ export function listScreenMails(
     filter.limit,
   );
 
+  const source = mailSource(db);
   return db.all(
     ScreenMailRow,
     `SELECT m.id, m.address_id, a.address, m.from_address, m.subject, m.received_at, m.delete_at,
         m.owner_read_at, m.kind, m.status, m.hidden_from_agents, m.sender_verified, m.risk,
         EXISTS (SELECT 1 FROM attachments t WHERE t.mail_id = m.id) AS has_attachments
-      FROM mails m JOIN addresses a ON a.id = m.address_id
+      FROM ${source.source} m JOIN addresses a ON a.id = m.address_id
       WHERE ${statusClause}
         ${agentClause}
         AND (? IS NULL OR m.address_id = ?)
@@ -458,6 +490,7 @@ export function listScreenMails(
         AND (? IS NULL OR m.received_at < ? OR (m.received_at = ? AND m.id < ?))
       ORDER BY m.received_at DESC, m.id DESC
       LIMIT ?`,
+    ...source.params,
     ...params,
   );
 }
@@ -488,6 +521,7 @@ export function listReadableAgentsForMail(
       mail.address_id,
     );
   }
+  const source = mailSource(db, mail.id);
   return db.all(
     z.object({
       agent_id: AgentId,
@@ -495,9 +529,10 @@ export function listReadableAgentsForMail(
       avatar: z.string().nullable(),
     }),
     `SELECT me.id AS agent_id, me.name, me.avatar
-      FROM agents me, mails m
+      FROM agents me, ${source.source} m
       WHERE m.id = ? AND me.status != 'revoked' AND ${VISIBLE}
       ORDER BY me.name, me.id`,
+    ...source.params,
     mail.id,
   );
 }

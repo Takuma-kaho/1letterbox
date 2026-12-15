@@ -210,7 +210,7 @@ export async function executeOperation(
     const allowed =
       operation !== undefined && operation.actors.includes(actor.type);
     const prepared = allowed
-      ? await operation.prepare?.(deps.config, call.input, deps.db)
+      ? await operation.prepare?.(deps.config, call.input, deps.db, actor)
       : undefined;
     const hasAfterCommit = allowed && operation.afterCommit !== undefined;
     const { step: first, undone } = firstStep(
