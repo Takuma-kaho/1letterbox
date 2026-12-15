@@ -10,6 +10,7 @@ import {
   OutgoingAttachmentId,
   OutgoingMailId,
 } from "../shared/ids";
+import { outgoingAttachmentKey } from "./files";
 import type { Db } from "./db";
 
 const StringList = z
@@ -115,22 +116,29 @@ export function listOutgoingAttachments(
       "SELECT * FROM outgoing_attachments WHERE outgoing_mail_id = ? ORDER BY id",
       outgoingMailId,
     )
-    .map((row) =>
-      db.mail
-        ? { ...row, ...db.mail.outgoing.file(row.outgoing_mail_id, row.id) }
-        : row,
-    );
+    .map((row) => openedFile(db, row));
+}
+
+function openedFile(db: Db, row: OutgoingAttachmentRow) {
+  if (!db.mail) return row;
+  if (
+    row.content_key !==
+    outgoingAttachmentKey(db.mail.keys.owner, row.outgoing_mail_id, row.id)
+  )
+    throw Error("Invalid outgoing attachment path");
+  return { ...row, ...db.mail.outgoing.file(row.outgoing_mail_id, row.id) };
 }
 
 export function findOutgoingAttachment(
   db: Db,
   id: OutgoingAttachmentId,
 ): OutgoingAttachmentRow | null {
-  return db.first(
+  const row = db.first(
     OutgoingAttachmentRow,
     "SELECT * FROM outgoing_attachments WHERE id = ?",
     id,
   );
+  return row ? openedFile(db, row) : null;
 }
 
 /** Mark an outgoing mail as sent and store the Message-ID assigned at send time. */
@@ -179,13 +187,15 @@ export function listSentCandidatesSince(
   db: Db,
   sinceMs: number,
 ): OutgoingMailRow[] {
-  return db.all(
-    OutgoingMailRow,
-    `SELECT * FROM outgoing_mails
+  return db
+    .all(
+      OutgoingMailRow,
+      `SELECT * FROM outgoing_mails
       WHERE status = 'sent' AND sent_at >= ?
       ORDER BY sent_at DESC, id DESC`,
-    sinceMs,
-  );
+      sinceMs,
+    )
+    .map((row) => ({ ...row, ...db.mail?.outgoing.headers.get(row.id) }));
 }
 
 const Flag = z.union([z.literal(0), z.literal(1)]).transform((n) => n === 1);
@@ -209,19 +219,64 @@ export const ScreenOutgoingRow = z.object({
 export type ScreenOutgoingRow = z.output<typeof ScreenOutgoingRow>;
 
 /** List non-deleted outgoing mails for the human screen (S11 Sent/Action/All), newest first. */
+type SentFilter = {
+  agent_id: AgentId | null;
+  address_id: AddressId | null;
+  query: string | null;
+  before: { at: number; id: string } | null;
+  limit: number;
+  only_ids?: readonly OutgoingMailId[];
+  /** True lists only the deleted ones (the trash tab). */
+  deleted?: boolean;
+};
+export async function prepareSentPage(db: Db, filter: SentFilter) {
+  const view = db.mail?.outgoing;
+  if (!view) return;
+  const query = filter.query?.toLowerCase();
+  let before = filter.before,
+    found = 0;
+  while (found < filter.limit) {
+    const batch = sentRows(db, {
+      ...filter,
+      before,
+      query: null,
+      limit: Math.min(64, filter.limit - found),
+    });
+    if (!batch.length) return;
+    await Promise.all(batch.map((row) => view.open(db, row.id, false)));
+    for (const row of batch) {
+      const head = view.headers.get(row.id);
+      if (!head) continue;
+      if (
+        !query ||
+        [...head.to, ...head.cc, head.subject, row.from_address].some((v) =>
+          v.toLowerCase().includes(query),
+        )
+      )
+        found++;
+      else view.headers.delete(row.id);
+    }
+    const last = batch.at(-1);
+    if (!last) return;
+    before = { at: last.sent_at ?? last.created_at, id: last.id };
+  }
+}
+
 export function listScreenOutgoingMails(
   db: Db,
-  filter: {
-    agent_id: AgentId | null;
-    address_id: AddressId | null;
-    query: string | null;
-    before: { at: number; id: string } | null;
-    limit: number;
-    only_ids?: readonly OutgoingMailId[];
-    /** True lists only the deleted ones (the trash tab). */
-    deleted?: boolean;
-  },
+  filter: SentFilter,
 ): ScreenOutgoingRow[] {
+  if (!db.mail) return sentRows(db, filter);
+  const view = db.mail.outgoing;
+  const ids = [...view.headers.keys()]
+    .map((id) => OutgoingMailId.parse(id))
+    .filter((id) => !filter.only_ids || filter.only_ids.includes(id));
+  return sentRows(db, { ...filter, query: null, only_ids: ids }).map((row) => ({
+    ...row,
+    ...view.headers.get(row.id),
+  }));
+}
+function sentRows(db: Db, filter: SentFilter): ScreenOutgoingRow[] {
   if (filter.only_ids !== undefined && filter.only_ids.length === 0) {
     return [];
   }
@@ -232,9 +287,8 @@ export function listScreenOutgoingMails(
   ];
   const params: (string | number | null)[] = [];
   if (filter.only_ids !== undefined) {
-    const marks = filter.only_ids.map(() => "?").join(", ");
-    conditions.push(`o.id IN (${marks})`);
-    params.push(...filter.only_ids);
+    conditions.push("o.id IN (SELECT value FROM json_each(?))");
+    params.push(JSON.stringify(filter.only_ids));
   }
   if (filter.agent_id !== null) {
     conditions.push("o.agent_id = ?");

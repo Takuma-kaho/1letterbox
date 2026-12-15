@@ -16,6 +16,8 @@ import {
 } from "../../src/shared/ids";
 import {
   insertOutgoingMail,
+  prepareSentPage,
+  listScreenOutgoingMails,
   insertOutgoingAttachment,
   findOutgoingMail,
   listOutgoingAttachments,
@@ -94,6 +96,19 @@ it("keeps sent content, filenames and bytes private across rotation and export",
       ).toEqual(bytes);
       const opened = new MailView(rotated),
         later = new Db(state.storage, opened);
+      const filter = {
+        agent_id: null,
+        address_id: null,
+        before: null,
+        limit: 101,
+        query: "OTHER@",
+      };
+      await prepareSentPage(later, filter);
+      expect(listScreenOutgoingMails(later, filter)).toMatchObject([head]);
+      expect(opened.outgoing.details.size).toBe(0);
+      const miss = { ...filter, query: "unrelated" };
+      await prepareSentPage(later, miss);
+      expect(listScreenOutgoingMails(later, miss)).toEqual([]);
       await opened.outgoing.open(later, target.id);
       expect(findOutgoingMail(later, target.id)).toMatchObject({
         ...head,
