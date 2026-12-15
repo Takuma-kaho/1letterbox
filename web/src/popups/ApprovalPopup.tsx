@@ -449,6 +449,25 @@ export function ApprovalPopup({
                     })}
                   />
                 )}
+                {current.send_blocked === "E10" && (
+                  <div>
+                    {current.send_usage && (
+                      <span>
+                        {current.send_usage.used} / {current.send_usage.limit}{" "}
+                        ·{" "}
+                      </span>
+                    )}
+                    <button onClick={() => navigate("/settings?tab=plan")}>
+                      {locale === "ja" ? "プランを確認" : "View plan"}
+                    </button>
+                  </div>
+                )}
+                {current.send_blocked && (
+                  <WarningBanner
+                    emphasis="strong"
+                    message={msg(locale, current.send_blocked)}
+                  />
+                )}
                 {current.sender_verified === false && (
                   <WarningBanner message={msg(locale, "W03")} />
                 )}
@@ -792,6 +811,7 @@ export function ApprovalPopup({
                     isLoading={busy}
                     disabled={
                       isExpired ||
+                      !!current.send_blocked ||
                       (agentChoices !== undefined && chosenAgentId === "")
                     }
                     onClick={() => void decide("approve")}

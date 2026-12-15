@@ -275,6 +275,8 @@ export const ApprovalItemSchema = z.strictObject({
   sender_verified: z.boolean().nullable(),
   /** For a send: it goes out from a personal address, in the user's name (W09). */
   from_personal: z.boolean().optional(),
+  send_usage: z.object({ used: z.number(), limit: z.number() }).optional(),
+  send_blocked: z.enum(["E10", "E13"]).optional(),
   /** For a dedicated-address send: recipients not yet in send_rules that approval can add. */
   allowable_recipients: z.array(z.string()).optional(),
   /**

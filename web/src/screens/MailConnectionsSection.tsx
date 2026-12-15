@@ -110,7 +110,7 @@ export function MailConnectionsSection({
 }: {
   onStartSending?: (addressId: string) => void;
 } = {}) {
-  const { locale, api, showToast } = useApp();
+  const { locale, api, showToast, navigate } = useApp();
   const [sendResult] = useState<SendResult>(readSendResult);
   const [connections, setConnections] = useState<ScreenMailConnection[] | null>(
     null,
@@ -290,7 +290,14 @@ export function MailConnectionsSection({
         <Text variant="secondary" tone="secondary">
           {t(locale, "connections.connectHelp")}
         </Text>
-        {full && <Text variant="secondary">{msg(locale, "E12")}</Text>}
+        {full && (
+          <>
+            <Text variant="secondary">{msg(locale, "E12")}</Text>
+            <button onClick={() => navigate("/settings?tab=plan")}>
+              {locale === "ja" ? "プランを確認" : "View plan"}
+            </button>
+          </>
+        )}
         <form className={styles.connectForm} onSubmit={onSubmit}>
           <Input
             id="personal-address"

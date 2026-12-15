@@ -6,6 +6,7 @@
 // page can say whose request a message is about after a decision.
 // See docs/04_design/02_internal/04_screen_detail.md「3-4. S04 承認」 and
 // docs/04_design/01_external/04_crud.md「2-3. 権限と設定」
+import { dedicatedUsage, atSendLimit } from "../../store/send-budget";
 import { z } from "zod";
 import {
   AddressId,
@@ -55,9 +56,25 @@ export const listApprovals: OperationDefinition<Input, Output> = {
   tier: () => 3,
   inScope: () => true,
   run(ctx, input) {
-    const approvals = listPendingApprovals(ctx.db, ctx.now).map((row) =>
-      approvalItemOf(ctx.db, row),
-    );
+    const full = atSendLimit(ctx);
+    const approvals = listPendingApprovals(ctx.db, ctx.now).map((row) => {
+      const item = approvalItemOf(ctx.db, row);
+      if (item.kind === "send") {
+        if (ctx.sendingPaused) item.send_blocked = "E13";
+        else if (
+          !item.from_personal &&
+          full &&
+          ctx.limits.edition === "hosted"
+        ) {
+          item.send_blocked = "E10";
+          item.send_usage = {
+            used: dedicatedUsage(ctx.db, ctx.now),
+            limit: ctx.limits.limits.monthly_dedicated_sends,
+          };
+        }
+      }
+      return item;
+    });
     const about =
       input.about === undefined ? null : findApproval(ctx.db, input.about);
     return {
