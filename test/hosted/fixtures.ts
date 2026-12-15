@@ -1,6 +1,7 @@
 // Provision synthetic accounts without adding a registration endpoint.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
+import registration from "../../migrations/hosted/0004_registration.sql?raw";
 import limits from "../../migrations/hosted/0003_limits.sql?raw";
 import recipients from "../../migrations/hosted/0002_recipients.sql?raw";
 import schema from "../../migrations/hosted/0001_directory.sql?raw";
@@ -29,7 +30,7 @@ import { ORIGIN } from "../helpers/app";
 
 export function setup() {
   return directory(env).db.exec(
-    [schema, recipients, limits]
+    [schema, recipients, limits, registration]
       .join("\n")
       .replace(/^--.*$/gm, "")
       .trim(),
