@@ -121,6 +121,7 @@ async function authenticator() {
         response: {
           clientDataJSON: encode(client(challenge, "webauthn.create")),
           attestationObject,
+          transports: ["internal", "hybrid"],
         },
       };
     },
@@ -150,7 +151,13 @@ it("verifies signed assertions, rejects replay and rotates the recovery secret",
   const a = await account("Person");
   await personal(a.id, async (_db, kv) => {
     const first = await authenticator();
-    const options = await challenge(kv, ORIGIN, a.id, true);
+    const options = await challenge(kv, ORIGIN, a.id, true, "Work");
+    expect(options).toMatchObject({
+      user: { name: "Work", displayName: "Work", id: encode(bytes(a.id)) },
+    });
+    expect(await challenge(kv, ORIGIN, a.id, true)).toMatchObject({
+      user: { name: `1LetterBox · ${a.id.slice(-6)}` },
+    });
     const code = await prove(
       kv,
       ORIGIN,
@@ -163,6 +170,9 @@ it("verifies signed assertions, rejects replay and rotates the recovery secret",
     expect(await trusted(kv, [a.session], token)).toBe(true);
     expect(await trusted(kv, [], token)).toBe(false);
     const get = await challenge(kv, ORIGIN, a.id, false);
+    expect(get).toMatchObject({
+      allowCredentials: [{ transports: ["internal", "hybrid"] }],
+    });
     const assertion = await first.login(get.challenge);
     await expect(
       prove(kv, ORIGIN, "wrong", assertion, "login"),
