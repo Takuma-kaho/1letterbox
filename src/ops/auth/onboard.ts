@@ -1,5 +1,6 @@
 import { provisionKey, personalKey } from "../../store/personal-key";
 import { storeName } from "../../store/data-store";
+import { readStep } from "../../store/registration";
 import { activeAccount } from "../../store/directory";
 import {
   registerAccessRoute,
@@ -19,6 +20,7 @@ import type { Enrollment } from "../../shared/contract";
 import { device, prove, remember, trusted } from "./device";
 
 export type LoginProof = {
+  gateToken: string;
   challenge: string;
   response: unknown;
   recovery?: string;
@@ -65,16 +67,26 @@ export async function admit(
   const now = systemClock.now();
   let backup: string | null = null;
   if (device(kv)) {
-    if (proof)
-      backup = await prove(
-        kv,
-        String(env.HOSTED_APP_ORIGIN),
-        proof.challenge,
-        proof.response,
-        proof.recovery ? "replace" : "login",
-        proof.recovery,
-      );
-    else if (
+    if (proof) {
+      // A rejected proof must not reset the store's concurrency gate.
+      try {
+        backup = await prove(
+          kv,
+          String(env.HOSTED_APP_ORIGIN),
+          proof.challenge,
+          proof.response,
+          proof.recovery ? "replace" : "login",
+          proof.recovery,
+          async () => {
+            // Only the first verified attempt may change the key or open a session.
+            if (!(await readStep(env, proof.gateToken, true)))
+              throw Error("Expired login");
+          },
+        );
+      } catch {
+        return null;
+      }
+    } else if (
       !(await trusted(
         kv,
         listSessions(db)
@@ -84,7 +96,7 @@ export async function admit(
       ))
     )
       return null;
-  }
+  } else if (proof) throw Error("Device removed");
   const token = randomPart(43),
     session = newId(SessionId);
   insertSession(db, {
