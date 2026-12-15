@@ -80,3 +80,38 @@ it("blocks a paused connection until its owner explicitly releases it", async ()
     kind: "accept",
   });
 });
+
+it("releases only the plan hold on an explicit reconnection within capacity", async () => {
+  const a = await account("reconnect");
+  const connect = async () =>
+    parse.parse(
+      await (
+        await api(a.token, "connect_mail", { address: "same@example.org" })
+      ).json(),
+    ).data;
+  const first = await connect();
+  await personal(a.id, (db) =>
+    pauseExcess(
+      db,
+      { agents: [a.agent.id], addresses: [], connections: [] },
+      1,
+    ),
+  );
+  expect(
+    await (
+      await api(a.token, "disconnect_mail", {
+        address_id: first.address_id,
+        request_key: "disconnect-then-return",
+      })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
+  const next = await connect();
+  expect(next.address_id).toBe(first.address_id);
+  expect(next.forward_address).not.toBe(first.forward_address);
+  const store = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  expect(await store.decideRecipient(next.forward_address)).toMatchObject({
+    kind: "accept",
+  });
+});

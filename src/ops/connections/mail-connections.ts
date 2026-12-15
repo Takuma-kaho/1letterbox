@@ -1,4 +1,4 @@
-import { planHold } from "../../store/plan-pauses";
+import { planHold, releasePause } from "../../store/plan-pauses";
 // Personal mail connections from the screen: list them, connect a personal
 // mailbox by forwarding, give it a new forward address, and disconnect it.
 // Connecting gives an unguessable forward address on the address domain. The
@@ -271,6 +271,8 @@ export const connectMail: OperationDefinition<
       // A forward address from before may have leaked, so reconnecting gives
       // a new one. The view rules are not added again.
       const forward = pickForwardAddress(ctx.db, candidates);
+      if (planHold(ctx, existing.id).plan_hold)
+        releasePause(ctx.db, existing.id);
       restartMailConnection(ctx.db, connection.id, forward);
       recordConnectionChange(ctx, connection.id, "mail_reconnected");
       return forwardResult({
