@@ -62,6 +62,7 @@ import {
 } from "./store/receipts";
 import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
+import { codeContext } from "./store/codes";
 import { Db } from "./store/db";
 import { MailView, sealMail } from "./store/mail-content";
 import { mailKeys } from "./store/mail-keys";
@@ -210,6 +211,7 @@ const hostedNames = new Set([
   "get_home_summary",
   "get_agent",
   "get_attachment",
+  "get_code",
   "read_any_mail",
   "read_mail",
   "export_data",
@@ -521,8 +523,15 @@ export class DataStore extends StoreBase {
     const key = id
       ? await personalKey(kv, this.env, id)
       : this.env.ENCRYPTION_KEY;
+    const db = id ? await this.#mailDb() : this.db;
     return {
-      db: id ? await this.#mailDb() : this.db,
+      db,
+      ...(id
+        ? {
+            active: () =>
+              accountStatus(this.env, id).then((status) => status === "active"),
+          }
+        : {}),
       clock: systemClock,
       rateLimiter: this.#rateLimiter,
       operations: operationsFor(this.env),
@@ -535,7 +544,7 @@ export class DataStore extends StoreBase {
               this.mailFileKey(path, v),
             )
           : this.env.FILES,
-        notifier: this.#notifier(key),
+        notifier: this.#notifier(key, db),
         ...(id
           ? {
               frame_key: await frameKey(this.env, id),
@@ -881,14 +890,21 @@ export class DataStore extends StoreBase {
   }
 
   /** Neither the wrapping key nor the personal data key crosses the queue. */
-  async sealIncoming(value: string, kind: "code" | "confirmation") {
+  async sealIncoming(
+    value: string,
+    kind:
+      | { mail: MailId; address: AddressId; kind: "link" | "code" }
+      | "confirmation",
+  ) {
     const owner = this.owner();
     if (!owner) throw new Error("Missing owner");
     const key = await personalKey(this.ctx.storage.kv, this.env, owner);
     return encryptSecret(
       await importSecretKey(key),
       value,
-      kind === "code" ? "codes.value" : CONFIRM_CODE_CONTEXT,
+      kind === "confirmation"
+        ? CONFIRM_CODE_CONTEXT
+        : codeContext(kind.mail, kind.address, kind.kind),
     );
   }
 
@@ -1042,9 +1058,9 @@ export class DataStore extends StoreBase {
     );
   }
 
-  #notifier(key = this.env.ENCRYPTION_KEY): Notifier {
+  #notifier(key = this.env.ENCRYPTION_KEY, db = this.db): Notifier {
     return createNotifier({
-      db: this.db,
+      db,
       clock: systemClock,
       encryption_key: key,
       vapid: vapidKeysOf(this.env),

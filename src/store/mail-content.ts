@@ -91,6 +91,7 @@ const headers =
 const files =
   "SELECT a.id,a.mail_id,b.version,b.metadata FROM attachments a JOIN attachment_boxes b ON a.id=b.attachment_id";
 export class MailView {
+  readonly senders = new Map<string, string>();
   readonly heads = new Map<string, Header>();
   readonly details = new Map<string, Detail>();
   readonly names = new Map<string, FileName>();
@@ -168,13 +169,17 @@ export class MailView {
     ))
       await this.one(db, target_id);
   }
-  async codes(db: Db) {
+  async codes(db: Db, now: number) {
+    this.senders.clear();
     const rows = db.all(
       Box,
       headers +
-        " WHERE m.id IN (SELECT mail_id FROM codes WHERE status='pending')",
+        " WHERE m.id IN (SELECT mail_id FROM codes WHERE status='pending' AND expires_at>?) AND (m.delete_at IS NULL OR m.delete_at>?) AND m.status='normal'",
+      now,
+      now,
     );
-    for (const r of rows) this.heads.set(r.id, await this.header(r));
+    for (const r of rows)
+      this.senders.set(r.id, (await this.header(r)).from_address);
   }
   // Run the same predicates on each bounded batch, retaining only matches.
   // The transaction checks the filtered page against live policy again.
