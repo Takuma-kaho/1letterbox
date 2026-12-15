@@ -1,3 +1,5 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { billing, reflect, Snapshot } from "./ops/settings/billing";
 import { planPaused } from "./store/plan-pauses";
 import { storeName } from "./store/data-store";
 import { closeAccount, sweepErased } from "./store/erasure";
@@ -354,6 +356,19 @@ function providerFor(origin: string): OAuthProvider<Env> {
   return provider;
 }
 
+// Named service binding only. No public HTTP route accepts a plan.
+export class ContractUpdates extends WorkerEntrypoint<Env> {
+  async sync(input: unknown) {
+    const snapshot = Snapshot.parse(input);
+    if (edition(this.env) !== "hosted" || !this.env.BILLING)
+      throw Error("Missing binding");
+    if ((await accountStatus(this.env, snapshot.owner)) !== "active")
+      return false;
+    return this.env.DATA_STORE.getByName(
+      storeName({ edition: "hosted", user_id: snapshot.owner }),
+    ).syncContract(snapshot);
+  }
+}
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     if (edition(env) === "hosted") {
@@ -665,6 +680,20 @@ export class DataStore extends StoreBase {
     });
     return true;
   }
+  async syncContract(s: Snapshot) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const owner = this.owner();
+      if (!owner || owner !== s.owner) return false;
+      await reflect(
+        this.env,
+        owner,
+        { db: this.db, kv: this.ctx.storage.kv },
+        s,
+      );
+      await this.#schedule();
+      return true;
+    });
+  }
   async withdraw(session: string, id: UserId) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const current = findSessionByTokenHash(
@@ -677,6 +706,8 @@ export class DataStore extends StoreBase {
         this.owner() !== id
       )
         return false;
+      if (this.env.BILLING && !(await billing(this.env, id, "close")).closed)
+        throw Error("Pending cancellation");
       await closeAccount(this.env, id);
       return true;
     });

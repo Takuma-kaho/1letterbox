@@ -1,7 +1,6 @@
 import { planPaused, releasePause } from "../../store/plan-pauses";
 import { upcomingExpiry, applyRetention } from "../../store/retention";
-// Only explicit sandbox deployments may change a plan. A reservation does
-// not change access or schedule deletions. Billing reconciliation is stage 5.
+import { billing, reflect, type Snapshot } from "./billing";
 import { z } from "zod";
 import { systemClock } from "../../shared/clock";
 import { Plan, planLimits } from "../../shared/contract";
@@ -93,10 +92,12 @@ async function readSubscription(
       paused: planPaused(db, a.address_id),
     }));
   const sends = dedicatedUsage(db, now);
+  const contract = kv.get<Snapshot>("billing");
   const renewal =
-    plan === "free"
+    contract?.renewal ??
+    (plan === "free"
       ? null
-      : nextCycle(current.limits.effective_at, plan === "year", now);
+      : nextCycle(current.limits.effective_at, plan === "year", now));
   const test = env.HOSTED_TEST_PLANS === "enabled";
   const contact = kv.get<Uint8Array>("contact");
   if (!contact) throw Error("Missing contact");
@@ -108,6 +109,9 @@ async function readSubscription(
     renewal,
     pending,
     test,
+    billing: !!env.BILLING && !test,
+    paymentAction: contract?.paymentAction ?? false,
+    processing: contract?.processing ?? false,
     agents,
     addresses,
     connections,
@@ -127,7 +131,22 @@ export async function subscription(
   change: unknown,
 ) {
   const state = await readSubscription(env, owner, store, session);
-  if (change === undefined) return state;
+  if (change === undefined) {
+    if (!state.billing) return state;
+    try {
+      const { snapshot } = await billing(env, owner, "read");
+      if (!snapshot) throw Error("No contract");
+      await reflect(env, owner, store, snapshot);
+      return await readSubscription(env, owner, store, session);
+    } catch {
+      return { ...state, stale: true };
+    }
+  }
+  if (
+    state.billing &&
+    z.strictObject({ portal: z.literal(true) }).safeParse(change).success
+  )
+    return { ...state, url: (await billing(env, owner, "portal")).url };
   const { plan, test, renewal, agents, addresses, connections } = state;
   const { kv, db } = store,
     now = systemClock.now(),
@@ -146,7 +165,29 @@ export async function subscription(
     return readSubscription(env, owner, store, session);
   }
   const { from, to, keep } = Change.parse(change);
-  if (!test || from !== plan || to === plan) throw Error("Change unavailable");
+  if ((!test && !state.billing) || from !== plan || to === plan)
+    throw Error("Change unavailable");
+  if (state.billing) {
+    if (to === "free") {
+      if (!keep) throw Error("Selection required");
+      validateKeep(agents, keep.agents, 2);
+      validateKeep(addresses, keep.addresses, 5);
+      validateKeep(connections, keep.connections, 1);
+      kv.put("keep-plan", keep);
+    }
+    const result = await billing(
+      env,
+      owner,
+      plan === "free" ? "checkout" : "change",
+      from,
+      to,
+    );
+    if (result.snapshot) await reflect(env, owner, store, result.snapshot);
+    return {
+      ...(await readSubscription(env, owner, store, session)),
+      url: result.url,
+    };
+  }
   if (to === null) kv.delete("next-plan");
   else if (plan === "free") {
     await d1.batch([
