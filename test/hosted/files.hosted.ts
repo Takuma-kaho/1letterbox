@@ -1,6 +1,6 @@
 // Hosted file, key and download isolation.
 import { env, exports } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
+import { runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -13,14 +13,13 @@ import { insertViewRule } from "../../src/store/view-rules";
 import { insertAddress } from "../../src/store/addresses";
 import { insertMail, insertAttachment } from "../../src/store/mails";
 import { upsertAttachmentRule } from "../../src/store/attachment-rules";
-import { deleteCredentialsByAgent } from "../../src/store/agent-credentials";
 import { personalKey, provisionKey } from "../../src/store/personal-key";
 import { personalFiles } from "../../src/store/personal-files";
 import { directory } from "../../src/store/directory";
 import { storeName } from "../../src/store/data-store";
 import { mailRow, addressRow } from "../helpers/rows";
 import { callTool, toolContentOf } from "../helpers/app";
-import { account, setup, personal } from "./fixtures";
+import { account, setup, personal, api } from "./fixtures";
 
 beforeAll(async () => {
   await setup();
@@ -100,6 +99,10 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
   expect(new URL(url).pathname).toMatch(
     /^\/files\/[a-z0-9]{40}\.[a-f0-9]{64}$/,
   );
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
   expect((await exports.default.fetch(url + "x")).status).toBe(404);
   expect(
     new TextDecoder().decode(
@@ -118,13 +121,24 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
   expect((await exports.default.fetch(url)).status).toBe(404);
   await personal(a.id, (db) => {
     upsertAttachmentRule(db, { ...rule, mode: "provide" }, 3);
-    deleteCredentialsByAgent(db, a.agent.id);
   });
+  const db = directory(env).db;
+  await db.exec(
+    "CREATE TRIGGER deny_remove BEFORE DELETE ON access_routes BEGIN SELECT RAISE(ABORT, 'offline'); END;",
+  );
+  expect(
+    await (await api(a.token, "revoke_agent", { agent_id: a.agent.id })).json(),
+  ).toMatchObject({ status: "ok" });
   expect((await exports.default.fetch(url)).status).toBe(404);
-  await directory(env)
-    .db.prepare("DELETE FROM access_routes WHERE kind='link' AND user_id=?")
-    .bind(a.id)
-    .run();
+  const link = () =>
+    db
+      .prepare("SELECT 1 FROM access_routes WHERE kind='link' AND user_id=?")
+      .bind(a.id)
+      .first();
+  expect(await link()).not.toBeNull();
+  await db.exec("DROP TRIGGER deny_remove");
+  await runDurableObjectAlarm(stub);
+  expect(await link()).toBeNull();
   expect((await exports.default.fetch(url)).status).toBe(404);
 });
 

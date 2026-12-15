@@ -158,8 +158,8 @@ export function deleteOlderOauthCredentials(
   db: Db,
   agentId: AgentId,
   newer: CredentialId,
-): void {
-  db.run(
+): number {
+  return db.run(
     "DELETE FROM agent_credentials WHERE agent_id = ? AND method = 'oauth' AND rowid < (SELECT rowid FROM agent_credentials WHERE id = ?)",
     agentId,
     newer,

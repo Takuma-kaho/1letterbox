@@ -90,14 +90,14 @@ export async function recipientOwner(env: Env, address: string) {
   return user.success ? user.data : null;
 }
 
-/** Delayed work never trusts a queue message as proof of an active account. */
+/** Expiry continues during suspension, but delivery requires an active account. */
+export async function accountStatus(env: Env, id: UserId) {
+  return directory(env)
+    .db.prepare("SELECT status FROM accounts WHERE user_id=?")
+    .bind(id)
+    .first<string>("status");
+}
+
 export async function activeAccount(env: Env, id: UserId) {
-  return (
-    (await directory(env)
-      .db.prepare(
-        "SELECT user_id FROM accounts WHERE user_id=? AND status='active'",
-      )
-      .bind(id)
-      .first()) !== null
-  );
+  return (await accountStatus(env, id)) === "active";
 }
