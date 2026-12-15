@@ -1,3 +1,4 @@
+import { planPaused, releasePause } from "../../store/plan-pauses";
 import { upcomingExpiry, applyRetention } from "../../store/retention";
 // Only explicit sandbox deployments may change a plan. A reservation does
 // not change access or schedule deletions. Billing reconciliation is stage 5.
@@ -80,13 +81,17 @@ async function readSubscription(
     throw Error("Contract mismatch");
   const agents = listAgents(db)
     .filter((a) => a.status !== "revoked")
-    .map((a) => ({ id: a.id, label: a.name }));
+    .map((a) => ({ id: a.id, label: a.name, paused: planPaused(db, a.id) }));
   const addresses = listNonDeletedAddresses(db)
     .filter((a) => a.kind === "dedicated")
-    .map((a) => ({ id: a.id, label: a.address }));
+    .map((a) => ({ id: a.id, label: a.address, paused: planPaused(db, a.id) }));
   const connections = listMailConnections(db)
     .filter((a) => a.status !== "disconnected")
-    .map((a) => ({ id: a.id, label: a.address }));
+    .map((a) => ({
+      id: a.id,
+      label: a.address,
+      paused: planPaused(db, a.address_id),
+    }));
   const sends = dedicatedUsage(db, now);
   const renewal =
     plan === "free"
@@ -128,6 +133,18 @@ export async function subscription(
     now = systemClock.now(),
     d1 = directory(env).db;
 
+  const resume = z.strictObject({ resume: z.string() }).safeParse(change);
+  if (resume.success) {
+    if (plan === "free") throw Error("Upgrade required");
+    const id = resume.data.resume;
+    const conn = listMailConnections(db).find(
+      (a) => a.id === id && a.status !== "disconnected",
+    );
+    if (!conn && ![...agents, ...addresses].some((a) => a.id === id))
+      throw Error("Unknown item");
+    releasePause(db, conn?.address_id ?? id);
+    return readSubscription(env, owner, store, session);
+  }
   const { from, to, keep } = Change.parse(change);
   if (!test || from !== plan || to === plan) throw Error("Change unavailable");
   if (to === null) kv.delete("next-plan");

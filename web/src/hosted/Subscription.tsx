@@ -8,7 +8,13 @@ import { passkey, request } from "./client";
 import { Backup } from "./Join";
 import styles from "./Subscription.module.css";
 
-const Items = z.array(z.object({ id: z.string(), label: z.string() }));
+const Items = z.array(
+  z.object({
+    id: z.string(),
+    label: z.string(),
+    paused: z.boolean().optional(),
+  }),
+);
 const Account = z.object({
   plan: Plan,
   provider: z.enum(["github", "google"]).optional(),
@@ -402,6 +408,32 @@ export function Subscription({
           {t("日です。", " days.")}
         </p>
       </section>
+      {groups.flatMap((group) =>
+        a[group]
+          .filter((item) => item.paused)
+          .map((item) => (
+            <div key={item.id} className={styles.row}>
+              <span>
+                {item.label} · {t("プラン上限で停止", "Paused by plan")}
+              </span>
+              {a.plan !== "free" && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true);
+                    fail(false);
+                    void request(Account, "/api/account", { resume: item.id })
+                      .then(set)
+                      .catch(() => fail(true))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  {t("再開する", "Resume")}
+                </button>
+              )}
+            </div>
+          )),
+      )}
       {target !== undefined && (
         <Change
           account={a}

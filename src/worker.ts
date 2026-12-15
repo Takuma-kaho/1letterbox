@@ -1,3 +1,4 @@
+import { planPaused } from "./store/plan-pauses";
 import { storeName } from "./store/data-store";
 import { closeAccount, sweepErased } from "./store/erasure";
 import { REPLY_WINDOW_MS } from "./shared/config";
@@ -928,6 +929,12 @@ export class DataStore extends StoreBase {
       { db: this.db, clock: systemClock },
       to,
     );
+    if (
+      edition(this.env) === "hosted" &&
+      decision.kind === "accept" &&
+      planPaused(this.db, decision.address_id)
+    )
+      return { kind: "refuse" };
     if (
       edition(this.env) === "hosted" &&
       decision.kind === "accept" &&
