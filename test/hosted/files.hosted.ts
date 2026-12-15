@@ -1,5 +1,5 @@
 import { rotateMailKey } from "../../src/store/mail-keys";
-import { putMailFile } from "./fixtures";
+import { putMailFile, sealFixture } from "./fixtures";
 // Hosted file, key and download isolation.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
@@ -91,6 +91,7 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
       content_key: key,
     });
   });
+  await sealFixture(a.id, mail.id);
   const db = directory(env).db;
   const download = () =>
     callTool(a.key, "get_attachment", {

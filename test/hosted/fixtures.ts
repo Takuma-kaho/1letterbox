@@ -1,3 +1,7 @@
+import type { MailId } from "../../src/shared/ids";
+import { findMail, listAttachmentsByMail } from "../../src/store/mails";
+import { sealMail } from "../../src/store/mail-content";
+import { mailKeys } from "../../src/store/mail-keys";
 // Provision synthetic accounts without adding a registration endpoint.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
@@ -143,4 +147,31 @@ export async function putMailFile(
   const scoped = await openPersonalStore(env, owner);
   if (!scoped) throw new Error("Missing fixture owner");
   await filesFor(scoped).put(path, new TextEncoder().encode(content).buffer);
+}
+export async function sealFixture(owner: UserId, id: MailId) {
+  await personal(owner, async (db, kv) => {
+    const mail = findMail(db, id);
+    if (!mail) throw new Error("Missing fixture");
+    const save = await sealMail(
+      await mailKeys(kv, env, owner),
+      id,
+      mail.address_id,
+      { from_address: mail.from_address, subject: mail.subject },
+      {
+        agent_text: mail.agent_text,
+        message_id: mail.message_id,
+        in_reply_to: mail.in_reply_to,
+        references: mail.references,
+      },
+      listAttachmentsByMail(db, id),
+    );
+    db.transaction(() => {
+      db.run(
+        "UPDATE mails SET agent_text='',from_address='',subject='' WHERE id=?",
+        id,
+      );
+      db.run("UPDATE attachments SET name='',type='' WHERE mail_id=?", id);
+      save(db);
+    });
+  });
 }

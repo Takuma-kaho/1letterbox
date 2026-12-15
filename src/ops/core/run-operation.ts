@@ -209,9 +209,24 @@ export async function executeOperation(
     const actor = auth.actor;
     const allowed =
       operation !== undefined && operation.actors.includes(actor.type);
+    if (
+      allowed &&
+      deps.db.mail &&
+      ["list_approvals", "get_home_summary", "approve"].includes(call.operation)
+    ) {
+      await deps.db.mail.approvals(deps.db);
+    }
     const prepared = allowed
       ? await operation.prepare?.(deps.config, call.input, deps.db, actor)
       : undefined;
+    if (deps.db.mail && allowed) {
+      const current = authenticate(deps.db, call, secretHash, deps.clock.now());
+      if (
+        current.kind !== auth.kind ||
+        (current.kind === "agent" && current.agent.status !== "active")
+      )
+        return { kind: "unauthorized" };
+    }
     const hasAfterCommit = allowed && operation.afterCommit !== undefined;
     const { step: first, undone } = firstStep(
       deps,

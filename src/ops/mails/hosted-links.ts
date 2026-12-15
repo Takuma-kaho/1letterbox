@@ -55,7 +55,7 @@ export async function issueGrant(
 }
 
 /** Access must still be valid even if the link has time left. */
-export function readGrant(
+export async function readGrant(
   db: Db,
   kv: SyncKvStorage,
   handle: string,
@@ -64,6 +64,8 @@ export function readGrant(
   const grant = activeGrant({ db, kv }, handle, now);
   if (!grant) return null;
   const { agent, attachment } = grant;
+  await db.mail?.attachment(db, attachment);
+  if (!activeGrant({ db, kv }, handle, now)) return null;
   const file = findAttachment(db, attachment);
   if (!file) return null;
   const mail = findVisibleMail(db, agent, file.mail_id);

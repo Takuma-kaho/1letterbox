@@ -108,7 +108,15 @@ it("SEC15 routes by envelope only and never trusts a substituted receipt or repe
   await deliver(last);
   expect(
     await personal(a.id, (db) => findMail(db, first.receipt_id)?.subject),
-  ).toBe("Synthetic");
+  ).toBe("");
+  expect(
+    await (await api(a.token, "list_all_mails", { query: "sYnTh" })).text(),
+  ).toContain("Synthetic");
+  const detail = await (
+    await api(a.token, "read_any_mail", { mail_id: first.receipt_id })
+  ).text();
+  expect(detail).toContain("123456");
+  expect(detail).toContain("test@example.net");
   expect(
     await personal(b.id, (db) => findMail(db, first.receipt_id)),
   ).toBeNull();
