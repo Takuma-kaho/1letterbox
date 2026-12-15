@@ -170,14 +170,19 @@ function tableStream(
     start(controller) {
       controller.enqueue(encoder.encode("["));
     },
-    pull(controller) {
+    async pull(controller) {
       const next = pages.next();
       if (next.done === true) {
         controller.enqueue(encoder.encode("]\n"));
         controller.close();
         return;
       }
-      const text = next.value
+      const rows: Row[] = [];
+      for (const row of next.value)
+        rows.push(
+          db.mail ? await db.mail.exportRow(db, entry.table, row) : row,
+        );
+      const text = rows
         .map((row) => JSON.stringify(exportedRow(row, entry.omit)))
         .join(",\n");
       controller.enqueue(encoder.encode(`${first ? "\n" : ",\n"}${text}`));
@@ -201,7 +206,7 @@ export function safeFileName(name: string): string {
 }
 
 /** The files to put in the zip: raw mails and attachments, received and sent. */
-function* filesOf(db: Db): Generator<{ key: string; path: string }> {
+async function* filesOf(db: Db): AsyncGenerator<{ key: string; path: string }> {
   for (const page of pagesOf(db, "mails")) {
     for (const row of page) {
       const { id, raw_key: key } = row;
@@ -212,7 +217,11 @@ function* filesOf(db: Db): Generator<{ key: string; path: string }> {
   for (const table of ["attachments", "outgoing_attachments"]) {
     for (const page of pagesOf(db, table)) {
       for (const row of page) {
-        const { id, name, content_key: key } = row;
+        const {
+          id,
+          name,
+          content_key: key,
+        } = db.mail ? await db.mail.exportRow(db, table, row) : row;
         if (
           typeof id === "string" &&
           typeof name === "string" &&
@@ -241,7 +250,7 @@ async function writeExport(
     );
   }
   let fileCount = 0;
-  for (const file of filesOf(deps.db)) {
+  for await (const file of filesOf(deps.db)) {
     // A file deleted while the export runs is skipped.
     const object = await deps.files.get(file.key);
     if (object === null) continue;

@@ -253,6 +253,14 @@ export async function findAttachmentForSessionInStore(
   }
   const incomingId = AttachmentId.safeParse(input.attachment_id);
   if (incomingId.success) {
+    if (deps.db.mail) {
+      await deps.db.mail.attachment(deps.db, incomingId.data);
+      if (
+        !deps.db.mail.names.has(incomingId.data) ||
+        !(await checkSessionInStore(deps, input.session_token))
+      )
+        return { kind: "not_found" };
+    }
     const attachment = findAttachment(deps.db, incomingId.data);
     if (attachment === null || findMail(deps.db, attachment.mail_id) === null) {
       return { kind: "not_found" };
@@ -546,6 +554,7 @@ export const readAnyMail: OperationDefinition<
     if (!parsed.success) return null;
     const incoming = MailId.safeParse(parsed.data.mail_id);
     if (!incoming.success) return null;
+    await db.mail?.one(db, incoming.data, true);
     const mail = findMail(db, incoming.data);
     if (mail === null) return null;
     const raw = await getFile(config.files, mail.raw_key);

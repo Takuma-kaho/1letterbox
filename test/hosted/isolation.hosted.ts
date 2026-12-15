@@ -1,4 +1,4 @@
-import { putMailFile } from "./fixtures";
+import { putMailFile, sealFixture } from "./fixtures";
 // Cross-entry integration for two independent stores under the same Worker.
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, expect, it } from "vitest";
@@ -158,6 +158,7 @@ it("SEC15 isolates Web frames, raw mail, attachments and exports even with ident
     });
   }
   await Promise.all([seed(a.id, "first-inbox"), seed(b.id, "second-inbox")]);
+  await Promise.all([sealFixture(a.id, id), sealFixture(b.id, id)]);
   const body = await (
     await api(a.token, "read_any_mail", { mail_id: id })
   ).json();

@@ -48,6 +48,11 @@ type Output = {
 
 export const readMail: OperationDefinition<Input, Output> = {
   name: "read_mail",
+  async prepare(_config, raw, db) {
+    const input = Input.safeParse(raw);
+    if (db?.mail && input.success)
+      await db.mail.one(db, input.data.mail_id, true);
+  },
   actors: ["agent"],
   input: Input,
   writes: false,

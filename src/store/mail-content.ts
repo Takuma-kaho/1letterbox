@@ -214,7 +214,7 @@ export class MailView {
     this.heads.clear();
     for (const [id, value] of keep) this.heads.set(id, value);
   }
-  async exportRow(db: Db, table: string, row: Row) {
+  async exportRow(db: Db, table: string, row: Row): Promise<Row> {
     if (table === "mails" && typeof row.id === "string") {
       await this.one(db, row.id, true);
       const value = {

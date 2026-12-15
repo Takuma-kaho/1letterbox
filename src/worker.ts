@@ -62,6 +62,8 @@ import {
 } from "./store/receipts";
 import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
+import { Db } from "./store/db";
+import { MailView, sealMail } from "./store/mail-content";
 import { mailKeys } from "./store/mail-keys";
 import { frameKey, personalKey } from "./store/personal-key";
 import { issueGrant, readGrant } from "./ops/mails/hosted-links";
@@ -402,9 +404,23 @@ export class DataStore extends StoreBase {
     );
   }
 
-  downloadGrant(handle: string) {
+  async #mailDb() {
+    const owner = this.owner();
+    if (!owner) throw new Error("Missing owner");
+    return new Db(
+      this.ctx.storage,
+      new MailView(await mailKeys(this.ctx.storage.kv, this.env, owner)),
+    );
+  }
+
+  async downloadGrant(handle: string) {
     if (!this.owner()) return null;
-    return readGrant(this.db, this.ctx.storage.kv, handle, systemClock.now());
+    return readGrant(
+      await this.#mailDb(),
+      this.ctx.storage.kv,
+      handle,
+      systemClock.now(),
+    );
   }
 
   async execute(call: OperationCall): Promise<OperationOutcome> {
@@ -506,7 +522,7 @@ export class DataStore extends StoreBase {
       ? await personalKey(kv, this.env, id)
       : this.env.ENCRYPTION_KEY;
     return {
-      db: this.db,
+      db: id ? await this.#mailDb() : this.db,
       clock: systemClock,
       rateLimiter: this.#rateLimiter,
       operations: operationsFor(this.env),
@@ -669,7 +685,7 @@ export class DataStore extends StoreBase {
   }): Promise<AttachmentLookupOutcome> {
     if (!(await this.#canReadMail())) return { kind: "not_found" };
     return findAttachmentForSessionInStore(
-      { db: this.db, clock: systemClock },
+      { db: this.owner() ? await this.#mailDb() : this.db, clock: systemClock },
       input,
     );
   }
@@ -1061,15 +1077,39 @@ export class DataStore extends StoreBase {
     );
   }
 
-  storeReceivedMail(record: MailRecord, lease?: string): void {
+  async storeReceivedMail(record: MailRecord, lease?: string) {
+    let savePrivate;
+
     if (edition(this.env) === "hosted") {
+      const owner = this.owner();
+      if (!owner || !this.#holdsStage(record.job.mail_id, "store", lease))
+        throw new Error("Expired receipt");
+      savePrivate = await sealMail(
+        await mailKeys(this.ctx.storage.kv, this.env, owner),
+        record.job.mail_id,
+        record.job.address_id,
+        { from_address: record.from, subject: record.subject },
+        {
+          agent_text: record.agent_text,
+          message_id: record.message_id,
+          in_reply_to: record.in_reply_to,
+          references: record.references.length
+            ? JSON.stringify(record.references)
+            : null,
+        },
+        record.attachments,
+      );
       if (!this.#holdsStage(record.job.mail_id, "store", lease))
         throw new Error("Expired receipt");
       const now = systemClock.now();
       if (!this.ctx.storage.kv.get("hourly"))
         this.ctx.storage.kv.put("hourly", now - (now % 3600000) + 3600000);
     }
-    storeReceivedMailInStore({ db: this.db, clock: systemClock }, record);
+    storeReceivedMailInStore(
+      { db: this.db, clock: systemClock },
+      record,
+      savePrivate,
+    );
   }
 }
 

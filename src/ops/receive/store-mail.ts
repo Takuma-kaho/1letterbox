@@ -160,6 +160,7 @@ export async function storeMail(
 export function storeReceivedMailInStore(
   deps: { db: Db; clock: Clock },
   record: MailRecord,
+  savePrivate?: (db: Db) => void,
 ): void {
   const { db } = deps;
   const { job } = record;
@@ -179,15 +180,15 @@ export function storeReceivedMailInStore(
     insertMail(db, {
       id: job.mail_id,
       address_id: job.address_id,
-      from_address: record.from,
+      from_address: savePrivate ? "" : record.from,
       sender_verified: job.sender_verified,
-      subject: record.subject,
-      agent_text: record.agent_text,
+      subject: savePrivate ? "" : record.subject,
+      agent_text: savePrivate ? "" : record.agent_text,
       raw_key: job.raw_key,
-      message_id: record.message_id,
-      in_reply_to: record.in_reply_to,
+      message_id: savePrivate ? null : record.message_id,
+      in_reply_to: savePrivate ? null : record.in_reply_to,
       references:
-        record.references.length === 0
+        savePrivate || record.references.length === 0
           ? null
           : JSON.stringify(record.references),
       reply_to_outgoing_id: replyToOutgoingId,
@@ -206,7 +207,13 @@ export function storeReceivedMailInStore(
           : job.received_at + retentionDays * DAY_MS,
     });
     for (const file of record.attachments)
-      insertAttachment(db, { ...file, mail_id: job.mail_id, checked: true });
+      insertAttachment(db, {
+        ...file,
+        ...(savePrivate ? { name: "", type: "" } : {}),
+        mail_id: job.mail_id,
+        checked: true,
+      });
+    savePrivate?.(db);
     // Codes are only kept from mail that is not quarantined.
     if (quarantine !== null) return;
     const domain = record.from.slice(record.from.lastIndexOf("@") + 1);

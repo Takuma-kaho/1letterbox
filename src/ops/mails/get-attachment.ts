@@ -103,6 +103,7 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
   async prepare(config, rawInput, db) {
     if (db === undefined) return null;
     const id = attachmentIdOf(db, rawInput);
+    if (id) await db.mail?.attachment(db, id);
     const file = id === null ? null : findAttachment(db, id);
     if (file === null) return null;
     const head =
