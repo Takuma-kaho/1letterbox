@@ -1,4 +1,6 @@
-// Local hosted bindings. Stub only signature verification for the trusted case.
+// Sign synthetic messages locally and supply only the test domain's DNS record.
+import { newSigningKey, signMail } from "../helpers/dkim";
+import { verifyMail } from "../../src/ops/receive/verify-mail";
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -8,7 +10,19 @@ import { receiveMail } from "../../src/ops/receive/receive-mail";
 import { hostedStage } from "../../src/ops/receive/hosted-jobs";
 import { STAGES } from "../../src/pipeline/stages";
 import { HostedJob } from "../../src/shared/mail-job";
-import { AddressId, ApprovalId } from "../../src/shared/ids";
+import { systemClock } from "../../src/shared/clock";
+import { personalKey } from "../../src/store/personal-key";
+import { insertNotificationTarget } from "../../src/store/notification-targets";
+import {
+  createNotifier,
+  sealTargetSecret,
+} from "../../src/ops/notifications/notify";
+import {
+  AddressId,
+  ApprovalId,
+  NotificationTargetId,
+  newId,
+} from "../../src/shared/ids";
 import { callTool, toolContentOf } from "../helpers/app";
 import { rawMailStream } from "../helpers/mail";
 import { account, api, personal, setup } from "./fixtures";
@@ -65,10 +79,23 @@ async function receive(
     metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
   });
   const offset = send.mock.calls.length;
-  const raw =
-    "From: notice@example.net\r\nSubject: Example receipt\r\nMessage-ID: <unique@example.net>\r\n\r\n" +
-    body +
-    "\r\n";
+  const headers = [
+    "From: notice@example.net",
+    "To: " + a.address,
+    "Subject: Example receipt",
+    "Message-ID: <unique@example.net>",
+  ];
+  const key = verified ? await newSigningKey() : null;
+  const raw = key
+    ? new TextDecoder().decode(
+        await signMail({
+          key,
+          headers,
+          body: body + "\r\n",
+          tags: "v=1; a=ed25519-sha256; c=relaxed/relaxed; d=example.net; s=test; h=from:to:subject:message-id;",
+        }),
+      )
+    : [...headers, "", body, ""].join("\r\n");
   expect(
     await receiveMail(env, { to: a.address, raw: rawMailStream(raw) }),
   ).toEqual({ kind: "accepted" });
@@ -77,18 +104,22 @@ async function receive(
   expect(
     new TextDecoder().decode(await rawObject!.arrayBuffer()),
   ).not.toContain("Example receipt");
-  await hostedStage(
-    env,
-    first,
-    verified
-      ? (_env, job) =>
-          Promise.resolve({
-            ...job,
-            stage: "store" as const,
-            sender_verified: true,
-          })
-      : STAGES.verify,
-  );
+  await hostedStage(env, first, async (scoped, job, lease) => {
+    const next = await verifyMail(
+      scoped,
+      job,
+      {
+        clock: systemClock,
+        lookupTxt: (name) =>
+          Promise.resolve(
+            key && name === "test._domainkey.example.net" ? [key.record] : null,
+          ),
+      },
+      lease,
+    );
+    expect(next.sender_verified).toBe(verified);
+    return next;
+  });
   await hostedStage(env, send.mock.calls[offset + 1]?.[0], STAGES.store);
   await hostedStage(env, send.mock.calls[offset + 2]?.[0], STAGES.notify);
   return first.receipt_id;
@@ -269,4 +300,59 @@ it("SEC16 applies hide, trash and restore to encrypted agent reads and lists", a
     });
     await check(visible);
   }
+});
+
+it("SEC16 sends an approval notice only to its owner's target without mail contents", async () => {
+  const a = await mailbox(),
+    b = await mailbox();
+  await receive(a, false);
+  const pending = a.code();
+  const input = await approval(a);
+  const delivered: { target: string; body: string }[] = [];
+  // Install targets only after the request is waiting. Use an in-memory transport.
+  for (const [box, token] of [
+    [b, "other"],
+    [a, "owner"],
+  ] as const) {
+    await personal(box.id, async (db, kv) => {
+      const encryption_key = await personalKey(kv, env, box.id);
+      const id = newId(NotificationTargetId);
+      const secret = await sealTargetSecret(encryption_key, {
+        kind: "discord",
+        webhook_url: "https://discord.com/api/webhooks/123/" + token,
+        origin: "https://app.example",
+      });
+      insertNotificationTarget(db, {
+        id,
+        kind: "discord",
+        label: "Test",
+        secret,
+        created_at: 1,
+      });
+      const notifier = createNotifier({
+        db,
+        hosted: true,
+        clock: systemClock,
+        encryption_key,
+        vapid: null,
+        fetch: (url, init) => {
+          delivered.push({
+            target: z.string().parse(url),
+            body: z.string().parse(init?.body),
+          });
+          return Promise.resolve(new Response(null, { status: 204 }));
+        },
+      });
+      await notifier.send([{ kind: "approval_request", ...input }]);
+      db.run("DELETE FROM notification_targets WHERE id=?", id);
+    });
+  }
+  await api(a.token, "reject", input);
+  await pending;
+  expect(delivered).toHaveLength(1);
+  expect(delivered[0]?.target).toMatch(/\/owner$/);
+  expect(delivered[0]?.body).toContain(input.approval_id);
+  expect(delivered[0]?.body).not.toMatch(
+    /426831|Example receipt|notice@example|verification code is/,
+  );
 });

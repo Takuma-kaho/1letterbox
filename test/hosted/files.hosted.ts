@@ -3,10 +3,11 @@ import { putMailFile, sealFixture } from "./fixtures";
 // Hosted file, key and download isolation.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   newId,
+  ApprovalId,
   ViewRuleId,
   AttachmentId,
   type UserId,
@@ -57,7 +58,7 @@ it("SEC20 binds a wrapped key to its original account and never replaces it", as
     expect(await personalKey(state.storage.kv, env, a.id)).toBe(key);
   });
 });
-it("SEC16 checks access again on a signed grant after policy changes and revocation", async () => {
+async function attachmentFixture(mode: "ask" | "provide") {
   const a = await account("first");
   const address = addressRow(),
     mail = mailRow({ address_id: address.id });
@@ -79,7 +80,7 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
       origin_id: null,
       created_at: 1,
     });
-    upsertAttachmentRule(db, { ...rule, mode: "provide" }, 1);
+    upsertAttachmentRule(db, { ...rule, mode }, 1);
     insertAttachment(db, {
       id,
       mail_id: mail.id,
@@ -92,12 +93,45 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
     });
   });
   await sealFixture(a.id, mail.id);
-  const db = directory(env).db;
   const download = () =>
     callTool(a.key, "get_attachment", {
       attachment_id: id,
       request_key: "download-test",
     });
+  return { a, download, rule, mail, id, key };
+}
+it("SEC16 reopens the file name for approval and keeps it out of completed waits", async () => {
+  const { a, download } = await attachmentFixture("ask");
+  const requested = download();
+  const lookup = () =>
+    personal(a.id, (db) =>
+      db.first(
+        z.object({ id: ApprovalId }),
+        "SELECT id FROM approval_requests WHERE kind='attachment' AND status='pending'",
+      ),
+    );
+  await vi.waitFor(async () => expect(await lookup()).not.toBeNull());
+  const approval_id = (await lookup())!.id;
+  const approvals = await (await api(a.token, "list_approvals")).text();
+  expect(
+    await (await api(a.token, "approve", { approval_id })).json(),
+  ).toMatchObject({ status: "ok" });
+  const result = toolContentOf(await requested);
+  expect(JSON.stringify(result)).toContain("example.pdf");
+  expect(approvals).toContain("example.pdf");
+  const waits = await personal(a.id, (db) =>
+    db.all(
+      z.object({ result: z.string() }),
+      "SELECT result FROM waits WHERE tool='get_attachment'",
+    ),
+  );
+  expect(waits).toHaveLength(1);
+  expect(JSON.stringify(waits)).not.toContain("example.pdf");
+});
+it("SEC16 checks access again on a signed grant after policy changes and revocation", async () => {
+  const { a, download, rule, mail, id, key } =
+    await attachmentFixture("provide");
+  const db = directory(env).db;
   await db.exec(
     "CREATE TRIGGER deny_link BEFORE INSERT ON access_routes WHEN NEW.kind='link' BEGIN SELECT RAISE(ABORT, 'offline'); END;",
   );

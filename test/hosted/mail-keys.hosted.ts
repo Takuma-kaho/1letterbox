@@ -49,3 +49,23 @@ it("SEC20 binds versions to the owner, record, purpose and exact object", async 
     ).rejects.toThrow();
   });
 });
+
+it("SEC20 refuses to reuse a key slot or silently reset corrupt version state", async () => {
+  const a = await account("rotation");
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  await runInDurableObject(stub, async (_, state) => {
+    const kv = state.storage.kv;
+    kv.put("mail-key:2", "occupied");
+    await expect(rotateMailKey(state.storage, env, a.id)).rejects.toThrow(
+      "Concurrent",
+    );
+    expect(kv.get("mail-key:2")).toBe("occupied");
+    expect((await mailKeys(kv, env, a.id)).version).toBe(1);
+    kv.put("mail-key:active", 0);
+    await expect(mailKeys(kv, env, a.id)).rejects.toThrow(
+      "Invalid mail key version",
+    );
+  });
+});
