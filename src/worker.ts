@@ -62,6 +62,7 @@ import {
 } from "./store/receipts";
 import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
+import { mailKeys } from "./store/mail-keys";
 import { frameKey, personalKey } from "./store/personal-key";
 import { issueGrant, readGrant } from "./ops/mails/hosted-links";
 import { handleWeb } from "./entry/web/handle-web";
@@ -392,6 +393,15 @@ export class DataStore extends StoreBase {
     await this.#schedule();
   }
 
+  async mailFileKey(path: string, version?: number) {
+    const owner = this.owner();
+    if (!owner) throw new Error("Missing owner");
+    return (await mailKeys(this.ctx.storage.kv, this.env, owner)).file(
+      path,
+      version,
+    );
+  }
+
   downloadGrant(handle: string) {
     if (!this.owner()) return null;
     return readGrant(this.db, this.ctx.storage.kv, handle, systemClock.now());
@@ -504,7 +514,11 @@ export class DataStore extends StoreBase {
         limits,
         address_domain: this.env.ADDRESS_DOMAIN,
         encryption_key: key,
-        files: id ? personalFiles(this.env.FILES, id) : this.env.FILES,
+        files: id
+          ? personalFiles(this.env.FILES, id, (path, v) =>
+              this.mailFileKey(path, v),
+            )
+          : this.env.FILES,
         notifier: this.#notifier(key),
         ...(id
           ? {

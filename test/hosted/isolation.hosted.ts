@@ -1,3 +1,4 @@
+import { putMailFile } from "./fixtures";
 // Cross-entry integration for two independent stores under the same Worker.
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, expect, it } from "vitest";
@@ -133,13 +134,14 @@ it("SEC15 isolates Web frames, raw mail, attachments and exports even with ident
       raw_key: owner + "/" + id + "/raw",
     });
     const key = owner + "/" + id + "/" + file;
-    await env.FILES.put(
+    await putMailFile(
+      owner,
       mail.raw_key,
       "From: test@example.net\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>" +
         text +
         "</p>",
     );
-    await env.FILES.put(key, text);
+    await putMailFile(owner, key, text);
     await personal(owner, (db) => {
       insertAddress(db, address);
       insertMail(db, mail);
