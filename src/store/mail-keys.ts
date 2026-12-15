@@ -81,6 +81,7 @@ export async function mailKeys(kv: SyncKvStorage, env: Env, owner: UserId) {
     return JSON.stringify([owner, v, kind, id]);
   }
   return {
+    owner,
     version,
     async seal(kind: string, id: string, value: string) {
       return new Uint8Array(

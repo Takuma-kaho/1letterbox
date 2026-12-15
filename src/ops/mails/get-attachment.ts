@@ -154,13 +154,12 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
       case "waiting_approval":
         return resumeApproval(ctx, wait);
       case "done":
-        return stillGiven(ctx, wait.agent_id, keptResult(wait.result));
       case "waiting_arrival":
       case "not_arrived":
       case "expired":
       case "rejected":
       case "cancelled":
-        return keptResult(wait.result);
+        return stillGiven(ctx, wait.agent_id, keptResult(wait.result));
     }
   },
   // A call again gets the file only while the agent may still have it.
@@ -221,7 +220,7 @@ export const getAttachment: OperationDefinition<Input, Output, Prepared> = {
   storedResult: stored,
 };
 
-/** What is kept for the call: the file's ID, name, type, and size only. */
+/** Keep only the ID. Re-open metadata after authorization on a retry. */
 function stored(result: OpResult<Output>) {
   const { status, message_id, data } = result;
   return data === undefined
@@ -231,9 +230,6 @@ function stored(result: OpResult<Output>) {
         message_id,
         data: {
           attachment_id: data.attachment_id,
-          name: data.name,
-          type: data.type,
-          size: data.size,
         },
       };
 }
@@ -258,16 +254,19 @@ function attachmentIdOf(db: Db, rawInput: unknown): AttachmentId | null {
 function stillGiven(
   ctx: OperationContext,
   agentId: AgentId,
-  kept: OpResult<Output>,
+  kept: OpResult<KeptFile>,
 ): OpResult<Output> {
-  if (kept.status !== "ok" || kept.data === undefined) return kept;
+  if (kept.status !== "ok" || kept.data === undefined)
+    return { status: kept.status, message_id: kept.message_id };
   const found = fileOf(ctx.db, agentId, kept.data.attachment_id);
   if (found === null) return ENDED_RESULTS.cancelled;
   const access = attachmentAccess(
     { db: ctx.db, agentId, mail: found.mail, now: ctx.now },
     found.file,
   );
-  return access.status === "provided" ? kept : ENDED_RESULTS.cancelled;
+  return access.status === "provided"
+    ? given(found.file, kept.message_id === "A30")
+    : ENDED_RESULTS.cancelled;
 }
 
 function given(file: AttachmentRow, isApproved: boolean): OpResult<Output> {
@@ -385,18 +384,12 @@ function resumeApproval(ctx: OperationContext, wait: WaitRow): Step<Output> {
   return result;
 }
 
-const KeptData = z
-  .object({
-    attachment_id: AttachmentId,
-    name: z.string(),
-    type: z.string(),
-    size: z.number().int(),
-  })
-  .optional();
+const KeptFile = z.object({ attachment_id: AttachmentId });
+type KeptFile = z.infer<typeof KeptFile>;
 
-function keptResult(value: unknown): OpResult<Output> {
+function keptResult(value: unknown): OpResult<KeptFile> {
   const { status, message_id, data } = storedResultOf(value);
-  const kept = KeptData.parse(data);
+  const kept = KeptFile.optional().parse(data);
   return kept === undefined
     ? { status, message_id }
     : { status, message_id, data: kept };

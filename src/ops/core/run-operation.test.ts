@@ -12,7 +12,7 @@ import {
   oauthCredentialRow,
 } from "../../../test/helpers/rows";
 import { sha256Hex } from "../../shared/crypto";
-import { CredentialId, SessionId, newId } from "../../shared/ids";
+import { CredentialId, SessionId, UserId, newId } from "../../shared/ids";
 import type { AgentRow } from "../../store/agents";
 import { findAgent, insertAgent } from "../../store/agents";
 import { insertCredential } from "../../store/agent-credentials";
@@ -759,6 +759,7 @@ it.each(["account", "credential", "active"])(
     const result = await withDb((db) => {
       // This operation only needs an empty per-call mail view.
       const view = new MailView({
+        owner: newId(UserId),
         version: 1,
         seal: vi.fn(),
         open: vi.fn(),
