@@ -27,7 +27,13 @@ import { sha256Hex as sessionHash } from "./shared/crypto";
 import { hostedEntry } from "./entry/auth/hosted-entry";
 import { hostedWeb } from "./entry/web/hosted";
 import { accountLimits } from "./store/limits";
-import { pruneAccessRoutes } from "./store/access-routes";
+import { SCREEN_API } from "./shared/screen-api";
+import {
+  findCredentialByKeyHash,
+  deleteCredentialsByAgent,
+} from "./store/agent-credentials";
+import { revokeAgent as revokeKeyAgent } from "./store/agents";
+import { registerAccessRoute, pruneAccessRoutes } from "./store/access-routes";
 import { accountStatus, directory, recipientOwner } from "./store/directory";
 import { encryptSecret, importSecretKey } from "./shared/crypto";
 import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
@@ -145,6 +151,16 @@ import { recordMailFailure } from "./ops/receive/mail-failure";
 
 // Only expose operations whose storage dependencies are already scoped.
 const hostedNames = new Set([
+  "register_agent",
+  "rename_agent",
+  "hide_agent",
+  "unhide_agent",
+  "pause_agent",
+  "resume_agent",
+  "suspend_self",
+  "rename_profile",
+  "change_locale",
+  "change_agent_permission",
   "list_sessions",
   "revoke_session",
   "get_my_permissions",
@@ -355,7 +371,44 @@ export class DataStore extends StoreBase {
         (call.operation === "list_sessions" || call.operation === "get_agent"));
     try {
       const deps = await this.#executorDeps(accessOnly);
-      return deps ? await executeOperation(deps, call) : { kind: "failed" };
+      if (!deps) return { kind: "failed" };
+      const outcome = await executeOperation(deps, call);
+      const owner = this.owner();
+      if (
+        owner &&
+        call.operation === "register_agent" &&
+        outcome.kind === "result" &&
+        outcome.result.status === "ok"
+      ) {
+        const issued = SCREEN_API.register_agent.output.safeParse(
+          outcome.result.data,
+        );
+        if (issued.success) {
+          const { agent_id, key } = issued.data;
+          const credential = findCredentialByKeyHash(
+            this.db,
+            await sessionHash(key),
+          );
+          if (!credential || credential.agent_id !== agent_id)
+            return { kind: "failed" };
+          try {
+            await registerAccessRoute(
+              this.env,
+              { db: this.db, kv: this.ctx.storage.kv },
+              owner,
+              { kind: "key", target: credential.id },
+              key,
+            );
+          } catch {
+            this.db.transaction(() => {
+              deleteCredentialsByAgent(this.db, agent_id);
+              revokeKeyAgent(this.db, agent_id, systemClock.now());
+            });
+            return { kind: "failed" };
+          }
+        }
+      }
+      return outcome;
     } finally {
       await this.#afterOperation(revoke);
     }
@@ -549,8 +602,32 @@ export class DataStore extends StoreBase {
     );
   }
 
-  connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
-    return connectAgentInStore({ db: this.db, clock: systemClock }, input);
+  async connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
+    if (edition(this.env) === "self-hosted")
+      return connectAgentInStore({ db: this.db, clock: systemClock }, input);
+    const owner = this.owner();
+    if (!owner) return { kind: "unauthorized" };
+    const limits = await accountLimits(
+      this.env,
+      { edition: "hosted", user_id: owner },
+      systemClock.now(),
+    );
+    if (limits?.edition !== "hosted") return { kind: "unauthorized" };
+    const result = await connectAgentInStore(
+      { db: this.db, clock: systemClock, maximum: limits.limits.agents },
+      input,
+    );
+    if (result.kind === "ok") {
+      await registerAccessRoute(
+        this.env,
+        { db: this.db, kv: this.ctx.storage.kv },
+        owner,
+        { kind: "oauth", target: result.credential_id },
+        result.credential_id,
+      );
+      await this.#schedule();
+    }
+    return result;
   }
 
   reconnectChoices(appKey: string): ReconnectChoice[] {
