@@ -88,6 +88,7 @@
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.0",
     "@modelcontextprotocol/server": "2.4.0",
+    "@simplewebauthn/server": "14.2.0",
     "@zip.js/zip.js": "2.25.1",
     "lucide-react": "1.87.0",
     "postal-mime": "4.2.1",
