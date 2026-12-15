@@ -6,6 +6,7 @@ import { edition, type TenantContext } from "../shared/tenant";
 import { UserId } from "../shared/ids";
 import { openDb, type Db } from "./db";
 import { installForwardingVersions } from "./receipts";
+import { installMailStorage } from "./mail-content";
 import { getUser } from "./users";
 
 const scopedOwner = Symbol("verified store owner");
@@ -24,7 +25,10 @@ export class DataStore extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.db = openDb(ctx.storage);
-    if (edition(env) === "hosted") installForwardingVersions(this.db);
+    if (edition(env) === "hosted") {
+      installForwardingVersions(this.db);
+      installMailStorage(this.db);
+    }
   }
 
   /** Compare durable IDs, since the name may be unavailable after a restart. */

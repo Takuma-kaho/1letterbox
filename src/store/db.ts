@@ -1,6 +1,7 @@
 // Access to the SQLite database inside the data store. Every query takes its
 // values as bindings, never inside the SQL text.
 // See docs/05_development/01_coding_rules.md「5-1. 守りに関わる決まり」
+import type { MailView } from "./mail-content";
 import type { z } from "zod";
 import { MIGRATIONS } from "./schema";
 
@@ -12,7 +13,10 @@ const SCHEMA_VERSION_KEY = "schema_version";
 export class Db {
   readonly #storage: DurableObjectStorage;
 
-  constructor(storage: DurableObjectStorage) {
+  constructor(
+    storage: DurableObjectStorage,
+    readonly mail?: MailView,
+  ) {
     this.#storage = storage;
   }
 

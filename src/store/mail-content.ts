@@ -1,0 +1,239 @@
+// Hosted mail data. SQLite keeps lifecycle fields and opaque identifiers.
+// Only the per-call view holds opened headers. It is never attached to the DO.
+import { z } from "zod";
+import { MailId, AttachmentId, AddressId } from "../shared/ids";
+import type { Db, Row } from "./db";
+import type { MailKeys } from "./mail-keys";
+
+const Header = z.object({ from_address: z.string(), subject: z.string() });
+const Detail = z.object({
+  agent_text: z.string(),
+  message_id: z.string().nullable(),
+  in_reply_to: z.string().nullable(),
+  references: z.string().nullable(),
+});
+const FileName = z.object({ name: z.string(), type: z.string() });
+type Header = z.infer<typeof Header>;
+type Detail = z.infer<typeof Detail>;
+type FileName = z.infer<typeof FileName>;
+const Box = z.object({
+  id: MailId,
+  address_id: AddressId,
+  version: z.number(),
+  header: z.instanceof(ArrayBuffer),
+});
+const FileBox = z.object({
+  id: AttachmentId,
+  mail_id: MailId,
+  version: z.number(),
+  metadata: z.instanceof(ArrayBuffer),
+});
+type Box = z.infer<typeof Box>;
+type FileBox = z.infer<typeof FileBox>;
+
+export function installMailStorage(db: Db) {
+  db.transaction(() => {
+    db.run(`CREATE TABLE IF NOT EXISTS mail_boxes (
+ mail_id TEXT PRIMARY KEY REFERENCES mails(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
+    db.run(`CREATE TABLE IF NOT EXISTS attachment_boxes (
+ attachment_id TEXT PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL, metadata BLOB NOT NULL)`);
+    db.run(
+      "CREATE INDEX IF NOT EXISTS mails_by_time_id ON mails(received_at DESC,id DESC)",
+    );
+  });
+}
+
+export async function sealMail(
+  keys: MailKeys,
+  id: MailId,
+  address: AddressId,
+  header: Header,
+  detail: Detail,
+  files: readonly (FileName & { id: AttachmentId })[],
+) {
+  const target = id + ":" + address;
+  const [head, body, metadata] = await Promise.all([
+    keys.seal("header", target, JSON.stringify(header)),
+    keys.seal("detail", target, JSON.stringify(detail)),
+    Promise.all(
+      files.map(async ({ id: file, name, type }) => ({
+        file,
+        box: await keys.seal(
+          "attachment",
+          id + ":" + file,
+          JSON.stringify({ name, type }),
+        ),
+      })),
+    ),
+  ]);
+  return (db: Db) => {
+    db.run(
+      "INSERT INTO mail_boxes VALUES(?,?,?,?)",
+      id,
+      keys.version,
+      head,
+      body,
+    );
+    for (const { file, box } of metadata)
+      db.run(
+        "INSERT INTO attachment_boxes VALUES(?,?,?)",
+        file,
+        keys.version,
+        box,
+      );
+  };
+}
+
+const headers =
+  "SELECT m.id,m.address_id,b.version,b.header FROM mails m JOIN mail_boxes b ON m.id=b.mail_id";
+const files =
+  "SELECT a.id,a.mail_id,b.version,b.metadata FROM attachments a JOIN attachment_boxes b ON a.id=b.attachment_id";
+export class MailView {
+  readonly heads = new Map<string, Header>();
+  readonly details = new Map<string, Detail>();
+  readonly names = new Map<string, FileName>();
+  constructor(readonly keys: MailKeys) {}
+  private async header(row: Box) {
+    return Header.parse(
+      JSON.parse(
+        await this.keys.open(
+          row.version,
+          "header",
+          row.id + ":" + row.address_id,
+          row.header,
+        ),
+      ),
+    );
+  }
+  private async file(row: FileBox) {
+    this.names.set(
+      row.id,
+      FileName.parse(
+        JSON.parse(
+          await this.keys.open(
+            row.version,
+            "attachment",
+            row.mail_id + ":" + row.id,
+            row.metadata,
+          ),
+        ),
+      ),
+    );
+  }
+  async one(db: Db, id: string, body = false) {
+    const row = db.first(Box, headers + " WHERE m.id=?", id);
+    if (!row) return;
+    this.heads.set(row.id, await this.header(row));
+    if (body) {
+      const detail = db.first(
+        z.object({ detail: z.instanceof(ArrayBuffer) }),
+        "SELECT detail FROM mail_boxes WHERE mail_id=?",
+        id,
+      );
+      if (detail)
+        this.details.set(
+          row.id,
+          Detail.parse(
+            JSON.parse(
+              await this.keys.open(
+                row.version,
+                "detail",
+                row.id + ":" + row.address_id,
+                detail.detail,
+              ),
+            ),
+          ),
+        );
+    }
+    await Promise.all(
+      db
+        .all(FileBox, files + " WHERE a.mail_id=?", id)
+        .map((r) => this.file(r)),
+    );
+  }
+  async attachment(db: Db, id: string) {
+    const row = db.first(
+      z.object({ mail_id: MailId }),
+      "SELECT mail_id FROM attachments WHERE id=?",
+      id,
+    );
+    if (row) await this.one(db, row.mail_id);
+  }
+  async approvals(db: Db) {
+    for (const { target_id } of db.all(
+      z.object({ target_id: MailId }),
+      "SELECT DISTINCT target_id FROM approval_requests WHERE kind='attachment' AND status='pending'",
+    ))
+      await this.one(db, target_id);
+  }
+  async codes(db: Db) {
+    const rows = db.all(
+      Box,
+      headers +
+        " WHERE m.id IN (SELECT mail_id FROM codes WHERE status='pending')",
+    );
+    for (const r of rows) this.heads.set(r.id, await this.header(r));
+  }
+  // Run the same predicates on each bounded batch, retaining only matches.
+  // The transaction checks the filtered page against live policy again.
+  async page(
+    db: Db,
+    before: { at: number; id: string } | null,
+    limit: number,
+    select: () => { id: MailId }[],
+  ) {
+    const keep = new Map<string, Header>();
+    const pageRow = Box.extend({ received_at: z.number() });
+    let cursor = before;
+    while (keep.size < limit) {
+      const rows: z.infer<typeof pageRow>[] = db.all(
+        pageRow,
+        `SELECT m.id,m.address_id,m.received_at,b.version,b.header FROM mails m
+ CROSS JOIN mail_boxes b ON m.id=b.mail_id
+ ${cursor ? "WHERE (m.received_at,m.id)<(?,?)" : ""}
+ ORDER BY m.received_at DESC,m.id DESC LIMIT 128`,
+        ...(cursor ? [cursor.at, cursor.id] : []),
+      );
+      if (!rows.length) break;
+      this.heads.clear();
+      await Promise.all(
+        rows.map(async (row) => this.heads.set(row.id, await this.header(row))),
+      );
+      for (const r of select()) {
+        const value = this.heads.get(r.id);
+        if (!value) throw new Error("Missing mail header");
+        keep.set(r.id, value);
+        if (keep.size === limit) break;
+      }
+      const last = rows.at(-1);
+      if (!last || rows.length < 128) break;
+      cursor = { at: last.received_at, id: last.id };
+    }
+    this.heads.clear();
+    for (const [id, value] of keep) this.heads.set(id, value);
+  }
+  async exportRow(db: Db, table: string, row: Row) {
+    if (table === "mails" && typeof row.id === "string") {
+      await this.one(db, row.id, true);
+      const value = {
+        ...row,
+        ...this.heads.get(row.id),
+        ...this.details.get(row.id),
+      };
+      this.heads.clear();
+      this.details.clear();
+      this.names.clear();
+      return value;
+    }
+    if (table === "attachments" && typeof row.id === "string") {
+      const meta = db.first(FileBox, files + " WHERE a.id=?", row.id);
+      if (meta) await this.file(meta);
+      const value = { ...row, ...this.names.get(row.id) };
+      this.names.clear();
+      return value;
+    }
+    return row;
+  }
+}
