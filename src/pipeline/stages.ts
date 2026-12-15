@@ -6,7 +6,7 @@ import { verifyMail } from "../ops/receive/verify-mail";
 import type { StageHandlers } from "./handle-queue-batch";
 
 export const STAGES: StageHandlers = {
-  verify: (env, job) => verifyMail(env, job),
+  verify: (env, job, lease) => verifyMail(env, job, undefined, lease),
   store: storeMail,
-  notify: (env, job) => notifyMail(env, job),
+  notify: notifyMail,
 };

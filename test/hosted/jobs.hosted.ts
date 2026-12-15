@@ -27,7 +27,12 @@ import { hostedStage } from "../../src/ops/receive/hosted-jobs";
 import { STAGES } from "../../src/pipeline/stages";
 import { handleQueueBatch } from "../../src/pipeline/handle-queue-batch";
 import { HostedJob } from "../../src/shared/mail-job";
-import { insertMailConnection } from "../../src/store/mail-connections";
+import {
+  findMailConnection,
+  disconnectMailConnection,
+  restartMailConnection,
+  insertMailConnection,
+} from "../../src/store/mail-connections";
 import { newId, MailConnectionId, randomPart } from "../../src/shared/ids";
 import { systemClock } from "../../src/shared/clock";
 import * as logger from "../../src/shared/logger";
@@ -241,8 +246,9 @@ it("SEC17 recovers a stalled receipt, expires grants and caps failed retries", a
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it("SEC17 stops on a disconnected forwarding alias before the next stage", async () => {
+async function forwardedInbox() {
   const a = await inbox();
+  const connection = newId(MailConnectionId);
   const personalAddress = addressRow({
     address: "me@example.net",
     kind: "personal",
@@ -250,7 +256,7 @@ it("SEC17 stops on a disconnected forwarding alias before the next stage", async
   await personal(a.id, (db) => {
     insertAddress(db, personalAddress);
     insertMailConnection(db, {
-      id: newId(MailConnectionId),
+      id: connection,
       address_id: personalAddress.id,
       mail_service: "gmail",
       forward_address: a.address.address,
@@ -264,6 +270,28 @@ it("SEC17 stops on a disconnected forwarding alias before the next stage", async
       created_at: 1,
     });
   });
+  return { ...a, connection };
+}
+
+async function expectCancelled(
+  a: Awaited<ReturnType<typeof inbox>>,
+  msg: HostedJob,
+) {
+  const key = "job:" + msg.receipt_id;
+  await personal(a.id, (_, kv) => {
+    const receipt = kv.get<Receipt>(key);
+    if (receipt) kv.put(key, { ...receipt, retry_at: 1 });
+  });
+  expect(await runDurableObjectAlarm(a.stub)).toBe(true);
+  expect(await personal(a.id, (_, kv) => kv.get(key))).toBeUndefined();
+  expect(await env.FILES.get(a.id + "/" + msg.receipt_id + "/raw")).toBeNull();
+  const home = await api(a.token, "get_home_summary");
+  expect(home.status).toBe(200);
+  expect(await home.text()).not.toContain("W10");
+}
+
+it("SEC21 stops on a disconnected forwarding alias before the next stage", async () => {
+  const a = await forwardedInbox();
   const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
     metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
   });
@@ -273,8 +301,147 @@ it("SEC17 stops on a disconnected forwarding alias before the next stage", async
   await personal(a.id, (db) =>
     db.run("UPDATE mail_connections SET status='disconnected'"),
   );
-  await deliver(send.mock.calls[1]?.[0]);
+  const msg = HostedJob.parse(send.mock.calls[1]?.[0]);
+  await deliver(msg);
+  await expectCancelled(a, msg);
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("SEC20 cancels a deleted target even at expiry but keeps a paused mailbox", async () => {
+  const a = await inbox(),
+    b = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  await accept(b.address.address);
+  const deleted = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const paused = HostedJob.parse(send.mock.calls[1]?.[0]);
+  await personal(a.id, (db, kv) => {
+    db.run("UPDATE addresses SET status='deleted'");
+    const key = "job:" + deleted.receipt_id;
+    const r = kv.get<Receipt>(key);
+    if (!r) throw new Error("Missing receipt");
+    r.job.received_at = systemClock.now() - 86400000;
+    kv.put(key, r);
+  });
+  await expectCancelled(a, deleted);
+  await personal(b.id, (db, kv) => {
+    db.run("UPDATE addresses SET status='paused'");
+    const key = "job:" + paused.receipt_id;
+    kv.put(key, { ...kv.get<Receipt>(key), retry_at: 1 });
+  });
+  await runDurableObjectAlarm(b.stub);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(send.mock.calls[2]?.[0]).toEqual(paused);
+});
+
+it("SEC21 never transfers an old receipt to a reconnected alias with the same connection ID", async () => {
+  const a = await forwardedInbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  await deliver(send.mock.calls[0]?.[0]);
+  const old = HostedJob.parse(send.mock.calls[1]?.[0]);
+  const replacement = randomPart(10) + "@agent.example.com";
+  await personal(a.id, (db) => {
+    disconnectMailConnection(db, a.connection);
+    restartMailConnection(db, a.connection, replacement);
+  });
+  await directory(env)
+    .db.prepare("UPDATE address_routes SET lookup=? WHERE user_id=?")
+    .bind(await routeHash(env, "recipient", replacement), a.id)
+    .run();
+  await deliver(old);
+  expect(await personal(a.id, (db) => findMail(db, old.receipt_id))).toBeNull();
+  await expectCancelled(a, old);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect((await accept(replacement)).kind).toBe("accepted");
+  const fresh = HostedJob.parse(send.mock.calls[2]?.[0]);
+  await deliver(fresh);
+  const store = HostedJob.parse(send.mock.calls[3]?.[0]);
+  await personal(a.id, (_, kv) => {
+    const key = "job:" + store.receipt_id;
+    kv.put(key, { ...kv.get<Receipt>(key), retry_at: 1 });
+  });
+  await runDurableObjectAlarm(a.stub);
+  expect(send.mock.calls[4]?.[0]).toEqual(store);
+  await deliver(store);
+  expect(
+    await personal(a.id, (db) => findMail(db, store.receipt_id)),
+  ).not.toBeNull();
+});
+
+it("SEC21 rejects an old confirmation and verification completing during a reconnect", async () => {
+  const a = await forwardedInbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  const decision = await a.stub.decideRecipient(a.address.address);
+  if (decision.kind !== "accept" || !decision.connection)
+    throw new Error("Missing connection");
+  await accept(a.address.address);
+  const msg = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const job = await a.stub.claimStage(msg, "first");
+  if (!job) throw new Error("Missing job");
+  await personal(a.id, (db) =>
+    restartMailConnection(db, a.connection, "other@agent.example.com"),
+  );
+  await a.stub.markConnectionReceived(
+    a.connection,
+    systemClock.now(),
+    msg.receipt_id,
+    "first",
+  );
+  expect(
+    await a.stub.saveConfirmCode(
+      a.connection,
+      new ArrayBuffer(1),
+      decision.connection.version,
+    ),
+  ).toBe(false);
+  expect(await a.stub.registerReceipt(job, decision.connection.version)).toBe(
+    false,
+  );
+  expect(
+    await a.stub.finishStage(msg, "first", { ...job, stage: "store" }),
+  ).toBe(false);
+  expect(
+    await personal(a.id, (db) => findMailConnection(db, a.connection)),
+  ).toMatchObject({
+    status: "waiting_confirm",
+    confirm_code: null,
+    last_received_at: null,
+  });
+  await expectCancelled(a, msg);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("SEC20 preserves already stored mail when a pending notification is cancelled", async () => {
+  const a = await forwardedInbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  await deliver(send.mock.calls[0]?.[0]);
+  await deliver(send.mock.calls[1]?.[0]);
+  const msg = HostedJob.parse(send.mock.calls[2]?.[0]);
+  expect(msg.stage).toBe("notify");
+  const key = "job:" + msg.receipt_id;
+  await personal(a.id, (db, kv) => {
+    disconnectMailConnection(db, a.connection);
+    kv.put(key, { ...kv.get<Receipt>(key), retry_at: 1 });
+  });
+  await runDurableObjectAlarm(a.stub);
+  expect(await personal(a.id, (_, kv) => kv.get(key))).toBeUndefined();
+  expect(
+    await personal(a.id, (db) => findMail(db, msg.receipt_id)),
+  ).not.toBeNull();
+  expect(
+    await env.FILES.get(a.id + "/" + msg.receipt_id + "/raw"),
+  ).not.toBeNull();
+  expect(send).toHaveBeenCalledTimes(3);
 });
 
 it("SEC20 removes stale uploads after a failed commit followed by a successful retry", async () => {

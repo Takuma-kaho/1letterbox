@@ -8,7 +8,11 @@ import type { MailJob } from "../../shared/mail-job";
 import { getDataStore } from "../../store/data-store";
 
 /** Run the notify stage. The mail is done after it. */
-export async function notifyMail(env: Env, job: MailJob): Promise<null> {
-  await getDataStore(env).wakeAddress(job.address_id);
+export async function notifyMail(
+  env: Env,
+  job: MailJob,
+  lease?: string,
+): Promise<null> {
+  await getDataStore(env).wakeAddress(job.address_id, job.mail_id, lease);
   return null;
 }

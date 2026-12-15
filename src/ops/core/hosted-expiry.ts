@@ -12,6 +12,7 @@ import { nextSweep, queueSweep, sweepFiles } from "../receive/receipt-cleanup";
 import {
   delivery,
   receiptDeadline,
+  receiptRecipient,
   RETRY_MS,
   type Receipt,
 } from "../../store/receipts";
@@ -154,15 +155,20 @@ async function retryReceipts(
     if (!receipt) continue;
     const expired = receiptDeadline(receipt.job) <= now;
     if (!expired && receipt.retry_at > now) continue;
-    if (expired || receipt.attempts > PIPELINE_RETRIES) {
-      recordMailFailure(deps, receipt.job.mail_id, "cleanup_pending");
+    const cancelled =
+      receiptRecipient(deps.db, receipt.job, receipt.forwarding_version) ===
+      null;
+    if (cancelled || expired || receipt.attempts > PIPELINE_RETRIES) {
+      if (!cancelled)
+        recordMailFailure(deps, receipt.job.mail_id, "cleanup_pending");
       queueSweep(kv, receipt.job.mail_id, now);
       kv.delete(key);
       continue;
     }
     const { job, attempts } = receipt;
     // Release a stalled lease before sending. A new claim can start during send.
-    kv.put<Receipt>(key, { job, attempts, retry_at: now + RETRY_MS });
+    delete receipt.lease;
+    kv.put<Receipt>(key, { ...receipt, retry_at: now + RETRY_MS });
     if (deps.suspended) continue;
     try {
       await env.MAIL_QUEUE.send(delivery(id, job));
