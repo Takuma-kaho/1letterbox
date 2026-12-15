@@ -79,7 +79,6 @@ async function setupSendHarness(
   sendHandler?: (mail: OutgoingEmailPayload) => Promise<SendMailOutcome>,
   retentionDays: number | null = null,
   capped = false,
-  pausedForService = false,
 ) {
   const clock = new FakeClock(1_796_400_000_000);
   const user = userRow({
@@ -175,7 +174,7 @@ async function setupSendHarness(
         : {}),
       address_domain: TEST_ADDRESS_DOMAIN,
       encryption_key: TEST_ENCRYPTION_KEY,
-      sendingPaused: pausedForService,
+      sendingPaused: false,
       files: env.FILES,
       emailSender,
       ...(capped
@@ -222,25 +221,12 @@ async function setupSendHarness(
     otherAddress,
     callAgent,
     callUser,
+    stopService: () => {
+      deps.config.sendingPaused = true;
+    },
   };
 }
 
-it("honors the operator stop before queuing or dispatching", async () => {
-  await withDb(async (db) => {
-    const h = await setupSendHarness(db, undefined, null, false, true);
-    expect(
-      await h.callAgent("send_mail", {
-        from_address_id: h.address.id,
-        to: ["to@example.org"],
-        subject: "Test",
-        body: "Paused",
-        request_key: "paused-service-0001",
-      }),
-    ).toMatchObject({ result: { status: "not_available", message_id: "A36" } });
-    expect(listPendingApprovals(db, h.clock.now())).toHaveLength(0);
-    expect(h.sent).toHaveLength(0);
-  });
-});
 it.each([true, false])(
   "checks the final monthly slot during approval (%s)",
   async (before) => {
@@ -1253,4 +1239,22 @@ it.each([
       expect(h.sent).toHaveLength(1);
     },
   );
+});
+
+it("honors the operator stop before queuing or dispatching", async () => {
+  await withDb(async (db) => {
+    const h = await setupSendHarness(db);
+    h.stopService();
+    expect(
+      await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["to@example.org"],
+        subject: "Test",
+        body: "Paused",
+        request_key: "paused-service-0001",
+      }),
+    ).toMatchObject({ result: { status: "not_available", message_id: "A36" } });
+    expect(listPendingApprovals(db, h.clock.now())).toHaveLength(0);
+    expect(h.sent).toHaveLength(0);
+  });
 });
