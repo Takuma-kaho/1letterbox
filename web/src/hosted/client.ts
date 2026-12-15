@@ -1,3 +1,7 @@
+import {
+  startAuthentication,
+  startRegistration,
+} from "@simplewebauthn/browser";
 import { z } from "zod";
 export function hosted() {
   return (
@@ -37,7 +41,7 @@ export async function passkey(
     "/auth/options",
     { action },
   );
-  // Native WebAuthn codecs validate the complete options including binary IDs.
+  // The browser helper converts binary IDs even without native JSON codecs.
   const creation = z.looseObject({
     challenge: z.string(),
     user: z.object({
@@ -50,19 +54,8 @@ export async function passkey(
       z.object({ alg: z.number(), type: z.literal("public-key") }),
     ),
   });
-  const credential = create
-    ? await navigator.credentials.create({
-        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
-          creation.parse(options),
-        ),
-      })
-    : await navigator.credentials.get({
-        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
-      });
-  if (!(credential instanceof PublicKeyCredential))
-    throw Error("Verification cancelled");
-  return request(Outcome, "/auth/verify", {
-    response: credential.toJSON(),
-    recovery,
-  });
+  const response = create
+    ? await startRegistration({ optionsJSON: creation.parse(options) })
+    : await startAuthentication({ optionsJSON: options });
+  return request(Outcome, "/auth/verify", { response, recovery });
 }

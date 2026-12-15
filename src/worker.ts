@@ -22,6 +22,7 @@ import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
 import { admit, type Admission } from "./ops/auth/onboard";
 import { challenge, prove, remember, device } from "./ops/auth/device";
+import { getUser } from "./store/users";
 import { findSessionByTokenHash } from "./store/sessions";
 import { sha256Hex as sessionHash } from "./shared/crypto";
 import { hostedEntry } from "./entry/auth/hosted-entry";
@@ -594,6 +595,7 @@ export class DataStore extends StoreBase {
         this.env.HOSTED_APP_ORIGIN,
         owner,
         create,
+        getUser(this.db)?.display_name,
       ),
     );
   }

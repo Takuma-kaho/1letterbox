@@ -17,18 +17,21 @@ const basic = z.object({
   rawId: z.string(),
   type: z.literal("public-key"),
   clientExtensionResults: z.object({}),
+  authenticatorAttachment: z.enum(["platform", "cross-platform"]).nullish(),
 });
 const assertion = basic.extend({
   response: z.object({
     clientDataJSON: z.string(),
     authenticatorData: z.string(),
     signature: z.string(),
+    userHandle: z.string().nullish(),
   }),
 });
 const registration = basic.extend({
   response: z.object({
     clientDataJSON: z.string(),
     attestationObject: z.string(),
+    transports: z.array(z.string().min(1).max(32)).max(16).optional(),
   }),
 });
 export const DEVICE = "device:v1";
@@ -41,25 +44,36 @@ export async function challenge(
   origin: string,
   id: UserId,
   create: boolean,
+  displayName?: string | null,
 ) {
   const rpID = new URL(origin).hostname;
   const saved = device(kv);
-  if (create)
+  if (create) {
+    const name = displayName?.trim() || `1LetterBox · ${id.slice(-6)}`;
     return generateRegistrationOptions({
       rpID,
       rpName: "1LetterBox",
-      userName: id,
+      userName: name,
+      userDisplayName: name,
       userID: new TextEncoder().encode(id),
       authenticatorSelection: {
         userVerification: "required",
         residentKey: "preferred",
       },
     });
+  }
   if (!saved) throw Error("Missing passkey");
   return generateAuthenticationOptions({
     rpID,
     userVerification: "required",
-    allowCredentials: [{ id: saved.credential.id }],
+    allowCredentials: [
+      {
+        id: saved.credential.id,
+        ...(saved.credential.transports?.length
+          ? { transports: saved.credential.transports }
+          : {}),
+      },
+    ],
   });
 }
 export async function prove(
@@ -85,9 +99,19 @@ export async function prove(
         : !saved || !recovery || saved.backup !== (await sha256Hex(recovery))
     )
       throw Error("Cannot enroll");
+    const {
+      authenticatorAttachment,
+      response: attestation,
+      ...identity
+    } = registration.parse(response);
+    const { transports, ...payload } = attestation;
     const result = await verifyRegistrationResponse({
       ...options,
-      response: registration.parse(response),
+      response: {
+        ...identity,
+        ...(authenticatorAttachment ? { authenticatorAttachment } : {}),
+        response: { ...payload, ...(transports?.length ? { transports } : {}) },
+      },
     });
     if (!result.verified) throw Error("Registration rejected");
     const backup = randomPart(26);
@@ -100,12 +124,21 @@ export async function prove(
     return backup;
   }
   if (!saved) throw Error("No key");
-  const input = assertion.parse(response);
+  const {
+    authenticatorAttachment,
+    response: signed,
+    ...input
+  } = assertion.parse(response);
+  const { userHandle, ...payload } = signed;
   if (input.id !== saved.credential.id) throw Error("Wrong passkey");
   const result = await verifyAuthenticationResponse({
     ...options,
     credential: saved.credential,
-    response: input,
+    response: {
+      ...input,
+      ...(authenticatorAttachment ? { authenticatorAttachment } : {}),
+      response: { ...payload, ...(userHandle ? { userHandle } : {}) },
+    },
   });
   if (!result.verified) throw Error("Authentication rejected");
   await beforeCommit?.();
