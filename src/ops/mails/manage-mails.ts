@@ -700,6 +700,14 @@ export const readAnyMail: OperationDefinition<
           };
 
     const pendingRow = findPendingApprovalForMail(ctx.db, mail.id, ctx.now);
+    // Reuse only this detail's opened sender. Other operations must still
+    // resolve eligible codes independently of any headers they have read.
+    if (
+      pendingRow &&
+      mail.status === "normal" &&
+      (mail.delete_at === null || mail.delete_at > ctx.now)
+    )
+      ctx.db.mail?.senders.set(mail.id, mail.from_address);
 
     return {
       status: "ok",
