@@ -1,3 +1,5 @@
+import { rotateMailKey } from "../../src/store/mail-keys";
+import { putMailFile } from "./fixtures";
 // Hosted file, key and download isolation.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
@@ -61,7 +63,7 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
     mail = mailRow({ address_id: address.id });
   const id = newId(AttachmentId),
     key = a.id + "/" + mail.id + "/" + id;
-  await env.FILES.put(key, "test");
+  await putMailFile(a.id, key, "test");
   const rule = { agent_id: a.agent.id, sender: mail.from_address };
   await personal(a.id, (db) => {
     insertAddress(db, address);
@@ -120,7 +122,7 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
   ).toBe("test");
   await env.FILES.delete(key);
   expect((await exports.default.fetch(url)).status).toBe(404);
-  await env.FILES.put(key, "test");
+  await putMailFile(a.id, key, "test");
   await personal(a.id, (db) => db.run("UPDATE mails SET delete_at=1"));
   expect((await exports.default.fetch(url)).status).toBe(404);
   await personal(a.id, (db) => db.run("UPDATE mails SET delete_at=NULL"));
@@ -162,4 +164,42 @@ it("SEC20 refuses missing keys instead of recreating them", async () => {
       expect(state.storage.kv.get("data-key:v1")).toBeUndefined();
     },
   );
+});
+
+it("SEC20 authenticates hosted files before range reads, including across rotation", async () => {
+  const a = await account("raw");
+  const path = a.id + "/m_example/raw";
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  const files = personalFiles(env.FILES, a.id, (key, v) =>
+    stub.mailFileKey(key, v),
+  );
+  const bytes = new Uint8Array([0, 255, 1, 254, 0, 128]);
+  await files.put(path, bytes.buffer);
+  const object = await env.FILES.get(path);
+  const sealed = await object!.arrayBuffer();
+  expect(sealed.byteLength).toBe(bytes.byteLength + 29);
+  await runInDurableObject(stub, async (_, state) => {
+    await rotateMailKey(state.storage, env, a.id);
+  });
+  expect(new Uint8Array(await (await files.get(path))!.arrayBuffer())).toEqual(
+    bytes,
+  );
+  expect(
+    await (
+      await files.get(path, { range: { offset: 1, length: 2 } })
+    )?.arrayBuffer(),
+  ).toEqual(bytes.slice(1, 3).buffer);
+  expect(
+    await (await files.get(path, { range: { suffix: 2 } }))?.arrayBuffer(),
+  ).toEqual(bytes.slice(-2).buffer);
+  const other = path + "-other";
+  await env.FILES.put(other, sealed, { customMetadata: { mailVersion: "1" } });
+  await expect(files.get(other)).rejects.toThrow();
+  await env.FILES.put(other, "unsealed");
+  await expect(files.get(other)).rejects.toThrow();
+  await expect(
+    personalFiles(env.FILES, a.id).put(path, bytes.buffer),
+  ).rejects.toThrow();
 });

@@ -15,7 +15,8 @@ import {
 } from "../../src/store/directory";
 import { registerAccessRoute } from "../../src/store/access-routes";
 import { provisionKey } from "../../src/store/personal-key";
-import { storeName } from "../../src/store/data-store";
+import { filesFor } from "../../src/store/personal-files";
+import { openPersonalStore, storeName } from "../../src/store/data-store";
 import { insertUser } from "../../src/store/users";
 import { insertSession } from "../../src/store/sessions";
 import { insertAgent } from "../../src/store/agents";
@@ -132,4 +133,14 @@ export function api(
     headers: { Origin: ORIGIN, Cookie: "__Host-session=" + token },
     body: JSON.stringify(input),
   });
+}
+
+export async function putMailFile(
+  owner: UserId,
+  path: string,
+  content: string,
+) {
+  const scoped = await openPersonalStore(env, owner);
+  if (!scoped) throw new Error("Missing fixture owner");
+  await filesFor(scoped).put(path, new TextEncoder().encode(content).buffer);
 }

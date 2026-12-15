@@ -37,11 +37,19 @@ export async function encryptSecret(
   plaintext: string,
   context: string,
 ): Promise<Uint8Array> {
+  return encryptBytes(key, new TextEncoder().encode(plaintext), context);
+}
+
+export async function encryptBytes(
+  key: CryptoKey,
+  bytes: Uint8Array,
+  context: string,
+): Promise<Uint8Array<ArrayBuffer>> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const sealed = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(context) },
     key,
-    new TextEncoder().encode(plaintext),
+    bytes,
   );
   const out = new Uint8Array(1 + IV_BYTES + sealed.byteLength);
   out[0] = FORMAT_VERSION;
@@ -56,6 +64,14 @@ export async function decryptSecret(
   sealed: Uint8Array,
   context: string,
 ): Promise<string> {
+  return new TextDecoder().decode(await decryptBytes(key, sealed, context));
+}
+
+export async function decryptBytes(
+  key: CryptoKey,
+  sealed: Uint8Array,
+  context: string,
+): Promise<ArrayBuffer> {
   if (sealed[0] !== FORMAT_VERSION) throw new Error("Unknown secret format.");
   const plain = await crypto.subtle.decrypt(
     {
@@ -66,7 +82,7 @@ export async function decryptSecret(
     key,
     sealed.subarray(1 + IV_BYTES),
   );
-  return new TextDecoder().decode(plain);
+  return plain;
 }
 
 /** SHA-256 of a text, as lowercase hex. Used for keys, tokens, and retired addresses. */
