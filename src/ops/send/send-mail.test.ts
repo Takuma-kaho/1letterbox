@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { FakeClock } from "../../../test/helpers/clock";
+import { installSendBudget as prepareBudget } from "../../store/send-budget";
+import { planLimits as budgetLimits } from "../../shared/contract";
 import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
@@ -76,6 +78,7 @@ async function setupSendHarness(
   db: Db,
   sendHandler?: (mail: OutgoingEmailPayload) => Promise<SendMailOutcome>,
   retentionDays: number | null = null,
+  capped = false,
   pausedForService = false,
 ) {
   const clock = new FakeClock(1_796_400_000_000);
@@ -175,6 +178,17 @@ async function setupSendHarness(
       sendingPaused: pausedForService,
       files: env.FILES,
       emailSender,
+      ...(capped
+        ? {
+            limits: {
+              edition: "hosted" as const,
+              limits: {
+                ...budgetLimits("free", 1),
+                monthly_dedicated_sends: 1,
+              },
+            },
+          }
+        : {}),
     },
     waiter,
   };
@@ -213,7 +227,7 @@ async function setupSendHarness(
 
 it("honors the operator stop before queuing or dispatching", async () => {
   await withDb(async (db) => {
-    const h = await setupSendHarness(db, undefined, null, true);
+    const h = await setupSendHarness(db, undefined, null, false, true);
     expect(
       await h.callAgent("send_mail", {
         from_address_id: h.address.id,
@@ -227,6 +241,39 @@ it("honors the operator stop before queuing or dispatching", async () => {
     expect(h.sent).toHaveLength(0);
   });
 });
+it.each([true, false])(
+  "checks the final monthly slot during approval (%s)",
+  async (before) => {
+    await withDb(async (db) => {
+      prepareBudget(db);
+      const h = await setupSendHarness(db, undefined, null, true);
+      expect(
+        await h.callAgent("send_mail", {
+          from_address_id: h.address.id,
+          to: ["review@elsewhere.org"],
+          subject: "Test",
+          body: "Approval",
+          request_key: "budget-test-00001",
+        }),
+      ).toMatchObject({ result: { status: "waiting_approval" } });
+      const date = new Date(h.clock.now());
+      const start = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+      if (before) db.run("INSERT INTO send_budget VALUES('other',?)", start);
+      else
+        db.run(
+          `CREATE TRIGGER final_slot AFTER UPDATE OF status ON approval_requests BEGIN INSERT INTO send_budget VALUES('other',${start});END`,
+        );
+      expect(
+        await h.callUser("approve", {
+          approval_id: listPendingApprovals(db, h.clock.now())[0]!.id,
+        }),
+      ).toMatchObject({
+        result: { status: "rate_limited", message_id: "E10" },
+      });
+      expect(h.sent).toHaveLength(0);
+    });
+  },
+);
 describe("send_mail helpers", () => {
   it("evaluates send approval rules, daily limits, attachment rules, and file checks", () => {
     const rules = [{ recipient: "@example.com" }];
