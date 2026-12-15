@@ -375,11 +375,9 @@ it("SEC21 never transfers an old receipt to a reconnected alias with the same co
 
 it("SEC21 rejects an old confirmation and verification completing during a reconnect", async () => {
   const a = await forwardedInbox();
-  const send = vi
-    .spyOn(env.MAIL_QUEUE, "send")
-    .mockResolvedValue({
-      metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
-    });
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
   const decision = await a.stub.decideRecipient(a.address.address);
   if (decision.kind !== "accept" || !decision.connection)
     throw new Error("Missing connection");
@@ -422,11 +420,9 @@ it("SEC21 rejects an old confirmation and verification completing during a recon
 
 it("SEC20 preserves already stored mail when a pending notification is cancelled", async () => {
   const a = await forwardedInbox();
-  const send = vi
-    .spyOn(env.MAIL_QUEUE, "send")
-    .mockResolvedValue({
-      metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
-    });
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
   await accept(a.address.address);
   await deliver(send.mock.calls[0]?.[0]);
   await deliver(send.mock.calls[1]?.[0]);
