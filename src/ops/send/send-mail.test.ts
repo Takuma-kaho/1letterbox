@@ -193,12 +193,24 @@ async function setupSendHarness(
   };
 
   const callAgent = (operation: string, input: unknown) =>
-    executeOperation(deps, {
-      channel: "mcp",
-      credential: { method: "key", key: agentKey },
-      operation,
-      input,
-    });
+    // Exercise the approval quota independently of the encrypted send fixture.
+    executeOperation(
+      capped
+        ? {
+            ...deps,
+            config: {
+              ...deps.config,
+              limits: { edition: "self-hosted" as const },
+            },
+          }
+        : deps,
+      {
+        channel: "mcp",
+        credential: { method: "key", key: agentKey },
+        operation,
+        input,
+      },
+    );
 
   const callUser = (operation: string, input: unknown) =>
     executeOperation(deps, {
