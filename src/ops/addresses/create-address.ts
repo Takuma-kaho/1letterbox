@@ -23,6 +23,9 @@ import {
 } from "../../shared/ids";
 import {
   addressExists,
+  findAddress,
+  isAddressOwner,
+  listNonDeletedAddresses,
   countOwnedAddresses,
   insertAddress,
   isRetiredAddress,
@@ -65,7 +68,18 @@ export const createAddress: OperationDefinition<
     if (ctx.actor.type !== "agent")
       return { status: "not_available", message_id: "A18" };
     const agentId = ctx.actor.agent_id;
-    if (countOwnedAddresses(ctx.db, agentId) >= ADDRESSES_PER_AGENT)
+    const plan = ctx.limits.edition === "hosted" ? ctx.limits.limits : null;
+    if (
+      plan &&
+      plan.addresses !== null &&
+      listNonDeletedAddresses(ctx.db).filter((a) => a.kind === "dedicated")
+        .length >= plan.addresses
+    )
+      return { status: "address_limit", message_id: "A17" };
+    if (
+      countOwnedAddresses(ctx.db, agentId) >=
+      (plan?.addresses_per_agent ?? ADDRESSES_PER_AGENT)
+    )
       return { status: "address_limit", message_id: "A17" };
 
     const address = candidates.find(
@@ -118,6 +132,21 @@ export const createAddress: OperationDefinition<
       message_id: "A28",
     };
   },
+  replay(ctx, _input, first) {
+    const { data, ...result } = first;
+    if (first.status !== "ok") return result;
+    const issued = z
+      .object({ address_id: AddressId, address: z.string() })
+      .parse(data);
+    if (
+      ctx.limits.edition === "hosted" &&
+      (ctx.actor.type !== "agent" ||
+        findAddress(ctx.db, issued.address_id)?.status === "deleted" ||
+        !isAddressOwner(ctx.db, ctx.actor.agent_id, issued.address_id))
+    )
+      return { status: "not_found", message_id: "A07" };
+    return { ...result, data: issued };
+  },
   storedResult: (result) => result,
 };
 
@@ -126,12 +155,16 @@ async function makeCandidates(config: OperationConfig): Promise<Candidate[]> {
   if (config.address_domain === "")
     throw new Error("The address domain is not set.");
   const domain = config.address_domain.toLowerCase();
-  return Promise.all(
+  const candidates = await Promise.all(
     Array.from({ length: CANDIDATES }, async () => {
       const address = `${randomPart(ADDRESS_LOCAL_PART_LENGTH)}@${domain}`;
       return { address, hash: await sha256Hex(address) };
     }),
   );
+  if (!config.unused_address) return candidates;
+  for (const candidate of candidates)
+    if (await config.unused_address(candidate.address)) return [candidate];
+  return [];
 }
 
 /** The ID of the service with this name, added if it is new. */

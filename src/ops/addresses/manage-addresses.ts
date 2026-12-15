@@ -30,6 +30,7 @@ import { toIso } from "../../shared/time";
 import type { OpResult } from "../../shared/types";
 import {
   findAddress,
+  countOwnedAddresses,
   findAddressOwner,
   insertRetiredAddress,
   isAddressOwner,
@@ -639,6 +640,13 @@ export function moveAddress(
   const ownerId = findAddressOwner(ctx.db, addressId);
   if (ownerId === null) return { status: "not_found", message_id: "A07" };
 
+  if (
+    ctx.limits.edition === "hosted" &&
+    ownerId !== toAgentId &&
+    countOwnedAddresses(ctx.db, toAgentId) >=
+      ctx.limits.limits.addresses_per_agent
+  )
+    return { status: "address_limit", message_id: "A17" };
   cancelAddressApprovals(ctx, addressId, ownerId);
   ctx.db.run(
     "UPDATE outgoing_mails SET status = 'cancelled' WHERE from_address_id = ? AND agent_id = ? AND status = 'waiting'",
