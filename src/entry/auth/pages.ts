@@ -219,6 +219,7 @@ export function consentPage(
      */
     name: { value: string; taken: boolean };
     agents: readonly ConsentAgent[];
+    limit: number | null;
   },
 ): string {
   const loopback = consent.redirect_is_loopback
@@ -258,8 +259,11 @@ export function consentPage(
     const otherSection =
       otherAppAgents.length === 0
         ? ""
-        : `<details class="other-agents"><summary>${escapeHtml(screenText(locale, "consent.otherAgents"))}</summary><div class="other-list">\n${otherAppAgents.map(agentChoice).join("\n")}\n</div></details>`;
-    const newChoice = `<div class="new-choice">${choice("new", screenText(locale, "consent.asNew"), null, !hasSameApp || consent.name.taken)}${nameField}</div>`;
+        : `<details class="other-agents"${consent.limit !== null ? " open" : ""}><summary>${escapeHtml(screenText(locale, "consent.otherAgents"))}</summary><div class="other-list">\n${otherAppAgents.map(agentChoice).join("\n")}\n</div></details>`;
+    const newChoice =
+      consent.limit !== null
+        ? `<p class="note" role="alert">${escapeHtml(screenText(locale, "consent.limit").replace("{count}", String(consent.limit)))}</p>`
+        : `<div class="new-choice">${choice("new", screenText(locale, "consent.asNew"), null, !hasSameApp || consent.name.taken)}${nameField}</div>`;
     const parts = [sameRows, otherSection, newChoice].filter(
       (part) => part !== "",
     );

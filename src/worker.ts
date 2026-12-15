@@ -32,6 +32,8 @@ import { accountLimits } from "./store/limits";
 import { SCREEN_API } from "./shared/screen-api";
 import {
   findCredentialByKeyHash,
+  findCredentialByConsentHash,
+  discardOauthCredential,
   deleteCredentialsByAgent,
 } from "./store/agent-credentials";
 import { revokeAgent as revokeKeyAgent } from "./store/agents";
@@ -680,21 +682,41 @@ export class DataStore extends StoreBase {
       systemClock.now(),
     );
     if (limits?.edition !== "hosted") return { kind: "unauthorized" };
-    const result = await connectAgentInStore(
-      { db: this.db, clock: systemClock, maximum: limits.limits.agents },
-      input,
-    );
-    if (result.kind === "ok") {
-      await registerAccessRoute(
-        this.env,
-        { db: this.db, kv: this.ctx.storage.kv },
-        owner,
-        { kind: "oauth", target: result.credential_id },
-        result.credential_id,
+    return this.ctx.blockConcurrencyWhile(async (): Promise<ConnectOutcome> => {
+      const previous = findCredentialByConsentHash(this.db, input.consent_hash);
+      const result = await connectAgentInStore(
+        { db: this.db, clock: systemClock, maximum: limits.limits.agents },
+        input,
       );
-      await this.#schedule();
-    }
-    return result;
+      if (result.kind === "ok") {
+        try {
+          // Re-publish exact retries so an uncertain directory write can recover.
+          await registerAccessRoute(
+            this.env,
+            { db: this.db, kv: this.ctx.storage.kv },
+            owner,
+            { kind: "oauth", target: result.credential_id },
+            result.credential_id,
+          );
+        } catch {
+          if (!previous) {
+            this.db.transaction(() => {
+              discardOauthCredential(
+                this.db,
+                result.credential_id,
+                input.consent_hash,
+              );
+              if (input.agent.kind === "new")
+                revokeKeyAgent(this.db, result.agent_id, systemClock.now());
+            });
+            await this.#afterOperation(true);
+          }
+          return { kind: "unavailable" };
+        }
+        await this.#schedule();
+      }
+      return result;
+    });
   }
 
   reconnectChoices(appKey: string): ReconnectChoice[] {

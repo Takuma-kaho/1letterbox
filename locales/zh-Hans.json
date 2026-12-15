@@ -361,6 +361,7 @@
     "consent.otherAgents": "其他代理",
     "consent.nameLabel": "名称",
     "consent.namePlaceholder": "例如：{app}（工作）",
+    "consent.limit": "当前套餐最多可连接 {count} 个智能体。请选择已有的智能体重新连接。",
     "consent.nameTaken": "已有同名的代理。请换一个名称。",
     "consent.suspendedNote": "已停止",
     "privacy.title": "隐私政策",

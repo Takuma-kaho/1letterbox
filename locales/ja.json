@@ -361,6 +361,7 @@
     "consent.otherAgents": "ほかのエージェント",
     "consent.nameLabel": "名前",
     "consent.namePlaceholder": "例：{app}（仕事用）",
+    "consent.limit": "現在のプランではエージェントを{count}体まで接続できます。再接続するエージェントを選んでください。",
     "consent.nameTaken": "同じ名前のエージェントがあります。別の名前を付けてください",
     "consent.suspendedNote": "止まっています",
     "privacy.title": "プライバシーポリシー",
