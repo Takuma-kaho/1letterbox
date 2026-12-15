@@ -6,6 +6,7 @@ import { UserId } from "../../shared/ids";
 import { systemClock } from "../../shared/clock";
 import { directory } from "../../store/directory";
 import type { RouteStore } from "../../store/access-routes";
+import { cancelExpiryNotices, startExpiryNotices } from "./expiry-notice";
 import { applyRetention } from "../../store/retention";
 import { pauseExcess } from "../../store/plan-pauses";
 
@@ -111,8 +112,8 @@ export async function reflect(
       applyRetention(db, s.plan === "free" ? 30 : 365, now, prior === "free");
       if (s.plan === "free") {
         pauseExcess(db, keep, now);
-        kv.put("expiry-notice", now + 23 * 86400000);
-      } else kv.delete("expiry-notice");
+        startExpiryNotices({ db, kv }, now);
+      } else cancelExpiryNotices(kv);
     }
     if (s.next && s.renewal)
       kv.put("next-plan", {

@@ -750,13 +750,15 @@ export class DataStore extends StoreBase {
     return this.ctx.blockConcurrencyWhile(async () => {
       const owner = this.owner();
       if (!owner) throw Error("Missing owner");
-      return subscription(
+      const result = await subscription(
         this.env,
         owner,
         { db: this.db, kv: this.ctx.storage.kv },
         token,
         change,
       );
+      await this.#schedule();
+      return result;
     });
   }
   onboard(input: Admission) {
@@ -1210,7 +1212,11 @@ export class DataStore extends StoreBase {
             }),
         files: personalFiles(this.env.FILES, owner),
       });
-      if (suspended && this.ctx.storage.kv.get("expiry-notice") !== undefined)
+      if (
+        suspended &&
+        (this.ctx.storage.kv.get<number>("expiry-notice") ?? Infinity) <=
+          systemClock.now()
+      )
         this.ctx.storage.kv.put("expiry-notice", systemClock.now() + 3600000);
       if (!suspended)
         await notifyExpiry(

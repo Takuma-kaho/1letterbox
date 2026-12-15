@@ -38,7 +38,7 @@ export function applyRetention(
   });
 }
 
-export function upcomingExpiry(db: Db, now: number) {
+export function upcomingExpiry(db: Db, now: number, through = now + 7 * DAY) {
   return db.first(
     z.object({ count: z.number(), first: z.number().nullable() }),
     `
@@ -46,8 +46,8 @@ export function upcomingExpiry(db: Db, now: number) {
  SELECT delete_at FROM mails WHERE delete_at>? AND delete_at<=?
  UNION ALL SELECT delete_at FROM outgoing_mails WHERE status<>'waiting' AND delete_at>? AND delete_at<=?)`,
     now,
-    now + 7 * DAY,
+    through,
     now,
-    now + 7 * DAY,
+    through,
   );
 }
