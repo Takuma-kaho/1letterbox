@@ -53,6 +53,30 @@ export async function reserveIdentity(env: Env, key: string, plan: Plan) {
     .run();
   return record;
 }
+// Only called inside the personal store's serialized first-user creation.
+export async function confirmEnrollment(
+  env: Env,
+  id: UserId,
+  plan: Plan,
+  accepted: number,
+) {
+  const db = directory(env).db;
+  const changes = await db.batch([
+    db
+      .prepare(
+        "UPDATE identities SET plan=?,accepted_at=? WHERE user_id=? AND EXISTS (SELECT 1 FROM accounts WHERE user_id=? AND status='active')",
+      )
+      .bind(plan, accepted, id, id),
+    db
+      .prepare(
+        "UPDATE accounts SET limits_json=? WHERE user_id=? AND status='active' AND EXISTS (SELECT 1 FROM identities WHERE user_id=?)",
+      )
+      .bind(JSON.stringify(planLimits(plan, accepted)), id, id),
+  ]);
+  if (changes.some((result) => result.meta.changes !== 1))
+    throw Error("Inactive registration");
+}
+
 export async function rate(
   env: Env,
   scope: string,
@@ -89,6 +113,34 @@ export async function stage(env: Env, step: unknown) {
     .run();
   return token;
 }
+// Claim the old step before delivery. Only a failed sender can restore it,
+// with its original deadline and ciphertext, for another attempt.
+export async function withDeliveryStep<T>(
+  env: Env,
+  token: string,
+  deliver: () => Promise<T>,
+) {
+  const { db, route } = directory(env);
+  const key = await signHmacHex(route, "step:" + token);
+  const row = await db
+    .prepare(
+      "DELETE FROM auth_steps WHERE lookup=? AND expires_at>? RETURNING payload,expires_at",
+    )
+    .bind(key, systemClock.now())
+    .first<{ payload: string; expires_at: number }>();
+  if (!row) throw Error("Expired");
+  try {
+    return await deliver();
+  } catch (error) {
+    if (row.expires_at > systemClock.now())
+      await db
+        .prepare("INSERT OR IGNORE INTO auth_steps VALUES(?,?,?)")
+        .bind(key, row.payload, row.expires_at)
+        .run();
+    throw error;
+  }
+}
+
 export async function purgeSteps(env: Env) {
   const { db } = directory(env),
     now = systemClock.now();

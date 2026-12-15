@@ -187,14 +187,18 @@ export function Join() {
                 <ArrowRight size={16} />
               </a>
             ))}
-            <p>
-              {signup
-                ? tr("すでに登録済みですか？", "Already registered?")
-                : tr("初めてですか？", "New here?")}{" "}
-              <a href={(signup ? "/login" : "/signup") + back}>
-                {signup ? tr("ログイン", "Sign in") : tr("新規作成", "Sign up")}
-              </a>
-            </p>
+            {error !== "missing" && (
+              <p>
+                {signup
+                  ? tr("すでに登録済みですか？", "Already registered?")
+                  : tr("初めてですか？", "New here?")}{" "}
+                <a href={(signup ? "/login" : "/signup") + back}>
+                  {signup
+                    ? tr("ログイン", "Sign in")
+                    : tr("新規作成", "Sign up")}
+                </a>
+              </p>
+            )}
           </>
         ) : !data ? (
           <p>
@@ -364,7 +368,11 @@ export function Join() {
                   "確認できませんでした。入力内容を確認するか、ログインからやり直してください。",
                   "Verification failed. Check the details or sign in again.",
                 )}{" "}
-            <a href={"/login" + back}>{tr("ログインへ", "Sign in")}</a>
+            {error === "missing" ? (
+              <a href={"/signup" + back}>{tr("新規作成", "Sign up")}</a>
+            ) : (
+              <a href={"/login" + back}>{tr("ログインへ", "Sign in")}</a>
+            )}
           </p>
         )}
       </section>

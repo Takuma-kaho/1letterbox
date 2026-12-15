@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { Provider, Plan } from "../../shared/contract";
 import { randomPart, UserId } from "../../shared/ids";
+import { systemClock } from "../../shared/clock";
 import { sha256Hex } from "../../shared/crypto";
 import {
   signInUrl,
@@ -17,6 +18,7 @@ import {
   readStep,
   reserveIdentity,
   stage,
+  withDeliveryStep,
 } from "../../store/registration";
 import { sessionRoute } from "./route";
 
@@ -127,11 +129,15 @@ export async function contact(env: Env, token: string, input: unknown) {
   )
     throw Error("Throttled");
   const code = randomPart(8);
-  await sendProof(env, email, code);
-  if (!(await readStep(env, token, true))) throw Error("Expired");
-  return {
-    step: await stage(env, { ...flow, email, code: await sha256Hex(code) }),
-  };
+  return withDeliveryStep(env, token, async () => {
+    const step = await stage(env, {
+      ...flow,
+      email,
+      code: await sha256Hex(code),
+    });
+    await sendProof(env, email, code);
+    return { step };
+  });
 }
 export async function enroll(
   env: Env,
@@ -167,8 +173,8 @@ export async function enroll(
       provider: flow.provider,
       email: flow.email,
       locale: browser.locale,
-      plan: record.plan,
-      accepted: record.accepted_at,
+      plan,
+      accepted: systemClock.now(),
     },
   });
   return result
