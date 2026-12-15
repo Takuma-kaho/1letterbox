@@ -1,3 +1,4 @@
+import { notifyExpiry } from "./ops/settings/expiry-notice";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { billing, reflect, Snapshot } from "./ops/settings/billing";
 import { planPaused } from "./store/plan-pauses";
@@ -362,8 +363,9 @@ export class ContractUpdates extends WorkerEntrypoint<Env> {
     const snapshot = Snapshot.parse(input);
     if (edition(this.env) !== "hosted" || !this.env.BILLING)
       throw Error("Missing binding");
-    if ((await accountStatus(this.env, snapshot.owner)) !== "active")
-      return false;
+    const status = await accountStatus(this.env, snapshot.owner);
+    if (status === "suspended") return true;
+    if (status !== "active") return false;
     return this.env.DATA_STORE.getByName(
       storeName({ edition: "hosted", user_id: snapshot.owner }),
     ).syncContract(snapshot);
@@ -683,7 +685,7 @@ export class DataStore extends StoreBase {
   async syncContract(s: Snapshot) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const owner = this.owner();
-      if (!owner || owner !== s.owner) return false;
+      if (!owner || owner !== s.owner) throw Error("Missing contract owner");
       await reflect(
         this.env,
         owner,
@@ -1173,6 +1175,15 @@ export class DataStore extends StoreBase {
             }),
         files: personalFiles(this.env.FILES, owner),
       });
+      if (suspended && this.ctx.storage.kv.get("expiry-notice") !== undefined)
+        this.ctx.storage.kv.put("expiry-notice", systemClock.now() + 3600000);
+      if (!suspended)
+        await notifyExpiry(
+          this.env,
+          owner,
+          { db: this.db, kv: this.ctx.storage.kv },
+          systemClock.now(),
+        );
       if (this.ctx.storage.kv.get("recipient-retry")) {
         installAddressOutbox(this.db);
         await this.#flushAddresses(owner);

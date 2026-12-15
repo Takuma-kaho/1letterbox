@@ -73,7 +73,7 @@ export async function reflect(
       .first("plan"),
   );
   const prior = kv.get<Plan>("transition-from") ?? current;
-  if (prior !== s.plan) {
+  if (prior !== s.plan || current !== s.plan) {
     kv.put("transition-from", prior);
     const limits = planLimits(s.plan, now);
     await d1.batch([
@@ -94,7 +94,10 @@ export async function reflect(
       ) ?? null;
     if (prior !== s.plan && (prior === "free" || s.plan === "free")) {
       applyRetention(db, s.plan === "free" ? 30 : 365, now, prior === "free");
-      if (s.plan === "free") pauseExcess(db, keep, now);
+      if (s.plan === "free") {
+        pauseExcess(db, keep, now);
+        kv.put("expiry-notice", now + 23 * 86400000);
+      } else kv.delete("expiry-notice");
     }
     if (s.next && s.renewal)
       kv.put("next-plan", {

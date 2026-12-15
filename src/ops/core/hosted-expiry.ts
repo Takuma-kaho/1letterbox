@@ -51,6 +51,7 @@ export function nextDeadline(db: Db, kv: SyncKvStorage, now: number) {
     session?.due ?? Infinity,
     result?.due ?? Infinity,
     nextSweep(kv),
+    kv.get<number>("expiry-notice") ?? Infinity,
     kv.get<number>("routes_retry") ?? Infinity,
     kv.get<number>("daily") ?? boundary(now, DAY),
     kv.get<number>("hourly") ?? Infinity,
