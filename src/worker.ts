@@ -64,6 +64,7 @@ import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
 import { codeContext } from "./store/codes";
 import { Db } from "./store/db";
+import { protectExistingRules } from "./store/private-attachment-rules";
 import { MailView, sealMail } from "./store/mail-content";
 import { mailKeys } from "./store/mail-keys";
 import { frameKey, personalKey } from "./store/personal-key";
@@ -420,13 +421,16 @@ export class DataStore extends StoreBase {
     );
   }
 
+  #protectedRules = false;
   async #mailDb() {
     const owner = this.owner();
     if (!owner) throw new Error("Missing owner");
-    return new Db(
-      this.ctx.storage,
-      new MailView(await mailKeys(this.ctx.storage.kv, this.env, owner)),
-    );
+    const keys = await mailKeys(this.ctx.storage.kv, this.env, owner);
+    if (!this.#protectedRules) {
+      await protectExistingRules(this.db, keys);
+      this.#protectedRules = true;
+    }
+    return new Db(this.ctx.storage, new MailView(keys));
   }
 
   async downloadGrant(handle: string) {

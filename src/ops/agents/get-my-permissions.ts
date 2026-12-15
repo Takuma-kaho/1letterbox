@@ -87,6 +87,10 @@ export const getMyPermissions: OperationDefinition<
   name: "get_my_permissions",
   actors: ["agent"],
   input: GetMyPermissionsInput,
+  async prepare(_config, _raw, db, actor) {
+    if (db?.mail && actor?.type === "agent")
+      await db.mail.rules.prepareList(db, actor.agent_id);
+  },
   writes: false,
   tier: () => 1,
   inScope(ctx) {

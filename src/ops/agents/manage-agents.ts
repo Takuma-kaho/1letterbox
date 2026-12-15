@@ -355,6 +355,11 @@ export const getAgent: OperationDefinition<
   name: "get_agent",
   actors: ["user"],
   input: SCREEN_API.get_agent.input,
+  async prepare(_config, raw, db) {
+    if (!db?.mail) return;
+    const input = SCREEN_API.get_agent.input.safeParse(raw);
+    if (input.success) await db.mail.rules.prepareList(db, input.data.agent_id);
+  },
   writes: false,
   tier: () => 3,
   inScope: (ctx, input) => findAgent(ctx.db, input.agent_id) !== null,
@@ -638,6 +643,15 @@ export const changeAgentPermission: OperationDefinition<
   name: "change_agent_permission",
   actors: ["user"],
   input: SCREEN_API.change_agent_permission.input,
+  async prepare(_config, raw, db) {
+    if (!db?.mail) return;
+    const input = SCREEN_API.change_agent_permission.input.safeParse(raw);
+    if (input.success && input.data.item === "attachment")
+      await db.mail.rules.prepareChoice(
+        input.data.agent_id,
+        input.data.value.sender,
+      );
+  },
   writes: true,
   tier: () => 3,
   inScope(ctx, input) {

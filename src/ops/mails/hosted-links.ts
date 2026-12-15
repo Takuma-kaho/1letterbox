@@ -60,7 +60,7 @@ export async function readGrant(db: Db, kv: SyncKvStorage, handle: string) {
   const grant = activeGrant({ db, kv }, handle, systemClock.now());
   if (!grant) return null;
   const { agent, attachment } = grant;
-  await db.mail?.attachment(db, attachment);
+  await db.mail?.attachment(db, attachment, agent);
   const now = systemClock.now();
   if (!activeGrant({ db, kv }, handle, now)) return null;
   const file = findAttachment(db, attachment);
