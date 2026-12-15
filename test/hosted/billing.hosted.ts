@@ -1,7 +1,12 @@
 import { it, expect } from "vitest";
 import { env } from "cloudflare:workers";
 import { personal, setup } from "./fixtures";
-import { billing, reflect, Snapshot } from "../../src/ops/settings/billing";
+import {
+  billing,
+  confirmClosure,
+  reflect,
+  Snapshot,
+} from "../../src/ops/settings/billing";
 import { reserveIdentity, findIdentity } from "../../src/store/registration";
 import { newId, UserId } from "../../src/shared/ids";
 import { userRow } from "../helpers/rows";
@@ -42,6 +47,14 @@ it("orders snapshots, rejects mismatched accounts and never reopens closed accou
   await personal(owner, async (db, kv) => {
     insertUser(db, { ...userRow(), id: owner });
     const sync = (s: Snapshot) => reflect(config, owner, { db, kv }, s);
+    await confirmClosure(env, owner, kv);
+    kv.put("billing-linked", true);
+    await expect(confirmClosure(env, owner, kv)).rejects.toThrow(
+      "Billing unavailable",
+    );
+    await expect(confirmClosure(config, owner, kv)).rejects.toThrow(
+      "Pending cancellation",
+    );
     await sync(paid);
     await sync(paid);
     await sync({ ...paid, plan: "free", revision: 1 });
@@ -50,12 +63,33 @@ it("orders snapshots, rejects mismatched accounts and never reopens closed accou
     await sync({
       ...paid,
       revision: 3,
+      processing: true,
+      plan: "free",
+      renewal: null,
+      next: null,
+    });
+    expect((await findIdentity(env, "contract"))?.plan).toBe("month");
+    expect(kv.get("next-plan")).toMatchObject({ plan: "free" });
+    await sync({
+      ...paid,
+      revision: 4,
       plan: "free",
       next: null,
       renewal: null,
     });
     expect((await findIdentity(env, "contract"))?.plan).toBe("free");
+    await expect(confirmClosure(env, owner, kv)).rejects.toThrow();
+    await confirmClosure(
+      {
+        ...env,
+        BILLING: {
+          fetch: () => Promise.resolve(Response.json({ closed: true })),
+        },
+      },
+      owner,
+      kv,
+    );
     await closeAccount(env, owner);
-    await expect(sync({ ...paid, revision: 4 })).rejects.toThrow();
+    await expect(sync({ ...paid, revision: 5 })).rejects.toThrow();
   });
 });

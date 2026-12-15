@@ -47,6 +47,7 @@ export async function admit(
     !(await activeAccount(env, id))
   )
     throw Error("Account unavailable");
+  if (env.BILLING) kv.put("billing-linked", true);
   const user = getUser(db);
   if (!user) {
     if (!signup) throw Error("Registration required");

@@ -98,7 +98,11 @@ async function readSubscription(
     (plan === "free"
       ? null
       : nextCycle(current.limits.effective_at, plan === "year", now));
-  const test = env.HOSTED_TEST_PLANS === "enabled";
+  const test =
+    env.HOSTED_TEST_PLANS === "enabled" &&
+    !env.BILLING &&
+    !kv.get("billing-linked") &&
+    !contract;
   const contact = kv.get<Uint8Array>("contact");
   if (!contact) throw Error("Missing contact");
   const key = await importSecretKey(await personalKey(kv, env, owner));
@@ -131,6 +135,7 @@ export async function subscription(
   change: unknown,
 ) {
   const state = await readSubscription(env, owner, store, session);
+  if (env.BILLING) store.kv.put("billing-linked", true);
   if (change === undefined) {
     if (!state.billing) return state;
     try {

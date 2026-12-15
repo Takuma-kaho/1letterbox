@@ -1,6 +1,6 @@
 import { notifyExpiry } from "./ops/settings/expiry-notice";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { billing, reflect, Snapshot } from "./ops/settings/billing";
+import { confirmClosure, reflect, Snapshot } from "./ops/settings/billing";
 import { planPaused } from "./store/plan-pauses";
 import { storeName } from "./store/data-store";
 import { closeAccount, sweepErased } from "./store/erasure";
@@ -718,8 +718,7 @@ export class DataStore extends StoreBase {
         this.owner() !== id
       )
         return false;
-      if (this.env.BILLING && !(await billing(this.env, id, "close")).closed)
-        throw Error("Pending cancellation");
+      await confirmClosure(this.env, id, this.ctx.storage.kv);
       await closeAccount(this.env, id);
       return true;
     });

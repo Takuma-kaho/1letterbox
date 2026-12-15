@@ -50,6 +50,16 @@ export async function billing(
   }
   return result;
 }
+// Once a checkout can exist, losing a binding must not bypass cancellation.
+export async function confirmClosure(
+  env: Env,
+  owner: UserId,
+  kv: SyncKvStorage,
+) {
+  if (!env.BILLING && !kv.get("billing-linked") && !kv.get("billing")) return;
+  if (!(await billing(env, owner, "close")).closed)
+    throw Error("Pending cancellation");
+}
 export async function reflect(
   env: Env,
   owner: UserId,
@@ -60,6 +70,11 @@ export async function reflect(
     throw Error("Invalid contract");
   const previous = kv.get<Snapshot>("billing");
   if (previous && previous.revision >= s.revision) return;
+  // An invoice still being finalized cannot shorten retention or pause resources.
+  if (s.processing && previous) {
+    kv.put("billing", { ...previous, revision: s.revision, processing: true });
+    return;
+  }
   const now = systemClock.now();
   if (s.plan !== "free" && (!s.renewal || s.renewal <= now))
     throw Error("Missing paid period");
