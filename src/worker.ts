@@ -118,6 +118,12 @@ import {
   saveConfirmCodeInStore,
   type RecipientDecision,
 } from "./ops/receive/receive-mail";
+import { decisionOperations } from "./ops/approvals/approve";
+import {
+  installAddressOutbox,
+  publishAddresses,
+  unused,
+} from "./store/address-routes";
 import { OPERATIONS } from "./ops/core/registry";
 import {
   storeReceivedMailInStore,
@@ -151,6 +157,25 @@ import { recordMailFailure } from "./ops/receive/mail-failure";
 
 // Only expose operations whose storage dependencies are already scoped.
 const hostedNames = new Set([
+  "list_approvals",
+  "list_my_waits",
+  "list_addresses",
+  "create_address",
+  "pause_address",
+  "resume_address",
+  "delete_address",
+  "transfer_agent_address",
+  "share_agent_address",
+  "unshare_agent_address",
+  "transfer_address",
+  "share_address",
+  "unshare_address",
+  "register_service",
+  "unregister_service",
+  "list_ledger",
+  "add_address_service",
+  "update_address_service",
+  "remove_address_service",
   "register_agent",
   "rename_agent",
   "hide_agent",
@@ -181,6 +206,8 @@ const hostedNames = new Set([
 const hostedOperations = new Map(
   [...OPERATIONS].filter(([name]) => hostedNames.has(name)),
 );
+for (const op of decisionOperations((name) => hostedOperations.get(name)))
+  hostedOperations.set(op.name, op);
 function operationsFor(env: Env) {
   return edition(env) === "hosted" ? hostedOperations : OPERATIONS;
 }
@@ -372,8 +399,15 @@ export class DataStore extends StoreBase {
     try {
       const deps = await this.#executorDeps(accessOnly);
       if (!deps) return { kind: "failed" };
+      const sync =
+        this.owner() &&
+        ["create_address", "delete_address", "approve"].includes(
+          call.operation,
+        );
+      if (sync) installAddressOutbox(this.db);
       const outcome = await executeOperation(deps, call);
       const owner = this.owner();
+      if (sync && owner) await publishAddresses(this.db, this.env, owner);
       if (
         owner &&
         call.operation === "register_agent" &&
@@ -447,6 +481,7 @@ export class DataStore extends StoreBase {
         notifier: this.#notifier(key),
         ...(id
           ? {
+              unused_address: (address: string) => unused(this.env, address),
               frame_key: await frameKey(this.env, id),
               issue_link: (actor, attachment, expires) =>
                 issueGrant(
