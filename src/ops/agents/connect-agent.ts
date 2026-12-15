@@ -89,10 +89,11 @@ export async function reconnectChoices(env: Env, appKey: string) {
   ]);
   if (!contract) throw Error("Contract unavailable");
   const maximum = contract.edition === "hosted" ? contract.limits.agents : null;
-  return {
-    agents,
-    limit: maximum !== null && agents.length >= maximum ? maximum : null,
-  };
+  return { agents, limit: reachedLimit(maximum, () => agents.length) };
+}
+
+function reachedLimit(maximum: number | null | undefined, count: () => number) {
+  return maximum != null && count() >= maximum ? maximum : null;
 }
 
 /** reconnectChoices, inside the data store. */
@@ -172,9 +173,10 @@ export async function connectAgentInStore(
       return reconnect(deps.db, now, input, input.agent.agent_id);
 
     if (
-      deps.maximum != null &&
-      listAgents(deps.db).filter((a) => a.status !== "revoked").length >=
-        deps.maximum
+      reachedLimit(
+        deps.maximum,
+        () => listAgents(deps.db).filter((a) => a.status !== "revoked").length,
+      ) !== null
     )
       return { kind: "limit" };
     const agentId = newId(AgentId);
