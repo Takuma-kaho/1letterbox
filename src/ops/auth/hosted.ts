@@ -43,6 +43,7 @@ const Challenge = z.object({
   action: Action,
   expected: z.string(),
   gate: Gate.optional(),
+  gateHash: z.string().optional(),
   session: z.string().optional(),
 });
 type Browser = { browser: string; trusted: string | null; locale: string };
@@ -188,7 +189,12 @@ export async function options(
     );
     return {
       options,
-      step: await stage(env, { action, gate, expected: options.challenge }),
+      step: await stage(env, {
+        action,
+        gate,
+        gateHash: await sha256Hex(token),
+        expected: options.challenge,
+      }),
     };
   }
   const scoped = await sessionRoute(env, session);
@@ -218,6 +224,7 @@ export async function verify(
     .parse(input);
   const {
     gate,
+    gateHash,
     expected,
     action,
     session: hash,
@@ -233,16 +240,21 @@ export async function verify(
       response,
     );
   }
-  if (!gate || !(await rate(env, "verify:" + gate.id, 8, 600)))
+  if (
+    !gate ||
+    gateHash !== (await sha256Hex(token)) ||
+    !(await rate(env, "verify:" + gate.id, 8, 600))
+  )
     throw Error("Invalid challenge");
   if (action === "replace" && !recovery) throw Error("Missing recovery");
-  const current = Gate.parse(await readStep(env, token, true));
+  const current = Gate.parse(await readStep(env, token, false));
   if (current.id !== gate.id) throw Error("Invalid flow");
   const result = await store(env, gate.id).onboard({
     ...browser,
     id: gate.id,
     signup: null,
     proof: {
+      gateToken: token,
       challenge: expected,
       response,
       ...(action === "replace" && recovery ? { recovery } : {}),

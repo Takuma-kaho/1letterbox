@@ -69,6 +69,7 @@ export async function prove(
   response: unknown,
   action: "enable" | "disable" | "login" | "replace",
   recovery?: string,
+  beforeCommit?: () => Promise<void>,
 ) {
   const saved = device(kv);
   const options = {
@@ -90,9 +91,11 @@ export async function prove(
     });
     if (!result.verified) throw Error("Registration rejected");
     const backup = randomPart(26);
+    const hash = await sha256Hex(backup);
+    await beforeCommit?.();
     kv.put(DEVICE, {
       credential: result.registrationInfo.credential,
-      backup: await sha256Hex(backup),
+      backup: hash,
     });
     return backup;
   }
@@ -105,6 +108,7 @@ export async function prove(
     response: input,
   });
   if (!result.verified) throw Error("Authentication rejected");
+  await beforeCommit?.();
   if (action === "disable") kv.delete(DEVICE);
   else
     kv.put(DEVICE, {

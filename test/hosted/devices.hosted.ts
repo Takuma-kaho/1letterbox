@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
+import { listSessions } from "../../src/store/sessions";
 import { stage } from "../../src/store/registration";
 import { beforeAll, expect, it } from "vitest";
 import { isoBase64URL, isoCBOR } from "@simplewebauthn/server/helpers";
@@ -123,9 +124,9 @@ async function authenticator() {
         },
       };
     },
-    async login(challenge: string) {
+    async login(challenge: string, counter = 1) {
       const data = client(challenge, "webauthn.get");
-      const auth = new Uint8Array([...rp, 5, 0, 0, 0, 1]);
+      const auth = new Uint8Array([...rp, 5, 0, 0, 0, counter]);
       const sig = new Uint8Array(
         await crypto.subtle.sign(
           { name: "ECDSA", hash: "SHA-256" },
@@ -223,17 +224,60 @@ it("binds a new device login to the provider step and clears it after verificati
     response: client.register(setup.challenge),
   });
   expect(enabled.status).toBe(200);
-  expect(
-    z.object({ backup: z.string().length(26) }).safeParse(await enabled.json())
-      .success,
-  ).toBe(true);
+  const { backup } = z
+    .object({ backup: z.string().length(26) })
+    .parse(await enabled.json());
   expect((await post("options", "", "login")).status).toBe(400);
   const flow = await stage(env, { id: user.id, back: "/settings" });
   const attempt = await begin("__Host-onboard=" + flow, "login");
-  const proof = { response: await client.login(attempt.challenge) };
-  const result = await post("verify", attempt.cookie, proof);
+  const proof = { response: await client.login(attempt.challenge, 0) };
+  const parallel = await begin("__Host-onboard=" + flow, "login");
+  const other = await stage(env, { id: user.id, back: "/" });
+  const mixed = await begin("__Host-onboard=" + flow, "login");
+  expect(
+    (
+      await post("verify", mixed.cookie.replace(flow, other), {
+        response: await client.login(mixed.challenge),
+      })
+    ).status,
+  ).toBe(400);
+  const otherProof = { response: await client.login(parallel.challenge, 0) };
+  const results = await Promise.all([
+    post("verify", attempt.cookie, proof),
+    post("verify", parallel.cookie, otherProof),
+  ]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+  const result = results.find((r) => r.status === 200);
+  if (!result) throw Error("Expected one sign-in");
+  await personal(user.id, (db) => {
+    expect(listSessions(db)).toHaveLength(2);
+  });
   expect(result.status).toBe(200);
   expect(await result.json()).toMatchObject({ url: "/settings" });
   expect(result.headers.getSetCookie().join(" ")).toContain("__Host-session=");
   expect((await post("verify", attempt.cookie, proof)).status).toBe(400);
+  const newDevice = await authenticator();
+  const retryCookie = "__Host-onboard=" + other;
+  const wrong = await begin(retryCookie, "replace");
+  const response = newDevice.register(wrong.challenge);
+  expect(
+    (await post("verify", wrong.cookie, { response, recovery: "wrong" }))
+      .status,
+  ).toBe(400);
+  expect(
+    (await post("verify", wrong.cookie, { response, recovery: backup })).status,
+  ).toBe(400);
+  const retry = await begin(retryCookie, "replace");
+  const recovered = await post("verify", retry.cookie, {
+    response: newDevice.register(retry.challenge),
+    recovery: backup,
+  });
+  expect(recovered.status).toBe(200);
+  const renewed = z
+    .object({ url: z.literal("/"), backup: z.string().length(26) })
+    .parse(await recovered.json());
+  expect(renewed.backup).not.toBe(backup);
+  expect((await post("options", retryCookie, { action: "login" })).status).toBe(
+    400,
+  );
 });
