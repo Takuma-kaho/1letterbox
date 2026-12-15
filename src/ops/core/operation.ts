@@ -39,6 +39,7 @@ export type UserActor = {
 };
 
 export type OperationContext = {
+  sendingPaused?: boolean;
   limits: AccountLimits;
   db: Db;
   actor: AgentActor | UserActor;
@@ -96,6 +97,7 @@ export function isWaiting<O>(step: Step<O>): step is Waiting {
 
 /** Settings from the setup that some operations need. */
 export type OperationConfig = {
+  sendingPaused?: boolean;
   limits?: AccountLimits;
   claim_address?: (address: string) => Promise<boolean>;
   /** The domain of dedicated addresses, as `agent.example.com`. */

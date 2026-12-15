@@ -1,3 +1,4 @@
+import { logEvent as logDispatch } from "../../shared/logger";
 import { atSendLimit, claimSend } from "../../store/send-budget";
 // send_mail: send a plain-text email from one of the agent's active dedicated
 // addresses (Email Service), or from a personal address it is allowed to send
@@ -461,6 +462,7 @@ export async function deliverOutgoingMail(
   if (blocked) return { kind: blocked };
   if (!hosted) return env.config.emailSender.send(payload);
   try {
+    logDispatch("hosted_dispatch", { count: 1 });
     const outcome = await env.config.emailSender.send(payload);
     return outcome.kind === "sent" ? outcome : { kind: "unknown" };
   } catch {
@@ -625,6 +627,8 @@ export const sendMail: OperationDefinition<
     if (agent === null || sender === null) {
       return { status: "not_found", message_id: "A07" };
     }
+    if (ctx.sendingPaused)
+      return { status: "not_available", message_id: "A36" };
     if (sender.kind === "dedicated" && atSendLimit(ctx))
       return { status: "rate_limited", message_id: "A34" };
     if (isSendingCut(ctx.db, sender.id)) {

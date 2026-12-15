@@ -26,6 +26,7 @@ export const AGENT_MESSAGES = {
   A32: "The user does not give you files from this sender. Ask the user if you need this file.",
   // get_attachment answered with a link: the file is not in the result.
   A33: "Download the file from `url` before `url_expires_at`. The link works only until then.",
+  A36: "Sending is paused by the service. Do not retry automatically.",
   A35: "Delivery is uncertain. Do not resend. Ask the user to check with the recipient.",
   A34: "The monthly dedicated sending limit has been reached. Tell the user. Do not retry automatically.",
   A17: "The address limit has been reached. Ask the user before creating more.",
@@ -77,6 +78,7 @@ export const SCREEN_MESSAGE_IDS = [
   "E09",
   "E10",
   "E11",
+  "E12",
   "E12",
   "W08",
 ] as const;

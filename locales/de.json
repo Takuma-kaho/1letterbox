@@ -98,6 +98,9 @@
     "E12": {
       "body": "Das Postfachlimit deines Tarifs ist erreicht."
     },
+    "E12": {
+      "body": "Der Versand ist vorübergehend pausiert. Die Nachricht wurde nicht gesendet."
+    },
     "E11": {
       "body": "Versand unklar. Vor erneutem Senden beim Empfänger nachfragen."
     },

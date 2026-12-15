@@ -515,6 +515,12 @@ export class DataStore extends StoreBase {
       let published = true;
       try {
         outcome = await executeOperation(deps, call);
+        if (
+          deps.config.limits?.edition === "hosted" &&
+          outcome.kind === "result" &&
+          outcome.result.status === "rate_limited"
+        )
+          logEvent("hosted_throttled", { count: 1 });
       } finally {
         if (sync) published = await this.#flushAddresses(sync, candidate);
       }
@@ -594,6 +600,10 @@ export class DataStore extends StoreBase {
       operations: operationsFor(this.env),
       config: {
         limits,
+        sendingPaused:
+          !!id &&
+          this.env.HOSTED_SEND_MODE !== undefined &&
+          this.env.HOSTED_SEND_MODE !== "enabled",
         address_domain: this.env.ADDRESS_DOMAIN,
         encryption_key: key,
         files: id

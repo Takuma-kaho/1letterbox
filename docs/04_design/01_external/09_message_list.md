@@ -124,6 +124,7 @@
 | E05 | 送信をつなぐとき、送る権限を許さなかった | メールを送る権限が許されていません。もう一度つなぎ、送る権限にチェックを入れて許してください |
 | E12 | メール連携数の上限 | 現在のプランで連携できるメールアドレスの上限に達しました。 |
 | E11 | 送信結果不明 | 送信結果を確認できません。重複を防ぐため、再送前に相手に届いたか確認してください。 |
+| E12 | 運営による一時停止 | 送信を一時停止しています。メールは送信されていません。 |
 | E10 | 専用アドレスの月間送信上限 | 専用アドレスの今月の送信上限に達しました。メールは送信されていません。 |
 | E06 | 送信を承認したが、送れなかった | 承認しましたが、メールを送れませんでした |
 | E07 | 更新できなかった（セルフホスト版） | 更新できませんでした。いまの版（v{version}）のまま動いています ［もう一度試す］ |
@@ -154,6 +155,7 @@
 | A31 | `file_not_allowed`（`get_attachment` で、どの設定でも渡さないファイル） | This file is not given to agents, as it may be harmful. Ask the user to open it in the app if needed. | 害があるかもしれないので渡さない。要るなら、アプリで開いてもらう |
 | A32 | `file_not_allowed`（`get_attachment` で、ユーザーが渡さないと決めた送信元） | The user does not give you files from this sender. Ask the user if you need this file. | この送信元のファイルは渡さない設定。要るならユーザーに頼む |
 | A35 | 送信結果不明 | Delivery is uncertain. Do not resend. Ask the user to check with the recipient. | 再送前に確認 |
+| A36 | 運営による一時停止 | Sending is paused by the service. Do not retry automatically. | 再試行しない |
 | A34 | `rate_limited`（月間送信上限） | The monthly dedicated sending limit has been reached. Tell the user. Do not retry automatically. | 自動再送しない |
 | A33 | `ok`（`get_attachment` で、リンクで渡したとき） | Download the file from `url` before `url_expires_at`. The link works only until then. | `url_expires_at` までに `url` から受け取る |
 | A17 | `address_limit` | The address limit has been reached. Ask the user before creating more. | 発行できる数の上限に達した。増やす前にユーザーに確かめる |

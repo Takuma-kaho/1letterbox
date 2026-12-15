@@ -12,6 +12,8 @@ import type {
 import type { AgentId, CredentialId } from "./ids";
 
 export type LogEvent =
+  | "hosted_throttled"
+  | "hosted_dispatch"
   | "operation_finished"
   | "operation_failed"
   | "login_failed"

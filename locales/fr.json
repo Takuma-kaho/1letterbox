@@ -98,6 +98,9 @@
     "E12": {
       "body": "Vous avez atteint la limite de boîtes mail de votre forfait."
     },
+    "E12": {
+      "body": "Envoi temporairement suspendu. Le message n’a pas été envoyé."
+    },
     "E11": {
       "body": "Envoi incertain. Vérifiez auprès du destinataire avant de renvoyer."
     },

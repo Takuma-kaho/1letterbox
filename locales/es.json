@@ -98,6 +98,7 @@
     "E12": {
       "body": "Has alcanzado el límite de buzones de tu plan."
     },
+    "E12": { "body": "El envío está en pausa. El mensaje no se ha enviado." },
     "E11": {
       "body": "Envío incierto. Consulta al destinatario antes de reenviar."
     },
