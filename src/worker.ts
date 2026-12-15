@@ -3,7 +3,13 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { confirmClosure, reflect, Snapshot } from "./ops/settings/billing";
 import { planPaused } from "./store/plan-pauses";
 import { storeName } from "./store/data-store";
-import { closeAccount, sweepErased } from "./store/erasure";
+import {
+  closeAccount,
+  sweepErased,
+  requestWithdrawal,
+  pendingWithdrawal,
+  retryWithdrawals,
+} from "./store/erasure";
 import { REPLY_WINDOW_MS } from "./shared/config";
 // The Worker's entry points. This is the only file allowed to import from every
 // module, so it can wire the parts together and hand them to the entries.
@@ -394,6 +400,7 @@ export default {
     if (edition(env) === "self-hosted") await runScheduled(controller, env);
     else if (env.HOSTED_APP_ORIGIN) {
       await purgeSteps(env);
+      await retryWithdrawals(env);
       await sweepErased(env);
     }
   },
@@ -718,10 +725,26 @@ export class DataStore extends StoreBase {
         this.owner() !== id
       )
         return false;
-      await confirmClosure(this.env, id, this.ctx.storage.kv);
-      await closeAccount(this.env, id);
+      if (!(await requestWithdrawal(this.env, id))) return false;
+      await this.#completeWithdrawal(id);
       return true;
     });
+  }
+  async retryWithdrawal(id: UserId) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      if (this.owner() !== id || !(await pendingWithdrawal(this.env, id)))
+        return;
+      await this.#completeWithdrawal(id);
+    });
+  }
+  async #completeWithdrawal(id: UserId) {
+    try {
+      await confirmClosure(this.env, id, this.ctx.storage.kv);
+      await closeAccount(this.env, id);
+    } catch (error) {
+      // Already accepted and signed out. Scheduled work owns the retry.
+      logEvent("scheduled_failed", { error_name: errorNameOf(error) });
+    }
   }
   subscription(token: string, change: unknown) {
     return this.ctx.blockConcurrencyWhile(async () => {

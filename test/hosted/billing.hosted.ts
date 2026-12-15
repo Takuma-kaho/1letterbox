@@ -11,7 +11,7 @@ import { reserveIdentity, findIdentity } from "../../src/store/registration";
 import { newId, UserId } from "../../src/shared/ids";
 import { userRow } from "../helpers/rows";
 import { insertUser } from "../../src/store/users";
-import { closeAccount } from "../../src/store/erasure";
+import { closeAccount, requestWithdrawal } from "../../src/store/erasure";
 it("orders snapshots, rejects mismatched accounts and never reopens closed accounts", async () => {
   await setup();
   const owner = (await reserveIdentity(env, "contract", "free")).user_id;
@@ -89,6 +89,7 @@ it("orders snapshots, rejects mismatched accounts and never reopens closed accou
       owner,
       kv,
     );
+    await requestWithdrawal(env, owner);
     await closeAccount(env, owner);
     await expect(sync({ ...paid, revision: 5 })).rejects.toThrow();
   });
