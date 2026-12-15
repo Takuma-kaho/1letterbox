@@ -173,13 +173,28 @@ it("SEC15 isolates Web frames, raw mail, attachments and exports even with ident
     new TextDecoder().decode(await (await get(token, download)).arrayBuffer());
   expect(await readFile(a.token)).toBe("first-inbox");
   expect(await readFile(b.token)).toBe("second-inbox");
+  expect(
+    await (
+      await api(a.token, "set_sender_kind", {
+        sender: "news@example.net",
+        kind: "promo",
+        request_key: "export-rule",
+      })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
   const password = "an example test password";
   const zip = await api(a.token, "export_data", { password });
   const reader = new ZipReader(
     new Uint8ArrayReader(new Uint8Array(await zip.arrayBuffer())),
     { password },
   );
-  const eml = (await reader.getEntries()).find(
+  const entries = await reader.getEntries();
+  const kinds = entries.find(
+    (entry) => entry.filename === "data/sender_kinds.json",
+  );
+  if (!kinds || kinds.directory) throw new Error("Missing exported rules");
+  expect(await kinds.getData(new TextWriter())).toContain("news@example.net");
+  const eml = entries.find(
     (entry) => entry.filename === "mails/" + id + ".eml",
   );
   if (!eml || eml.directory) throw new Error("Missing exported mail");

@@ -101,6 +101,10 @@ it("SEC20 matches across batches, tied timestamps and literal wildcards without 
       });
       ids.push(mail.id);
     }
+    expect((await view.fromSender(db, "sender@example.net")).sort()).toEqual(
+      ids,
+    );
+    expect(await view.fromSender(db, "outside@example.net")).toEqual([]);
     const opened = vi.spyOn(view.keys, "open");
     const config = {
       address_domain: "agent.example.com",

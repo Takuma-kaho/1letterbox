@@ -92,6 +92,12 @@ export async function mailKeys(kv: SyncKvStorage, env: Env, owner: UserId) {
   return {
     owner,
     version,
+    senderTag(scope: string, sender: string) {
+      return signHmacHex(
+        root,
+        JSON.stringify(["sender-rule", owner, scope, sender]),
+      );
+    },
     async seal(kind: string, id: string, value: string) {
       return new Uint8Array(
         await encryptSecret(

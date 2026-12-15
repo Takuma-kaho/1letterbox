@@ -4,6 +4,7 @@ import { z } from "zod";
 import { MailId, AttachmentId, AddressId } from "../shared/ids";
 import type { Db, Row } from "./db";
 import { mailCandidates, type MailFilter } from "./mail-filter";
+import { openSender, SenderBox } from "./sender-secrets";
 import type { MailKeys } from "./mail-keys";
 
 const Header = z.object({ from_address: z.string(), subject: z.string() });
@@ -37,6 +38,9 @@ export function installMailStorage(db: Db) {
     db.run(`CREATE TABLE IF NOT EXISTS mail_boxes (
  mail_id TEXT PRIMARY KEY REFERENCES mails(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
+    db.run(`CREATE TABLE IF NOT EXISTS sender_kind_boxes (
+ tag TEXT PRIMARY KEY REFERENCES sender_kinds(sender) ON DELETE CASCADE,
+ version INTEGER NOT NULL, box BLOB NOT NULL)`);
     db.run(`CREATE TABLE IF NOT EXISTS attachment_boxes (
  attachment_id TEXT PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, metadata BLOB NOT NULL)`);
@@ -232,7 +236,42 @@ export class MailView {
     this.heads.clear();
     for (const [id, value] of keep) this.heads.set(id, value);
   }
+  // A manual reclassification is rare. Open only headers, keeping matching
+  // immutable IDs rather than a persistent sender index over the whole inbox.
+  async fromSender(db: Db, sender: string) {
+    const matches: MailId[] = [];
+    let after = 0;
+    const batchRow = Box.extend({ seq: z.number().int() });
+    for (;;) {
+      const rows: z.infer<typeof batchRow>[] = db.all(
+        batchRow,
+        `SELECT m.rowid seq,m.id,m.address_id,b.version,b.header
+        FROM mails m CROSS JOIN mail_boxes b ON m.id=b.mail_id
+        WHERE m.rowid>? ORDER BY m.rowid LIMIT 128`,
+        after,
+      );
+      const batch = await Promise.all(rows.map((row) => this.header(row)));
+      rows.forEach((row, i) => {
+        if (batch[i]?.from_address.toLowerCase() === sender)
+          matches.push(row.id);
+        after = row.seq;
+      });
+      if (rows.length < 128) return matches;
+    }
+  }
   async exportRow(db: Db, table: string, row: Row): Promise<Row> {
+    if (table === "sender_kinds" && typeof row.sender === "string") {
+      const box = db.first(
+        SenderBox,
+        "SELECT version,box FROM sender_kind_boxes WHERE tag=?",
+        row.sender,
+      );
+      if (!box) throw new Error("Missing sender label");
+      return {
+        ...row,
+        sender: await openSender(this.keys, "kind", row.sender, box),
+      };
+    }
     if (table === "mails" && typeof row.id === "string") {
       await this.one(db, row.id, true);
       const value = {

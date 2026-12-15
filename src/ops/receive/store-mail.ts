@@ -164,7 +164,7 @@ export async function storeMail(
 export function storeReceivedMailInStore(
   deps: { db: Db; clock: Clock },
   record: MailRecord,
-  savePrivate?: (db: Db) => void,
+  savePrivate?: { save: (db: Db) => void; senderTag: string },
 ): void {
   const { db } = deps;
   const { job } = record;
@@ -197,7 +197,9 @@ export function storeReceivedMailInStore(
           : JSON.stringify(record.references),
       reply_to_outgoing_id: replyToOutgoingId,
       kind: decideKind(
-        record.from === "" ? null : findSenderKind(db, record.from),
+        record.from === ""
+          ? null
+          : findSenderKind(db, savePrivate?.senderTag ?? record.from),
         record.hints,
       ),
       risk: record.risk,
@@ -217,7 +219,7 @@ export function storeReceivedMailInStore(
         mail_id: job.mail_id,
         checked: true,
       });
-    savePrivate?.(db);
+    savePrivate?.save(db);
     // Codes are only kept from mail that is not quarantined.
     if (quarantine !== null) return;
     const domain = record.from.slice(record.from.lastIndexOf("@") + 1);

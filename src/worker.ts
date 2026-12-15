@@ -127,6 +127,7 @@ import {
   saveConfirmCodeInStore,
   type RecipientDecision,
 } from "./ops/receive/receive-mail";
+import { setSenderKind } from "./ops/addresses/manage-addresses";
 import { decisionOperations } from "./ops/approvals/approve";
 import {
   installAddressOutbox,
@@ -229,6 +230,12 @@ const hostedNames = new Set([
 const hostedOperations = new Map(
   [...OPERATIONS].filter(([name]) => hostedNames.has(name)),
 );
+// Hosted Web exposes this user action only. Agent approval inputs must
+// not persist a raw sender until the corresponding tool supports sealing.
+hostedOperations.set(setSenderKind.name, {
+  ...setSenderKind,
+  actors: ["user"],
+});
 for (const op of decisionOperations((name) => hostedOperations.get(name)))
   hostedOperations.set(op.name, op);
 function operationsFor(env: Env) {
@@ -1116,8 +1123,9 @@ export class DataStore extends StoreBase {
       const owner = this.owner();
       if (!owner || !this.#holdsStage(record.job.mail_id, "store", lease))
         throw new Error("Expired receipt");
-      savePrivate = await sealMail(
-        await mailKeys(this.ctx.storage.kv, this.env, owner),
+      const keys = await mailKeys(this.ctx.storage.kv, this.env, owner);
+      const save = await sealMail(
+        keys,
         record.job.mail_id,
         record.job.address_id,
         { from_address: record.from, subject: record.subject },
@@ -1131,6 +1139,10 @@ export class DataStore extends StoreBase {
         },
         record.attachments,
       );
+      savePrivate = {
+        save,
+        senderTag: await keys.senderTag("kind", record.from.toLowerCase()),
+      };
       if (!this.#holdsStage(record.job.mail_id, "store", lease))
         throw new Error("Expired receipt");
       const now = systemClock.now();
