@@ -210,3 +210,63 @@ it.each(["approve", "reject", "expire", "revoke"] as const)(
     if (decision !== "revoke") expect(await a.remaining()).toBe(0);
   },
 );
+
+it.each([false, true])(
+  "SEC20 releases encrypted quarantine without renewing an expired code (old=%s)",
+  async (old) => {
+    const a = await mailbox();
+    const write = async (op: string, input: unknown) =>
+      expect(await (await api(a.token, op, input)).json()).toMatchObject({
+        status: "ok",
+      });
+    await write("pause_address", {
+      address_id: a.address_id,
+      request_key: "pause-001",
+    });
+    const mail_id = await receive(a, true);
+    expect(await a.remaining()).toBe(0);
+    await write("resume_address", {
+      address_id: a.address_id,
+      request_key: "resume-001",
+    });
+    await write("discard_quarantined", { mail_id });
+    await write("restore_quarantined", { mail_id });
+    if (old)
+      await personal(a.id, (db) =>
+        db.run("UPDATE mails SET received_at=1 WHERE id=?", mail_id),
+      );
+    await write("release_quarantined", { mail_id });
+    expect(await a.remaining()).toBe(old ? 0 : 1);
+    if (!old)
+      expect(await a.code()).toMatchObject({
+        result: { status: "ok", data: { value: "426831" } },
+      });
+  },
+);
+
+it("SEC16 applies hide, trash and restore to encrypted agent reads and lists", async () => {
+  const a = await mailbox();
+  const mail_id = await receive(a, true, "A synthetic note.");
+  const check = async (visible: boolean) => {
+    expect(
+      JSON.stringify(await a.run("list_mails", {})).includes("Example receipt"),
+    ).toBe(visible);
+    expect(
+      JSON.stringify(await a.run("read_mail", { mail_id })).includes(
+        "A synthetic note.",
+      ),
+    ).toBe(visible);
+  };
+  await check(true);
+  for (const [op, input, visible] of [
+    ["set_mail_hidden", { mail_id, hidden: true }, false],
+    ["set_mail_hidden", { mail_id, hidden: false }, true],
+    ["delete_mail", { mail_id }, false],
+    ["restore_mail", { mail_id }, true],
+  ] as const) {
+    expect(await (await api(a.token, op, input)).json()).toMatchObject({
+      status: "ok",
+    });
+    await check(visible);
+  }
+});

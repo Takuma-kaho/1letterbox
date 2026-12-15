@@ -133,6 +133,19 @@ export function assignServiceToPendingCodes(
   domain: string,
   serviceId: ServiceId,
 ): void {
+  if (db.mail) {
+    for (const [id, from] of db.mail.senders) {
+      const sender = from.slice(from.lastIndexOf("@") + 1).toLowerCase();
+      if (sender === domain || sender.endsWith("." + domain))
+        db.run(
+          "UPDATE codes SET service_id=? WHERE address_id=? AND mail_id=? AND status='pending' AND service_id IS NULL",
+          serviceId,
+          addressId,
+          id,
+        );
+    }
+    return;
+  }
   db.run(
     `UPDATE codes SET service_id = ?
       WHERE address_id = ? AND status = 'pending' AND service_id IS NULL
