@@ -15,6 +15,17 @@ it("shows only social sign-in and keeps the OAuth return path", () => {
   expect(screen.getByText(/GitHub/)).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
+it("links missing accounts to signup with the original return path", () => {
+  history.replaceState(
+    {},
+    "",
+    "/login?error=missing&return=%2Foauth%2Fauthorize",
+  );
+  render(<Join />);
+  expect(
+    screen.getByRole("alert").querySelector("a")?.getAttribute("href"),
+  ).toBe("/signup?return=%2Foauth%2Fauthorize");
+});
 it("requires consent and disables unavailable paid enrollment", async () => {
   history.replaceState({}, "", "/join");
   vi.stubGlobal("fetch", () =>

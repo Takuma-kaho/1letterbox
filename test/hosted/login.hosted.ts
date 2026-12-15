@@ -1,7 +1,12 @@
 import { it, expect, beforeAll, vi, afterEach } from "vitest";
 import { env, exports } from "cloudflare:workers";
 import { setup, personal, api } from "./fixtures";
-import { stage, findIdentity, identityKey } from "../../src/store/registration";
+import {
+  stage,
+  findIdentity,
+  identityKey,
+  reserveIdentity,
+} from "../../src/store/registration";
 import { hostedEntry } from "../../src/entry/auth/hosted-entry";
 import { ORIGIN } from "../helpers/app";
 import { getUser } from "../../src/store/users";
@@ -92,6 +97,16 @@ it("requires consent, verifies provider ownership and issues an isolated session
   expect((await call("/auth/enroll", step, body)).status).toBe(400);
   const token = cookie(res, "session").slice(15);
   expect(await sessionRoute(env, token)).toBeTruthy();
+  for (const [back, expected] of [
+    ["/oauth/authorize?state=client", "/oauth/authorize?state=client"],
+    ["//evil.example", "/"],
+  ] as const) {
+    const resume = await call(
+      "/auth/start/google?return=" + encodeURIComponent(back),
+      cookie(res, "session"),
+    );
+    expect(resume.headers.get("location")).toBe(expected);
+  }
   const sessions = await api(token);
   expect(sessions.status).toBe(200);
   expect(sessions.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
@@ -155,11 +170,14 @@ it("refuses unverified GitHub email and a forged verification code", async () =>
 
 it("requires the delivered code when replacing a provider's verified address", async () => {
   let code = "";
+  let deliveries = 0;
   const delivery: Env = {
     ...app,
     HOSTED_CONTACT_FROM: "contact@example.org",
     EMAIL: {
       send(message) {
+        if (++deliveries === 1)
+          return Promise.reject(Error("Delivery unavailable"));
         if ("text" in message && typeof message.text === "string")
           code = message.text.slice(0, 8);
         return Promise.resolve({ messageId: "test" });
@@ -172,15 +190,22 @@ it("requires the delivered code when replacing a provider's verified address", a
     email: "original@example.org",
     back: "/",
   });
-  const res = await hostedEntry(
-    new Request(ORIGIN + "/auth/contact", {
-      method: "POST",
-      headers: { Origin: ORIGIN, Cookie: "__Host-onboard=" + flow },
-      body: JSON.stringify({ email: "new@example.org" }),
-    }),
-    delivery,
-    () => {},
-  );
+  const send = () =>
+    hostedEntry(
+      new Request(ORIGIN + "/auth/contact", {
+        method: "POST",
+        headers: { Origin: ORIGIN, Cookie: "__Host-onboard=" + flow },
+        body: JSON.stringify({ email: "new@example.org" }),
+      }),
+      delivery,
+      () => {},
+    );
+  expect((await send()).status).toBe(400);
+  const results = await Promise.all([send(), send()]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+  expect(deliveries).toBe(2);
+  const res = results.find((r) => r.ok);
+  if (!res) throw Error("No delivery");
   const next = cookie(res);
   expect(code).toHaveLength(8);
   expect(
@@ -200,6 +225,41 @@ it("requires the delivered code when replacing a provider's verified address", a
   const account = await call("/api/account", cookie(joined, "session"));
   expect(await account.json()).toMatchObject({ email: "new@example.org" });
   expect((await call("/auth/pending", next)).status).toBe(400);
+});
+
+it("applies the retried plan only before provisioning completes", async () => {
+  const key = "interrupted";
+  const paid = { ...app, HOSTED_TEST_PLANS: "enabled" };
+  const pending = await reserveIdentity(paid, key, "year");
+  async function join(plan: string) {
+    const step = await stage(env, {
+      provider: "google",
+      key,
+      email: "retry@example.org",
+      back: "/",
+    });
+    return hostedEntry(
+      new Request(ORIGIN + "/auth/enroll", {
+        method: "POST",
+        headers: { Origin: ORIGIN, Cookie: "__Host-onboard=" + step },
+        body: JSON.stringify({ plan, accepted: true }),
+      }),
+      paid,
+      () => {},
+    );
+  }
+  const res = await join("free");
+  expect(res.status).toBe(200);
+  const account = await call("/api/account", cookie(res, "session"));
+  expect(await account.json()).toMatchObject({ plan: "free" });
+  const first = await findIdentity(env, key);
+  expect(first).toMatchObject({ user_id: pending.user_id, plan: "free" });
+  await personal(pending.user_id, (db) => {
+    expect(getUser(db)?.retention_days).toBe(30);
+  });
+  expect((await join("month")).status).toBe(200);
+  expect(await findIdentity(env, key)).toEqual(first);
+  expect((await call("/api/account", cookie(res, "session"))).status).toBe(200);
 });
 
 it("keeps hosted entry on its configured origin and preserves MCP consent paths", async () => {

@@ -102,15 +102,15 @@ export async function hostedEntry(
         : new Response(null, { status: 401 });
     }
     if (get && path.startsWith("/auth/start/")) {
-      if (session && (await sessionRoute(env, session)))
-        return reply({ url: "/" }, true);
-      const verifier = randomPart(64);
       const value = safeReturnPath(q.get("return"));
       const back =
         value.startsWith("/oauth/authorize?") ||
         isSpaRoute(value.split("?")[0] ?? "")
           ? value
           : "/";
+      if (session && (await sessionRoute(env, session)))
+        return reply({ url: back }, true);
+      const verifier = randomPart(64);
       return reply(
         await login.start(
           env,

@@ -1,6 +1,6 @@
 import { provisionKey, personalKey } from "../../store/personal-key";
 import { storeName } from "../../store/data-store";
-import { readStep } from "../../store/registration";
+import { confirmEnrollment, readStep } from "../../store/registration";
 import { activeAccount } from "../../store/directory";
 import {
   registerAccessRoute,
@@ -54,6 +54,7 @@ export async function admit(
     const key = await importSecretKey(await personalKey(kv, env, id));
     kv.put("contact", await encryptSecret(key, signup.email, "contact:" + id));
     kv.put("provider", signup.provider);
+    await confirmEnrollment(env, id, signup.plan, signup.accepted);
     insertUser(db, {
       id,
       github_login: signup.provider === "google" ? "Google" : "GitHub",
