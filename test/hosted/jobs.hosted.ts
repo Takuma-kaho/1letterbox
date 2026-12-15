@@ -8,7 +8,19 @@ import {
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { directory, routeHash } from "../../src/store/directory";
 import { insertAddress } from "../../src/store/addresses";
-import { findMail, insertMail } from "../../src/store/mails";
+import { openDb } from "../../src/store/db";
+import {
+  queueSweep,
+  sweepFiles,
+  nextSweep,
+} from "../../src/ops/receive/receipt-cleanup";
+import { receiptDeadline, type Receipt } from "../../src/store/receipts";
+import { MailId } from "../../src/shared/ids";
+import {
+  findMail,
+  insertMail,
+  listAttachmentsByMail,
+} from "../../src/store/mails";
 import { storeName } from "../../src/store/data-store";
 import { receiveMail } from "../../src/ops/receive/receive-mail";
 import { hostedStage } from "../../src/ops/receive/hosted-jobs";
@@ -220,7 +232,10 @@ it("SEC17 recovers a stalled receipt, expires grants and caps failed retries", a
   }
   expect(await due(0)).toMatchObject({ attempts: 1 });
   expect(send.mock.calls[1]?.[0]).toEqual(msg);
+  const folder = a.id + "/" + msg.receipt_id + "/";
+  await env.FILES.put(folder + "partial", "partial");
   expect(await due(3)).toBeUndefined();
+  expect((await env.FILES.list({ prefix: folder })).objects).toHaveLength(0);
   expect(send).toHaveBeenCalledTimes(2);
 });
 
@@ -258,4 +273,108 @@ it("SEC17 stops on a disconnected forwarding alias before the next stage", async
   );
   await deliver(send.mock.calls[1]?.[0]);
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("SEC20 removes stale uploads after a failed commit followed by a successful retry", async () => {
+  const a = await inbox(),
+    b = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  const raw = [
+    "From: test@example.net",
+    'Content-Type: multipart/mixed; boundary="b"',
+    "",
+    "--b",
+    "Content-Type: text/plain",
+    "",
+    "message",
+    "--b",
+    "Content-Type: text/plain; name=note.txt",
+    "Content-Disposition: attachment; filename=note.txt",
+    "",
+    "contents",
+    "--b--",
+    "",
+  ].join("\r\n");
+  await receiveMail(env, { to: a.address.address, raw: rawMailStream(raw) });
+  await deliver(send.mock.calls[0]?.[0]);
+  const msg = HostedJob.parse(send.mock.calls[1]?.[0]);
+  const id = msg.receipt_id,
+    prefix = a.id + "/" + id + "/";
+  const foreign = b.id + "/" + id + "/raw";
+  await env.FILES.put(foreign, "another account");
+  await personal(a.id, (db) =>
+    db.run(
+      "CREATE TRIGGER fail_once BEFORE INSERT ON mails BEGIN SELECT RAISE(ABORT, 'offline'); END",
+    ),
+  );
+  await deliver(msg);
+  const before = (await env.FILES.list({ prefix })).objects.map((o) => o.key);
+  expect(before).toHaveLength(2);
+  await personal(a.id, (db) => db.run("DROP TRIGGER fail_once"));
+  await deliver(msg);
+  const live = await personal(a.id, (db) =>
+    listAttachmentsByMail(db, id).map((f) => f.content_key),
+  );
+  expect(live).toHaveLength(1);
+  expect(before).not.toContain(live[0]);
+  await runDurableObjectAlarm(a.stub);
+  expect(
+    (await env.FILES.list({ prefix })).objects.map((o) => o.key).sort(),
+  ).toEqual([prefix + "raw", ...live].sort());
+  expect(await env.FILES.get(foreign)).not.toBeNull();
+});
+
+it("SEC20 expires an unregistered intake at 24 hours even if its next retry is later", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  const msg = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const key = "job:" + msg.receipt_id;
+  const raw = await runInDurableObject(a.stub, (_, state) => {
+    const kv = state.storage.kv;
+    const r = kv.get<Receipt>(key);
+    if (!r) throw new Error("Missing receipt");
+    const now = systemClock.now();
+    r.job.received_at = now - 86400000;
+    expect(receiptDeadline(r.job)).toBe(now);
+    kv.put(key, r);
+    return r.job.raw_key;
+  });
+  expect(await a.stub.claimStage(msg, "late")).toBeNull();
+  await runDurableObjectAlarm(a.stub);
+  expect(await env.FILES.get(raw)).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("SEC20 retries a failed cleanup and follows all list pages", async () => {
+  const a = await inbox();
+  const id = newId(MailId),
+    prefix = a.id + "/" + id + "/";
+  await env.FILES.put(prefix + "one", "part");
+  await env.FILES.put(prefix + "two", "part");
+  await runInDurableObject(a.stub, async (_, state) => {
+    const kv = state.storage.kv,
+      db = openDb(state.storage);
+    const erase = vi
+      .fn((keys: string | string[]) => env.FILES.delete(keys))
+      .mockRejectedValueOnce(new Error("busy"));
+    const files = {
+      list: (options?: R2ListOptions) =>
+        env.FILES.list({ ...options, limit: 1 }),
+      delete: erase,
+    };
+    queueSweep(kv, id, 1);
+    await sweepFiles(kv, db, files, a.id, 1);
+    const next = nextSweep(kv);
+    expect(next).toBe(60001);
+    await sweepFiles(kv, db, files, a.id, next - 1);
+    expect(erase).toHaveBeenCalledTimes(1);
+    await sweepFiles(kv, db, files, a.id, next);
+    expect(nextSweep(kv)).toBe(Infinity);
+  });
+  expect((await env.FILES.list({ prefix })).objects).toHaveLength(0);
 });

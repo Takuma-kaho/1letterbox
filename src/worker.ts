@@ -30,7 +30,8 @@ import {
   schedule,
   ensureRetention,
 } from "./ops/core/hosted-expiry";
-import { currentJob, saveReceipt } from "./store/receipts";
+import { queueSweep } from "./ops/receive/receipt-cleanup";
+import { currentJob, receiptDeadline, saveReceipt } from "./store/receipts";
 import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
 import { frameKey, personalKey } from "./store/personal-key";
@@ -558,6 +559,7 @@ export class DataStore extends StoreBase {
     const current = currentJob(this.db, kv, msg);
     if (
       !current ||
+      receiptDeadline(current.receipt.job) <= systemClock.now() ||
       current.recipient !== pending.recipient ||
       current.receipt.lease
     )
@@ -567,19 +569,30 @@ export class DataStore extends StoreBase {
     return receipt.job;
   }
 
-  releaseStage(msg: HostedJob, lease: string) {
+  async releaseStage(msg: HostedJob, lease: string) {
     const kv = this.ctx.storage.kv;
     const receipt = currentJob(this.db, kv, msg)?.receipt;
     if (receipt?.lease === lease) {
       delete receipt.lease;
       kv.put("job:" + msg.receipt_id, receipt);
+    } else if (
+      msg.stage === "store" &&
+      this.owner() === msg.user_id &&
+      !kv.get("job:" + msg.receipt_id)
+    ) {
+      // The intake expired while attachments were still being written.
+      queueSweep(kv, msg.receipt_id, systemClock.now());
+      await this.#schedule();
     }
   }
 
   async finishStage(msg: HostedJob, lease: string, next: MailJob | null) {
     const kv = this.ctx.storage.kv;
     if (currentJob(this.db, kv, msg)?.receipt.lease !== lease) return false;
-    if (next) saveReceipt(kv, next, systemClock.now());
+    const now = systemClock.now();
+    // R2 may hold attachments from earlier, uncommitted attempts.
+    if (msg.stage === "store") queueSweep(kv, msg.receipt_id, now);
+    if (next) saveReceipt(kv, next, now);
     else kv.delete("job:" + msg.receipt_id);
     await this.#schedule();
     return true;
@@ -635,6 +648,7 @@ export class DataStore extends StoreBase {
     if (edition(this.env) === "hosted") {
       if (
         !owner ||
+        receiptDeadline(record.job) <= systemClock.now() ||
         !currentJob(this.db, this.ctx.storage.kv, {
           user_id: owner,
           receipt_id: record.job.mail_id,

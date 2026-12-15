@@ -4,7 +4,14 @@ import { z } from "zod";
 import type { UserId } from "../../shared/ids";
 import type { Db } from "../../store/db";
 import { directory } from "../../store/directory";
-import { delivery, RETRY_MS, type Receipt } from "../../store/receipts";
+import type { FileStore } from "../../store/personal-files";
+import { nextSweep, queueSweep, sweepFiles } from "../receive/receipt-cleanup";
+import {
+  delivery,
+  receiptDeadline,
+  RETRY_MS,
+  type Receipt,
+} from "../../store/receipts";
 import { recordMailFailure } from "../receive/mail-failure";
 import {
   deleteMailsPastRetention,
@@ -32,11 +39,12 @@ export function nextDeadline(db: Db, kv: SyncKvStorage, now: number) {
   );
   let due = Math.min(
     result?.due ?? Infinity,
+    nextSweep(kv),
     kv.get<number>("daily") ?? boundary(now, DAY),
     kv.get<number>("hourly") ?? Infinity,
   );
   for (const [, r] of kv.list<Receipt>({ prefix: "job:" }))
-    due = Math.min(due, r.retry_at);
+    due = Math.min(due, r.retry_at, receiptDeadline(r.job));
   for (const [, g] of kv.list<{ expires: number }>({ prefix: "grant:" }))
     due = Math.min(due, g.expires);
   return Math.max(now + 1, due);
@@ -83,7 +91,7 @@ export async function hostedExpiry(
   env: Env,
   id: UserId,
   kv: SyncKvStorage,
-  deps: ScheduledDeps,
+  deps: ScheduledDeps & { files: Pick<FileStore, "list" | "delete"> },
 ) {
   const now = deps.clock.now();
   const hourly = (kv.get<number>("hourly") ?? Infinity) <= now;
@@ -106,10 +114,15 @@ export async function hostedExpiry(
     .db.prepare("DELETE FROM access_routes WHERE user_id=? AND expires_at<=?")
     .bind(id, now)
     .run();
-  for (const [key, receipt] of kv.list<Receipt>({ prefix: "job:" })) {
-    if (receipt.retry_at > now) continue;
-    if (receipt.attempts >= 3) {
-      recordMailFailure(deps, receipt.job.mail_id);
+  // Re-read after each await so a completed stage cannot be resurrected.
+  for (const [key] of [...kv.list<Receipt>({ prefix: "job:" })]) {
+    const receipt = kv.get<Receipt>(key);
+    if (!receipt) continue;
+    const expired = receiptDeadline(receipt.job) <= now;
+    if (!expired && receipt.retry_at > now) continue;
+    if (expired || receipt.attempts >= 3) {
+      recordMailFailure(deps, receipt.job.mail_id, "cleanup_pending");
+      queueSweep(kv, receipt.job.mail_id, now);
       kv.delete(key);
       continue;
     }
@@ -121,4 +134,5 @@ export async function hostedExpiry(
     });
     await env.MAIL_QUEUE.send(delivery(id, job));
   }
+  await sweepFiles(kv, deps.db, deps.files, id, now);
 }

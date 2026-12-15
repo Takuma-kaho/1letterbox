@@ -9,6 +9,7 @@ const boundaries = [
   "src/ops/core/hosted-expiry.ts",
   "src/ops/mails/hosted-links.ts",
   "src/ops/receive/hosted-jobs.ts",
+  "src/ops/receive/receipt-cleanup.ts",
   "src/store/data-store.ts",
   "src/store/directory.ts",
   "src/store/limits.ts",

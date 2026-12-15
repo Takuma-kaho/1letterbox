@@ -13,6 +13,10 @@ export type Receipt = {
   attempts: number;
   lease?: string;
 };
+/** Anchor cleanup to intake, even when a stage advances or is redelivered. */
+export function receiptDeadline(job: MailJob) {
+  return job.received_at + 24 * 60 * 60 * 1000;
+}
 export const RETRY_MS = 5 * 60 * 1000;
 
 export function saveReceipt(kv: SyncKvStorage, job: MailJob, now: number) {
