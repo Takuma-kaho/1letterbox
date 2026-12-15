@@ -181,7 +181,12 @@ export type OperationDefinition<I, O, P = undefined> = {
    * transaction. Any value read from db here must be re-checked inside run()
    * because the tables may change before the transaction starts.
    */
-  prepare?(config: OperationConfig, rawInput?: unknown, db?: Db): Promise<P>;
+  prepare?(
+    config: OperationConfig,
+    rawInput?: unknown,
+    db?: Db,
+    actor?: AgentActor | UserActor,
+  ): Promise<P>;
   /**
    * Do the work. Runs inside a transaction, so it cannot wait. It may return
    * Waiting instead of a result; then it must define resume.
