@@ -361,6 +361,7 @@
     "consent.otherAgents": "Andere Agenten",
     "consent.nameLabel": "Name",
     "consent.namePlaceholder": "z. B. {app} (Arbeit)",
+    "consent.limit": "Ihr Tarif erlaubt bis zu {count} Agenten. Wählen Sie einen vorhandenen Agenten aus, um ihn erneut zu verbinden.",
     "consent.nameTaken": "Ein Agent hat diesen Namen schon. Gib ihm einen anderen Namen.",
     "consent.suspendedNote": "Angehalten",
     "privacy.title": "Datenschutzerklärung",

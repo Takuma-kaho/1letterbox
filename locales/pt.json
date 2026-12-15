@@ -361,6 +361,7 @@
     "consent.otherAgents": "Outros agentes",
     "consent.nameLabel": "Nome",
     "consent.namePlaceholder": "ex.: {app} (Trabalho)",
+    "consent.limit": "Seu plano permite até {count} agentes. Escolha um agente existente para reconectar.",
     "consent.nameTaken": "Já existe um agente com este nome. Dê outro nome.",
     "consent.suspendedNote": "Parado",
     "privacy.title": "Política de privacidade",

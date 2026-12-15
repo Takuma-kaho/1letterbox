@@ -361,6 +361,7 @@
     "consent.otherAgents": "Autres agents",
     "consent.nameLabel": "Nom",
     "consent.namePlaceholder": "ex. : {app} (Travail)",
+    "consent.limit": "Votre forfait autorise jusqu’à {count} agents. Choisissez un agent existant à reconnecter.",
     "consent.nameTaken": "Un agent porte déjà ce nom. Donnez-lui un autre nom.",
     "consent.suspendedNote": "Arrêté",
     "privacy.title": "Politique de confidentialité",

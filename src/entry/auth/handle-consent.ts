@@ -158,6 +158,25 @@ export async function handleConsent(
         app: oauthAppOf(approved.request.clientId, client),
         agent,
       });
+      if (outcome.kind === "limit") {
+        // The last slot was filled after rendering. The old handle is spent.
+        const next = await oauth.beginConsent(approved.request);
+        return await renderConsent(
+          env,
+          oauth,
+          locale,
+          url,
+          approved.request,
+          next.handle,
+          next.headers,
+          null,
+        );
+      }
+      if (outcome.kind === "unavailable")
+        return new Response(errorPage(locale), {
+          status: 503,
+          headers: PAGE_HEADERS,
+        });
       if (outcome.kind === "invalid")
         return new Response(null, { status: 400 });
       if (outcome.kind !== "ok") return new Response(null, { status: 403 });
@@ -213,7 +232,7 @@ async function renderConsent(
     oauth.lookupClient(authRequest.clientId),
   ]);
   const app = oauthAppOf(authRequest.clientId, client);
-  const agents = await reconnectChoices(env, app.app_key);
+  const { agents, limit } = await reconnectChoices(env, app.app_key);
   const appNameTaken = agents.some((a) => a.name === agentName(app.app_name));
   const headers = new Headers(baseHeaders);
   for (const [name, value] of Object.entries(PAGE_HEADERS))
@@ -230,6 +249,7 @@ async function renderConsent(
         ? { value: takenName, taken: true }
         : { value: appNameTaken ? "" : agentName(app.app_name), taken: false },
     agents,
+    limit,
   });
   return new Response(body, { headers });
 }

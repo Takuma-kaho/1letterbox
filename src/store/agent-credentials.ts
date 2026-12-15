@@ -146,6 +146,18 @@ export function credentialMethodOf(db: Db, agentId: AgentId): CredentialMethod {
   );
 }
 
+export function discardOauthCredential(
+  db: Db,
+  id: CredentialId,
+  consent: string,
+) {
+  db.run(
+    "DELETE FROM agent_credentials WHERE id=? AND method='oauth' AND consent_hash=?",
+    id,
+    consent,
+  );
+}
+
 export function deleteCredentialsByAgent(db: Db, agentId: AgentId): void {
   db.run("DELETE FROM agent_credentials WHERE agent_id = ?", agentId);
 }

@@ -81,6 +81,27 @@ async function connected(
 }
 
 describe("connectAgentInStore", () => {
+  it("enforces the last slot without blocking reconnects or a repeated consent", async () => {
+    const clock = new FakeClock();
+    await withDb(async (db) => {
+      await seedSession(db, clock.now() + 1000);
+      const deps = { db, clock, maximum: 1 };
+      const input = asNew();
+      const first = await connectAgentInStore(deps, input);
+      if (first.kind !== "ok") throw Error("Expected available slot");
+      expect(await connectAgentInStore(deps, input)).toEqual(first);
+      expect(await connectAgentInStore(deps, asNew(OTHER))).toEqual({
+        kind: "limit",
+      });
+      expect(
+        (await connectAgentInStore(deps, asExisting(first.agent_id))).kind,
+      ).toBe("ok");
+      expect(
+        (await connectAgentInStore({ ...deps, maximum: null }, asNew(OTHER)))
+          .kind,
+      ).toBe("ok");
+    });
+  });
   it("refuses without a current login", async () => {
     const clock = new FakeClock();
     const outcome = await withDb(async (db) => {

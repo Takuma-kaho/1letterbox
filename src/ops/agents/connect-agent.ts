@@ -44,7 +44,9 @@ import {
   setCredentialApp,
 } from "../../store/agent-credentials";
 import { insertAuditLog } from "../../store/audit-logs";
-import { getDataStore } from "../../store/data-store";
+import { getDataStore, tenantOf } from "../../store/data-store";
+import { accountLimits } from "../../store/limits";
+import { systemClock } from "../../shared/clock";
 import type { Db } from "../../store/db";
 import { findSessionByTokenHash } from "../../store/sessions";
 import type { OAuthApp } from "../auth/oauth-app";
@@ -65,6 +67,8 @@ export type ConnectInput = {
 export type ConnectOutcome =
   | { kind: "ok"; agent_id: AgentIdType; credential_id: CredentialIdType }
   | { kind: "unauthorized" }
+  | { kind: "limit" }
+  | { kind: "unavailable" }
   /** The picked agent does not exist or was revoked. */
   | { kind: "invalid" };
 
@@ -78,11 +82,18 @@ export type ReconnectChoice = {
 };
 
 /** The agents that can be reconnected: every one not revoked, newest first. */
-export function reconnectChoices(
-  env: Env,
-  appKey: string,
-): Promise<ReconnectChoice[]> {
-  return getDataStore(env).reconnectChoices(appKey);
+export async function reconnectChoices(env: Env, appKey: string) {
+  const [agents, contract] = await Promise.all([
+    getDataStore(env).reconnectChoices(appKey),
+    accountLimits(env, tenantOf(env), systemClock.now()),
+  ]);
+  if (!contract) throw Error("Contract unavailable");
+  const maximum = contract.edition === "hosted" ? contract.limits.agents : null;
+  return { agents, limit: reachedLimit(maximum, () => agents.length) };
+}
+
+function reachedLimit(maximum: number | null | undefined, count: () => number) {
+  return maximum != null && count() >= maximum ? maximum : null;
 }
 
 /** reconnectChoices, inside the data store. */
@@ -162,11 +173,12 @@ export async function connectAgentInStore(
       return reconnect(deps.db, now, input, input.agent.agent_id);
 
     if (
-      deps.maximum != null &&
-      listAgents(deps.db).filter((a) => a.status !== "revoked").length >=
-        deps.maximum
+      reachedLimit(
+        deps.maximum,
+        () => listAgents(deps.db).filter((a) => a.status !== "revoked").length,
+      ) !== null
     )
-      return { kind: "invalid" };
+      return { kind: "limit" };
     const agentId = newId(AgentId);
     insertAgent(deps.db, {
       id: agentId,

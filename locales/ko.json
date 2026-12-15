@@ -361,6 +361,7 @@
     "consent.otherAgents": "다른 에이전트",
     "consent.nameLabel": "이름",
     "consent.namePlaceholder": "예: {app} (업무용)",
+    "consent.limit": "현재 요금제에서는 에이전트를 최대 {count}개까지 연결할 수 있습니다. 다시 연결할 기존 에이전트를 선택하세요.",
     "consent.nameTaken": "같은 이름의 에이전트가 있습니다. 다른 이름을 붙여 주세요.",
     "consent.suspendedNote": "중지됨",
     "privacy.title": "개인정보 처리방침",

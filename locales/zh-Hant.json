@@ -361,6 +361,7 @@
     "consent.otherAgents": "其他代理",
     "consent.nameLabel": "名稱",
     "consent.namePlaceholder": "例如：{app}（工作）",
+    "consent.limit": "目前方案最多可連接 {count} 個代理程式。請選擇現有的代理程式重新連接。",
     "consent.nameTaken": "已有同名的代理。請換一個名稱。",
     "consent.suspendedNote": "已停止",
     "privacy.title": "隱私權政策",
