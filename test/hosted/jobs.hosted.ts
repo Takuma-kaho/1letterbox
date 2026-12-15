@@ -716,6 +716,52 @@ it("SEC16 retires only the selected connection and login, including locally expi
   expect((await api(b.token)).status).toBe(401);
 });
 
+it("SEC16 permits logout and disconnection while expired mail cannot be removed", async () => {
+  const a = await inbox(),
+    b = await inbox();
+  const mail = mailRow({
+    address_id: a.address.id,
+    delete_at: 1,
+    raw_key: a.id + "/due/raw",
+  });
+  await personal(a.id, (db) => {
+    insertMail(db, mail);
+    db.run(
+      "CREATE TRIGGER retention_offline BEFORE DELETE ON mails BEGIN SELECT RAISE(ABORT, 'retention offline'); END",
+    );
+  });
+
+  await expect(
+    api(a.token, "read_any_mail", { mail_id: mail.id }),
+  ).rejects.toThrow("retention offline");
+  expect(
+    await (await api(a.token, "get_agent", { agent_id: a.agent.id })).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(
+    await (await api(a.token, "revoke_agent", { agent_id: b.agent.id })).json(),
+  ).toMatchObject({ status: "not_found" });
+  expect(
+    await (await api(a.token, "revoke_agent", { agent_id: a.agent.id })).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(await (await api(a.token)).json()).toMatchObject({
+    data: { sessions: [{ session_id: a.session, current: true }] },
+  });
+  expect(
+    await (
+      await api(a.token, "revoke_session", { session_id: a.session })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
+  expect((await api(a.token)).status).toBe(401);
+  expect((await mcpRequest("tools/list", {}, a.key)).status).toBe(401);
+
+  await personal(a.id, (db) => db.run("DROP TRIGGER retention_offline"));
+  expect(await runDurableObjectAlarm(a.stub)).toBe(true);
+  expect(await personal(a.id, (db) => findMail(db, mail.id))).toBeNull();
+  expect((await api(a.token)).status).toBe(401);
+  expect((await mcpRequest("tools/list", {}, a.key)).status).toBe(401);
+  expect((await mcpRequest("tools/list", {}, b.key)).status).toBe(200);
+});
+
 it("SEC26 refuses a revoked login during directory failure and retries just its removal", async () => {
   const a = await inbox();
   const db = directory(env).db;

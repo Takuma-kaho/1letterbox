@@ -327,14 +327,21 @@ export class DataStore extends StoreBase {
   }
 
   async execute(call: OperationCall): Promise<OperationOutcome> {
+    const revoke =
+      call.channel === "api" &&
+      (call.operation === "revoke_session" ||
+        call.operation === "revoke_agent");
+    // The UI reads these two views before revoking access. None of the four
+    // operations returns mail, so a retention outage must not block them.
+    const accessOnly =
+      revoke ||
+      (call.channel === "api" &&
+        (call.operation === "list_sessions" || call.operation === "get_agent"));
     try {
-      const deps = await this.#executorDeps();
+      const deps = await this.#executorDeps(accessOnly);
       return deps ? await executeOperation(deps, call) : { kind: "failed" };
     } finally {
-      await this.#afterOperation(
-        call.operation === "revoke_session" ||
-          call.operation === "revoke_agent",
-      );
+      await this.#afterOperation(revoke);
     }
   }
 
@@ -344,7 +351,7 @@ export class DataStore extends StoreBase {
     return deps ? exportInStore(deps, call) : { kind: "failed" };
   }
 
-  async #executorDeps(): Promise<ExecutorDeps | null> {
+  async #executorDeps(accessOnly = false): Promise<ExecutorDeps | null> {
     const id = this.owner();
     if (edition(this.env) === "hosted" && !id)
       throw new Error("Incorrect store");
@@ -353,7 +360,7 @@ export class DataStore extends StoreBase {
       id ? { edition: "hosted", user_id: id } : { edition: "self-hosted" },
       systemClock.now(),
     );
-    if (!limits || !(await this.#canReadMail())) return null;
+    if (!limits || (!accessOnly && !(await this.#canReadMail()))) return null;
     const kv = this.ctx.storage.kv;
     const key = id
       ? await personalKey(kv, this.env, id)
