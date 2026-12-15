@@ -493,7 +493,9 @@ async function deliverPersonal(
   const refreshToken = await decryptSecret(
     key,
     new Uint8Array(connection.send_secret),
-    SEND_SECRET_CONTEXT,
+    env.config.limits?.edition === "hosted"
+      ? SEND_SECRET_CONTEXT + ":" + addressId
+      : SEND_SECRET_CONTEXT,
   );
   // The mail service takes the Message-ID given, on the user's domain.
   const messageId = `<${outgoingId}@${env.config.address_domain}>`;

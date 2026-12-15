@@ -1,3 +1,5 @@
+import { edition } from "../../shared/tenant";
+import { sha256Hex } from "../../shared/crypto";
 // Connecting sending from a personal Gmail address with Google's sign-in.
 //   GET /auth/google/start?address_id=  goes to Google, with a state and a PKCE challenge kept in a cookie
 //   GET /auth/google/callback           back from Google: checks the state, keeps the refresh token
@@ -60,7 +62,14 @@ async function start(request: Request, url: URL, env: Env): Promise<Response> {
   });
   if (started.kind === "unauthorized") return redirect(LOGIN);
   if (started.kind === "not_found") return redirect(BACK);
-  const cookie = [state, verifier, addressId.data].join(".");
+  const cookie = [
+    state,
+    verifier,
+    addressId.data,
+    ...(edition(env) === "hosted"
+      ? [await sha256Hex(session + ":" + state)]
+      : []),
+  ].join(".");
   return redirect(started.url, [
     setCookie(GOOGLE_STATE_COOKIE, cookie, STATE_MAX_AGE_SECONDS),
   ]);
@@ -68,7 +77,7 @@ async function start(request: Request, url: URL, env: Env): Promise<Response> {
 
 async function finish(request: Request, url: URL, env: Env): Promise<Response> {
   const done = clearCookie(GOOGLE_STATE_COOKIE);
-  const [state, verifier, rawAddressId] = (
+  const [state, verifier, rawAddressId, binding] = (
     cookieValue(request, GOOGLE_STATE_COOKIE) ?? ""
   ).split(".");
   const session = cookieValue(request, SESSION_COOKIE);
@@ -82,7 +91,9 @@ async function finish(request: Request, url: URL, env: Env): Promise<Response> {
     state === undefined ||
     verifier === undefined ||
     !addressId.success ||
-    state !== url.searchParams.get("state")
+    state !== url.searchParams.get("state") ||
+    (edition(env) === "hosted" &&
+      binding !== (await sha256Hex(session + ":" + state)))
   )
     return redirect(BACK, [done]);
 

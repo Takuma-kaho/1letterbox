@@ -14,6 +14,7 @@ import { handleAuth } from "./entry/auth/handle-auth";
 import { handleFileLink } from "./entry/files/handle-file-link";
 import {
   connectSendingInStore,
+  SEND_SECRET_CONTEXT,
   isGoogleSet,
   sendingTargetInStore,
   type ConnectSendingOutcome,
@@ -176,6 +177,9 @@ const hostedNames = new Set([
   "connect_mail",
   "regenerate_forward_address",
   "disconnect_mail",
+  "disconnect_sending",
+  "allow_personal_sender",
+  "add_personal_send_rule",
   "list_approvals",
   "list_my_waits",
   "list_addresses",
@@ -608,10 +612,13 @@ export class DataStore extends StoreBase {
             }),
         ...(isGoogleSet(this.env)
           ? {
-              personalSender: gmailSender({
-                client_id: this.env.GOOGLE_CLIENT_ID,
-                client_secret: this.env.GOOGLE_CLIENT_SECRET,
-              }),
+              personalSender: gmailSender(
+                {
+                  client_id: this.env.GOOGLE_CLIENT_ID,
+                  client_secret: this.env.GOOGLE_CLIENT_SECRET,
+                },
+                { hosted: !!id },
+              ),
             }
           : {}),
       },
@@ -842,12 +849,39 @@ export class DataStore extends StoreBase {
     return sendingTargetInStore({ db: this.db, clock: systemClock }, input);
   }
 
+  async connectHostedSending(input: {
+    session_token: string;
+    address_id: AddressId;
+    account: string;
+    token: string;
+  }): Promise<ConnectSendingOutcome> {
+    const owner = this.owner();
+    if (!owner) return { kind: "unauthorized" };
+    const key = await personalKey(this.ctx.storage.kv, this.env, owner);
+    const sealed = await encryptSecret(
+      await importSecretKey(key),
+      input.token,
+      SEND_SECRET_CONTEXT + ":" + input.address_id,
+    );
+    return connectSendingInStore(
+      { db: this.db, clock: systemClock },
+      {
+        session_token: input.session_token,
+        address_id: input.address_id,
+        account: input.account,
+        secret: new Uint8Array(sealed).buffer,
+      },
+    );
+  }
+
   connectSending(input: {
     session_token: string;
     address_id: AddressId;
     account: string;
     secret: ArrayBuffer;
   }): Promise<ConnectSendingOutcome> {
+    if (edition(this.env) === "hosted")
+      return Promise.resolve({ kind: "unauthorized" });
     return connectSendingInStore({ db: this.db, clock: systemClock }, input);
   }
 
