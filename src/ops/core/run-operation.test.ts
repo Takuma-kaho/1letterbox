@@ -708,3 +708,43 @@ describe("runOperation", () => {
     expect(outcome).toEqual({ kind: "unauthorized" });
   });
 });
+
+it("passes the deployment's own limits into the transaction", async () => {
+  const check = vi.fn();
+  const op = {
+    ...testOperation(),
+    run: (ctx: import("./operation").OperationContext) => {
+      check(ctx.limits);
+      return { status: "ok", message_id: "A23" } as const;
+    },
+  };
+  const t = await setup({ operations: [op] });
+  await withDb(async (db) => {
+    const deps = t.seed(db);
+    await executeOperation(
+      deps,
+      mcpCall(op.name, { request_key: "first-key", value: 1 }),
+    );
+    expect(check).toHaveBeenCalledWith({ edition: "self-hosted" });
+    const limits = {
+      edition: "hosted",
+      limits: {
+        version: 1,
+        effective_at: 1,
+        plan: "free",
+        agents: 1,
+        addresses: 2,
+        addresses_per_agent: 3,
+        monthly_dedicated_sends: 0,
+        personal_connections: 1,
+        retention_days: 1,
+        storage_bytes: null,
+      },
+    } as const;
+    await executeOperation(
+      { ...deps, config: { ...deps.config, limits } },
+      mcpCall(op.name, { request_key: "second-key", value: 1 }),
+    );
+    expect(check).toHaveBeenLastCalledWith(limits);
+  });
+});

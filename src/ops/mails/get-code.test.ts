@@ -550,6 +550,7 @@ describe("get_code, guards", () => {
         db,
         actor: { type: "user" as const, session_id: newId(SessionId) },
         now: 1_000,
+        limits: { edition: "self-hosted" as const },
         wake: () => undefined,
         notify: () => undefined,
       };

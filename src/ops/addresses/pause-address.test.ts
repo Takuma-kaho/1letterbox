@@ -19,6 +19,7 @@ function userContext(db: Db): OperationContext {
     db,
     actor: { type: "user", session_id: newId(SessionId) },
     now: 5_000,
+    limits: { edition: "self-hosted" },
     wake: () => undefined,
     notify: () => undefined,
   };

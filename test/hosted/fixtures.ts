@@ -1,6 +1,7 @@
 // Provision synthetic accounts without adding a registration endpoint.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
+import limits from "../../migrations/hosted/0003_limits.sql?raw";
 import recipients from "../../migrations/hosted/0002_recipients.sql?raw";
 import schema from "../../migrations/hosted/0001_directory.sql?raw";
 import { newId, randomPart, SessionId, UserId } from "../../src/shared/ids";
@@ -27,7 +28,10 @@ import { ORIGIN } from "../helpers/app";
 
 export function setup() {
   return directory(env).db.exec(
-    (schema + "\n" + recipients).replace(/^--.*$/gm, "").trim(),
+    [schema, recipients, limits]
+      .join("\n")
+      .replace(/^--.*$/gm, "")
+      .trim(),
   );
 }
 export function personal<T>(id: UserId, fn: (db: Db) => T) {
@@ -47,6 +51,18 @@ export async function route(
     .bind(kind, await routeHash(env, kind, token), id, expiry)
     .run();
 }
+export const exampleLimits = {
+  version: 1,
+  effective_at: 1,
+  plan: "free",
+  agents: 2,
+  addresses: 5,
+  addresses_per_agent: 50,
+  monthly_dedicated_sends: 100,
+  personal_connections: 1,
+  retention_days: 30,
+  storage_bytes: null,
+};
 export async function account(name: string) {
   const id = newId(UserId),
     token = randomPart(32),
@@ -73,8 +89,10 @@ export async function account(name: string) {
     insertCredential(db, oauth);
   });
   await directory(env)
-    .db.prepare("INSERT INTO accounts(user_id,status) VALUES (?, 'active')")
-    .bind(id)
+    .db.prepare(
+      "INSERT INTO accounts(user_id,status,limits_json) VALUES (?, 'active', ?)",
+    )
+    .bind(id, JSON.stringify(exampleLimits))
     .run();
   await route(id, "session", token);
   await route(id, "key", key);

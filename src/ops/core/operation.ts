@@ -1,6 +1,7 @@
 // The shape every operation has, so the common request flow can run any of
 // them the same way.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
+import type { AccountLimits } from "../../shared/limits";
 import type { FileStore } from "../../store/personal-files";
 import type { AttachmentId } from "../../shared/ids";
 import type { GitHubUpdater } from "../../external/github-update";
@@ -38,6 +39,7 @@ export type UserActor = {
 };
 
 export type OperationContext = {
+  limits: AccountLimits;
   db: Db;
   actor: AgentActor | UserActor;
   /** The time of the call, from the clock. */
@@ -94,6 +96,7 @@ export function isWaiting<O>(step: Step<O>): step is Waiting {
 
 /** Settings from the setup that some operations need. */
 export type OperationConfig = {
+  limits?: AccountLimits;
   /** The domain of dedicated addresses, as `agent.example.com`. */
   address_domain: string;
   /** The key secrets are encrypted with (base64). */

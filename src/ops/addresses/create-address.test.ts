@@ -259,6 +259,7 @@ function agentContext(db: Db, agentId: AgentId): OperationContext {
       credential_id: newId(CredentialId),
     },
     now: 1_000,
+    limits: { edition: "self-hosted" },
     wake: () => undefined,
     notify: () => undefined,
   };

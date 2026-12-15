@@ -342,6 +342,7 @@ function commitOnly<T>(
   const notices: Notice[] = [];
   const now = deps.clock.now();
   const ctx: OperationContext = {
+    limits: deps.config.limits ?? { edition: "self-hosted" },
     db: deps.db,
     actor,
     now,
