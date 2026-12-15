@@ -4,6 +4,7 @@
 // first; the rows are then written in one transaction in the data store.
 // A stage can run twice (a lost ack), so a mail already written is skipped.
 // See docs/04_design/02_internal/03_processing_logic.md「3-4. 取り出しと保存（store）」
+import { edition } from "../../shared/tenant";
 import { filesFor } from "../../store/personal-files";
 import type { Clock } from "../../shared/clock";
 import type {
@@ -86,14 +87,21 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
     ...loginLinks,
   ];
 
-  const key = await importSecretKey(env.ENCRYPTION_KEY);
+  const key =
+    edition(env) === "hosted"
+      ? null
+      : await importSecretKey(env.ENCRYPTION_KEY);
   const codes = await Promise.all(
     [
       ...(code === null ? [] : [{ kind: "code" as const, value: code.value }]),
       ...loginLinks.map((href) => ({ kind: "link" as const, value: href })),
     ].map(async (c) => ({
       kind: c.kind,
-      value: toArrayBuffer(await encryptSecret(key, c.value, "codes.value")),
+      value: toArrayBuffer(
+        key === null
+          ? await store.sealIncoming(c.value, "code")
+          : await encryptSecret(key, c.value, "codes.value"),
+      ),
     })),
   );
 

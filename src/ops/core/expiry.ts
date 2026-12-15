@@ -66,7 +66,7 @@ export async function runScheduledJobs(
 
 export type ScheduledDeps = {
   db: Db;
-  files: R2Bucket;
+  files: Pick<R2Bucket, "delete">;
   clock: Clock;
   waiter: Pick<Waiter, "wake">;
   notifier?: Notifier;

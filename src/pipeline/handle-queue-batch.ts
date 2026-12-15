@@ -5,6 +5,8 @@
 // the stage and the kind of error are logged, and Home warns about it (W10).
 // See docs/04_design/02_internal/00_internal_design.md「6. 受け取ったメールの処理（骨組み）」 and
 // docs/04_design/02_internal/03_processing_logic.md「3-6. 失敗したとき」
+import { edition } from "../shared/tenant";
+import { hostedStage } from "../ops/receive/hosted-jobs";
 import { reportMailFailure } from "../ops/receive/mail-failure";
 import { queueMailJob } from "../ops/receive/mail-jobs";
 import type { MailStage } from "../shared/codes";
@@ -30,6 +32,19 @@ async function handleMessage(
   env: Env,
   stages: StageHandlers,
 ): Promise<void> {
+  if (edition(env) === "hosted") {
+    try {
+      await hostedStage(env, message.body, (scoped, job) =>
+        stages[job.stage](scoped, job),
+      );
+      message.ack();
+    } catch {
+      // The durable receipt remains recoverable after queue retries run out.
+      if (message.attempts <= PIPELINE_RETRIES) message.retry();
+      else message.ack();
+    }
+    return;
+  }
   const parsed = MailJob.safeParse(message.body);
   // Only this code puts jobs on the queue, so a wrong shape is a bug. Trying
   // again would not fix it.

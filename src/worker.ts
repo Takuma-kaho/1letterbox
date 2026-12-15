@@ -21,6 +21,12 @@ import {
 import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
 import { hostedWeb } from "./entry/web/hosted";
+import { activeAccount } from "./store/directory";
+import { encryptSecret, importSecretKey } from "./shared/crypto";
+import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
+import { hostedExpiry, schedule } from "./ops/core/hosted-expiry";
+import { currentJob, saveReceipt } from "./store/receipts";
+import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
 import { frameKey, personalKey } from "./store/personal-key";
 import { issueGrant, readGrant } from "./ops/mails/hosted-links";
@@ -242,12 +248,9 @@ export default {
     return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
   async email(message, env) {
-    if (edition(env) === "hosted")
-      throw new Error("Hosted mail routing unavailable");
     return receiveEmail(message, env);
   },
   async queue(batch, env) {
-    if (edition(env) === "hosted") throw new Error("Hosted queue unavailable");
     return handleQueueBatch(batch, env, STAGES);
   },
   async scheduled(controller, env) {
@@ -288,7 +291,11 @@ export class DataStore extends StoreBase {
   }
 
   async execute(call: OperationCall): Promise<OperationOutcome> {
-    return executeOperation(await this.#executorDeps(), call);
+    try {
+      return await executeOperation(await this.#executorDeps(), call);
+    } finally {
+      if (this.owner()) await this.#schedule();
+    }
   }
 
   /** export_data: answered with the file itself when it succeeds. */
@@ -477,8 +484,77 @@ export class DataStore extends StoreBase {
     this.#waiters.wake(`address:${addressId}`);
   }
 
+  #schedule() {
+    const now = systemClock.now(),
+      kv = this.ctx.storage.kv;
+    if (!kv.get("daily")) kv.put("daily", now - (now % 86400000) + 86400000);
+    return schedule(this.ctx.storage, this.db, now);
+  }
+
+  /** Neither the wrapping key nor the personal data key crosses the queue. */
+  async sealIncoming(value: string, kind: "code" | "confirmation") {
+    const owner = this.owner();
+    if (!owner) throw new Error("Missing owner");
+    const key = await personalKey(this.ctx.storage.kv, this.env, owner);
+    return encryptSecret(
+      await importSecretKey(key),
+      value,
+      kind === "code" ? "codes.value" : CONFIRM_CODE_CONTEXT,
+    );
+  }
+
+  async registerReceipt(job: MailJob) {
+    if (!this.owner()) throw new Error("Missing owner");
+    saveReceipt(this.ctx.storage.kv, job, systemClock.now());
+    await this.#schedule();
+  }
+
+  /** Only one delivery can own this stage. A crashed lease expires on the alarm. */
+  claimStage(msg: HostedJob, lease: string) {
+    if (this.owner() !== msg.user_id) return null;
+    const kv = this.ctx.storage.kv;
+    const receipt = currentJob(this.db, kv, msg);
+    if (!receipt || receipt.lease) return null;
+    kv.put("job:" + msg.receipt_id, { ...receipt, lease });
+    return receipt.job;
+  }
+
+  releaseStage(msg: HostedJob, lease: string) {
+    const kv = this.ctx.storage.kv;
+    const receipt = currentJob(this.db, kv, msg);
+    if (receipt?.lease === lease) {
+      delete receipt.lease;
+      kv.put("job:" + msg.receipt_id, receipt);
+    }
+  }
+
+  async finishStage(msg: HostedJob, lease: string, next: MailJob | null) {
+    const kv = this.ctx.storage.kv;
+    if (currentJob(this.db, kv, msg)?.lease !== lease) return false;
+    if (next) saveReceipt(kv, next, systemClock.now());
+    else kv.delete("job:" + msg.receipt_id);
+    await this.#schedule();
+    return true;
+  }
+
+  override async alarm() {
+    const owner = this.owner();
+    if (!owner || !(await activeAccount(this.env, owner))) return;
+    const key = await personalKey(this.ctx.storage.kv, this.env, owner);
+    await hostedExpiry(this.env, owner, this.ctx.storage.kv, {
+      db: this.db,
+      clock: systemClock,
+      waiter: this.#waiters,
+      notifier: this.#notifier(key),
+      files: personalFiles(this.env.FILES, owner),
+    });
+    await this.#schedule();
+  }
+
   /** The scheduled jobs. Calls they end are woken here. */
   runScheduledJobs(jobs: ScheduledJobs): Promise<void> {
+    if (edition(this.env) === "hosted")
+      throw new Error("Use the personal alarm");
     return runJobsInStore(
       {
         db: this.db,
@@ -507,6 +583,21 @@ export class DataStore extends StoreBase {
   }
 
   storeReceivedMail(record: MailRecord): void {
+    const owner = this.owner();
+    if (edition(this.env) === "hosted") {
+      if (
+        !owner ||
+        !currentJob(this.db, this.ctx.storage.kv, {
+          user_id: owner,
+          receipt_id: record.job.mail_id,
+          stage: "store",
+        })
+      )
+        throw new Error("Expired receipt");
+      const now = systemClock.now();
+      if (!this.ctx.storage.kv.get("hourly"))
+        this.ctx.storage.kv.put("hourly", now - (now % 3600000) + 3600000);
+    }
     storeReceivedMailInStore({ db: this.db, clock: systemClock }, record);
   }
 }

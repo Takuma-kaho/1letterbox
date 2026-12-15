@@ -6,6 +6,9 @@
 // disconnected. While it waits for confirmation, Gmail's confirmation mail is
 // only read for its code; it is not kept as mail.
 // See docs/04_design/02_internal/03_processing_logic.md「3-1. 受け付け（emailの入口）」
+import { recipientRoute } from "../../store/directory";
+import { edition } from "../../shared/tenant";
+import { delivery } from "../../store/receipts";
 import { filesFor } from "../../store/personal-files";
 import { lookupTxt } from "../../external/dns";
 import { systemClock, type Clock } from "../../shared/clock";
@@ -67,6 +70,9 @@ export async function receiveMail(
   mail: IncomingMail,
   deps: ReceiveDeps = DEFAULT_DEPS,
 ): Promise<ReceiveOutcome> {
+  const scoped = await recipientRoute(env, mail.to);
+  if (!scoped) return { kind: "refused" };
+  env = scoped;
   const store = getDataStore(env);
   const decision = await store.decideRecipient(mail.to);
   if (decision.kind === "refuse") {
@@ -89,18 +95,22 @@ export async function receiveMail(
     }
     if (confirmation.kind === "code" || confirmation.kind === "link") {
       // The link is kept where the code goes; the screen tells them apart.
-      const key = await importSecretKey(env.ENCRYPTION_KEY);
-      const sealed = await encryptSecret(
-        key,
-        confirmation.kind === "code" ? confirmation.code : confirmation.link,
-        CONFIRM_CODE_CONTEXT,
-      );
+      const value =
+        confirmation.kind === "code" ? confirmation.code : confirmation.link;
+      const sealed =
+        edition(env) === "hosted"
+          ? await store.sealIncoming(value, "confirmation")
+          : await encryptSecret(
+              await importSecretKey(env.ENCRYPTION_KEY),
+              value,
+              CONFIRM_CODE_CONTEXT,
+            );
       await store.saveConfirmCode(connection.id, new Uint8Array(sealed).buffer);
       return { kind: "accepted" };
     }
   }
   const rawKey = rawMailKey(decision.user_id, decision.mail_id);
-  await putFile(filesFor(env), rawKey, raw);
+
   const job: MailJob = {
     stage: "verify",
     raw_key: rawKey,
@@ -109,7 +119,20 @@ export async function receiveMail(
     mail_id: decision.mail_id,
     ...(connection === undefined ? {} : { connection_id: connection.id }),
   };
-  await sendMailJob(env.MAIL_QUEUE, job);
+  if (edition(env) === "hosted") {
+    await store.registerReceipt(job);
+    await putFile(filesFor(env), rawKey, raw);
+    try {
+      await env.MAIL_QUEUE.send(delivery(decision.user_id, job));
+    } catch {
+      // Once the raw file exists, its durable alarm can replay this same receipt.
+      // Rejecting the mail here would invite a second, unrelated intake.
+      logEvent("mail_stage_failed", { stage: "verify", count: 1 });
+    }
+  } else {
+    await putFile(filesFor(env), rawKey, raw);
+    await sendMailJob(env.MAIL_QUEUE, job);
+  }
   return { kind: "accepted" };
 }
 

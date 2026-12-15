@@ -1,0 +1,169 @@
+// Hosted queue messages and alarms, using the real local storage bindings.
+import { env } from "cloudflare:workers";
+import {
+  runInDurableObject,
+  runDurableObjectAlarm,
+  createMessageBatch,
+} from "cloudflare:test";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { directory, routeHash } from "../../src/store/directory";
+import { insertAddress } from "../../src/store/addresses";
+import { findMail, insertMail } from "../../src/store/mails";
+import { storeName } from "../../src/store/data-store";
+import { receiveMail } from "../../src/ops/receive/receive-mail";
+import { hostedStage } from "../../src/ops/receive/hosted-jobs";
+import { STAGES } from "../../src/pipeline/stages";
+import { handleQueueBatch } from "../../src/pipeline/handle-queue-batch";
+import { HostedJob } from "../../src/shared/mail-job";
+import { randomPart } from "../../src/shared/ids";
+import { systemClock } from "../../src/shared/clock";
+import { rawMailStream } from "../helpers/mail";
+import { addressRow, mailRow } from "../helpers/rows";
+import { account, api, personal, setup } from "./fixtures";
+
+beforeAll(async () => {
+  await setup();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+async function inbox() {
+  const a = await account("mail");
+  const address = addressRow({
+    address: randomPart(10) + "@agent.example.com",
+  });
+  await personal(a.id, (db) => insertAddress(db, address));
+  await directory(env)
+    .db.prepare("INSERT INTO address_routes VALUES (?,?, 'active')")
+    .bind(await routeHash(env, "recipient", address.address), a.id)
+    .run();
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  return { ...a, address, stub };
+}
+async function accept(to: string) {
+  return receiveMail(env, {
+    to,
+    raw: rawMailStream(
+      "From: test@example.net\r\nTo: unrelated@example.net\r\nSubject: Synthetic\r\n\r\nYour verification code is 123456.\r\n",
+    ),
+  });
+}
+async function deliver(body: unknown) {
+  await handleQueueBatch(
+    createMessageBatch("mail", [
+      { id: randomPart(12), attempts: 1, body, timestamp: systemClock.now() },
+    ]),
+    env,
+    STAGES,
+  );
+}
+it("SEC15 routes by envelope only and never trusts a substituted receipt or repeated stage", async () => {
+  const a = await inbox(),
+    b = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  expect((await accept("unknown@agent.example.com")).kind).toBe("refused");
+  expect((await accept(a.address.address)).kind).toBe("accepted");
+  const first = HostedJob.parse(send.mock.calls[0]?.[0]);
+  expect(first).toMatchObject({
+    stage: "verify",
+    user_id: a.id,
+  });
+  await deliver({ ...first, user_id: b.id });
+  await deliver({ ...first, stage: "store" });
+  await deliver({ ...first, raw_key: "foreign" });
+  expect(send).toHaveBeenCalledTimes(1);
+  await Promise.all([deliver(first), deliver(first)]);
+  expect(send).toHaveBeenCalledTimes(2);
+  const store = HostedJob.parse(send.mock.calls[1]?.[0]);
+  expect(store.stage).toBe("store");
+  await deliver(store);
+  await deliver(store);
+  expect(send).toHaveBeenCalledTimes(3);
+  const last = HostedJob.parse(send.mock.calls[2]?.[0]);
+  expect(last.stage).toBe("notify");
+  await deliver(last);
+  expect(
+    await personal(a.id, (db) => findMail(db, first.receipt_id)?.subject),
+  ).toBe("Synthetic");
+  expect(
+    await personal(b.id, (db) => findMail(db, first.receipt_id)),
+  ).toBeNull();
+  expect(
+    await runInDurableObject(a.stub, (_, state) =>
+      state.storage.kv.get("job:" + first.receipt_id),
+    ),
+  ).toBeUndefined();
+});
+it("SEC17 releases a failed lease and refuses work after account closure", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  const msg = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const fail = vi.fn(() => {
+    return Promise.reject(new Error("retry"));
+  });
+  await expect(hostedStage(env, msg, fail)).rejects.toThrow();
+  await expect(hostedStage(env, msg, fail)).rejects.toThrow();
+  await directory(env)
+    .db.prepare("UPDATE accounts SET status='closed' WHERE user_id=?")
+    .bind(a.id)
+    .run();
+  await hostedStage(env, msg, fail);
+  expect(fail).toHaveBeenCalledTimes(2);
+});
+it("SEC15 moves the alarm earlier and cleans up only the owning account", async () => {
+  const a = await inbox(),
+    b = await inbox();
+  const now = systemClock.now();
+  const first = mailRow({
+    address_id: a.address.id,
+    delete_at: now + 30000,
+    raw_key: a.id + "/old/raw",
+  });
+  const other = mailRow({
+    address_id: b.address.id,
+    delete_at: now - 1,
+    raw_key: b.id + "/old/raw",
+  });
+  await personal(a.id, (db) => insertMail(db, first));
+  await personal(b.id, (db) => insertMail(db, other));
+  await env.FILES.put(first.raw_key, "first");
+  await env.FILES.put(other.raw_key, "other");
+  await runInDurableObject(a.stub, (_, state) =>
+    state.storage.setAlarm(now + 90000),
+  );
+  expect((await api(a.token)).status).toBe(200);
+  const alarm = () =>
+    runInDurableObject(a.stub, (_, state) => state.storage.getAlarm());
+  expect(await alarm()).toBeLessThanOrEqual(now + 30000);
+  await personal(a.id, (db) => {
+    db.run("UPDATE mails SET delete_at=?", now - 1);
+  });
+  expect(await runDurableObjectAlarm(a.stub)).toBe(true);
+  expect(await env.FILES.get(first.raw_key)).toBeNull();
+  expect(await env.FILES.get(other.raw_key)).not.toBeNull();
+  expect(await alarm()).toBeGreaterThan(now);
+});
+
+it("keeps the same receipt if submitting the first message fails", async () => {
+  const a = await inbox();
+  const send = vi
+    .spyOn(env.MAIL_QUEUE, "send")
+    .mockRejectedValueOnce(new Error("offline"));
+  expect(await accept(a.address.address)).toEqual({ kind: "accepted" });
+  const first = HostedJob.parse(send.mock.calls[0]?.[0]);
+  expect(
+    await runInDurableObject(a.stub, (_, state) =>
+      state.storage.kv.get("job:" + first.receipt_id),
+    ),
+  ).toMatchObject({ job: { mail_id: first.receipt_id, stage: "verify" } });
+  expect(
+    await runInDurableObject(a.stub, (_, state) => state.storage.getAlarm()),
+  ).not.toBeNull();
+});
