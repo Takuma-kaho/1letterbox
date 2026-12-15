@@ -761,6 +761,7 @@ it.each(["account", "credential", "active"])(
       const view = new MailView({
         owner: newId(UserId),
         version: 1,
+        senderTag: vi.fn(),
         seal: vi.fn(),
         open: vi.fn(),
         file: vi.fn(),

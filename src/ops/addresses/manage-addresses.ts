@@ -67,7 +67,12 @@ import {
   hideMailsByAddress,
   updateMailsKindBySender,
 } from "../../store/mails";
-import { deleteSenderKind, upsertSenderKind } from "../../store/sender-kinds";
+import { sealSender, type SealedSender } from "../../store/sender-secrets";
+import {
+  deleteSenderKind,
+  upsertSenderKind,
+  setHostedSenderKind,
+} from "../../store/sender-kinds";
 import {
   deleteServiceIfUnused,
   findService,
@@ -786,19 +791,33 @@ export const unshareAgentAddress: OperationDefinition<
 
 export const setSenderKind: OperationDefinition<
   ParsedScreenInput<"set_sender_kind">,
-  never
+  never,
+  { rule: SealedSender; ids: MailId[] } | null
 > = {
   name: "set_sender_kind",
   actors: ["agent", "user"],
   approvable: true,
   recall: true,
   input: SCREEN_API.set_sender_kind.input,
+  async prepare(_config, raw, db) {
+    if (!db?.mail) return null;
+    const parsed = SCREEN_API.set_sender_kind.input.safeParse(raw);
+    if (!parsed.success) return null;
+    const { sender, kind } = parsed.data;
+    return {
+      rule: await sealSender(db.mail.keys, "kind", sender),
+      ids: kind === null ? [] : await db.mail.fromSender(db, sender),
+    };
+  },
   writes: true,
   // It changes the kind for every agent, so an agent needs the user's approval.
   tier: () => 2,
   inScope: () => true,
-  run(ctx, input) {
-    if (input.kind === null) {
+  run(ctx, input, prepared) {
+    if (ctx.db.mail) {
+      if (!prepared) throw new Error("Missing hosted sender");
+      setHostedSenderKind(ctx.db, prepared.rule, input.kind, prepared.ids);
+    } else if (input.kind === null) {
       deleteSenderKind(ctx.db, input.sender);
     } else {
       upsertSenderKind(ctx.db, input.sender, input.kind);

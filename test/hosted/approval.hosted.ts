@@ -381,3 +381,61 @@ it("SEC16 sends an approval notice only to its owner's target without mail conte
     /426831|Example receipt|notice@example|verification code is/,
   );
 });
+
+it("SEC20 reclassifies existing and future hosted mail with a private per-owner sender rule", async () => {
+  const a = await mailbox(),
+    b = await mailbox();
+  const first = await receive(a, true, "First receipt.");
+  const other = await receive(b, true, "Independent receipt.");
+  const rule = (kind: string | null) => ({
+    sender: "Notice@EXAMPLE.NET",
+    kind,
+    request_key: "classify-test",
+  });
+  const change = async (kind: string | null) =>
+    expect(
+      await (await api(a.token, "set_sender_kind", rule(kind))).json(),
+    ).toMatchObject({ status: "ok" });
+  const check = async (box: Box, mail_id: string, kind: string) =>
+    expect(
+      await (await api(box.token, "read_any_mail", { mail_id })).json(),
+    ).toMatchObject({ data: { kind } });
+  await change("promo");
+  await check(a, first, "promo");
+  await check(b, other, "other");
+  await personal(a.id, (db) => {
+    expect(
+      db.first(
+        z.object({ sender: z.string() }),
+        "SELECT sender FROM sender_kinds",
+      )?.sender,
+    ).toMatch(/^[a-f0-9]{64}$/);
+    expect(
+      db.first(
+        z.object({ from_address: z.string() }),
+        "SELECT from_address FROM mails",
+      )?.from_address,
+    ).toBe("");
+  });
+  await runInDurableObject(a.stub, (_, state) =>
+    rotateMailKey(state.storage, env, a.id),
+  );
+  const next = await receive(a, true, "Second receipt.");
+  await check(a, next, "promo");
+  await change("personal");
+  await check(a, first, "personal");
+  await check(a, next, "personal");
+  await change(null);
+  await check(a, await receive(a, true, "Last receipt."), "other");
+  await personal(a.id, (db) =>
+    expect(
+      db.first(
+        z.object({ tag: z.string() }),
+        "SELECT tag FROM sender_kind_boxes",
+      ),
+    ).toBeNull(),
+  );
+  expect(await a.run("set_sender_kind", rule("promo"))).toMatchObject({
+    result: { status: "not_available" },
+  });
+});
