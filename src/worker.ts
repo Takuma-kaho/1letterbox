@@ -380,7 +380,14 @@ export class DataStore extends StoreBase {
           ? {
               frame_key: await frameKey(this.env, id),
               issue_link: (actor, attachment, expires) =>
-                issueGrant(this.env, kv, id, actor, attachment, expires),
+                issueGrant(
+                  this.env,
+                  { db: this.db, kv },
+                  id,
+                  actor,
+                  attachment,
+                  expires,
+                ),
             }
           : {}),
         ...(edition(this.env) === "self-hosted"
