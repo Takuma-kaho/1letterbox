@@ -1,3 +1,6 @@
+import { attachBrowser } from "../../store/browser-notices";
+import { insertSession } from "../../store/sessions";
+import { SessionId } from "../../shared/ids";
 // Notices: the text in the user's language from IDs only, and sending to
 // browsers, Discord and Telegram.
 import { describe, expect, it } from "vitest";
@@ -428,5 +431,43 @@ describe("createNotifier", () => {
       return requests.length;
     });
     expect(calls).toBe(0);
+  });
+});
+
+it("SEC16 skips a hosted browser that expires before the alarm runs", async () => {
+  const vapid = await newVapidKeys();
+  const subscription = {
+    endpoint: "https://fcm.googleapis.com/send/demo",
+    keys: await browserKeys(),
+  };
+  await withDb(async (db) => {
+    const clock = new FakeClock();
+    const { fetcher, requests } = fakeFetch(() => 201);
+    const session = newId(SessionId);
+    insertSession(db, {
+      id: session,
+      token_hash: "hash",
+      device_name: "Example",
+      last_used_at: clock.now(),
+      expires_at: clock.now() + 1000,
+    });
+    const target = await addTarget(db, {
+      kind: "web_push",
+      subscription,
+      origin: ORIGIN,
+    });
+    attachBrowser(db, session, target, clock.now());
+    const notifier = createNotifier({
+      db,
+      clock,
+      hosted: true,
+      encryption_key: TEST_ENCRYPTION_KEY,
+      vapid,
+      fetch: fetcher,
+    });
+    expect(await notifier.test(target)).toBe(true);
+    clock.advance(1000);
+    expect(await notifier.test(target)).toBe(false);
+    expect(requests).toHaveLength(1);
   });
 });

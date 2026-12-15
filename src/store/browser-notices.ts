@@ -1,7 +1,8 @@
+import { z } from "zod";
 // Keep hosted push delivery tied to the signed-in browser that opted in.
 // Both manual revocation and scheduled expiry remove the delivery target.
 import type { Db } from "./db";
-import type { SessionId, NotificationTargetId } from "../shared/ids";
+import { type SessionId, NotificationTargetId } from "../shared/ids";
 export function attachBrowser(
   db: Db,
   session: SessionId,
@@ -38,5 +39,21 @@ export function supportedPush(url: string) {
     ].includes(hostname) ||
       hostname.endsWith(".push.apple.com") ||
       hostname.endsWith(".notify.windows.com"))
+  );
+}
+
+/** Refuse expired sessions even if the cleanup alarm has not run yet. */
+export function browserActive(
+  db: Db,
+  target: NotificationTargetId,
+  now: number,
+) {
+  return (
+    db.first(
+      z.object({ id: NotificationTargetId }),
+      "SELECT b.target_id id FROM browser_notices b JOIN sessions s ON s.id=b.session_id WHERE b.target_id=? AND s.expires_at>?",
+      target,
+      now,
+    ) !== null
   );
 }

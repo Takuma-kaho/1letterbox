@@ -29,6 +29,7 @@ import {
 } from "../../shared/inputs";
 import { errorNameOf, logEvent } from "../../shared/logger";
 import type { Notice, Notifier } from "../../shared/notice";
+import { browserActive } from "../../store/browser-notices";
 import { findAddress } from "../../store/addresses";
 import { findAgent } from "../../store/agents";
 import { findApproval } from "../../store/approval-requests";
@@ -200,6 +201,7 @@ function escapeDiscord(text: string): string {
 }
 
 export type NotifierDeps = {
+  hosted?: boolean;
   db: Db;
   clock: Clock;
   encryption_key: string;
@@ -216,13 +218,25 @@ async function sendToTarget(
   message: NoticeMessage,
 ): Promise<SendOutcome> {
   const secret = await openTargetSecret(deps.encryption_key, row);
+  // Push encryption may finish after logout. Check again at the actual send.
+  const deliver: typeof fetch = (url, init) => {
+    if (deps.hosted) {
+      if (
+        !findNotificationTarget(deps.db, row.id) ||
+        (secret.kind === "web_push" &&
+          !browserActive(deps.db, row.id, deps.clock.now()))
+      )
+        return Promise.resolve(new Response(null, { status: 403 }));
+    }
+    return deps.fetch(url, init);
+  };
   const link = `${secret.origin}${message.path}`;
   switch (secret.kind) {
     case "web_push":
       if (deps.vapid === null) return "failed";
       // The browser shows it; the service worker opens the path on a tap.
       return sendPush(
-        deps.fetch,
+        deliver,
         deps.vapid,
         secret.subscription,
         { title: message.title, body: message.body, path: message.path },
@@ -230,7 +244,7 @@ async function sendToTarget(
         deps.clock.now(),
       );
     case "discord": {
-      const response = await deps.fetch(secret.webhook_url, {
+      const response = await deliver(secret.webhook_url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -241,7 +255,7 @@ async function sendToTarget(
       return response.ok ? "sent" : "failed";
     }
     case "telegram": {
-      const response = await deps.fetch(
+      const response = await deliver(
         `https://api.telegram.org/bot${secret.bot_token}/sendMessage`,
         {
           method: "POST",
