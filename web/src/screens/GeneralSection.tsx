@@ -1,3 +1,4 @@
+import { hosted } from "../hosted/client";
 // The general section of Settings: language, mail retention period, and the
 // version and its update, styled in hairline-grouped cards using the shared Select
 // dropdown component (matching MailScreen).
@@ -84,7 +85,6 @@ export function GeneralSection() {
   return (
     <div className={styles.section}>
       {error && <ErrorMessage message={msg(locale, "E02")} />}
-
       <section className={styles.group}>
         <div className={styles.groupLabel}>
           {t(locale, "settings.section.general")}
@@ -108,39 +108,42 @@ export function GeneralSection() {
               />
             </div>
           </div>
-
-          <div className={cx(styles.settingRow, styles.rowDivider)}>
-            <div className={styles.settingCopy}>
-              <h3 className={styles.rowTitle}>
-                {t(locale, "general.retention")}
-              </h3>
-              <p className={styles.rowDesc}>
-                {t(locale, "general.retentionNote")}
-              </p>
+          {!hosted() && (
+            <div className={cx(styles.settingRow, styles.rowDivider)}>
+              <div className={styles.settingCopy}>
+                <h3 className={styles.rowTitle}>
+                  {t(locale, "general.retention")}
+                </h3>
+                <p className={styles.rowDesc}>
+                  {t(locale, "general.retentionNote")}
+                </p>
+              </div>
+              <div className={styles.selectWrap}>
+                <Select
+                  ariaLabel={t(locale, "general.retention")}
+                  value={retention === null ? "" : String(retention)}
+                  options={RETENTION_CHOICES.map((c) => ({
+                    value: String(c),
+                    label: t(locale, `general.retention.${c}`),
+                  }))}
+                  onChange={chooseRetention}
+                  disabled={summary === null || busy}
+                />
+              </div>
             </div>
-            <div className={styles.selectWrap}>
-              <Select
-                ariaLabel={t(locale, "general.retention")}
-                value={retention === null ? "" : String(retention)}
-                options={RETENTION_CHOICES.map((c) => ({
-                  value: String(c),
-                  label: t(locale, `general.retention.${c}`),
-                }))}
-                onChange={chooseRetention}
-                disabled={summary === null || busy}
-              />
-            </div>
+          )}{" "}
+        </div>
+      </section>
+      {!hosted() && (
+        <section className={styles.group}>
+          <h3 className={styles.groupHeading}>
+            {t(locale, "general.version")}
+          </h3>
+          <div className={styles.card}>
+            <UpdateCard />
           </div>
-        </div>
-      </section>
-
-      <section className={styles.group}>
-        <h3 className={styles.groupHeading}>{t(locale, "general.version")}</h3>
-        <div className={styles.card}>
-          <UpdateCard />
-        </div>
-      </section>
-
+        </section>
+      )}{" "}
       <ConfirmPopup
         open={pendingRetention !== null}
         onClose={() => setPendingRetention(null)}

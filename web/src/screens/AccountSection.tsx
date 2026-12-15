@@ -2,6 +2,8 @@
 // login they sign in with, and the logins in use. The name and icon use the
 // same header form as the agent detail, so changing them looks the same.
 // See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（固定高さ2ペインポップアップ：アカウント・一般・データ管理＋S06・S08・S09を統合）」
+import { hosted } from "../hosted/client";
+import { Subscription } from "../hosted/Subscription";
 import { Camera, CheckCircle2, LogOut, Pencil } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -34,7 +36,8 @@ export function AccountSection({
 }: {
   onSignedOut?: () => void;
 } = {}) {
-  const { locale, api, summary, refreshSummary, showToast } = useApp();
+  const { navigate, locale, api, summary, refreshSummary, showToast } =
+    useApp();
   const profile = summary?.profile ?? null;
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [error, setError] = useState(false);
@@ -94,6 +97,15 @@ export function AccountSection({
   }
 
   async function revoke(session: Session) {
+    if (
+      hosted() &&
+      !window.confirm(
+        locale === "ja"
+          ? "この端末のログインと端末登録を解除しますか？"
+          : "Sign out and forget this device?",
+      )
+    )
+      return;
     const outcome = await api.call("revoke_session", {
       session_id: session.session_id,
     });
@@ -193,9 +205,11 @@ export function AccountSection({
                   )}
                 </div>
                 <div className={styles.metaLine}>
-                  {t(locale, "account.signedInWith", {
-                    login: profile.github_login,
-                  })}
+                  {hosted()
+                    ? profile.github_login
+                    : t(locale, "account.signedInWith", {
+                        login: profile.github_login,
+                      })}
                 </div>
               </div>
             </div>
@@ -203,6 +217,9 @@ export function AccountSection({
         </div>
       </section>
 
+      {hosted() && (
+        <Subscription security ja={locale === "ja"} navigate={navigate} />
+      )}
       <section className={general.group}>
         <h3 className={general.groupHeading}>
           {t(locale, "general.sessions")}

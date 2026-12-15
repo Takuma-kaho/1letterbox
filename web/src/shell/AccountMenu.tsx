@@ -2,7 +2,8 @@
 // the name, Settings, and Sign out. Settings is not opened every day, so it
 // lives here instead of having its own button or tab.
 // See docs/04_design/01_external/11_ui_design.md「3. ナビゲーションと共通の枠」
-import { LogOut, Settings } from "lucide-react";
+import { hosted } from "../hosted/client";
+import { LogOut, Settings, ArrowLeftRight } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -72,7 +73,7 @@ export function AccountMenu({
     };
   }, [open, place]);
 
-  async function signOut() {
+  async function signOut(switching = false) {
     setOpen(false);
     const listed = await api.call("list_sessions", {});
     const current =
@@ -90,7 +91,8 @@ export function AccountMenu({
       showToast({ message: msg(locale, "E02"), tone: "danger" });
       return;
     }
-    onSignedOut();
+    if (switching) window.location.assign("/login");
+    else onSignedOut();
   }
 
   const label = t(locale, "account.menu");
@@ -161,6 +163,17 @@ export function AccountMenu({
               <span>{t(locale, "nav.settings")}</span>
             </button>
             <div className={styles.menuDivider} />
+            {hosted() && (
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuItem}
+                onClick={() => void signOut(true)}
+              >
+                <ArrowLeftRight size={14} />
+                {locale === "ja" ? "アカウントを切り替え" : "Switch account"}
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
