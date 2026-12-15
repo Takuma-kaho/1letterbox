@@ -191,12 +191,26 @@ it.each(["approve", "reject", "expire", "revoke"] as const)(
   "SEC16 handles %s while an unverified code is waiting",
   async (decision) => {
     const a = await mailbox();
-    await receive(a, false);
+    const mail_id = await receive(a, false);
     const pending = a.code();
     const input = await approval(a);
     const text = await (await api(a.token, "list_approvals")).text();
     expect(text).toContain("example.net");
     expect(text).not.toContain("426831");
+    const detail = await (
+      await api(a.token, "read_any_mail", { mail_id })
+    ).json();
+    expect(detail).toMatchObject({
+      data: {
+        pending_approval: {
+          ...input,
+          service: "example.net",
+          address: a.address,
+          sender_verified: false,
+        },
+      },
+    });
+
     if (decision === "expire") {
       await personal(a.id, (db) =>
         db.transaction(() => {
