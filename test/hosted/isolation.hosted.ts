@@ -40,11 +40,11 @@ function get(token: string, path: string) {
 
 it("SEC26 refuses the legacy store, missing owners, stale sessions and inconsistent bindings", async () => {
   const a = await account("first");
-  await personal(a.id, async (_, kv) => {
+  await personal(a.id, async (db, kv) => {
     await expect(
       registerAccessRoute(
         env,
-        kv,
+        { db, kv },
         a.id,
         { kind: "session", target: newId(SessionId) },
         a.token,
@@ -92,7 +92,7 @@ it("SEC15 keeps same-name agents separate, retiring the prior connection only on
     insertCredential(db, newer);
     return registerAccessRoute(
       env,
-      kv,
+      { db, kv },
       a.id,
       { kind: "oauth", target: newer.id },
       newer.id,

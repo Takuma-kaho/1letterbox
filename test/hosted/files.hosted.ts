@@ -89,12 +89,21 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
       content_key: key,
     });
   });
-  const reply = toolContentOf(
-    await callTool(a.key, "get_attachment", {
+  const db = directory(env).db;
+  const download = () =>
+    callTool(a.key, "get_attachment", {
       attachment_id: id,
       request_key: "download-test",
-    }),
+    });
+  await db.exec(
+    "CREATE TRIGGER deny_link BEFORE INSERT ON access_routes WHEN NEW.kind='link' BEGIN SELECT RAISE(ABORT, 'offline'); END;",
   );
+  expect(await download()).toHaveProperty("error");
+  expect(
+    await personal(a.id, (_, kv) => [...kv.list({ prefix: "grant:" })].length),
+  ).toBe(0);
+  await db.exec("DROP TRIGGER deny_link");
+  const reply = toolContentOf(await download());
   const { url } = z.object({ url: z.string() }).parse(reply.structured);
   expect(new URL(url).pathname).toMatch(
     /^\/files\/[a-z0-9]{40}\.[a-f0-9]{64}$/,
@@ -122,7 +131,6 @@ it("SEC16 checks access again on a signed grant after policy changes and revocat
   await personal(a.id, (db) => {
     upsertAttachmentRule(db, { ...rule, mode: "provide" }, 3);
   });
-  const db = directory(env).db;
   await db.exec(
     "CREATE TRIGGER deny_remove BEFORE DELETE ON access_routes BEGIN SELECT RAISE(ABORT, 'offline'); END;",
   );

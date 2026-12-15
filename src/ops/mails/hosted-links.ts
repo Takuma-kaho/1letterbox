@@ -1,42 +1,33 @@
 // A hosted URL contains only a signed random grant. Recheck the local
 // credential, agent, message and attachment policy at download time.
 // See docs/04_design/01_external/06_data_exchange.md「3-10. 受け取った添付ファイルの受け渡し」
-import { z } from "zod";
 import { signHmacHex, verifyHmacHex } from "../../shared/crypto";
 import { FILE_LINK_PREFIX } from "../../shared/file-link";
-import {
-  AgentId,
-  AttachmentId,
-  CredentialId,
-  randomPart,
-  type UserId,
-} from "../../shared/ids";
+import { type AttachmentId, randomPart, type UserId } from "../../shared/ids";
 import type { Db } from "../../store/db";
 import { getDataStore } from "../../store/data-store";
-import { registerAccessRoute } from "../../store/access-routes";
+import {
+  Grant,
+  activeGrant,
+  registerAccessRoute,
+  type RouteStore,
+} from "../../store/access-routes";
 import { directory, resolveRoute } from "../../store/directory";
-import { findAgent } from "../../store/agents";
 import { findAttachment, findVisibleMail } from "../../store/mails";
 import { filesFor } from "../../store/personal-files";
 import { attachmentAccess } from "./attachment-access";
 import type { AgentActor } from "../core/operation";
 
-const Grant = z.object({
-  attachment: AttachmentId,
-  credential: CredentialId,
-  agent: AgentId,
-  expires: z.number().int(),
-});
-
 /** A route is never published until its local grant exists. */
 export async function issueGrant(
   env: Env,
-  kv: SyncKvStorage,
+  store: RouteStore,
   id: UserId,
   actor: AgentActor,
   attachment: AttachmentId,
   expires: number,
 ) {
+  const { kv } = store;
   const handle = randomPart(40);
   const { link } = directory(env);
   const signature = await signHmacHex(link, "download:" + handle);
@@ -50,7 +41,7 @@ export async function issueGrant(
   try {
     await registerAccessRoute(
       env,
-      kv,
+      store,
       id,
       { kind: "link", target: grant.credential, handle },
       handle,
@@ -70,19 +61,9 @@ export function readGrant(
   handle: string,
   now: number,
 ) {
-  const parsed = Grant.safeParse(kv.get("grant:" + handle));
-  if (!parsed.success || parsed.data.expires <= now) return null;
-  const { agent, attachment, credential } = parsed.data;
-  if (
-    !db.first(
-      z.object({ id: CredentialId }),
-      "SELECT id FROM agent_credentials WHERE id=? AND agent_id=?",
-      credential,
-      agent,
-    ) ||
-    findAgent(db, agent)?.status !== "active"
-  )
-    return null;
+  const grant = activeGrant({ db, kv }, handle, now);
+  if (!grant) return null;
+  const { agent, attachment } = grant;
   const file = findAttachment(db, attachment);
   if (!file) return null;
   const mail = findVisibleMail(db, agent, file.mail_id);

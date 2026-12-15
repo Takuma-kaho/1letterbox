@@ -96,24 +96,24 @@ export async function account(name: string) {
     )
     .bind(id, JSON.stringify(exampleLimits))
     .run();
-  await personal(id, async (_, kv) => {
+  await personal(id, async (db, kv) => {
     await registerAccessRoute(
       env,
-      kv,
+      { db, kv },
       id,
       { kind: "session", target: session },
       token,
     );
     await registerAccessRoute(
       env,
-      kv,
+      { db, kv },
       id,
       { kind: "key", target: credential.id },
       key,
     );
     await registerAccessRoute(
       env,
-      kv,
+      { db, kv },
       id,
       { kind: "oauth", target: oauth.id },
       oauth.id,
