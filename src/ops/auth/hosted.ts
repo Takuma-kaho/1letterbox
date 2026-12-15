@@ -1,5 +1,6 @@
 // Each transition consumes its encrypted browser-bound handle. The browser
 // never supplies an identity, a verified contact flag or a tenant ID.
+import { billing } from "../settings/billing";
 import { z } from "zod";
 import { Provider, Plan } from "../../shared/contract";
 import { randomPart, UserId } from "../../shared/ids";
@@ -172,7 +173,7 @@ export async function pending(env: Env, token: string) {
     email,
     verified: !!email && !code,
     provider,
-    paid: env.HOSTED_TEST_PLANS === "enabled",
+    paid: env.HOSTED_TEST_PLANS === "enabled" || !!env.BILLING,
     site: env.HOSTED_SITE_ORIGIN,
   };
 }
@@ -201,7 +202,7 @@ export async function enroll(
   input: unknown,
   browser: Browser,
 ) {
-  const { code, plan } = z
+  const { code, plan: requested } = z
     .object({
       code: z.string().optional(),
       plan: Plan,
@@ -217,6 +218,7 @@ export async function enroll(
         flow.code !== (await sha256Hex(code))))
   )
     throw Error("Verify contact");
+  const plan = env.BILLING ? "free" : requested;
   if (plan !== "free" && env.HOSTED_TEST_PLANS !== "enabled")
     throw Error("Billing unavailable");
   if (!(await readStep(env, token, true))) throw Error("Expired");
@@ -233,6 +235,15 @@ export async function enroll(
       accepted: systemClock.now(),
     },
   });
+  if (result && env.BILLING && requested !== "free") {
+    const fallback = "/settings?tab=plan";
+    try {
+      const { url } = await billing(env, id, "checkout", "free", requested);
+      return { ...result, url: url ?? fallback };
+    } catch {
+      return { ...result, url: fallback };
+    }
+  }
   return result
     ? { url: flow.back, ...result }
     : { url: "/verify", step: await stage(env, { id, back: flow.back }) };

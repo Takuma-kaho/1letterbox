@@ -69,3 +69,26 @@ it("requires a selection within limits and explicit acceptance before downgrade"
   );
   expect(await screen.findByText("変更予約を取り消す")).toBeTruthy();
 });
+it("keeps billing recovery available without a second checkout during payment issues", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      email: "me@example.org",
+      plan: "free",
+      test: false,
+      billing: true,
+      paymentAction: true,
+      renewal: null,
+      pending: null,
+      limits: planLimits("free", 1),
+      sends: 0,
+      agents: [],
+      addresses: [],
+      connections: [],
+      passkey: false,
+    }),
+  );
+  render(<Subscription ja navigate={vi.fn()} />);
+  expect(await screen.findByText("Stripeでお支払いを管理")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("お支払い方法");
+  expect(screen.queryByText(/スタンダード/)).toBeNull();
+});

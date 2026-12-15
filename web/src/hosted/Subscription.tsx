@@ -20,6 +20,11 @@ const Account = z.object({
   provider: z.enum(["github", "google"]).optional(),
   email: z.string(),
   test: z.boolean(),
+  billing: z.boolean().optional(),
+  processing: z.boolean().optional(),
+  stale: z.boolean().optional(),
+  paymentAction: z.boolean().optional(),
+  url: z.string().optional(),
   passkey: z.boolean(),
   limits: HostedLimits,
   renewal: z.number().nullable(),
@@ -125,7 +130,9 @@ function Change({
           ? t("現在の契約を継続します。", "Keep your current plan.")
           : a.renewal
             ? t("変更予定日　", "Scheduled for ") + date(a.renewal, ja)
-            : t("今すぐ変更", "Effective now")}
+            : a.billing
+              ? t("Stripeでの支払い完了後に変更", "After payment on Stripe")
+              : t("今すぐ変更", "Effective now")}
       </strong>
       {down && (
         <>
@@ -335,6 +342,52 @@ export function Subscription({
         {a.test && (
           <p>{t("テスト契約 · 請求なし", "Test subscription · No charge")}</p>
         )}
+        {failure && (
+          <p role="alert">
+            {t(
+              "操作できませんでした。再度お試しください。",
+              "Please try again.",
+            )}
+          </p>
+        )}
+        {a.stale && (
+          <p role="alert">
+            {t(
+              "契約情報を更新できませんでした。再読み込みしてください。",
+              "Could not refresh your plan. Reload to retry.",
+            )}
+          </p>
+        )}
+        {a.paymentAction && (
+          <p role="alert">
+            {t(
+              "お支払い方法を確認してください。",
+              "Check your payment method.",
+            )}
+          </p>
+        )}
+        {a.processing && (
+          <p>
+            {t("決済状況を確認中です。", "Waiting for payment confirmation.")}
+          </p>
+        )}
+        {a.billing && (a.plan !== "free" || a.paymentAction) && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              fail(false);
+              void request(z.object({ url: z.string() }), "/api/account", {
+                portal: true,
+              })
+                .then((r) => window.location.assign(r.url))
+                .catch(() => fail(true))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t("Stripeでお支払いを管理", "Manage billing on Stripe")}
+          </button>
+        )}
         {a.renewal && !a.pending && (
           <p>
             {t("次回更新日　", "Renews ")}
@@ -346,13 +399,14 @@ export function Subscription({
             <p>
               {date(a.pending.at, ja)} → {label(a.pending.plan, ja)}
             </p>
-            {a.test && (
+            {(a.test || (a.billing && !a.stale)) && (
               <button onClick={() => select(null)}>
                 {t("変更予約を取り消す", "Undo change")}
               </button>
             )}
           </>
-        ) : a.test ? (
+        ) : a.test ||
+          (a.billing && !a.stale && !a.processing && !a.paymentAction) ? (
           <div className={styles.actions}>
             {Plan.options
               .filter((p) => p !== a.plan)
@@ -364,7 +418,7 @@ export function Subscription({
                 </button>
               ))}
           </div>
-        ) : (
+        ) : a.billing ? null : (
           <p>
             {t(
               "プラン変更とお支払い管理は準備中です。",
@@ -442,14 +496,14 @@ export function Subscription({
           close={() => select(undefined)}
           exportData={() => navigate("/settings?tab=data")}
           apply={async (keep) => {
-            set(
-              await request(Account, "/api/account", {
-                from: a.plan,
-                to: target,
-                confirmed: true,
-                keep,
-              }),
-            );
+            const updated = await request(Account, "/api/account", {
+              from: a.plan,
+              to: target,
+              confirmed: true,
+              keep,
+            });
+            if (updated.url) window.location.assign(updated.url);
+            else set(updated);
             select(undefined);
           }}
         />
