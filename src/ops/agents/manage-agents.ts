@@ -1,3 +1,4 @@
+import { planHold } from "../../store/plan-pauses";
 // Human-only agent management operations for Home (S10) and Agent Detail (S03):
 // register_agent (key issuance), get_agent, rename_agent, revoke_agent,
 // hide_agent, unhide_agent, pause_agent, resume_agent, and change_agent_permission (stage 5 permissions only).
@@ -391,6 +392,7 @@ export const getAgent: OperationDefinition<
         avatar: screenAgentAvatarOf(agent.id, agent.avatar),
         status: agent.status,
         suspended_reason: agent.suspended_reason,
+        ...planHold(ctx, agent.id),
         credential_method: method,
         app_name:
           method === "oauth"
@@ -627,7 +629,10 @@ export const resumeAgentOp: OperationDefinition<
   inScope: (ctx, input) =>
     findAgent(ctx.db, input.agent_id)?.status === "suspended",
   run(ctx, input) {
-    if (!resumeAgentRow(ctx.db, input.agent_id)) {
+    if (
+      planHold(ctx, input.agent_id).plan_hold ||
+      !resumeAgentRow(ctx.db, input.agent_id)
+    ) {
       return { status: "not_found", message_id: "A07" };
     }
     recordUserSetting(ctx, input.agent_id, "agent_resumed");

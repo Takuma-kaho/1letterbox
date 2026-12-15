@@ -1,3 +1,4 @@
+import { planHold } from "../../store/plan-pauses";
 // Address & ledger management operations for S02 (Addresses tab in S03 +
 // cross-agent search popup): list_addresses, delete_address,
 // transfer_agent_address, share_agent_address, unshare_agent_address, and
@@ -276,9 +277,10 @@ export const listAddresses: OperationDefinition<
     return {
       status: "ok",
       data: {
-        addresses: rows.map((row) =>
-          formatScreenAddress(ctx.db, row, input.agent_id),
-        ),
+        addresses: rows.map((row) => ({
+          ...formatScreenAddress(ctx.db, row, input.agent_id),
+          ...planHold(ctx, row.id),
+        })),
       },
       message_id: "A23",
     };

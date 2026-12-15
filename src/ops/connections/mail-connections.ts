@@ -1,3 +1,4 @@
+import { planHold } from "../../store/plan-pauses";
 // Personal mail connections from the screen: list them, connect a personal
 // mailbox by forwarding, give it a new forward address, and disconnect it.
 // Connecting gives an unguessable forward address on the address domain. The
@@ -168,6 +169,7 @@ export const listMailConnections: OperationDefinition<
       (row): ListedConnection => {
         const listed: ListedConnection = {
           connection_id: row.id,
+          ...planHold(ctx, row.address_id),
           address_id: row.address_id,
           address: row.address,
           mail_service: row.mail_service,
@@ -335,7 +337,11 @@ export const regenerateForwardAddress: OperationDefinition<
   tier: () => 3,
   inScope: (ctx, input) => {
     const connection = findPersonalConnection(ctx.db, input.address_id);
-    return connection !== null && connection.status !== "disconnected";
+    return (
+      connection !== null &&
+      connection.status !== "disconnected" &&
+      !planHold(ctx, input.address_id).plan_hold
+    );
   },
   prepare: makeForwardCandidates,
   run(ctx, input, candidates) {

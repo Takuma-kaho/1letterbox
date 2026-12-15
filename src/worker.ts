@@ -928,6 +928,8 @@ export class DataStore extends StoreBase {
     session_token: string;
     address_id: AddressId;
   }): Promise<SendingTarget> {
+    if (this.owner() && planPaused(this.db, input.address_id))
+      return Promise.resolve({ kind: "not_found" });
     return sendingTargetInStore({ db: this.db, clock: systemClock }, input);
   }
 
@@ -945,6 +947,7 @@ export class DataStore extends StoreBase {
       input.token,
       SEND_SECRET_CONTEXT + ":" + input.address_id,
     );
+    if (planPaused(this.db, input.address_id)) return { kind: "not_found" };
     return connectSendingInStore(
       { db: this.db, clock: systemClock },
       {

@@ -34,6 +34,15 @@ export function Withdrawal({
         final ? "/auth/withdraw" : "/auth/withdraw/start",
         final ? { confirmed: true } : provider,
       );
+      if (final) {
+        try {
+          sessionStorage.setItem("withdrawn", "1");
+        } catch {
+          /* Storage is optional. */
+        }
+        window.location.replace(result.url);
+        return;
+      }
       window.location.assign(result.url);
     } catch {
       setBusy(false);

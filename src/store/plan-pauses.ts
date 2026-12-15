@@ -77,3 +77,11 @@ export function releasePause(db: Db, id: string) {
     else resumeAddress(db, AddressId.parse(id));
   });
 }
+
+export function planHold(
+  ctx: { db: Db; limits: import("../shared/limits").AccountLimits },
+  id: string,
+) {
+  if (ctx.limits.edition !== "hosted" || !planPaused(ctx.db, id)) return {};
+  return { plan_hold: ctx.limits.limits.plan };
+}

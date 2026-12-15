@@ -1,3 +1,4 @@
+import { planHold } from "../../store/plan-pauses";
 // get_home_summary: everything the Home screen (S10) shows at once: pending
 // approvals, quarantined mail count, warnings (W01 no notification target,
 // W02 forwarding not arriving, W05 suspended agents, W08 sending cut off,
@@ -152,6 +153,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
               avatar: screenAgentAvatarOf(a.id, a.avatar),
               status: a.status,
               suspended_reason: a.suspended_reason,
+              ...planHold(ctx, a.id),
               credential_method: credentialMethodOf(ctx.db, a.id),
               address_count: countOwnedAddresses(ctx.db, a.id),
               addresses: listAddressesForAgent(ctx.db, a.id).map(

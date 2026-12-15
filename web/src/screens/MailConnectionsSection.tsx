@@ -1,3 +1,4 @@
+import { PlanHold } from "../hosted/PlanHold";
 // S06 Mail connections, the "Mail connections" section of Settings: connect a
 // personal mailbox by forwarding in four steps, and see, re-issue, or
 // disconnect each connection. While a connection waits for the mail service's
@@ -347,22 +348,40 @@ export function MailConnectionsSection({
         ) : connections.length === 0 ? (
           <EmptyState title={t(locale, "connections.empty")} />
         ) : (
-          connections.map((c) => (
-            <ConnectionCard
-              key={c.connection_id}
-              connection={c}
-              locale={locale}
-              now={now}
-              waitingSince={waitingSince[c.connection_id]}
-              justConnected={justConnected.has(c.connection_id)}
-              onCopy={(text) => void copy(text)}
-              onRegenerate={() => void regenerate(c)}
-              onDisconnect={() => setDisconnectTarget(c)}
-              onReconnect={() => void connect(c.address)}
-              onConnectSending={() => onStartSending(c.address_id)}
-              onDisconnectSending={() => void disconnectSending(c)}
-            />
-          ))
+          connections.map((c) =>
+            c.plan_hold && c.status !== "disconnected" ? (
+              <div className={styles.card} key={c.connection_id}>
+                <strong>{c.address}</strong>
+                <PlanHold
+                  plan={c.plan_hold}
+                  id={c.connection_id}
+                  refresh={load}
+                />
+                <Button
+                  variant="danger-ghost"
+                  size="sm"
+                  onClick={() => setDisconnectTarget(c)}
+                >
+                  {t(locale, "connections.disconnect")}
+                </Button>
+              </div>
+            ) : (
+              <ConnectionCard
+                key={c.connection_id}
+                connection={c}
+                locale={locale}
+                now={now}
+                waitingSince={waitingSince[c.connection_id]}
+                justConnected={justConnected.has(c.connection_id)}
+                onCopy={(text) => void copy(text)}
+                onRegenerate={() => void regenerate(c)}
+                onDisconnect={() => setDisconnectTarget(c)}
+                onReconnect={() => void connect(c.address)}
+                onConnectSending={() => onStartSending(c.address_id)}
+                onDisconnectSending={() => void disconnectSending(c)}
+              />
+            ),
+          )
         )}
       </section>
 

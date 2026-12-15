@@ -122,6 +122,17 @@ export function Join() {
     else window.location.assign(result.url ?? "/");
   }
   const site = data?.site ?? "https://1letterbox.com";
+  const [withdrawn, setWithdrawn] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("withdrawn") === "1") {
+        setWithdrawn(true);
+        sessionStorage.removeItem("withdrawn");
+      }
+    } catch {
+      /* Storage is optional. */
+    }
+  }, []);
   const title = signup
     ? tr("アカウントを作成", "Create your account")
     : tr("ログイン", "Sign in");
@@ -177,6 +188,14 @@ export function Join() {
         ) : !join ? (
           <>
             <h1>{title}</h1>
+            {withdrawn && (
+              <p role="status">
+                {tr(
+                  "退会を受け付けました。全端末からログアウトし、データの削除を開始しました。",
+                  "You’re signed out on all devices. Account deletion has started.",
+                )}
+              </p>
+            )}
             {["Google", "GitHub"].map((provider) => (
               <a
                 className={styles.provider}

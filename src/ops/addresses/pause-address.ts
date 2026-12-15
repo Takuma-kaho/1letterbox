@@ -7,6 +7,7 @@
 // agent cannot take over a pause the user made and then resume it.
 // See docs/04_design/01_external/10_operation_list.md「2-1. アドレスと台帳」 and
 // docs/04_design/01_external/06_data_exchange.md「3-1. ツールの一覧」
+import { planHold } from "../../store/plan-pauses";
 import { z } from "zod";
 import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
 import type { AddressId } from "../../shared/ids";
@@ -73,6 +74,8 @@ export const resumeAddress: OperationDefinition<Input, never> = {
       : 1,
   inScope: isInScope,
   run(ctx, input) {
+    if (planHold(ctx, input.address_id).plan_hold)
+      return { status: "not_found", message_id: "A07" };
     resumeRow(ctx.db, input.address_id);
     cancelResumeApprovals(ctx, input.address_id);
     return { status: "ok", message_id: "A23" };

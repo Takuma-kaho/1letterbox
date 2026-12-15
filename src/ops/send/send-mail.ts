@@ -445,16 +445,7 @@ export async function deliverOutgoingMail(
   if (env.config.emailSender === undefined) return { kind: "failed" };
   const hosted = env.config.limits?.edition === "hosted";
   const blocked = env.commit((ctx) => {
-    if (hosted) {
-      const current = findOutgoingMail(ctx.db, outgoingId);
-      if (
-        !current ||
-        current.status !== "waiting" ||
-        findAgent(ctx.db, current.agent_id)?.status !== "active" ||
-        !canSendFromAddress(ctx.db, current.agent_id, current.from_address_id)
-      )
-        return "failed";
-    }
+    if (hosted && !stillSendable(ctx.db, outgoingId)) return "failed";
     if (!claimSend(ctx, outgoingId)) return "limited";
     if (hosted) updateOutgoingMailStatus(ctx.db, outgoingId, "unknown");
     return null;
@@ -468,6 +459,16 @@ export async function deliverOutgoingMail(
   } catch {
     return { kind: "unknown" };
   }
+}
+
+function stillSendable(db: Db, id: OutgoingMailId) {
+  const current = findOutgoingMail(db, id);
+  return (
+    !!current &&
+    current.status === "waiting" &&
+    findAgent(db, current.agent_id)?.status === "active" &&
+    canSendFromAddress(db, current.agent_id, current.from_address_id)
+  );
 }
 
 /**
@@ -499,6 +500,16 @@ async function deliverPersonal(
       ? SEND_SECRET_CONTEXT + ":" + addressId
       : SEND_SECRET_CONTEXT,
   );
+  if (
+    env.config.limits?.edition === "hosted" &&
+    !env.commit((ctx) => {
+      if (!stillSendable(ctx.db, outgoingId) || isSendingCut(ctx.db, addressId))
+        return false;
+      updateOutgoingMailStatus(ctx.db, outgoingId, "unknown");
+      return true;
+    })
+  )
+    return { kind: "disconnected" };
   // The mail service takes the Message-ID given, on the user's domain.
   const messageId = `<${outgoingId}@${env.config.address_domain}>`;
   const outcome = await sender.send({

@@ -1,12 +1,16 @@
 import { env } from "cloudflare:workers";
-import { it, expect } from "vitest";
-import { setup, account, api } from "./fixtures";
+import { beforeAll, it, expect } from "vitest";
+import { pauseExcess, releasePause } from "../../src/store/plan-pauses";
+import { storeName } from "../../src/store/data-store";
+import { setup, account, api, personal } from "./fixtures";
 import { recipientOwner } from "../../src/store/directory";
 import { SCREEN_API } from "../../src/shared/screen-api";
 import { z } from "zod";
+beforeAll(async () => {
+  await setup();
+});
 const parse = z.object({ data: SCREEN_API.connect_mail.output });
 it("reserves isolated forwarding routes and enforces a shared connection limit", async () => {
-  await setup();
   const a = await account("A"),
     b = await account("B");
   const connect = (token: string, address = "me@example.org") =>
@@ -44,4 +48,35 @@ it("reserves isolated forwarding routes and enforces a shared connection limit",
   const next = parse.parse(await connect(a.token, "second@example.org")).data;
   expect(await recipientOwner(env, next.forward_address)).toBe(a.id);
   expect(await connect(a.token)).toMatchObject({ status: "address_limit" });
+});
+it("blocks a paused connection until its owner explicitly releases it", async () => {
+  const a = await account("paused");
+  const { address_id, forward_address } = parse.parse(
+    await (
+      await api(a.token, "connect_mail", { address: "to@example.org" })
+    ).json(),
+  ).data;
+  const stub = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  await personal(a.id, (db) =>
+    pauseExcess(
+      db,
+      { agents: [a.agent.id], addresses: [], connections: [] },
+      1,
+    ),
+  );
+  expect(await stub.decideRecipient(forward_address)).toMatchObject({
+    kind: "refuse",
+  });
+  expect(
+    await stub.sendingTarget({ address_id, session_token: a.token }),
+  ).toMatchObject({ kind: "not_found" });
+  expect(
+    await (await api(a.token, "list_mail_connections")).json(),
+  ).toMatchObject({ data: { connections: [{ plan_hold: "free" }] } });
+  await personal(a.id, (db) => releasePause(db, address_id));
+  expect(await stub.decideRecipient(forward_address)).toMatchObject({
+    kind: "accept",
+  });
 });
