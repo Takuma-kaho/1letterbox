@@ -284,10 +284,13 @@ it.each([false, true])(
     });
     await write("discard_quarantined", { mail_id });
     await write("restore_quarantined", { mail_id });
-    if (old)
+    if (old) {
       await personal(a.id, (db) =>
         db.run("UPDATE mails SET received_at=1 WHERE id=?", mail_id),
       );
+      // An unreadable raw object would fail decryption if release fetched it.
+      await env.FILES.put(a.id + "/" + mail_id + "/raw", "unreadable");
+    }
     await write("release_quarantined", { mail_id });
     expect(await a.remaining()).toBe(old ? 0 : 1);
     if (!old)
