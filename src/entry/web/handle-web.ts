@@ -50,7 +50,7 @@ const SPA_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/(?:settings|connections|notifications|logs)$/,
 ];
 
-function isSpaRoute(pathname: string): boolean {
+export function isSpaRoute(pathname: string): boolean {
   return SPA_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname));
 }
 

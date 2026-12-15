@@ -1,0 +1,152 @@
+import { it, expect, beforeAll, vi, afterEach } from "vitest";
+import { env } from "cloudflare:workers";
+import { setup, personal, api } from "./fixtures";
+import { stage, findIdentity, identityKey } from "../../src/store/registration";
+import { hostedEntry } from "../../src/entry/auth/hosted-entry";
+import { ORIGIN } from "../helpers/app";
+import { getUser } from "../../src/store/users";
+import { sessionRoute } from "../../src/ops/auth/route";
+
+const app = Object.assign(
+  { ...env },
+  {
+    HOSTED_APP_ORIGIN: ORIGIN,
+    GOOGLE_CLIENT_ID: "example",
+    GOOGLE_CLIENT_SECRET: "test",
+    GITHUB_CLIENT_ID: "example",
+    GITHUB_CLIENT_SECRET: "test",
+  },
+);
+beforeAll(async () => {
+  await setup();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+function call(path: string, cookie = "", body?: unknown, origin = ORIGIN) {
+  return hostedEntry(
+    new Request(ORIGIN + path, {
+      headers: { Cookie: cookie, Origin: origin },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    }),
+    app,
+    () => {},
+  );
+}
+function cookie(response: Response, name = "onboard") {
+  return (
+    response.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("__Host-" + name + "="))
+      ?.split(";")[0] ?? ""
+  );
+}
+async function oauth(mode: string, provider = "google") {
+  const start = await call(
+    "/auth/start/" + provider + "?mode=" + mode + "&return=//evil.example",
+  );
+  const url = new URL(start.headers.get("location") ?? "");
+  expect(url.searchParams.get("scope")).not.toContain("gmail");
+  expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  const path =
+    "/auth/return/" +
+    provider +
+    "?code=c&state=" +
+    url.searchParams.get("state");
+  const result = await call(path, cookie(start));
+  expect((await call(path, cookie(start))).headers.get("location")).toContain(
+    "failed",
+  );
+  return result;
+}
+it("requires consent, verifies provider ownership and issues an isolated session", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.includes("token")
+          ? { access_token: "provider" }
+          : { sub: "123", email: "me@example.org", email_verified: true },
+      ),
+    ),
+  );
+  expect((await oauth("login")).headers.get("location")).toContain("missing");
+  const step = cookie(await oauth("signup"));
+  expect(await (await call("/auth/pending", step)).json()).toMatchObject({
+    verified: true,
+    email: "me@example.org",
+  });
+  const body = { plan: "free", accepted: true };
+  expect(
+    (await call("/auth/enroll", step, body, "https://elsewhere.test")).status,
+  ).toBe(403);
+  expect(
+    (await call("/auth/enroll", step, { ...body, accepted: false })).status,
+  ).toBe(400);
+  expect(
+    (await call("/auth/enroll", step, { ...body, plan: "month" })).status,
+  ).toBe(400);
+  const res = await call("/auth/enroll", step, body);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ url: "/", backup: null });
+  expect((await call("/auth/enroll", step, body)).status).toBe(400);
+  const token = cookie(res, "session").slice(15);
+  expect(await sessionRoute(env, token)).toBeTruthy();
+  expect((await api(token)).status).toBe(200);
+  const key = await identityKey(env, {
+    provider: "google",
+    subject: "123",
+    email: null,
+  });
+  const record = await findIdentity(env, key);
+  if (!record) throw Error("Missing registration");
+  await personal(record.user_id, (db, kv) => {
+    expect(getUser(db)?.retention_days).toBe(30);
+    expect(kv.get("contact")).toBeInstanceOf(Uint8Array);
+  });
+  expect((await oauth("login")).headers.get("location")).toBe("/");
+});
+it("refuses unverified GitHub email and a forged verification code", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.includes("token")
+          ? { access_token: "provider" }
+          : url.includes("emails")
+            ? [{ email: "me@example.org", verified: false, primary: true }]
+            : { id: 33 },
+      ),
+    ),
+  );
+  const step = cookie(await oauth("signup", "github"));
+  expect(await (await call("/auth/pending", step)).json()).toMatchObject({
+    verified: false,
+    email: null,
+  });
+  expect(
+    (
+      await call("/auth/enroll", step, {
+        accepted: true,
+        plan: "free",
+        email: "me@example.org",
+      })
+    ).status,
+  ).toBe(400);
+  const pending = await stage(env, {
+    key: "test",
+    email: "me@example.org",
+    code: "invalid",
+    provider: "github",
+    back: "/",
+  });
+  expect(
+    (
+      await call("/auth/enroll", "__Host-onboard=" + pending, {
+        accepted: true,
+        plan: "free",
+        code: "bogus",
+      })
+    ).status,
+  ).toBe(400);
+});

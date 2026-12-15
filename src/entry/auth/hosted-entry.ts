@@ -1,0 +1,194 @@
+import * as login from "../../ops/auth/hosted";
+import { sessionRoute } from "../../ops/auth/route";
+import { pickLocale } from "../../shared/i18n";
+import { randomPart } from "../../shared/ids";
+import { SESSION_TTL_MS } from "../../shared/config";
+import { handleWeb, SPA_HEADERS, isSpaRoute } from "../web/handle-web";
+import { hostedWeb } from "../web/hosted";
+import { AUTHORIZE_PATH, handleConsent } from "./handle-consent";
+import {
+  SESSION_COOKIE,
+  cookieValue,
+  setCookie,
+  clearCookie,
+  safeReturnPath,
+} from "./cookies";
+import { pkceChallenge } from "./pkce";
+
+const STEP = "__Host-onboard",
+  TRUST = "__Host-device",
+  ATTEMPT = "__Host-challenge";
+const ttl = SESSION_TTL_MS / 1000;
+function reply(
+  result: {
+    url?: string;
+    step?: string;
+    token?: string;
+    trust?: string | null;
+    backup?: string | null;
+    options?: unknown;
+  },
+  redirect = false,
+  attempt = false,
+) {
+  const headers = new Headers({
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+  });
+  if (result.step)
+    headers.append(
+      "Set-Cookie",
+      setCookie(attempt ? ATTEMPT : STEP, result.step, 600),
+    );
+  if (result.token) {
+    headers.append("Set-Cookie", clearCookie(STEP));
+    headers.append("Set-Cookie", setCookie(SESSION_COOKIE, result.token, ttl));
+  }
+  if (result.trust)
+    headers.append("Set-Cookie", setCookie(TRUST, result.trust, ttl));
+  if (redirect) {
+    headers.set("Location", result.url ?? "/");
+    return new Response(null, { status: 303, headers });
+  }
+  return Response.json(
+    { url: result.url, backup: result.backup, options: result.options },
+    { headers },
+  );
+}
+async function shell(response: Response) {
+  if (!response.ok) return response;
+  return new Response(
+    (await response.text()).replace(
+      "<head>",
+      '<head><meta name="edition" content="hosted">',
+    ),
+    { headers: SPA_HEADERS },
+  );
+}
+export async function hostedEntry(
+  request: Request,
+  env: Env,
+  wait: (work: Promise<unknown>) => void,
+): Promise<Response> {
+  const {
+    origin,
+    pathname: path,
+    searchParams: q,
+    search,
+  } = new URL(request.url);
+  const session = cookieValue(request, SESSION_COOKIE);
+  const step = cookieValue(request, STEP) ?? "";
+  const get = request.method === "GET";
+  const browser = {
+    browser: (request.headers.get("User-Agent") ?? "").slice(0, 200),
+    locale: pickLocale(request.headers.get("Accept-Language")),
+    trusted: cookieValue(request, TRUST),
+  };
+  try {
+    if (get && path.startsWith("/auth/start/")) {
+      const verifier = randomPart(64);
+      const value = safeReturnPath(q.get("return"));
+      const back =
+        value.startsWith("/oauth/authorize?") ||
+        isSpaRoute(value.split("?")[0] ?? "")
+          ? value
+          : "/";
+      return reply(
+        await login.start(
+          env,
+          path.slice(12),
+          q.get("mode") ?? "login",
+          back,
+          request.headers.get("CF-Connecting-IP") ?? "unknown",
+          verifier,
+          await pkceChallenge(verifier),
+        ),
+        true,
+      );
+    }
+    if (get && path.startsWith("/auth/return/"))
+      return reply(
+        await login.finish(
+          env,
+          step,
+          path.slice(13),
+          q.get("state") ?? "",
+          q.get("code") ?? "",
+          browser,
+        ),
+        true,
+      );
+    if (get && path === "/auth/pending")
+      return Response.json(await login.pending(env, step), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    if (path.startsWith("/auth/")) {
+      if (request.method !== "POST" || request.headers.get("Origin") !== origin)
+        return new Response(null, { status: 403 });
+      const raw = await request.text();
+      if (raw.length > 65536) return new Response(null, { status: 413 });
+      const body: unknown = JSON.parse(raw);
+      if (path === "/auth/contact")
+        return reply(await login.contact(env, step, body));
+      if (path === "/auth/enroll")
+        return reply(await login.enroll(env, step, body, browser));
+      if (path === "/auth/options")
+        return reply(
+          await login.options(env, step, session, body),
+          false,
+          true,
+        );
+      if (path === "/auth/verify")
+        return reply(
+          await login.verify(
+            env,
+            step,
+            cookieValue(request, ATTEMPT) ?? "",
+            session,
+            body,
+            browser,
+          ),
+        );
+      return new Response(null, { status: 404 });
+    }
+    if (get && path === "/logged-out") {
+      const response = reply({ url: "/login" }, true);
+      response.headers.append("Set-Cookie", clearCookie(SESSION_COOKIE));
+      return response;
+    }
+    if (get && ["/login", "/signup", "/join", "/verify"].includes(path))
+      return shell(await env.ASSETS.fetch(new URL("/index.html", origin)));
+    if (path === AUTHORIZE_PATH || isSpaRoute(path)) {
+      const scoped = await sessionRoute(env, session);
+      if (!scoped || !session)
+        return get
+          ? reply(
+              { url: "/login?return=" + encodeURIComponent(path + search) },
+              true,
+            )
+          : new Response(null, { status: 401 });
+      if (path === AUTHORIZE_PATH)
+        return (
+          (await handleConsent(request, scoped, env.OAUTH_PROVIDER, wait)) ??
+          new Response(null, { status: 404 })
+        );
+      const page = await handleWeb(request, scoped);
+      if (!page) return new Response(null, { status: 404 });
+      const response = await shell(page);
+      response.headers.append(
+        "Set-Cookie",
+        setCookie(SESSION_COOKIE, session, ttl),
+      );
+      return response;
+    }
+    if (!path.startsWith("/api/")) {
+      const asset = await handleWeb(request, env);
+      if (asset) return asset;
+    }
+    return await hostedWeb(request, env);
+  } catch {
+    if (get && /^\/auth\/(return|start)\//.test(path))
+      return reply({ url: "/login?error=failed" }, true);
+    return new Response(null, { status: 400 });
+  }
+}
