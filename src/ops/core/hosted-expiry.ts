@@ -42,6 +42,29 @@ export function nextDeadline(db: Db, kv: SyncKvStorage, now: number) {
   return Math.max(now + 1, due);
 }
 
+/** A late alarm must not expose expired mail through lists, exports or files. */
+export async function ensureRetention(
+  db: Db,
+  files: ScheduledDeps["files"],
+  now: number,
+) {
+  const due = () =>
+    db.first(
+      z.object({ expired: z.literal(1) }),
+      `SELECT 1 expired FROM mails WHERE delete_at<=?
+     UNION ALL SELECT 1 FROM outgoing_mails WHERE delete_at<=? AND status<>'waiting' LIMIT 1`,
+      now,
+      now,
+    ) !== null;
+  if (!due()) return true;
+  await deleteMailsPastRetention({
+    commit: (fn) => db.transaction(() => fn(db)),
+    files,
+    now,
+  });
+  return !due();
+}
+
 /** Set an earlier wakeup without overwriting one requested by concurrent work. */
 export async function schedule(
   storage: DurableObjectStorage,

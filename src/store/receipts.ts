@@ -40,6 +40,7 @@ export function currentJob(db: Db, kv: SyncKvStorage, msg: HostedJob) {
     return null;
   const address = findAddress(db, job.address_id);
   if (!address || address.status === "deleted") return null;
+  let recipient = address.address;
   if (job.connection_id) {
     const link = findMailConnection(db, job.connection_id);
     if (
@@ -48,6 +49,7 @@ export function currentJob(db: Db, kv: SyncKvStorage, msg: HostedJob) {
       link.address_id !== address.id
     )
       return null;
+    recipient = link.forward_address;
   }
-  return receipt;
+  return { receipt, recipient };
 }

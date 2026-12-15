@@ -2,6 +2,21 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
+// Keep branch coverage consistent with the shared Worker security checks.
+const boundaries = [
+  "src/entry/web/hosted.ts",
+  "src/ops/auth/route.ts",
+  "src/ops/core/hosted-expiry.ts",
+  "src/ops/mails/hosted-links.ts",
+  "src/ops/receive/hosted-jobs.ts",
+  "src/store/data-store.ts",
+  "src/store/directory.ts",
+  "src/store/limits.ts",
+  "src/store/personal-files.ts",
+  "src/store/personal-key.ts",
+  "src/store/receipts.ts",
+];
+
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -20,5 +35,15 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ["test/hosted/**/*.hosted.ts"] },
+  test: {
+    include: ["test/hosted/**/*.hosted.ts"],
+    coverage: {
+      provider: "istanbul",
+      include: boundaries,
+      reporter: ["text"],
+      thresholds: Object.fromEntries(
+        boundaries.map((file) => [file, { branches: 90 }]),
+      ),
+    },
+  },
 });

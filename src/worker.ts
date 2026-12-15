@@ -22,16 +22,19 @@ import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
 import { hostedWeb } from "./entry/web/hosted";
 import { accountLimits } from "./store/limits";
-import { activeAccount } from "./store/directory";
+import { activeAccount, directory, recipientOwner } from "./store/directory";
 import { encryptSecret, importSecretKey } from "./shared/crypto";
 import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
-import { hostedExpiry, schedule } from "./ops/core/hosted-expiry";
+import {
+  hostedExpiry,
+  schedule,
+  ensureRetention,
+} from "./ops/core/hosted-expiry";
 import { currentJob, saveReceipt } from "./store/receipts";
 import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
 import { frameKey, personalKey } from "./store/personal-key";
 import { issueGrant, readGrant } from "./ops/mails/hosted-links";
-import { directory } from "./store/directory";
 import { handleWeb } from "./entry/web/handle-web";
 import { receiveEmail } from "./entry/email/receive-email";
 import { runScheduled } from "./entry/scheduled/run-scheduled";
@@ -214,7 +217,7 @@ function providerFor(origin: string): OAuthProvider<Env> {
           !scoped ||
           credential?.method !== "oauth" ||
           !("credential_id" in credential) ||
-          !(await verifyAgentCredential(scoped, credential))
+          !(await verifyAgentCredential(scoped, credential, "exchange"))
         )
           throw new OAuthError("invalid_grant", {
             description: "Invalid connection.",
@@ -279,10 +282,14 @@ export class DataStore extends StoreBase {
   /** Calls waiting for a code or an approval, in this object's memory. */
   readonly #waiters = new Waiters();
 
-  verify(credential: McpCredential): Promise<boolean> {
+  verify(
+    credential: McpCredential,
+    phase: "exchange" | "use" = "use",
+  ): Promise<boolean> {
     return checkAgentCredential(
       { db: this.db, clock: systemClock },
       credential,
+      phase,
     );
   }
 
@@ -315,7 +322,7 @@ export class DataStore extends StoreBase {
       id ? { edition: "hosted", user_id: id } : { edition: "self-hosted" },
       systemClock.now(),
     );
-    if (!limits) return null;
+    if (!limits || !(await this.#canReadMail())) return null;
     const kv = this.ctx.storage.kv;
     const key = id
       ? await personalKey(kv, this.env, id)
@@ -386,17 +393,34 @@ export class DataStore extends StoreBase {
     );
   }
 
-  findAttachmentForSession(input: {
+  async #canReadMail() {
+    if (edition(this.env) === "self-hosted") return true;
+    const id = this.owner();
+    return (
+      !!id &&
+      ensureRetention(
+        this.db,
+        personalFiles(this.env.FILES, id),
+        systemClock.now(),
+      )
+    );
+  }
+
+  async findAttachmentForSession(input: {
     session_token: string;
     attachment_id: string;
   }): Promise<AttachmentLookupOutcome> {
+    if (!(await this.#canReadMail())) return { kind: "not_found" };
     return findAttachmentForSessionInStore(
       { db: this.db, clock: systemClock },
       input,
     );
   }
 
-  findMailRawKeyForHtml(input: { mail_id: string }): MailHtmlLookupOutcome {
+  async findMailRawKeyForHtml(input: {
+    mail_id: string;
+  }): Promise<MailHtmlLookupOutcome> {
+    if (!(await this.#canReadMail())) return { kind: "not_found" };
     return findMailRawKeyForHtmlInStore({ db: this.db }, input);
   }
 
@@ -520,18 +544,32 @@ export class DataStore extends StoreBase {
   }
 
   /** Only one delivery can own this stage. A crashed lease expires on the alarm. */
-  claimStage(msg: HostedJob, lease: string) {
+  async claimStage(msg: HostedJob, lease: string) {
     if (this.owner() !== msg.user_id) return null;
     const kv = this.ctx.storage.kv;
-    const receipt = currentJob(this.db, kv, msg);
-    if (!receipt || receipt.lease) return null;
+    const pending = currentJob(this.db, kv, msg);
+    if (
+      !pending ||
+      pending.receipt.lease ||
+      (await recipientOwner(this.env, pending.recipient)) !== msg.user_id
+    )
+      return null;
+    // The directory lookup yielded. Recheck the local lease and recipient atomically.
+    const current = currentJob(this.db, kv, msg);
+    if (
+      !current ||
+      current.recipient !== pending.recipient ||
+      current.receipt.lease
+    )
+      return null;
+    const { receipt } = current;
     kv.put("job:" + msg.receipt_id, { ...receipt, lease });
     return receipt.job;
   }
 
   releaseStage(msg: HostedJob, lease: string) {
     const kv = this.ctx.storage.kv;
-    const receipt = currentJob(this.db, kv, msg);
+    const receipt = currentJob(this.db, kv, msg)?.receipt;
     if (receipt?.lease === lease) {
       delete receipt.lease;
       kv.put("job:" + msg.receipt_id, receipt);
@@ -540,7 +578,7 @@ export class DataStore extends StoreBase {
 
   async finishStage(msg: HostedJob, lease: string, next: MailJob | null) {
     const kv = this.ctx.storage.kv;
-    if (currentJob(this.db, kv, msg)?.lease !== lease) return false;
+    if (currentJob(this.db, kv, msg)?.receipt.lease !== lease) return false;
     if (next) saveReceipt(kv, next, systemClock.now());
     else kv.delete("job:" + msg.receipt_id);
     await this.#schedule();
