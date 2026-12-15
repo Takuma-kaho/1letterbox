@@ -7,6 +7,6 @@ import type { StageHandlers } from "./handle-queue-batch";
 
 export const STAGES: StageHandlers = {
   verify: (env, job) => verifyMail(env, job),
-  store: (env, job) => storeMail(env, job),
+  store: storeMail,
   notify: (env, job) => notifyMail(env, job),
 };

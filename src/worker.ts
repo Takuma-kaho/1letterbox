@@ -27,11 +27,20 @@ import { encryptSecret, importSecretKey } from "./shared/crypto";
 import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
 import {
   hostedExpiry,
+  scheduleRecovery,
   schedule,
   ensureRetention,
 } from "./ops/core/hosted-expiry";
+import { PIPELINE_RETRIES } from "./shared/config";
+import { logEvent, errorNameOf } from "./shared/logger";
 import { queueSweep } from "./ops/receive/receipt-cleanup";
-import { currentJob, receiptDeadline, saveReceipt } from "./store/receipts";
+import {
+  currentJob,
+  receiptDeadline,
+  saveReceipt,
+  RETRY_MS,
+  type Receipt,
+} from "./store/receipts";
 import type { HostedJob, MailJob } from "./shared/mail-job";
 import { personalFiles } from "./store/personal-files";
 import { frameKey, personalKey } from "./store/personal-key";
@@ -559,13 +568,20 @@ export class DataStore extends StoreBase {
     const current = currentJob(this.db, kv, msg);
     if (
       !current ||
+      current.receipt.attempts > PIPELINE_RETRIES ||
       receiptDeadline(current.receipt.job) <= systemClock.now() ||
       current.recipient !== pending.recipient ||
       current.receipt.lease
     )
       return null;
     const { receipt } = current;
-    kv.put("job:" + msg.receipt_id, { ...receipt, lease });
+    // Only a claimed stage consumes an execution. A queued message may never run.
+    kv.put<Receipt>("job:" + msg.receipt_id, {
+      ...receipt,
+      lease,
+      attempts: receipt.attempts + 1,
+      retry_at: systemClock.now() + RETRY_MS,
+    });
     return receipt.job;
   }
 
@@ -574,11 +590,14 @@ export class DataStore extends StoreBase {
     const receipt = currentJob(this.db, kv, msg)?.receipt;
     if (receipt?.lease === lease) {
       delete receipt.lease;
+      if (receipt.attempts > PIPELINE_RETRIES)
+        receipt.retry_at = systemClock.now();
       kv.put("job:" + msg.receipt_id, receipt);
+      if (receipt.attempts > PIPELINE_RETRIES) await this.#schedule();
     } else if (
       msg.stage === "store" &&
       this.owner() === msg.user_id &&
-      !kv.get("job:" + msg.receipt_id)
+      kv.get<Receipt>("job:" + msg.receipt_id)?.job.stage !== "store"
     ) {
       // The intake expired while attachments were still being written.
       queueSweep(kv, msg.receipt_id, systemClock.now());
@@ -588,10 +607,12 @@ export class DataStore extends StoreBase {
 
   async finishStage(msg: HostedJob, lease: string, next: MailJob | null) {
     const kv = this.ctx.storage.kv;
-    if (currentJob(this.db, kv, msg)?.receipt.lease !== lease) return false;
+    const current = currentJob(this.db, kv, msg);
+    if (current?.receipt.lease !== lease) return false;
     const now = systemClock.now();
     // R2 may hold attachments from earlier, uncommitted attempts.
-    if (msg.stage === "store") queueSweep(kv, msg.receipt_id, now);
+    if (msg.stage === "store" && current.receipt.attempts > 1)
+      queueSweep(kv, msg.receipt_id, now);
     if (next) saveReceipt(kv, next, now);
     else kv.delete("job:" + msg.receipt_id);
     await this.#schedule();
@@ -599,17 +620,23 @@ export class DataStore extends StoreBase {
   }
 
   override async alarm() {
-    const owner = this.owner();
-    if (!owner || !(await activeAccount(this.env, owner))) return;
-    const key = await personalKey(this.ctx.storage.kv, this.env, owner);
-    await hostedExpiry(this.env, owner, this.ctx.storage.kv, {
-      db: this.db,
-      clock: systemClock,
-      waiter: this.#waiters,
-      notifier: this.#notifier(key),
-      files: personalFiles(this.env.FILES, owner),
-    });
-    await this.#schedule();
+    try {
+      const owner = this.owner();
+      if (!owner || !(await activeAccount(this.env, owner))) return;
+      const key = await personalKey(this.ctx.storage.kv, this.env, owner);
+      await hostedExpiry(this.env, owner, this.ctx.storage.kv, {
+        db: this.db,
+        clock: systemClock,
+        waiter: this.#waiters,
+        notifier: this.#notifier(key),
+        files: personalFiles(this.env.FILES, owner),
+      });
+      await this.#schedule();
+    } catch (error) {
+      logEvent("scheduled_failed", { error_name: errorNameOf(error) });
+      // A downstream outage can outlast the platform's finite automatic retries.
+      await scheduleRecovery(this.ctx.storage, systemClock.now());
+    }
   }
 
   /** The scheduled jobs. Calls they end are woken here. */
@@ -643,17 +670,18 @@ export class DataStore extends StoreBase {
     });
   }
 
-  storeReceivedMail(record: MailRecord): void {
+  storeReceivedMail(record: MailRecord, lease?: string): void {
     const owner = this.owner();
     if (edition(this.env) === "hosted") {
       if (
         !owner ||
         receiptDeadline(record.job) <= systemClock.now() ||
-        !currentJob(this.db, this.ctx.storage.kv, {
+        !lease ||
+        currentJob(this.db, this.ctx.storage.kv, {
           user_id: owner,
           receipt_id: record.job.mail_id,
           stage: "store",
-        })
+        })?.receipt.lease !== lease
       )
         throw new Error("Expired receipt");
       const now = systemClock.now();

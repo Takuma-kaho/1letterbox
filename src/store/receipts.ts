@@ -10,6 +10,7 @@ import type { Db } from "./db";
 export type Receipt = {
   job: MailJob;
   retry_at: number;
+  /** Number of actual claims for this stage, including its initial run. */
   attempts: number;
   lease?: string;
 };
