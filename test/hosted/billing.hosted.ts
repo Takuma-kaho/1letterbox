@@ -21,7 +21,9 @@ it("orders snapshots, rejects mismatched accounts and never reopens closed accou
   });
   const config = {
     ...env,
-    BILLING: { fetch: async () => Response.json({ snapshot: paid }) },
+    BILLING: {
+      fetch: () => Promise.resolve(Response.json({ snapshot: paid })),
+    },
   };
   await expect(billing(config, newId(UserId), "read")).rejects.toThrow();
   await expect(
@@ -29,7 +31,8 @@ it("orders snapshots, rejects mismatched accounts and never reopens closed accou
       {
         ...env,
         BILLING: {
-          fetch: async () => Response.json({ url: "https://example.org" }),
+          fetch: () =>
+            Promise.resolve(Response.json({ url: "https://example.org" })),
         },
       },
       owner,
