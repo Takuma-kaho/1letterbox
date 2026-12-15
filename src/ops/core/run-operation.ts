@@ -145,6 +145,7 @@ export async function checkAgentCredential(
   deps: Pick<ExecutorDeps, "db" | "clock">,
   credential: McpCredential,
   phase: "exchange" | "use" = "use",
+  onRetired?: () => Promise<void>,
 ): Promise<boolean> {
   const call: OperationCall = {
     channel: "mcp",
@@ -157,12 +158,16 @@ export async function checkAgentCredential(
   if (auth.kind !== "agent") return false;
   // The first use of a reconnected agent's new OAuth connection cuts off its
   // older ones: only now is the app sure to hold the new tokens.
-  if (phase === "use" && "credential_id" in credential)
+  if (
+    phase === "use" &&
+    "credential_id" in credential &&
     deleteOlderOauthCredentials(
       deps.db,
       auth.agent.id,
       auth.actor.credential_id,
-    );
+    ) > 0
+  )
+    await onRetired?.();
   return true;
 }
 

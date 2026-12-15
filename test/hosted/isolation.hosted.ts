@@ -9,12 +9,19 @@ import {
 } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import { agentRoute, sessionRoute } from "../../src/ops/auth/route";
 import { verifyAgentCredential } from "../../src/ops/core/run-operation";
-import { AttachmentId, MailId, newId, UserId } from "../../src/shared/ids";
+import {
+  AttachmentId,
+  MailId,
+  newId,
+  UserId,
+  SessionId,
+} from "../../src/shared/ids";
 import { insertAddress } from "../../src/store/addresses";
 import {
   insertCredential,
   deleteCredentialsByAgent,
 } from "../../src/store/agent-credentials";
+import { registerAccessRoute } from "../../src/store/access-routes";
 import { directory } from "../../src/store/directory";
 import { openPersonalStore, tenantOf } from "../../src/store/data-store";
 import { insertMail, insertAttachment } from "../../src/store/mails";
@@ -33,6 +40,20 @@ function get(token: string, path: string) {
 
 it("SEC26 refuses the legacy store, missing owners, stale sessions and inconsistent bindings", async () => {
   const a = await account("first");
+  await personal(a.id, async (_, kv) => {
+    await expect(
+      registerAccessRoute(
+        env,
+        kv,
+        a.id,
+        { kind: "session", target: newId(SessionId) },
+        a.token,
+      ),
+    ).rejects.toThrow("Duplicate local route");
+    const stored = JSON.stringify([...kv.list({ prefix: "route:" })]);
+    expect(stored).not.toContain(a.key);
+    expect(stored).not.toContain(a.token);
+  });
   const legacy = await addSession();
   expect((await api(legacy)).status).toBe(401);
   await route(a.id, "session", legacy);
@@ -67,8 +88,16 @@ it("SEC15 keeps same-name agents separate, retiring the prior connection only on
   const a = await account("same"),
     b = await account("same");
   const newer = oauthCredentialRow(a.agent.id, "new-client");
-  await personal(a.id, (db) => insertCredential(db, newer));
-  await route(a.id, "oauth", newer.id);
+  await personal(a.id, (db, kv) => {
+    insertCredential(db, newer);
+    return registerAccessRoute(
+      env,
+      kv,
+      a.id,
+      { kind: "oauth", target: newer.id },
+      newer.id,
+    );
+  });
   const next = { method: "oauth", credential_id: newer.id } as const;
   const old = { method: "oauth", credential_id: a.oauth.id } as const;
   const scoped = await agentRoute(env, next);
@@ -77,6 +106,8 @@ it("SEC15 keeps same-name agents separate, retiring the prior connection only on
   expect(await verifyAgentCredential(scoped, old)).toBe(true);
   expect(await verifyAgentCredential(scoped, next)).toBe(true);
   expect(await verifyAgentCredential(scoped, old)).toBe(false);
+  expect(await agentRoute(env, old)).toBeNull();
+  expect(await agentRoute(env, next)).not.toBeNull();
   const [one, two] = await Promise.all([
     api(a.token, "get_home_summary"),
     api(b.token, "get_home_summary"),

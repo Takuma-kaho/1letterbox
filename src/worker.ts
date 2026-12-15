@@ -22,7 +22,8 @@ import { handleGoogle } from "./entry/auth/handle-google";
 import { agentRoute } from "./ops/auth/route";
 import { hostedWeb } from "./entry/web/hosted";
 import { accountLimits } from "./store/limits";
-import { activeAccount, directory, recipientOwner } from "./store/directory";
+import { pruneAccessRoutes } from "./store/access-routes";
+import { accountStatus, directory, recipientOwner } from "./store/directory";
 import { encryptSecret, importSecretKey } from "./shared/crypto";
 import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
 import {
@@ -300,7 +301,22 @@ export class DataStore extends StoreBase {
       { db: this.db, clock: systemClock },
       credential,
       phase,
+      () => this.#afterOperation(true),
     );
+  }
+
+  async #afterOperation(revoked: boolean) {
+    const owner = this.owner();
+    if (!owner) return;
+    if (revoked)
+      await pruneAccessRoutes(
+        this.env,
+        owner,
+        this.db,
+        this.ctx.storage.kv,
+        systemClock.now(),
+      );
+    await this.#schedule();
   }
 
   downloadGrant(handle: string) {
@@ -313,7 +329,10 @@ export class DataStore extends StoreBase {
       const deps = await this.#executorDeps();
       return deps ? await executeOperation(deps, call) : { kind: "failed" };
     } finally {
-      if (this.owner()) await this.#schedule();
+      await this.#afterOperation(
+        call.operation === "revoke_session" ||
+          call.operation === "revoke_agent",
+      );
     }
   }
 
@@ -622,13 +641,22 @@ export class DataStore extends StoreBase {
   override async alarm() {
     try {
       const owner = this.owner();
-      if (!owner || !(await activeAccount(this.env, owner))) return;
-      const key = await personalKey(this.ctx.storage.kv, this.env, owner);
+      if (!owner) return;
+      const status = await accountStatus(this.env, owner);
+      if (status !== "active" && status !== "suspended") return;
+      const suspended = status === "suspended";
       await hostedExpiry(this.env, owner, this.ctx.storage.kv, {
         db: this.db,
         clock: systemClock,
         waiter: this.#waiters,
-        notifier: this.#notifier(key),
+        suspended,
+        ...(suspended
+          ? {}
+          : {
+              notifier: this.#notifier(
+                await personalKey(this.ctx.storage.kv, this.env, owner),
+              ),
+            }),
         files: personalFiles(this.env.FILES, owner),
       });
       await this.#schedule();

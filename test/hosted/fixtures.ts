@@ -12,6 +12,7 @@ import {
   routeHash,
   type RouteKind,
 } from "../../src/store/directory";
+import { registerAccessRoute } from "../../src/store/access-routes";
 import { provisionKey } from "../../src/store/personal-key";
 import { storeName } from "../../src/store/data-store";
 import { insertUser } from "../../src/store/users";
@@ -34,10 +35,10 @@ export function setup() {
       .trim(),
   );
 }
-export function personal<T>(id: UserId, fn: (db: Db) => T) {
+export function personal<T>(id: UserId, fn: (db: Db, kv: SyncKvStorage) => T) {
   return runInDurableObject(
     env.DATA_STORE.getByName(storeName({ edition: "hosted", user_id: id })),
-    (_instance, state) => fn(openDb(state.storage)),
+    (_instance, state) => fn(openDb(state.storage), state.storage.kv),
   );
 }
 export async function route(
@@ -67,6 +68,7 @@ export async function account(name: string) {
   const id = newId(UserId),
     token = randomPart(32),
     key = randomPart(40);
+  const session = newId(SessionId);
   const tokenHash = await sha256Hex(token);
   const agent = agentRow({ name });
   const credential = keyCredentialRow(agent.id, await sha256Hex(key));
@@ -78,7 +80,7 @@ export async function account(name: string) {
   await personal(id, (db) => {
     insertUser(db, { ...userRow(), id });
     insertSession(db, {
-      id: newId(SessionId),
+      id: session,
       token_hash: tokenHash,
       device_name: name,
       last_used_at: 1,
@@ -94,10 +96,30 @@ export async function account(name: string) {
     )
     .bind(id, JSON.stringify(exampleLimits))
     .run();
-  await route(id, "session", token);
-  await route(id, "key", key);
-  await route(id, "oauth", oauth.id);
-  return { id, token, key, agent, credential, oauth };
+  await personal(id, async (_, kv) => {
+    await registerAccessRoute(
+      env,
+      kv,
+      id,
+      { kind: "session", target: session },
+      token,
+    );
+    await registerAccessRoute(
+      env,
+      kv,
+      id,
+      { kind: "key", target: credential.id },
+      key,
+    );
+    await registerAccessRoute(
+      env,
+      kv,
+      id,
+      { kind: "oauth", target: oauth.id },
+      oauth.id,
+    );
+  });
+  return { id, session, token, key, agent, credential, oauth };
 }
 export function api(
   token: string,

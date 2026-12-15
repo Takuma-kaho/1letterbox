@@ -13,7 +13,8 @@ import {
 } from "../../shared/ids";
 import type { Db } from "../../store/db";
 import { getDataStore } from "../../store/data-store";
-import { directory, resolveRoute, routeHash } from "../../store/directory";
+import { registerAccessRoute } from "../../store/access-routes";
+import { directory, resolveRoute } from "../../store/directory";
 import { findAgent } from "../../store/agents";
 import { findAttachment, findVisibleMail } from "../../store/mails";
 import { filesFor } from "../../store/personal-files";
@@ -37,8 +38,7 @@ export async function issueGrant(
   expires: number,
 ) {
   const handle = randomPart(40);
-  const { db, link } = directory(env);
-  const lookup = await routeHash(env, "link", handle);
+  const { link } = directory(env);
   const signature = await signHmacHex(link, "download:" + handle);
   const grant = Grant.parse({
     attachment,
@@ -48,12 +48,14 @@ export async function issueGrant(
   });
   kv.put("grant:" + handle, grant);
   try {
-    await db
-      .prepare(
-        "INSERT INTO access_routes(kind,lookup,user_id,expires_at) VALUES ('link',?,?,?)",
-      )
-      .bind(lookup, id, expires)
-      .run();
+    await registerAccessRoute(
+      env,
+      kv,
+      id,
+      { kind: "link", target: grant.credential, handle },
+      handle,
+      expires,
+    );
   } catch (error) {
     kv.delete("grant:" + handle);
     throw error;

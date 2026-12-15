@@ -5,7 +5,8 @@ import { errorNameOf, logEvent } from "../../shared/logger";
 import { z } from "zod";
 import type { UserId } from "../../shared/ids";
 import type { Db } from "../../store/db";
-import { directory } from "../../store/directory";
+import { pruneAccessRoutes } from "../../store/access-routes";
+import { deleteEndedSessions } from "../../store/sessions";
 import type { FileStore } from "../../store/personal-files";
 import { nextSweep, queueSweep, sweepFiles } from "../receive/receipt-cleanup";
 import {
@@ -40,7 +41,13 @@ export function nextDeadline(db: Db, kv: SyncKvStorage, now: number) {
  UNION ALL SELECT MIN(delete_at) FROM outgoing_mails WHERE status<>'waiting'
  )`,
   );
+  // The personal database permits at most five terms in a compound SELECT.
+  const session = db.first(
+    z.object({ due: z.number().nullable() }),
+    "SELECT MIN(expires_at) due FROM sessions",
+  );
   let due = Math.min(
+    session?.due ?? Infinity,
     result?.due ?? Infinity,
     nextSweep(kv),
     kv.get<number>("routes_retry") ?? Infinity,
@@ -106,13 +113,17 @@ export async function hostedExpiry(
   env: Env,
   id: UserId,
   kv: SyncKvStorage,
-  deps: ScheduledDeps & { files: Pick<FileStore, "list" | "delete"> },
+  deps: ScheduledDeps & {
+    suspended: boolean;
+    files: Pick<FileStore, "list" | "delete">;
+  },
 ) {
   const now = deps.clock.now();
   await retryReceipts(env, id, kv, deps, now);
   await sweepFiles(kv, deps.db, deps.files, id, now);
   const hourly = (kv.get<number>("hourly") ?? Infinity) <= now;
   const daily = (kv.get<number>("daily") ?? 0) <= now;
+  if (!daily) deleteEndedSessions(deps.db, now);
   await runJobsInStore(deps, { hourly, daily });
   if (daily) kv.put("daily", boundary(now, DAY));
   if (hourly) kv.delete("hourly");
@@ -127,23 +138,14 @@ export async function hostedExpiry(
   })) {
     if (grant.expires <= now) kv.delete(key);
   }
-  try {
-    await directory(env)
-      .db.prepare("DELETE FROM access_routes WHERE user_id=? AND expires_at<=?")
-      .bind(id, now)
-      .run();
-    kv.delete("routes_retry");
-  } catch (error) {
-    kv.put("routes_retry", now + RECOVERY_MS);
-    logEvent("scheduled_failed", { error_name: errorNameOf(error) });
-  }
+  await pruneAccessRoutes(env, id, deps.db, kv, now, true);
 }
 
 async function retryReceipts(
   env: Env,
   id: UserId,
   kv: SyncKvStorage,
-  deps: ScheduledDeps,
+  deps: ScheduledDeps & { suspended: boolean },
   now: number,
 ) {
   // Re-read after each await so a completed stage cannot be resurrected.
@@ -161,6 +163,7 @@ async function retryReceipts(
     const { job, attempts } = receipt;
     // Release a stalled lease before sending. A new claim can start during send.
     kv.put<Receipt>(key, { job, attempts, retry_at: now + RETRY_MS });
+    if (deps.suspended) continue;
     try {
       await env.MAIL_QUEUE.send(delivery(id, job));
     } catch (error) {

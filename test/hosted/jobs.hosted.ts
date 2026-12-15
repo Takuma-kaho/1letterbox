@@ -31,6 +31,7 @@ import { insertMailConnection } from "../../src/store/mail-connections";
 import { newId, MailConnectionId, randomPart } from "../../src/shared/ids";
 import { systemClock } from "../../src/shared/clock";
 import * as logger from "../../src/shared/logger";
+import { mcpRequest } from "../helpers/app";
 import { rawMailStream } from "../helpers/mail";
 import { addressRow, mailRow } from "../helpers/rows";
 import { account, api, personal, setup } from "./fixtures";
@@ -513,4 +514,112 @@ it("SEC17 rejects a late store attempt after the alarm has reassigned its lease"
   expect(
     await personal(a.id, (db) => findMail(db, msg.receipt_id)),
   ).not.toBeNull();
+});
+
+it("SEC16 retires only the selected connection and login, including locally expired sessions", async () => {
+  const a = await inbox(),
+    b = await inbox();
+  const kinds = async (id: string) =>
+    (
+      await directory(env)
+        .db.prepare(
+          "SELECT kind FROM access_routes WHERE user_id=? ORDER BY kind",
+        )
+        .bind(id)
+        .all()
+    ).results.map((r) => r.kind);
+  expect(
+    await (await api(a.token, "revoke_agent", { agent_id: a.agent.id })).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(await kinds(a.id)).toEqual(["session"]);
+  expect((await mcpRequest("tools/list", {}, a.key)).status).toBe(401);
+  expect(
+    await (
+      await api(a.token, "revoke_session", { session_id: a.session })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(await kinds(a.id)).toEqual([]);
+  expect((await api(a.token)).status).toBe(401);
+  expect(await kinds(b.id)).toEqual(["key", "oauth", "session"]);
+  expect((await api(b.token)).status).toBe(200);
+  expect((await mcpRequest("tools/list", {}, b.key)).status).toBe(200);
+  await personal(b.id, (db) => db.run("UPDATE sessions SET expires_at=1"));
+  await runDurableObjectAlarm(b.stub);
+  expect(await kinds(b.id)).toEqual(["key", "oauth"]);
+  expect((await api(b.token)).status).toBe(401);
+});
+
+it("SEC26 refuses a revoked login during directory failure and retries just its removal", async () => {
+  const a = await inbox();
+  const db = directory(env).db;
+  const session = () =>
+    db
+      .prepare("SELECT 1 FROM access_routes WHERE user_id=? AND kind='session'")
+      .bind(a.id)
+      .first();
+  await db.exec(
+    "CREATE TRIGGER revoke_down BEFORE DELETE ON access_routes BEGIN SELECT RAISE(ABORT, 'offline'); END;",
+  );
+  expect(
+    await (
+      await api(a.token, "revoke_session", { session_id: a.session })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(await session()).not.toBeNull();
+  expect((await api(a.token)).status).toBe(401);
+  expect(
+    await runInDurableObject(a.stub, (_, state) => state.storage.getAlarm()),
+  ).toBeLessThanOrEqual(systemClock.now() + 60000);
+  await db.exec("DROP TRIGGER revoke_down");
+  await runDurableObjectAlarm(a.stub);
+  expect(await session()).toBeNull();
+  expect((await mcpRequest("tools/list", {}, a.key)).status).toBe(200);
+});
+
+it("SEC17 maintains retention during suspension, resumes delivery and stops on closure", async () => {
+  const a = await inbox();
+  const send = vi.spyOn(env.MAIL_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+  await accept(a.address.address);
+  const msg = HostedJob.parse(send.mock.calls[0]?.[0]);
+  const key = "job:" + msg.receipt_id;
+  const setStatus = (status: string) =>
+    directory(env)
+      .db.prepare("UPDATE accounts SET status=? WHERE user_id=?")
+      .bind(status, a.id)
+      .run();
+  const due = () =>
+    runInDurableObject(a.stub, (_, state) => {
+      const kv = state.storage.kv;
+      kv.put(key, { ...kv.get<Receipt>(key), retry_at: 1 });
+    });
+  const next = () =>
+    runInDurableObject(a.stub, (_, state) => state.storage.getAlarm());
+  const mail = mailRow({
+    address_id: a.address.id,
+    delete_at: 1,
+    raw_key: a.id + "/old/raw",
+  });
+  await personal(a.id, (db) => insertMail(db, mail));
+  await env.FILES.put(mail.raw_key, "expired");
+  await setStatus("suspended");
+  await due();
+  await runDurableObjectAlarm(a.stub);
+  expect(await env.FILES.get(mail.raw_key)).toBeNull();
+  expect(await next()).toBeGreaterThan(systemClock.now());
+  expect(
+    await runInDurableObject(a.stub, (_, state) => state.storage.kv.get(key)),
+  ).toMatchObject({ attempts: 0 });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect((await api(a.token)).status).toBe(401);
+  await setStatus("active");
+  await due();
+  expect(await runDurableObjectAlarm(a.stub)).toBe(true);
+  expect(send.mock.calls[1]?.[0]).toEqual(msg);
+  await setStatus("closed");
+  await due();
+  expect(await runDurableObjectAlarm(a.stub)).toBe(true);
+  expect(await next()).toBeNull();
+  expect(send).toHaveBeenCalledTimes(2);
 });
