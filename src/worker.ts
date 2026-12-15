@@ -94,6 +94,7 @@ import {
 } from "./ops/core/run-operation";
 import { handleQueueBatch } from "./pipeline/handle-queue-batch";
 import { STAGES } from "./pipeline/stages";
+import { edition } from "./shared/tenant";
 import { systemClock } from "./shared/clock";
 import { UPSTREAM_REPO } from "./shared/version";
 import type {
@@ -182,12 +183,22 @@ function providerFor(origin: string): OAuthProvider<Env> {
 }
 
 export default {
-  fetch(request, env, ctx): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
+    if (edition(env) === "hosted") return new Response(null, { status: 503 });
     return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
   },
-  email: (message, env) => receiveEmail(message, env),
-  queue: (batch, env) => handleQueueBatch(batch, env, STAGES),
-  scheduled: (controller, env) => runScheduled(controller, env),
+  async email(message, env) {
+    if (edition(env) === "hosted")
+      throw new Error("Hosted mail routing unavailable");
+    return receiveEmail(message, env);
+  },
+  async queue(batch, env) {
+    if (edition(env) === "hosted") throw new Error("Hosted queue unavailable");
+    return handleQueueBatch(batch, env, STAGES);
+  },
+  async scheduled(controller, env) {
+    if (edition(env) === "self-hosted") await runScheduled(controller, env);
+  },
 } satisfies ExportedHandler<Env>;
 
 /**
