@@ -107,7 +107,8 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
 
   // Files go to R2 before the rows, because R2 cannot be called in a transaction.
   const folder = job.raw_key.slice(0, job.raw_key.lastIndexOf("/") + 1);
-  const attachments = await Promise.all(
+  // Finish every upload before releasing a failed stage for retry or cleanup.
+  const uploads = await Promise.allSettled(
     content.attachments.map(async (file) => {
       const id = newId(AttachmentId);
       const contentKey = `${folder}${id}`;
@@ -122,6 +123,11 @@ export async function storeMail(env: Env, job: MailJob): Promise<MailJob> {
       };
     }),
   );
+
+  const attachments = uploads.map((upload) => {
+    if (upload.status === "rejected") throw upload.reason;
+    return upload.value;
+  });
 
   await store.storeReceivedMail({
     job: { ...job, sender_verified: senderVerified },
