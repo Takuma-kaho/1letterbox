@@ -206,10 +206,10 @@ export async function hostedEntry(
       const asset = await handleWeb(request, env);
       if (asset) return asset;
     }
-    return await hostedWeb(request, env);
   } catch {
     if (get && /^\/auth\/(return|start)\//.test(path))
       return reply({ url: "/login?error=failed" }, true);
     return new Response(null, { status: 400 });
   }
+  return hostedWeb(request, env);
 }

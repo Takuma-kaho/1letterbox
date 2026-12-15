@@ -28,6 +28,11 @@ export default defineConfig({
         d1Databases: ["HOSTED_DB"],
         bindings: {
           EDITION: "hosted",
+          HOSTED_APP_ORIGIN: "https://app.example",
+          GOOGLE_CLIENT_ID: "example",
+          GOOGLE_CLIENT_SECRET: "test",
+          GITHUB_CLIENT_ID: "example",
+          GITHUB_CLIENT_SECRET: "test",
           ADDRESS_DOMAIN: "agent.example.com",
           ATTACHMENT_DELIVERY: "url",
           HOSTED_ROUTE_KEY: btoa("r".repeat(32)),

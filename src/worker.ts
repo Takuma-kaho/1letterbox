@@ -26,6 +26,7 @@ import { findSessionByTokenHash } from "./store/sessions";
 import { sha256Hex as sessionHash } from "./shared/crypto";
 import { hostedEntry } from "./entry/auth/hosted-entry";
 import { subscription } from "./ops/settings/subscription";
+import { purgeSteps } from "./store/registration";
 import { hostedWeb } from "./entry/web/hosted";
 import { accountLimits } from "./store/limits";
 import { SCREEN_API } from "./shared/screen-api";
@@ -123,7 +124,8 @@ import { decisionOperations } from "./ops/approvals/approve";
 import {
   installAddressOutbox,
   publishAddresses,
-  unused,
+  claimRecipient,
+  releaseCandidate,
 } from "./store/address-routes";
 import { OPERATIONS } from "./ops/core/registry";
 import {
@@ -146,6 +148,7 @@ import { systemClock } from "./shared/clock";
 import { UPSTREAM_REPO } from "./shared/version";
 import type {
   AddressId,
+  UserId,
   CredentialId,
   MailConnectionId,
   MailId,
@@ -336,6 +339,7 @@ export default {
   },
   async scheduled(controller, env) {
     if (edition(env) === "self-hosted") await runScheduled(controller, env);
+    else if (env.HOSTED_APP_ORIGIN) await purgeSteps(env);
   },
 } satisfies ExportedHandler<Env>;
 
@@ -409,10 +413,21 @@ export class DataStore extends StoreBase {
         ["create_address", "delete_address", "approve"].includes(
           call.operation,
         );
-      if (sync) installAddressOutbox(this.db);
+      let candidate: string | undefined;
+      if (sync) {
+        installAddressOutbox(this.db);
+        const id = this.owner();
+        if (id && call.operation === "create_address")
+          deps.config.claim_address = async (address) => {
+            if (!(await claimRecipient(this.env, id, address))) return false;
+            candidate = address;
+            return true;
+          };
+      }
       const outcome = await executeOperation(deps, call);
       const owner = this.owner();
-      if (sync && owner) await publishAddresses(this.db, this.env, owner);
+      if (sync && owner && !(await this.#flushAddresses(owner, candidate)))
+        return { kind: "failed" };
       if (
         owner &&
         call.operation === "register_agent" &&
@@ -486,7 +501,6 @@ export class DataStore extends StoreBase {
         notifier: this.#notifier(key),
         ...(id
           ? {
-              unused_address: (address: string) => unused(this.env, address),
               frame_key: await frameKey(this.env, id),
               issue_link: (actor, attachment, expires) =>
                 issueGrant(
@@ -895,6 +909,22 @@ export class DataStore extends StoreBase {
     return true;
   }
 
+  async #flushAddresses(owner: UserId, candidate?: string) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        await publishAddresses(this.db, this.env, owner);
+        if (candidate)
+          await releaseCandidate(this.db, this.env, owner, candidate);
+        this.ctx.storage.kv.delete("recipient-retry");
+        return true;
+      } catch {
+        this.ctx.storage.kv.put("recipient-retry", true);
+        await scheduleRecovery(this.ctx.storage, systemClock.now());
+        return false;
+      }
+    });
+  }
+
   override async alarm() {
     try {
       const owner = this.owner();
@@ -916,6 +946,10 @@ export class DataStore extends StoreBase {
             }),
         files: personalFiles(this.env.FILES, owner),
       });
+      if (this.ctx.storage.kv.get("recipient-retry")) {
+        installAddressOutbox(this.db);
+        await this.#flushAddresses(owner);
+      }
       await this.#schedule();
     } catch (error) {
       logEvent("scheduled_failed", { error_name: errorNameOf(error) });

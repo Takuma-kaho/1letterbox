@@ -1,12 +1,15 @@
-import { it, expect } from "vitest";
+import { beforeAll, it, expect } from "vitest";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { setup, account, api } from "./fixtures";
-import { recipientOwner } from "../../src/store/directory";
-import { unused } from "../../src/store/address-routes";
+import { exampleLimits, setup, account, api } from "./fixtures";
+import { SCREEN_API } from "../../src/shared/screen-api";
+import { directory, recipientOwner } from "../../src/store/directory";
+import { claimRecipient, unused } from "../../src/store/address-routes";
 import { storeName } from "../../src/store/data-store";
-it("publishes one address per request, counts paused addresses, and retires deleted routes", async () => {
+beforeAll(async () => {
   await setup();
+});
+it("publishes one address per request, counts paused addresses, and retires deleted routes", async () => {
   const a = await account("issuer");
   const store = env.DATA_STORE.getByName(
     storeName({ edition: "hosted", user_id: a.id }),
@@ -36,9 +39,18 @@ it("publishes one address per request, counts paused addresses, and retires dele
       })
     ).json(),
   ).toMatchObject({ status: "ok" });
-  for (let i = 1; i < 5; i++)
+  for (let i = 1; i < 4; i++)
     expect(await issue(i)).toMatchObject({ result: { status: "ok" } });
-  expect(await issue(5)).toMatchObject({ result: { status: "address_limit" } });
+  const last = await Promise.all([issue(4), issue(5)]);
+  expect(
+    last
+      .map(
+        (r) =>
+          z.object({ result: z.object({ status: z.string() }) }).parse(r).result
+            .status,
+      )
+      .sort(),
+  ).toEqual(["address_limit", "ok"]);
   expect(
     await (
       await api(a.token, "delete_address", {
@@ -49,6 +61,53 @@ it("publishes one address per request, counts paused addresses, and retires dele
   ).toMatchObject({ status: "ok" });
   expect(await recipientOwner(env, address)).toBeNull();
   expect(await unused(env, address)).toBe(false);
+  const other = await account("second");
+  expect(await claimRecipient(env, other.id, address)).toBe(false);
+  const shared = "new-candidate@agent.example.com";
+  const claims = await Promise.all([
+    claimRecipient(env, a.id, shared),
+    claimRecipient(env, other.id, shared),
+  ]);
+  expect(claims.filter(Boolean)).toHaveLength(1);
+  expect(await recipientOwner(env, shared)).toBeNull();
   expect(await issue(0)).toMatchObject({ result: { status: "not_found" } });
   expect(await issue(6)).toMatchObject({ result: { status: "ok" } });
+});
+
+it("allows sharing without an extra slot, but checks the destination on transfer", async () => {
+  const a = await account("Owner");
+  const store = env.DATA_STORE.getByName(
+    storeName({ edition: "hosted", user_id: a.id }),
+  );
+  const { data } = z
+    .object({ data: SCREEN_API.register_agent.output })
+    .parse(
+      await (await api(a.token, "register_agent", { name: "Reader" })).json(),
+    );
+  await directory(env)
+    .db.prepare("UPDATE accounts SET limits_json=? WHERE user_id=?")
+    .bind(JSON.stringify({ ...exampleLimits, addresses_per_agent: 1 }), a.id)
+    .run();
+  const issue = async (key: string) => {
+    const outcome = await store.execute({
+      channel: "mcp",
+      operation: "create_address",
+      input: { request_key: "new-slot" },
+      credential: { method: "key", key },
+    });
+    return z
+      .object({
+        result: z.object({ data: z.object({ address_id: z.string() }) }),
+      })
+      .parse(outcome).result.data.address_id;
+  };
+  const address_id = await issue(a.key);
+  await issue(data.key);
+  const input = { address_id, to_agent_id: data.agent_id };
+  expect(
+    await (await api(a.token, "share_agent_address", input)).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(
+    await (await api(a.token, "transfer_agent_address", input)).json(),
+  ).toMatchObject({ status: "address_limit" });
 });

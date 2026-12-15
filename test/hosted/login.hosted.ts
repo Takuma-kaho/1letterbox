@@ -1,5 +1,5 @@
 import { it, expect, beforeAll, vi, afterEach } from "vitest";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { setup, personal, api } from "./fixtures";
 import { stage, findIdentity, identityKey } from "../../src/store/registration";
 import { hostedEntry } from "../../src/entry/auth/hosted-entry";
@@ -92,7 +92,9 @@ it("requires consent, verifies provider ownership and issues an isolated session
   expect((await call("/auth/enroll", step, body)).status).toBe(400);
   const token = cookie(res, "session").slice(15);
   expect(await sessionRoute(env, token)).toBeTruthy();
-  expect((await api(token)).status).toBe(200);
+  const sessions = await api(token);
+  expect(sessions.status).toBe(200);
+  expect(sessions.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
   const key = await identityKey(env, {
     provider: "google",
     subject: "123",
@@ -149,4 +151,90 @@ it("refuses unverified GitHub email and a forged verification code", async () =>
       })
     ).status,
   ).toBe(400);
+});
+
+it("requires the delivered code when replacing a provider's verified address", async () => {
+  let code = "";
+  const delivery: Env = {
+    ...app,
+    HOSTED_CONTACT_FROM: "contact@example.org",
+    EMAIL: {
+      send(message) {
+        if ("text" in message && typeof message.text === "string")
+          code = message.text.slice(0, 8);
+        return Promise.resolve({ messageId: "test" });
+      },
+    },
+  };
+  const flow = await stage(env, {
+    provider: "google",
+    key: "other",
+    email: "original@example.org",
+    back: "/",
+  });
+  const res = await hostedEntry(
+    new Request(ORIGIN + "/auth/contact", {
+      method: "POST",
+      headers: { Origin: ORIGIN, Cookie: "__Host-onboard=" + flow },
+      body: JSON.stringify({ email: "new@example.org" }),
+    }),
+    delivery,
+    () => {},
+  );
+  const next = cookie(res);
+  expect(code).toHaveLength(8);
+  expect(
+    (
+      await call("/auth/enroll", next, {
+        plan: "free",
+        accepted: true,
+        code: "bad",
+      })
+    ).status,
+  ).toBe(400);
+  const joined = await call("/auth/enroll", next, {
+    plan: "free",
+    accepted: true,
+    code,
+  });
+  const account = await call("/api/account", cookie(joined, "session"));
+  expect(await account.json()).toMatchObject({ email: "new@example.org" });
+  expect((await call("/auth/pending", next)).status).toBe(400);
+});
+
+it("keeps hosted entry on its configured origin and preserves MCP consent paths", async () => {
+  expect(
+    (await exports.default.fetch("https://unrelated.example/login")).status,
+  ).toBe(403);
+  const home = await exports.default.fetch(ORIGIN + "/", {
+    redirect: "manual",
+  });
+  expect(home.headers.get("location")).toBe("/login?return=%2F");
+  const consent = await exports.default.fetch(
+    ORIGIN + "/oauth/authorize?state=client",
+    { redirect: "manual" },
+  );
+  expect(consent.headers.get("location")).toBe(
+    "/login?return=%2Foauth%2Fauthorize%3Fstate%3Dclient",
+  );
+  const start = await exports.default.fetch(
+    ORIGIN + "/auth/start/google?mode=signup",
+    { redirect: "manual" },
+  );
+  expect(start.status).toBe(303);
+  const login = new URL(start.headers.get("location") ?? "");
+  expect(login.searchParams.get("redirect_uri")).toBe(
+    ORIGIN + "/auth/return/google",
+  );
+  expect((await exports.default.fetch(ORIGIN + "/api/account")).status).toBe(
+    401,
+  );
+  expect(
+    (
+      await exports.default.fetch(ORIGIN + "/api/account", {
+        method: "POST",
+        body: "{}",
+      })
+    ).status,
+  ).toBe(403);
 });
