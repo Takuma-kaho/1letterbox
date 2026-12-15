@@ -95,6 +95,9 @@
     "E05": {
       "body": "L’autorisation d’envoyer des e-mails n’a pas été donnée. Reconnectez-vous et cochez l’autorisation d’envoi."
     },
+    "E10": {
+      "body": "Limite mensuelle des adresses dédiées atteinte. Le message n’a pas été envoyé."
+    },
     "E06": {
       "body": "Approuvé, mais l’e-mail n’a pas pu être envoyé."
     },

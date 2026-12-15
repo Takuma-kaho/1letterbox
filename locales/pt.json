@@ -95,6 +95,9 @@
     "E05": {
       "body": "A permissão para enviar e-mails não foi concedida. Conecte novamente e marque a permissão para enviar."
     },
+    "E10": {
+      "body": "Limite mensal dos endereços dedicados atingido. O e-mail não foi enviado."
+    },
     "E06": {
       "body": "Aprovado, mas não foi possível enviar o e-mail."
     },

@@ -7,6 +7,7 @@ import { decryptSecret, importSecretKey, sha256Hex } from "../../shared/crypto";
 import { type UserId } from "../../shared/ids";
 import { directory } from "../../store/directory";
 import { accountLimits } from "../../store/limits";
+import { dedicatedUsage } from "../../store/send-budget";
 import { listAgents } from "../../store/agents";
 import { listNonDeletedAddresses } from "../../store/addresses";
 import { listMailConnections } from "../../store/mail-connections";
@@ -85,14 +86,7 @@ async function readSubscription(
   const connections = listMailConnections(db)
     .filter((a) => a.status !== "disconnected")
     .map((a) => ({ id: a.id, label: a.address }));
-  const date = new Date(now);
-  const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
-  const sends =
-    db.first(
-      z.object({ n: z.number() }),
-      "SELECT COUNT(*) AS n FROM outgoing_mails o JOIN addresses a ON a.id=o.from_address_id WHERE a.kind='dedicated' AND o.status='sent' AND o.sent_at>=?",
-      month,
-    )?.n ?? 0;
+  const sends = dedicatedUsage(db, now);
   const renewal =
     plan === "free"
       ? null

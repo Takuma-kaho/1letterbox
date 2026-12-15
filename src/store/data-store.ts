@@ -6,6 +6,7 @@ import { edition, type TenantContext } from "../shared/tenant";
 import { UserId } from "../shared/ids";
 import { openDb, type Db } from "./db";
 import { installForwardingVersions } from "./receipts";
+import { installSendBudget } from "./send-budget";
 import { installMailStorage } from "./mail-content";
 import { getUser } from "./users";
 
@@ -28,6 +29,7 @@ export class DataStore extends DurableObject<Env> {
     if (edition(env) === "hosted") {
       installForwardingVersions(this.db);
       installMailStorage(this.db);
+      installSendBudget(this.db);
     }
   }
 

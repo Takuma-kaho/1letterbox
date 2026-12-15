@@ -1,3 +1,4 @@
+import { atSendLimit, claimSend } from "../../store/send-budget";
 // send_mail: send a plain-text email from one of the agent's active dedicated
 // addresses (Email Service), or from a personal address it is allowed to send
 // from (the mail service of that address, Gmail). Checks scope, attachment
@@ -301,7 +302,8 @@ export function isSendingCut(db: Db, addressId: AddressId): boolean {
 }
 
 /** How sending went. A personal address can also be cut off. */
-export type DeliveryOutcome = SendMailOutcome | { kind: "disconnected" };
+export type DeliveryOutcome =
+  { kind: "limited" } | SendMailOutcome | { kind: "disconnected" };
 
 /**
  * Decide whether an outgoing mail requires user approval (processing logic 7):
@@ -432,6 +434,8 @@ export async function deliverOutgoingMail(
       payload,
     );
   if (env.config.emailSender === undefined) return { kind: "failed" };
+  if (!env.commit((ctx) => claimSend(ctx, outgoingId)))
+    return { kind: "limited" };
   return env.config.emailSender.send(payload);
 }
 
@@ -544,6 +548,8 @@ export const sendMail: OperationDefinition<
     if (agent === null || sender === null) {
       return { status: "not_found", message_id: "A07" };
     }
+    if (sender.kind === "dedicated" && atSendLimit(ctx))
+      return { status: "rate_limited", message_id: "A34" };
     if (isSendingCut(ctx.db, sender.id)) {
       return { status: "send_disconnected", message_id: "A19" };
     }
@@ -714,9 +720,11 @@ export const sendMail: OperationDefinition<
             data: { outgoing_id },
             message_id: "A23",
           } as const)
-        : outcome.kind === "disconnected"
-          ? ({ status: "send_disconnected", message_id: "A19" } as const)
-          : ({ status: "send_failed", message_id: "A15" } as const);
+        : outcome.kind === "limited"
+          ? ({ status: "rate_limited", message_id: "A34" } as const)
+          : outcome.kind === "disconnected"
+            ? ({ status: "send_disconnected", message_id: "A19" } as const)
+            : ({ status: "send_failed", message_id: "A15" } as const);
 
     env.commit((ctx) => {
       if (outcome.kind === "sent") {
