@@ -6,6 +6,7 @@ import { pickLocale } from "../../shared/i18n";
 import { randomPart } from "../../shared/ids";
 import { SESSION_TTL_MS } from "../../shared/config";
 import { handleWeb, SPA_HEADERS, isSpaRoute } from "../web/handle-web";
+import { isSiteRoute, serveSite } from "../web/hosted-site";
 import { hostedWeb } from "../web/hosted";
 import { AUTHORIZE_PATH, handleConsent } from "./handle-consent";
 import {
@@ -87,6 +88,8 @@ export async function hostedEntry(
     trusted: cookieValue(request, TRUST),
   };
   try {
+    if (env.HOSTED_SITE && isSiteRoute(request.method, path))
+      return serveSite(request, env);
     if (path === "/api/account") {
       if (
         !get &&
@@ -212,13 +215,20 @@ export async function hostedEntry(
       return shell(await env.ASSETS.fetch(new URL("/index.html", origin)));
     if (path === AUTHORIZE_PATH || isSpaRoute(path)) {
       const scoped = await sessionRoute(env, session);
-      if (!scoped || !session)
+      if (!scoped || !session) {
+        if (
+          path === "/" &&
+          env.HOSTED_SITE &&
+          (get || request.method === "HEAD")
+        )
+          return serveSite(request, env);
         return get
           ? reply(
               { url: "/login?return=" + encodeURIComponent(path + search) },
               true,
             )
           : new Response(null, { status: 401 });
+      }
       if (path === AUTHORIZE_PATH)
         return (
           (await handleConsent(request, scoped, env.OAUTH_PROVIDER, wait)) ??
@@ -236,6 +246,12 @@ export async function hostedEntry(
     if (!path.startsWith("/api/")) {
       const asset = await handleWeb(request, env);
       if (asset) return asset;
+      if (
+        env.HOSTED_SITE &&
+        path.startsWith("/assets/") &&
+        (get || request.method === "HEAD")
+      )
+        return serveSite(request, env);
     }
   } catch {
     if (get && /^\/auth\/(return|start)\//.test(path))

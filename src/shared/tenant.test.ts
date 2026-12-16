@@ -13,6 +13,7 @@ it("SEC26 never selects the fixed store from an ambiguous deployment", () => {
     { EDITION: "Hosted" },
     { HOSTED_ROUTE_KEY: "" },
     { EDITION: "self-hosted", HOSTED_LINK_KEY: "" },
+    { HOSTED_SITE: { fetch } },
     { HOSTED_WRAP_KEY: "" },
   ]) {
     expect(() => edition(env)).toThrow();
