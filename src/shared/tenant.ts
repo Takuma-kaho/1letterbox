@@ -12,6 +12,7 @@ export interface Deployment {
   BILLING?: Pick<Fetcher, "fetch">;
   EDITION?: string;
   HOSTED_APP_ORIGIN?: string;
+  HOSTED_SITE?: Pick<Fetcher, "fetch">;
   HOSTED_SITE_ORIGIN?: string;
   HOSTED_TEST_PLANS?: string;
   HOSTED_CONTACT_FROM?: string;
@@ -28,6 +29,7 @@ export function edition(env: Deployment): TenantContext["edition"] {
     (env.EDITION === undefined || env.EDITION === "self-hosted") &&
     env.HOSTED_SEND_MODE === undefined &&
     env.BILLING === undefined &&
+    env.HOSTED_SITE === undefined &&
     env.HOSTED_SITE_ORIGIN === undefined &&
     env.HOSTED_CONTACT_FROM === undefined &&
     env.HOSTED_APP_ORIGIN === undefined &&

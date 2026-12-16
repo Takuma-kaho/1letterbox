@@ -12,6 +12,7 @@
 //   node scripts/build-site.mjs --extract  also add the missing pieces to the
 //                                          dictionaries (with empty values)
 //   node scripts/build-site.mjs --report   list the pages still missing pieces
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parse, parseFragment, serialize } from "parse5";
@@ -386,6 +387,15 @@ async function build() {
           src.value = `/assets/hero-app.${lang.dir}.js`;
       }
     }
+    // A shared app origin must not require inline JavaScript on public pages.
+    let localeScript = "";
+    if (lang.dir) {
+      const code = `window.__t=${JSON.stringify(t)};window.__lp="/${lang.dir}";window.__has=${JSON.stringify([...available[lang.code]])};`;
+      const hash = createHash("sha256").update(code).digest("hex").slice(0, 20);
+      const asset = `assets/locale-${hash}.js`;
+      fs.writeFileSync(path.join(OUT, asset), code);
+      localeScript = `<script src="/${asset}"></script>`;
+    }
     const links = linksFor(url);
     const extra = [
       '<link rel="stylesheet" href="/assets/locale.css">',
@@ -393,9 +403,7 @@ async function build() {
         ([code, href]) =>
           `<link rel="alternate" hreflang="${code}" href="${href}">`,
       ),
-      lang.dir
-        ? `<script>window.__t=${JSON.stringify(t).replace(/</g, "\\u003c")};window.__lp="/${lang.dir}";window.__has=${JSON.stringify([...available[lang.code]])}</script>`
-        : "",
+      localeScript,
     ].join("");
     head.childNodes.push(...parseFragment(extra).childNodes);
     const foot = findAll(doc, (n) => {
