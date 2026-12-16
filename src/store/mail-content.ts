@@ -1,3 +1,4 @@
+import { OutgoingContent } from "./outgoing-content";
 // Hosted mail data. SQLite keeps lifecycle fields and opaque identifiers.
 // Only the per-call view holds opened headers. It is never attached to the DO.
 import { z } from "zod";
@@ -37,6 +38,9 @@ type FileBox = z.infer<typeof FileBox>;
 
 export function installMailStorage(db: Db) {
   db.transaction(() => {
+    db.run(`CREATE TABLE IF NOT EXISTS outgoing_boxes (
+ id TEXT PRIMARY KEY REFERENCES outgoing_mails(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
     db.run(`CREATE TABLE IF NOT EXISTS mail_boxes (
  mail_id TEXT PRIMARY KEY REFERENCES mails(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
@@ -108,8 +112,10 @@ export class MailView {
   readonly heads = new Map<string, Header>();
   readonly details = new Map<string, Detail>();
   readonly names = new Map<string, FileName>();
+  readonly outgoing: OutgoingContent;
   readonly rules: PrivateAttachmentRules;
   constructor(readonly keys: MailKeys) {
+    this.outgoing = new OutgoingContent(keys);
     this.rules = new PrivateAttachmentRules(keys);
   }
   private async header(row: Box) {
@@ -285,6 +291,8 @@ export class MailView {
     }
   }
   async exportRow(db: Db, table: string, row: Row): Promise<Row> {
+    if (table === "outgoing_mails" || table === "outgoing_attachments")
+      return this.outgoing.exportRow(db, table, row);
     if (table === "attachment_rules") return this.rules.exportRow(db, row);
     if (table === "sender_kinds" && typeof row.sender === "string") {
       const box = db.first(
