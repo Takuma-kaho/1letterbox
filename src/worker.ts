@@ -371,7 +371,7 @@ export class ContractUpdates extends WorkerEntrypoint<Env> {
       throw Error("Missing binding");
     const status = await accountStatus(this.env, snapshot.owner);
     if (status === "suspended") return true;
-    if (status !== "active") return false;
+    if (status !== "active") throw Error("Contract account unavailable");
     return this.env.DATA_STORE.getByName(
       storeName({ edition: "hosted", user_id: snapshot.owner }),
     ).syncContract(snapshot);
