@@ -41,6 +41,9 @@ export function installMailStorage(db: Db) {
     db.run(`CREATE TABLE IF NOT EXISTS outgoing_boxes (
  id TEXT PRIMARY KEY REFERENCES outgoing_mails(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
+    db.run(`CREATE TABLE IF NOT EXISTS outgoing_contacts (
+ tag TEXT NOT NULL, id TEXT NOT NULL REFERENCES outgoing_mails(id) ON DELETE CASCADE,
+ PRIMARY KEY(tag,id))`);
     db.run(`CREATE TABLE IF NOT EXISTS mail_boxes (
  mail_id TEXT PRIMARY KEY REFERENCES mails(id) ON DELETE CASCADE,
  version INTEGER NOT NULL, header BLOB NOT NULL, detail BLOB NOT NULL)`);
@@ -190,6 +193,13 @@ export class MailView {
       "SELECT target_id FROM approval_requests WHERE kind='send' AND status='pending'",
     )) {
       await this.outgoing.open(db, target_id);
+      const parent = db.first(
+        z.object({ reply_to_mail_id: MailId.nullable() }),
+        "SELECT reply_to_mail_id FROM outgoing_mails WHERE id=?",
+        target_id,
+      );
+      if (parent?.reply_to_mail_id)
+        await this.one(db, parent.reply_to_mail_id, true);
     }
     for (const { target_id, agent_id } of db.all(
       z.object({ target_id: MailId, agent_id: AgentId }),

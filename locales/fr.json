@@ -95,6 +95,9 @@
     "E05": {
       "body": "L’autorisation d’envoyer des e-mails n’a pas été donnée. Reconnectez-vous et cochez l’autorisation d’envoi."
     },
+    "E11": {
+      "body": "Envoi incertain. Vérifiez auprès du destinataire avant de renvoyer."
+    },
     "E10": {
       "body": "Limite mensuelle des adresses dédiées atteinte. Le message n’a pas été envoyé."
     },
@@ -247,6 +250,7 @@
     "attachment_mode.withhold": "Ne pas transmettre",
     "attachment_mode.ask": "Demander à chaque fois",
     "attachment_mode.provide": "Transmettre",
+    "outgoing_status.unknown": "Envoi incertain",
     "outgoing_status.waiting": "En attente d’approbation",
     "outgoing_status.sent": "Envoyé",
     "outgoing_status.rejected": "Refusé",

@@ -95,6 +95,9 @@
     "E05": {
       "body": "没有获得发送邮件的权限。请重新连接，并勾选发送权限。"
     },
+    "E11": {
+      "body": "无法确认发送结果。请先与收件人确认再重新发送。"
+    },
     "E10": {
       "body": "专用地址已达到本月发送上限。邮件未发送。"
     },
@@ -247,6 +250,7 @@
     "attachment_mode.withhold": "不提供",
     "attachment_mode.ask": "每次确认",
     "attachment_mode.provide": "提供",
+    "outgoing_status.unknown": "发送结果未知",
     "outgoing_status.waiting": "等待批准",
     "outgoing_status.sent": "已发送",
     "outgoing_status.rejected": "已拒绝",

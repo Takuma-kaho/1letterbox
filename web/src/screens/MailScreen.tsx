@@ -952,6 +952,7 @@ export function MailScreen({
                               <StatusTag
                                 tone={
                                   item.outgoing_status === "waiting" ||
+                                  item.outgoing_status === "unknown" ||
                                   item.outgoing_status === "failed"
                                     ? "warning"
                                     : "neutral"
@@ -1160,11 +1161,15 @@ export function MailScreen({
                       ) : (
                         <span className={styles.agentsNone}>—</span>
                       )}
+                      {detail.outgoing_status === "unknown" && (
+                        <span role="alert">{msg(locale, "E11")}</span>
+                      )}
                       {detail.outgoing_status !== null &&
                         pendingApproval === null && (
                           <StatusTag
                             tone={
                               detail.outgoing_status === "waiting" ||
+                              detail.outgoing_status === "unknown" ||
                               detail.outgoing_status === "failed"
                                 ? "warning"
                                 : "neutral"

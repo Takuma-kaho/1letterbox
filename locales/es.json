@@ -95,6 +95,9 @@
     "E05": {
       "body": "No se dio permiso para enviar correo. Vuelve a conectar y marca el permiso para enviar."
     },
+    "E11": {
+      "body": "Envío incierto. Consulta al destinatario antes de reenviar."
+    },
     "E10": {
       "body": "Se alcanzó el límite mensual de las direcciones dedicadas. El correo no se envió."
     },
@@ -247,6 +250,7 @@
     "attachment_mode.withhold": "No entregar",
     "attachment_mode.ask": "Preguntar cada vez",
     "attachment_mode.provide": "Entregar",
+    "outgoing_status.unknown": "Envío incierto",
     "outgoing_status.waiting": "Esperando aprobación",
     "outgoing_status.sent": "Enviado",
     "outgoing_status.rejected": "Rechazado",

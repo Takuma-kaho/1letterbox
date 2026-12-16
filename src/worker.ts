@@ -1,3 +1,4 @@
+import { REPLY_WINDOW_MS } from "./shared/config";
 // The Worker's entry points. This is the only file allowed to import from every
 // module, so it can wire the parts together and hand them to the entries.
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
@@ -170,6 +171,7 @@ import { recordMailFailure } from "./ops/receive/mail-failure";
 
 // Only expose operations whose storage dependencies are already scoped.
 const hostedNames = new Set([
+  "send_mail",
   "list_approvals",
   "list_my_waits",
   "list_addresses",
@@ -583,7 +585,12 @@ export class DataStore extends StoreBase {
           : { web_push_key: this.env.VAPID_PUBLIC_KEY }),
         ...(this.env.EMAIL === undefined
           ? {}
-          : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
+          : {
+              emailSender: cloudflareEmailSender(
+                this.env.EMAIL,
+                id ? { maxRetries: 0 } : {},
+              ),
+            }),
         ...(isGoogleSet(this.env)
           ? {
               personalSender: gmailSender({
@@ -1122,12 +1129,20 @@ export class DataStore extends StoreBase {
 
   async storeReceivedMail(record: MailRecord, lease?: string) {
     let savePrivate;
+    let db = this.db;
 
     if (edition(this.env) === "hosted") {
       const owner = this.owner();
       if (!owner || !this.#holdsStage(record.job.mail_id, "store", lease))
         throw new Error("Expired receipt");
       const keys = await mailKeys(this.ctx.storage.kv, this.env, owner);
+      const view = new MailView(keys);
+      db = new Db(this.ctx.storage, view);
+      await view.outgoing.replies(
+        db,
+        record.from,
+        record.job.received_at - REPLY_WINDOW_MS,
+      );
       const save = await sealMail(
         keys,
         record.job.mail_id,
@@ -1153,11 +1168,7 @@ export class DataStore extends StoreBase {
       if (!this.ctx.storage.kv.get("hourly"))
         this.ctx.storage.kv.put("hourly", now - (now % 3600000) + 3600000);
     }
-    storeReceivedMailInStore(
-      { db: this.db, clock: systemClock },
-      record,
-      savePrivate,
-    );
+    storeReceivedMailInStore({ db, clock: systemClock }, record, savePrivate);
   }
 }
 

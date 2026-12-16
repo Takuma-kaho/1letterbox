@@ -169,6 +169,14 @@ function approveOperation(
           logDecision(ctx, approval, "approved", "ok");
           return { status: "ok", message_id: "I16" };
         }
+        if (outcome.kind === "unknown") {
+          endWaits(ctx, approval, "done", {
+            status: "send_failed",
+            message_id: "A35",
+          });
+          logDecision(ctx, approval, "approved", "send_failed");
+          return { status: "send_failed", message_id: "E11" };
+        }
         updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
         if (outcome.kind === "limited") {
           endWaits(ctx, approval, "done", {

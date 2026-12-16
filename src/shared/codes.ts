@@ -156,6 +156,7 @@ export const APPROVAL_STATUSES = [
 ] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 export const OUTGOING_STATUSES = [
+  "unknown",
   "waiting",
   "sent",
   "rejected",

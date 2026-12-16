@@ -95,6 +95,9 @@
     "E05": {
       "body": "沒有取得寄送郵件的權限。請重新連結，並勾選寄送權限。"
     },
+    "E11": {
+      "body": "無法確認寄送結果。請先與收件人確認再重新寄送。"
+    },
     "E10": {
       "body": "專用地址已達本月寄送上限。郵件未寄出。"
     },
@@ -247,6 +250,7 @@
     "attachment_mode.withhold": "不提供",
     "attachment_mode.ask": "每次確認",
     "attachment_mode.provide": "提供",
+    "outgoing_status.unknown": "寄送結果不明",
     "outgoing_status.waiting": "等待核准",
     "outgoing_status.sent": "已寄出",
     "outgoing_status.rejected": "已拒絕",
