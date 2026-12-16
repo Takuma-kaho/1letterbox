@@ -28,12 +28,14 @@ const CHECKOUT_SESSION_PATH = "/api/checkout/session";
 export function hostedRedirect(url: URL, origin?: string) {
   if (origin) {
     const app = new URL(origin);
-    if (
-      app.protocol !== "https:" ||
-      app.origin !== origin ||
-      app.origin === url.origin
-    )
+    if (app.protocol !== "https:" || app.origin !== origin)
       return new Response(null, { status: 503 });
+    // The app owns the canonical paths. Never redirect them to themselves.
+    if (
+      app.origin === url.origin &&
+      ["/login", "/signup"].includes(url.pathname)
+    )
+      return new Response(null, { status: 404 });
     const dir = dirOfPath(url.pathname);
     const path = dir ? url.pathname.slice(dir.length + 1) : url.pathname;
     if (path === LOGIN_PATH || /^\/login(\/|$)/.test(path))

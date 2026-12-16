@@ -13,6 +13,11 @@ it("uses hosted sign-in from each language without touching the self-hosted defa
     hostedRedirect(new URL("/go/login", url), app)?.headers.get("location"),
   ).toBe(app + "/login");
   expect(hostedRedirect(new URL("/api/checkout", url), app)?.status).toBe(404);
-  expect(hostedRedirect(url, url.origin)?.status).toBe(503);
+  expect(hostedRedirect(url, url.origin)?.headers.get("location")).toBe(
+    url.origin + "/signup",
+  );
+  for (const path of ["/login", "/signup", "/api/checkout/session"])
+    expect(hostedRedirect(new URL(path, url), url.origin)?.status).toBe(404);
+  expect(hostedRedirect(url, "http://example.org")?.status).toBe(503);
   expect(hostedRedirect(new URL("/privacy/", url), app)).toBeNull();
 });
