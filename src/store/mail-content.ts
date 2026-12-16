@@ -185,6 +185,12 @@ export class MailView {
     if (row) await this.one(db, row.mail_id, false, agent);
   }
   async approvals(db: Db) {
+    for (const { target_id } of db.all(
+      z.object({ target_id: z.string() }),
+      "SELECT target_id FROM approval_requests WHERE kind='send' AND status='pending'",
+    )) {
+      await this.outgoing.open(db, target_id);
+    }
     for (const { target_id, agent_id } of db.all(
       z.object({ target_id: MailId, agent_id: AgentId }),
       "SELECT DISTINCT target_id,agent_id FROM approval_requests WHERE kind='attachment' AND status='pending'",
