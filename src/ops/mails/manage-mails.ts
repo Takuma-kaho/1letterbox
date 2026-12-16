@@ -68,6 +68,7 @@ import {
   findOutgoingMail,
   listOutgoingAttachments,
   listScreenOutgoingMails,
+  prepareSentPage,
   restoreDeletedOutgoingMail,
   softDeleteOutgoingMail,
   type ScreenOutgoingRow,
@@ -280,6 +281,17 @@ export async function findAttachmentForSessionInStore(
   }
   const outgoingId = OutgoingAttachmentId.safeParse(input.attachment_id);
   if (outgoingId.success) {
+    if (deps.db.mail) {
+      const parent = deps.db.first(
+        z.object({ outgoing_mail_id: OutgoingMailId }),
+        "SELECT outgoing_mail_id FROM outgoing_attachments WHERE id=?",
+        outgoingId.data,
+      );
+      if (!parent) return { kind: "not_found" };
+      await deps.db.mail.outgoing.open(deps.db, parent.outgoing_mail_id);
+      if (!(await checkSessionInStore(deps, input.session_token)))
+        return { kind: "unauthorized" };
+    }
     const attachment = findOutgoingAttachment(deps.db, outgoingId.data);
     if (
       attachment === null ||
@@ -349,9 +361,29 @@ export const listAllMails: OperationDefinition<
     if (!parsed.success) return;
     const input = parsed.data,
       tab = input.tab ?? "inbox";
-    if (tab === "sent") return;
+
     const cursor = MailCursor.optional().safeParse(input.cursor);
     if (!cursor.success) return;
+    if (
+      tab === "sent" ||
+      (["all", "action", "trash"].includes(tab) && input.kind === undefined)
+    ) {
+      await prepareSentPage(db, {
+        deleted: tab === "trash",
+        agent_id: input.agent_id ?? null,
+        address_id: input.address_id ?? null,
+        query: input.query ?? null,
+        before: cursor.data ?? null,
+        limit: input.limit + 1,
+        ...(tab === "action"
+          ? {
+              only_ids: listPendingMailApprovalTargets(db, systemClock.now())
+                .outgoingIds,
+            }
+          : {}),
+      });
+    }
+    if (tab === "sent") return;
     const pending =
       tab === "action"
         ? listPendingMailApprovalTargets(db, systemClock.now()).mailIds
@@ -555,7 +587,10 @@ export const readAnyMail: OperationDefinition<
     const parsed = SCREEN_API.read_any_mail.input.safeParse(rawInput);
     if (!parsed.success) return null;
     const incoming = MailId.safeParse(parsed.data.mail_id);
-    if (!incoming.success) return null;
+    if (!incoming.success) {
+      await db.mail?.outgoing.open(db, parsed.data.mail_id);
+      return null;
+    }
     await db.mail?.one(db, incoming.data, true);
     const mail = findMail(db, incoming.data);
     if (mail === null) return null;
@@ -986,6 +1021,11 @@ export const deleteMailOp: OperationDefinition<
   never
 > = {
   name: "delete_mail",
+  async prepare(_config, raw, db) {
+    const parsed = SCREEN_API.delete_mail.input.safeParse(raw);
+    if (parsed.success && db?.mail)
+      await db.mail.outgoing.open(db, parsed.data.mail_id);
+  },
   actors: ["user"],
   input: SCREEN_API.delete_mail.input,
   writes: true,
@@ -1032,6 +1072,11 @@ export const restoreMailOp: OperationDefinition<
   never
 > = {
   name: "restore_mail",
+  async prepare(_config, raw, db) {
+    const parsed = SCREEN_API.restore_mail.input.safeParse(raw);
+    if (parsed.success && db?.mail)
+      await db.mail.outgoing.open(db, parsed.data.mail_id);
+  },
   actors: ["user"],
   input: SCREEN_API.restore_mail.input,
   writes: true,
