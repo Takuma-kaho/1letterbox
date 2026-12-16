@@ -113,3 +113,8 @@
   justify-content: flex-end;
   margin-top: 18px;
 }
+.dialog button.danger,
+.dialog button.danger:hover {
+  background: var(--danger-strong, #ad2929);
+  color: white;
+}

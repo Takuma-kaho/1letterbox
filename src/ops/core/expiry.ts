@@ -15,7 +15,10 @@ import { errorNameOf, logEvent } from "../../shared/logger";
 import type { Notice, Notifier } from "../../shared/notice";
 import type { OpResult, WakeKey, Waiter } from "../../shared/types";
 import { saveLatestRelease } from "../../store/app-state";
-import { listOverdueApprovals } from "../../store/approval-requests";
+import {
+  ApprovalRow,
+  listOverdueApprovals,
+} from "../../store/approval-requests";
 import { listInactiveAgents, suspendAgent } from "../../store/agents";
 import { deleteAuditLogsBefore, insertAuditLog } from "../../store/audit-logs";
 import { deleteExpiredCodes } from "../../store/codes";
@@ -34,7 +37,11 @@ import {
 import { deleteRequestKeysBefore } from "../../store/request-keys";
 import { deleteEndedSessions } from "../../store/sessions";
 import { endWait, listOverdueArrivalWaits } from "../../store/waits";
-import { expireApproval, type ExpiryContext } from "../approvals/approvals";
+import {
+  endWaits,
+  expireApproval,
+  type ExpiryContext,
+} from "../approvals/approvals";
 
 /** The hour (UTC) the daily jobs run at. */
 const DAILY_HOUR_UTC = 0;
@@ -167,6 +174,24 @@ export function expireEveryMinute(ctx: ExpiryContext): void {
  */
 export function cleanUpEveryDay(ctx: ExpiryContext): void {
   const { db, now } = ctx;
+  // A process interruption can bypass afterCommit. Never retry delivery.
+  // Keep a live approval or a recently started dispatch untouched.
+  const cutoff = ctx.now - 10 * 60000;
+  ctx.db.run(
+    `UPDATE outgoing_mails SET status='failed' WHERE status='waiting' AND created_at<=?
+    AND NOT EXISTS(SELECT 1 FROM approval_requests a WHERE a.kind='send' AND a.target_id=outgoing_mails.id
+      AND (a.status='pending' OR a.decided_at>?))`,
+    cutoff,
+    cutoff,
+  );
+  for (const row of ctx.db.all(
+    ApprovalRow,
+    `SELECT a.* FROM approval_requests a
+    WHERE a.kind='send' AND a.status='approved' AND a.decided_at<=?
+    AND a.id IN (SELECT approval_id FROM waits WHERE status='waiting_approval')`,
+    cutoff,
+  ))
+    endWaits(ctx, row, "done", { status: "send_failed", message_id: "A35" });
   deleteAuditLogsBefore(db, now - AUDIT_LOG_RETENTION_MS);
   deleteEndedSessions(db, now);
   deleteRequestKeysBefore(db, now - REQUEST_KEY_TTL_MS);

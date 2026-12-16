@@ -106,6 +106,51 @@ describe("Home popups", () => {
     });
   });
 
+  it("disables send approval but keeps rejection available at the monthly limit", async () => {
+    const api = createMockScreenApiClient(FIXED_CLOCK);
+    const originalCall = api.call.bind(api);
+    vi.spyOn(api, "call").mockImplementation(async (op, input) => {
+      const outcome = await originalCall(op, input);
+      if (
+        op === "list_approvals" &&
+        outcome.kind === "result" &&
+        outcome.result.data !== undefined &&
+        "approvals" in outcome.result.data
+      ) {
+        return {
+          kind: "result",
+          result: {
+            ...outcome.result,
+            data: {
+              ...outcome.result.data,
+              approvals: outcome.result.data.approvals.map((a) =>
+                a.kind === "send" ? { ...a, send_blocked: "E10" as const } : a,
+              ),
+            },
+          },
+        };
+      }
+      return outcome;
+    });
+
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <ApprovalPopup
+          approvalId="req_0000000000000003"
+          onClose={vi.fn()}
+          clock={FIXED_CLOCK}
+        />
+      </AppProvider>,
+    );
+
+    const button = await screen.findByRole("button", {
+      name: "Approve & send",
+    });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Reject" }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
   it("hides the auto-allow toggle and shows connected account notice for connected-account sends", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const originalCall = api.call.bind(api);

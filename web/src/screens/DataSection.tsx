@@ -1,10 +1,11 @@
-import { hosted } from "../hosted/client";
+import { z } from "zod";
+import { hosted, request } from "../hosted/client";
 // The data management section of Settings: export everything to one file
 // encrypted with a password, and, in the danger zone at the bottom, delete
 // everything (C13, self-hosted only). The password is not kept anywhere.
 // See docs/04_design/02_internal/04_screen_detail.md「3-9. S07 設定（一般・データ管理＋S06・S08・S09を統合）」
 import { Download, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { EXPORT_PASSWORD_MIN_LENGTH } from "../../../src/shared/config";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
@@ -18,6 +19,52 @@ import styles from "./DataSection.module.css";
 /** Go to the login page. A full page load: it is served by the Worker. */
 function goToLogin(): void {
   window.location.assign("/login");
+}
+
+const Expiring = z.object({
+  expiry: z.object({ count: z.number(), first: z.number().nullable() }),
+  limits: z.object({ retention_days: z.number() }),
+});
+function ExpiryNotice({ ja }: { ja: boolean }) {
+  const [state, load] = useState<z.infer<typeof Expiring> | null>();
+  useEffect(() => {
+    void request(Expiring, "/api/account")
+      .then(load)
+      .catch(() => load(null));
+  }, []);
+  if (state === undefined) return null;
+  if (!state)
+    return (
+      <p role="alert">
+        {ja
+          ? "削除予定を取得できませんでした。"
+          : "Could not load deletion dates."}
+      </p>
+    );
+  const {
+    expiry: { first, count },
+    limits: { retention_days: days },
+  } = state;
+  const date =
+    first === null
+      ? ""
+      : new Date(first).toLocaleString(ja ? "ja-JP" : "en-US");
+  return (
+    <section className={styles.group}>
+      <h3 className={styles.groupHeading}>
+        {ja ? `メールの保存期間 ${days}日` : `Email retention · ${days} days`}
+      </h3>
+      <p className={styles.note}>
+        {first === null
+          ? ja
+            ? "今後7日間に削除予定のメールはありません。"
+            : "No emails expire in the next 7 days."
+          : ja
+            ? `今後7日間に${count}通が削除されます。最初の削除予定は${date}です。必要なメールは事前に書き出してください。`
+            : `${count} emails expire in the next 7 days. The first expires on ${date}. Export any mail you need before then.`}
+      </p>
+    </section>
+  );
 }
 
 export function DataSection({
@@ -80,6 +127,7 @@ export function DataSection({
 
   return (
     <div className={styles.section}>
+      {hosted() && <ExpiryNotice ja={locale === "ja"} />}
       {error && <ErrorMessage message={msg(locale, "E02")} />}
       <section className={styles.group}>
         <h3 className={styles.groupHeading}>{t(locale, "data.export")}</h3>

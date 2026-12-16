@@ -1,3 +1,4 @@
+import { PlanHold } from "../hosted/PlanHold";
 // S03 Agent Detail popup: persistent top Agent Card identity header (with
 // clickable Avatar picker and inline rename), left sidebar separating individual
 // addresses and agent-wide settings, and hairline-grouped minimal controls.
@@ -1093,16 +1094,25 @@ export function AgentDetailPopup({
               <span>{t(locale, "agent.address.viewMail")}</span>
               <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
             </button>
-            {isOwned && !isRevoked && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void toggleAddressPause(addr)}
-              >
-                {addr.status === "active"
-                  ? t(locale, "agent.address.pause")
-                  : t(locale, "agent.address.resume")}
-              </Button>
+            {addr.plan_hold && addr.kind === "dedicated" ? (
+              <PlanHold
+                id={addr.address_id}
+                plan={addr.plan_hold}
+                refresh={load}
+              />
+            ) : (
+              isOwned &&
+              !isRevoked && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void toggleAddressPause(addr)}
+                >
+                  {addr.status === "active"
+                    ? t(locale, "agent.address.pause")
+                    : t(locale, "agent.address.resume")}
+                </Button>
+              )
             )}
           </div>
         </div>
@@ -2362,26 +2372,34 @@ export function AgentDetailPopup({
                           </div>
                         )}
                     </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      icon={
-                        <Play
-                          size={13}
-                          fill="currentColor"
-                          strokeWidth={1.75}
-                        />
-                      }
-                      onClick={() =>
-                        // A pause the user made is undone at once. Any other
-                        // stop shows its reason first (C10).
-                        agent.suspended_reason === "user"
-                          ? void resumeAgent()
-                          : setConfirm({ kind: "resume" })
-                      }
-                    >
-                      {t(locale, "common.resume")}
-                    </Button>
+                    {agent.plan_hold ? (
+                      <PlanHold
+                        id={agent.agent_id}
+                        plan={agent.plan_hold}
+                        refresh={load}
+                      />
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={
+                          <Play
+                            size={13}
+                            fill="currentColor"
+                            strokeWidth={1.75}
+                          />
+                        }
+                        onClick={() =>
+                          // A pause the user made is undone at once. Any other
+                          // stop shows its reason first (C10).
+                          agent.suspended_reason === "user"
+                            ? void resumeAgent()
+                            : setConfirm({ kind: "resume" })
+                        }
+                      >
+                        {t(locale, "common.resume")}
+                      </Button>
+                    )}
                   </>
                 )}
               </div>

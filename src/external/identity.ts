@@ -125,3 +125,19 @@ export async function sendProof(env: Env, email: string, code: string) {
     text: code + "\nValid for 10 minutes. / 有効期限は10分です。",
   });
 }
+
+export async function sendExpiryNotice(
+  env: Env,
+  email: string,
+  count: number,
+  first: number,
+) {
+  if (!env.EMAIL || !env.HOSTED_CONTACT_FROM)
+    throw Error("Contact unavailable");
+  await env.EMAIL.send({
+    from: z.email().parse(env.HOSTED_CONTACT_FROM),
+    to: z.email().parse(email),
+    subject: "1LetterBox · メールの削除予定 / Upcoming deletion",
+    text: `7日以内に${count}件が保存期限を迎えます。必要なメールは設定のデータ管理から書き出してください。\n${count} messages expire within 7 days. Export your data from Settings before the first deletion.\n${new Date(first).toISOString()}`,
+  });
+}

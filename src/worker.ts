@@ -1,3 +1,16 @@
+import { notifyExpiry } from "./ops/settings/expiry-notice";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { confirmClosure, reflect, Snapshot } from "./ops/settings/billing";
+import { planPaused } from "./store/plan-pauses";
+import { storeName } from "./store/data-store";
+import {
+  closeAccount,
+  sweepErased,
+  requestWithdrawal,
+  pendingWithdrawal,
+  retryWithdrawals,
+} from "./store/erasure";
+import { REPLY_WINDOW_MS } from "./shared/config";
 // The Worker's entry points. This is the only file allowed to import from every
 // module, so it can wire the parts together and hand them to the entries.
 // See docs/04_design/02_internal/00_internal_design.md「3-1. モジュールの分け方」 and
@@ -13,6 +26,7 @@ import { handleAuth } from "./entry/auth/handle-auth";
 import { handleFileLink } from "./entry/files/handle-file-link";
 import {
   connectSendingInStore,
+  SEND_SECRET_CONTEXT,
   isGoogleSet,
   sendingTargetInStore,
   type ConnectSendingOutcome,
@@ -170,6 +184,14 @@ import { recordMailFailure } from "./ops/receive/mail-failure";
 
 // Only expose operations whose storage dependencies are already scoped.
 const hostedNames = new Set([
+  "send_mail",
+  "list_mail_connections",
+  "connect_mail",
+  "regenerate_forward_address",
+  "disconnect_mail",
+  "disconnect_sending",
+  "allow_personal_sender",
+  "add_personal_send_rule",
   "list_approvals",
   "list_my_waits",
   "list_addresses",
@@ -341,6 +363,20 @@ function providerFor(origin: string): OAuthProvider<Env> {
   return provider;
 }
 
+// Named service binding only. No public HTTP route accepts a plan.
+export class ContractUpdates extends WorkerEntrypoint<Env> {
+  async sync(input: unknown) {
+    const snapshot = Snapshot.parse(input);
+    if (edition(this.env) !== "hosted" || !this.env.BILLING)
+      throw Error("Missing binding");
+    const status = await accountStatus(this.env, snapshot.owner);
+    if (status === "suspended") return true;
+    if (status !== "active") return false;
+    return this.env.DATA_STORE.getByName(
+      storeName({ edition: "hosted", user_id: snapshot.owner }),
+    ).syncContract(snapshot);
+  }
+}
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     if (edition(env) === "hosted") {
@@ -362,7 +398,11 @@ export default {
   },
   async scheduled(controller, env) {
     if (edition(env) === "self-hosted") await runScheduled(controller, env);
-    else if (env.HOSTED_APP_ORIGIN) await purgeSteps(env);
+    else if (env.HOSTED_APP_ORIGIN) {
+      await purgeSteps(env);
+      await retryWithdrawals(env);
+      await sweepErased(env);
+    }
   },
 } satisfies ExportedHandler<Env>;
 
@@ -452,15 +492,26 @@ export class DataStore extends StoreBase {
     try {
       const deps = await this.#executorDeps(accessOnly);
       if (!deps) return { kind: "failed" };
-      const sync = ["create_address", "delete_address", "approve"].includes(
-        call.operation,
-      )
+      const sync = [
+        "create_address",
+        "delete_address",
+        "approve",
+        "connect_mail",
+        "regenerate_forward_address",
+        "disconnect_mail",
+      ].includes(call.operation)
         ? this.owner()
         : null;
       let candidate: string | undefined;
       if (sync) {
         installAddressOutbox(this.db);
-        if (call.operation === "create_address")
+        if (
+          [
+            "create_address",
+            "connect_mail",
+            "regenerate_forward_address",
+          ].includes(call.operation)
+        )
           deps.config.claim_address = async (address) => {
             if (!(await claimRecipient(this.env, sync, address))) return false;
             candidate = address;
@@ -471,6 +522,12 @@ export class DataStore extends StoreBase {
       let published = true;
       try {
         outcome = await executeOperation(deps, call);
+        if (
+          deps.config.limits?.edition === "hosted" &&
+          outcome.kind === "result" &&
+          outcome.result.status === "rate_limited"
+        )
+          logEvent("hosted_throttled", { count: 1 });
       } finally {
         if (sync) published = await this.#flushAddresses(sync, candidate);
       }
@@ -550,6 +607,10 @@ export class DataStore extends StoreBase {
       operations: operationsFor(this.env),
       config: {
         limits,
+        sendingPaused:
+          !!id &&
+          this.env.HOSTED_SEND_MODE !== undefined &&
+          this.env.HOSTED_SEND_MODE !== "enabled",
         address_domain: this.env.ADDRESS_DOMAIN,
         encryption_key: key,
         files: id
@@ -583,13 +644,21 @@ export class DataStore extends StoreBase {
           : { web_push_key: this.env.VAPID_PUBLIC_KEY }),
         ...(this.env.EMAIL === undefined
           ? {}
-          : { emailSender: cloudflareEmailSender(this.env.EMAIL) }),
+          : {
+              emailSender: cloudflareEmailSender(
+                this.env.EMAIL,
+                id ? { maxRetries: 0 } : {},
+              ),
+            }),
         ...(isGoogleSet(this.env)
           ? {
-              personalSender: gmailSender({
-                client_id: this.env.GOOGLE_CLIENT_ID,
-                client_secret: this.env.GOOGLE_CLIENT_SECRET,
-              }),
+              personalSender: gmailSender(
+                {
+                  client_id: this.env.GOOGLE_CLIENT_ID,
+                  client_secret: this.env.GOOGLE_CLIENT_SECRET,
+                },
+                { hosted: !!id },
+              ),
             }
           : {}),
       },
@@ -613,17 +682,83 @@ export class DataStore extends StoreBase {
     );
   }
 
+  async eraseClosed(id: UserId) {
+    if (
+      edition(this.env) !== "hosted" ||
+      !this.ctx.id.equals(
+        this.env.DATA_STORE.idFromName(
+          storeName({ edition: "hosted", user_id: id }),
+        ),
+      ) ||
+      (await accountStatus(this.env, id)) !== "closed"
+    )
+      return false;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+    });
+    return true;
+  }
+  async syncContract(s: Snapshot) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const owner = this.owner();
+      if (!owner || owner !== s.owner) throw Error("Missing contract owner");
+      await reflect(
+        this.env,
+        owner,
+        { db: this.db, kv: this.ctx.storage.kv },
+        s,
+      );
+      await this.#schedule();
+      return true;
+    });
+  }
+  async withdraw(session: string, id: UserId) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const current = findSessionByTokenHash(
+        this.db,
+        await sessionHash(session),
+      );
+      if (
+        !current ||
+        current.expires_at <= systemClock.now() ||
+        this.owner() !== id
+      )
+        return false;
+      if (!(await requestWithdrawal(this.env, id))) return false;
+      await this.#completeWithdrawal(id);
+      return true;
+    });
+  }
+  async retryWithdrawal(id: UserId) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      if (this.owner() !== id || !(await pendingWithdrawal(this.env, id)))
+        return;
+      await this.#completeWithdrawal(id);
+    });
+  }
+  async #completeWithdrawal(id: UserId) {
+    try {
+      await confirmClosure(this.env, id, this.ctx.storage.kv);
+      await closeAccount(this.env, id);
+    } catch (error) {
+      // Already accepted and signed out. Scheduled work owns the retry.
+      logEvent("scheduled_failed", { error_name: errorNameOf(error) });
+    }
+  }
   subscription(token: string, change: unknown) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const owner = this.owner();
       if (!owner) throw Error("Missing owner");
-      return subscription(
+      const result = await subscription(
         this.env,
         owner,
         { db: this.db, kv: this.ctx.storage.kv },
         token,
         change,
       );
+      await this.#schedule();
+      return result;
     });
   }
   onboard(input: Admission) {
@@ -817,7 +952,35 @@ export class DataStore extends StoreBase {
     session_token: string;
     address_id: AddressId;
   }): Promise<SendingTarget> {
+    if (this.owner() && planPaused(this.db, input.address_id))
+      return Promise.resolve({ kind: "not_found" });
     return sendingTargetInStore({ db: this.db, clock: systemClock }, input);
+  }
+
+  async connectHostedSending(input: {
+    session_token: string;
+    address_id: AddressId;
+    account: string;
+    token: string;
+  }): Promise<ConnectSendingOutcome> {
+    const owner = this.owner();
+    if (!owner) return { kind: "unauthorized" };
+    const key = await personalKey(this.ctx.storage.kv, this.env, owner);
+    const sealed = await encryptSecret(
+      await importSecretKey(key),
+      input.token,
+      SEND_SECRET_CONTEXT + ":" + input.address_id,
+    );
+    if (planPaused(this.db, input.address_id)) return { kind: "not_found" };
+    return connectSendingInStore(
+      { db: this.db, clock: systemClock },
+      {
+        session_token: input.session_token,
+        address_id: input.address_id,
+        account: input.account,
+        secret: new Uint8Array(sealed).buffer,
+      },
+    );
   }
 
   connectSending(input: {
@@ -826,6 +989,8 @@ export class DataStore extends StoreBase {
     account: string;
     secret: ArrayBuffer;
   }): Promise<ConnectSendingOutcome> {
+    if (edition(this.env) === "hosted")
+      return Promise.resolve({ kind: "unauthorized" });
     return connectSendingInStore({ db: this.db, clock: systemClock }, input);
   }
 
@@ -834,6 +999,12 @@ export class DataStore extends StoreBase {
       { db: this.db, clock: systemClock },
       to,
     );
+    if (
+      edition(this.env) === "hosted" &&
+      decision.kind === "accept" &&
+      planPaused(this.db, decision.address_id)
+    )
+      return { kind: "refuse" };
     if (
       edition(this.env) === "hosted" &&
       decision.kind === "accept" &&
@@ -1041,6 +1212,19 @@ export class DataStore extends StoreBase {
             }),
         files: personalFiles(this.env.FILES, owner),
       });
+      if (
+        suspended &&
+        (this.ctx.storage.kv.get<number>("expiry-notice") ?? Infinity) <=
+          systemClock.now()
+      )
+        this.ctx.storage.kv.put("expiry-notice", systemClock.now() + 3600000);
+      if (!suspended)
+        await notifyExpiry(
+          this.env,
+          owner,
+          { db: this.db, kv: this.ctx.storage.kv },
+          systemClock.now(),
+        );
       if (this.ctx.storage.kv.get("recipient-retry")) {
         installAddressOutbox(this.db);
         await this.#flushAddresses(owner);
@@ -1122,12 +1306,20 @@ export class DataStore extends StoreBase {
 
   async storeReceivedMail(record: MailRecord, lease?: string) {
     let savePrivate;
+    let db = this.db;
 
     if (edition(this.env) === "hosted") {
       const owner = this.owner();
       if (!owner || !this.#holdsStage(record.job.mail_id, "store", lease))
         throw new Error("Expired receipt");
       const keys = await mailKeys(this.ctx.storage.kv, this.env, owner);
+      const view = new MailView(keys);
+      db = new Db(this.ctx.storage, view);
+      await view.outgoing.replies(
+        db,
+        record.from,
+        record.job.received_at - REPLY_WINDOW_MS,
+      );
       const save = await sealMail(
         keys,
         record.job.mail_id,
@@ -1153,11 +1345,7 @@ export class DataStore extends StoreBase {
       if (!this.ctx.storage.kv.get("hourly"))
         this.ctx.storage.kv.put("hourly", now - (now % 3600000) + 3600000);
     }
-    storeReceivedMailInStore(
-      { db: this.db, clock: systemClock },
-      record,
-      savePrivate,
-    );
+    storeReceivedMailInStore({ db, clock: systemClock }, record, savePrivate);
   }
 }
 

@@ -95,6 +95,15 @@
     "E05": {
       "body": "Die Berechtigung zum Senden von Mails wurde nicht erteilt. Verbinde dich erneut und setze das Häkchen für das Senden."
     },
+    "E12": {
+      "body": "Das Postfachlimit deines Tarifs ist erreicht."
+    },
+    "E13": {
+      "body": "Der Versand ist vorübergehend pausiert. Die Nachricht wurde nicht gesendet."
+    },
+    "E11": {
+      "body": "Versand unklar. Vor erneutem Senden beim Empfänger nachfragen."
+    },
     "E10": {
       "body": "Monatliches Sendelimit für dedizierte Adressen erreicht. Die E-Mail wurde nicht gesendet."
     },
@@ -247,6 +256,7 @@
     "attachment_mode.withhold": "Nicht weitergeben",
     "attachment_mode.ask": "Jedes Mal fragen",
     "attachment_mode.provide": "Weitergeben",
+    "outgoing_status.unknown": "Versand unklar",
     "outgoing_status.waiting": "Wartet auf Genehmigung",
     "outgoing_status.sent": "Gesendet",
     "outgoing_status.rejected": "Abgelehnt",

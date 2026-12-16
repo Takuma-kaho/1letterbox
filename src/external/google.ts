@@ -93,6 +93,7 @@ const RETRY_DELAY_MS = 500;
 const RefreshedToken = z.object({ access_token: z.string().min(1) });
 
 export type GmailSendOutcome =
+  | { kind: "unknown" }
   | { kind: "sent" }
   /** The refresh token no longer works: access was taken back, the password changed, and so on. */
   | { kind: "disconnected" }
@@ -127,7 +128,7 @@ function isRetryable(status: number): boolean {
 /** A PersonalSender backed by the Gmail API. */
 export function gmailSender(
   app: GoogleApp,
-  options: { sleep?: (ms: number) => Promise<void> } = {},
+  options: { hosted?: boolean; sleep?: (ms: number) => Promise<void> } = {},
 ): PersonalSender {
   const sleep =
     options.sleep ??
@@ -163,11 +164,13 @@ export function gmailSender(
 
   return {
     async send(input) {
+      let dispatched = false;
       try {
         const access = await accessToken(input.refresh_token);
         if (access.kind !== "ok") return access;
         const token = access.token;
         for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+          dispatched = true;
           const response = await fetch(
             input.large ? UPLOAD_SEND_URL : SEND_URL,
             {
@@ -186,7 +189,13 @@ export function gmailSender(
           );
           if (response.ok) return { kind: "sent" };
           if (response.status === 401) return { kind: "disconnected" };
-          if (attempt < MAX_RETRIES && isRetryable(response.status)) {
+          if (options.hosted && response.status >= 500)
+            return { kind: "unknown" };
+          if (
+            !options.hosted &&
+            attempt < MAX_RETRIES &&
+            isRetryable(response.status)
+          ) {
             await sleep(RETRY_DELAY_MS * (attempt + 1));
             continue;
           }
@@ -195,6 +204,7 @@ export function gmailSender(
         }
         return { kind: "failed" };
       } catch (error) {
+        if (options.hosted && dispatched) return { kind: "unknown" };
         logEvent("gmail_send_failed", { error_name: errorNameOf(error) });
         return { kind: "failed" };
       }

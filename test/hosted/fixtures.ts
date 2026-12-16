@@ -1,3 +1,5 @@
+import withdrawals from "../../migrations/hosted/0006_withdrawals.sql?raw";
+import erasure from "../../migrations/hosted/0005_erasure.sql?raw";
 import type { MailId } from "../../src/shared/ids";
 import { findMail, listAttachmentsByMail } from "../../src/store/mails";
 import { sealMail } from "../../src/store/mail-content";
@@ -35,7 +37,7 @@ import { ORIGIN } from "../helpers/app";
 
 export function setup() {
   return directory(env).db.exec(
-    [schema, recipients, limits, registration]
+    [schema, recipients, limits, registration, erasure, withdrawals]
       .join("\n")
       .replace(/^--.*$/gm, "")
       .trim(),

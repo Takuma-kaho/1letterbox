@@ -180,6 +180,30 @@ function outgoingRow(
   };
 }
 
+it("recovers abandoned sends without disturbing open approvals or resending", async () => {
+  await withDb((db) => {
+    const s = setup(db);
+    const direct = newId(OutgoingMailId);
+    insertOutgoingMail(
+      db,
+      outgoingRow(s, direct, { status: "waiting", created_at: NOW - 700000 }),
+    );
+    const interrupted = addSendApproval(db, s, NOW + 1000000);
+    const open = addSendApproval(db, s, NOW + 1000000);
+    db.run(
+      "UPDATE approval_requests SET status='approved',decided_at=? WHERE id=?",
+      NOW - 700000,
+      interrupted.approvalId,
+    );
+    db.run("UPDATE outgoing_mails SET created_at=?", NOW - 800000);
+    cleanUpEveryDay({ db, now: NOW, wake: () => {}, notify: () => {} });
+    expect(findOutgoingMail(db, direct)?.status).toBe("failed");
+    expect(findOutgoingMail(db, open.outgoingId)?.status).toBe("waiting");
+    expect(findWait(db, interrupted.waitId)?.result).toMatchObject({
+      message_id: "A35",
+    });
+  });
+});
 describe("expireEveryMinute", () => {
   it("deletes codes past their limit and keeps the others", async () => {
     const left = await withDb((db) => {

@@ -169,6 +169,15 @@ function approveOperation(
           logDecision(ctx, approval, "approved", "ok");
           return { status: "ok", message_id: "I16" };
         }
+        if (outcome.kind === "unknown") {
+          updateOutgoingMailStatus(ctx.db, outgoing_id, "unknown");
+          endWaits(ctx, approval, "done", {
+            status: "send_failed",
+            message_id: "A35",
+          });
+          logDecision(ctx, approval, "approved", "send_failed");
+          return { status: "send_failed", message_id: "E11" };
+        }
         updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
         if (outcome.kind === "limited") {
           endWaits(ctx, approval, "done", {
@@ -377,6 +386,7 @@ function approveSend(
   if (outgoing === null || sender === null) {
     return cancel(ctx, approval, "I14");
   }
+  if (ctx.sendingPaused) return { status: "not_available", message_id: "E13" };
   if (sender.kind === "dedicated" && atSendLimit(ctx))
     return { status: "rate_limited", message_id: "E10" };
   if (isSendingCut(ctx.db, outgoing.from_address_id))

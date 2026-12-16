@@ -275,6 +275,8 @@ export const ApprovalItemSchema = z.strictObject({
   sender_verified: z.boolean().nullable(),
   /** For a send: it goes out from a personal address, in the user's name (W09). */
   from_personal: z.boolean().optional(),
+  send_usage: z.object({ used: z.number(), limit: z.number() }).optional(),
+  send_blocked: z.enum(["E10", "E13"]).optional(),
   /** For a dedicated-address send: recipients not yet in send_rules that approval can add. */
   allowable_recipients: z.array(z.string()).optional(),
   /**
@@ -355,6 +357,7 @@ export const AgentSummarySchema = z.strictObject({
   avatar: ScreenAgentAvatarSchema.nullable(),
   status: z.enum(AGENT_STATUSES),
   suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
+  plan_hold: z.enum(["free", "paid"]).optional(),
   credential_method: z.enum(CREDENTIAL_METHODS),
   address_count: z.number().int().nonnegative(),
   addresses: z.array(z.string()),
@@ -418,6 +421,7 @@ export const ScreenAddressSchema = z.strictObject({
   kind: z.enum(ADDRESS_KINDS),
   status: z.enum(ADDRESS_STATUSES).exclude(["deleted"]),
   paused_by: z.enum(PAUSED_BY).nullable(),
+  plan_hold: z.enum(["free", "paid"]).optional(),
   owner_agent_id: AgentId.nullable(),
   owner_agent_name: z.string().nullable(),
   services: z.array(ScreenAddressServiceSchema),
@@ -428,6 +432,7 @@ export type ScreenAddress = z.infer<typeof ScreenAddressSchema>;
 
 /** A personal mailbox connection on the Mail connections tab (S06). */
 export const ScreenMailConnectionSchema = z.strictObject({
+  plan_hold: z.enum(["free", "paid"]).optional(),
   connection_id: MailConnectionId,
   address_id: AddressId,
   address: z.string(),
@@ -737,6 +742,7 @@ export const SCREEN_API = {
       avatar: ScreenAgentAvatarSchema.nullable(),
       status: z.enum(AGENT_STATUSES),
       suspended_reason: z.enum(SUSPENDED_REASONS).nullable(),
+      plan_hold: z.enum(["free", "paid"]).optional(),
       credential_method: z.enum(CREDENTIAL_METHODS),
       /** The app name its login connection gave, or null for a key agent. */
       app_name: z.string().nullable(),
@@ -975,6 +981,7 @@ export const SCREEN_API = {
     input: z.strictObject({}),
     output: z.strictObject({
       connections: z.array(ScreenMailConnectionSchema),
+      limit: z.number().int().nonnegative().nullable().optional(),
     }),
   },
   connect_mail: {

@@ -1,3 +1,4 @@
+import { PlanHold } from "../hosted/PlanHold";
 // S06 Mail connections, the "Mail connections" section of Settings: connect a
 // personal mailbox by forwarding in four steps, and see, re-issue, or
 // disconnect each connection. While a connection waits for the mail service's
@@ -110,11 +111,15 @@ export function MailConnectionsSection({
 }: {
   onStartSending?: (addressId: string) => void;
 } = {}) {
-  const { locale, api, showToast } = useApp();
+  const { locale, api, showToast, navigate } = useApp();
   const [sendResult] = useState<SendResult>(readSendResult);
   const [connections, setConnections] = useState<ScreenMailConnection[] | null>(
     null,
   );
+  const [limit, setLimit] = useState<number | null>(null);
+  const used =
+    connections?.filter((c) => c.status !== "disconnected").length ?? 0;
+  const full = limit !== null && used >= limit;
   const [loadError, setLoadError] = useState(false);
   const [address, setAddress] = useState("");
   const [addressError, setAddressError] = useState<string | null>(null);
@@ -133,6 +138,7 @@ export function MailConnectionsSection({
       setLoadError(true);
       return;
     }
+    setLimit(outcome.result.data.limit ?? null);
     const list = outcome.result.data.connections;
     const before = previous.current;
     if (before !== null) {
@@ -280,10 +286,19 @@ export function MailConnectionsSection({
       <section className={styles.block}>
         <Text variant="sectionTitle">
           {t(locale, "connections.connectTitle")}
+          {limit !== null && ` (${used} / ${limit})`}
         </Text>
         <Text variant="secondary" tone="secondary">
           {t(locale, "connections.connectHelp")}
         </Text>
+        {full && (
+          <>
+            <Text variant="secondary">{msg(locale, "E12")}</Text>
+            <button onClick={() => navigate("/settings?tab=plan")}>
+              {locale === "ja" ? "プランを確認" : "View plan"}
+            </button>
+          </>
+        )}
         <form className={styles.connectForm} onSubmit={onSubmit}>
           <Input
             id="personal-address"
@@ -296,7 +311,12 @@ export function MailConnectionsSection({
               setAddressError(null);
             }}
           />
-          <Button type="submit" variant="primary" isLoading={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={full}
+            isLoading={busy}
+          >
             {t(locale, "connections.connect")}
           </Button>
         </form>
@@ -328,22 +348,40 @@ export function MailConnectionsSection({
         ) : connections.length === 0 ? (
           <EmptyState title={t(locale, "connections.empty")} />
         ) : (
-          connections.map((c) => (
-            <ConnectionCard
-              key={c.connection_id}
-              connection={c}
-              locale={locale}
-              now={now}
-              waitingSince={waitingSince[c.connection_id]}
-              justConnected={justConnected.has(c.connection_id)}
-              onCopy={(text) => void copy(text)}
-              onRegenerate={() => void regenerate(c)}
-              onDisconnect={() => setDisconnectTarget(c)}
-              onReconnect={() => void connect(c.address)}
-              onConnectSending={() => onStartSending(c.address_id)}
-              onDisconnectSending={() => void disconnectSending(c)}
-            />
-          ))
+          connections.map((c) =>
+            c.plan_hold && c.status !== "disconnected" ? (
+              <div className={styles.card} key={c.connection_id}>
+                <strong>{c.address}</strong>
+                <PlanHold
+                  plan={c.plan_hold}
+                  id={c.connection_id}
+                  refresh={load}
+                />
+                <Button
+                  variant="danger-ghost"
+                  size="sm"
+                  onClick={() => setDisconnectTarget(c)}
+                >
+                  {t(locale, "connections.disconnect")}
+                </Button>
+              </div>
+            ) : (
+              <ConnectionCard
+                key={c.connection_id}
+                connection={c}
+                locale={locale}
+                now={now}
+                waitingSince={waitingSince[c.connection_id]}
+                justConnected={justConnected.has(c.connection_id)}
+                onCopy={(text) => void copy(text)}
+                onRegenerate={() => void regenerate(c)}
+                onDisconnect={() => setDisconnectTarget(c)}
+                onReconnect={() => void connect(c.address)}
+                onConnectSending={() => onStartSending(c.address_id)}
+                onDisconnectSending={() => void disconnectSending(c)}
+              />
+            ),
+          )
         )}
       </section>
 

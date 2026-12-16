@@ -1,5 +1,6 @@
-// Only explicit sandbox deployments may change a plan. A reservation does
-// not change access or schedule deletions. Billing reconciliation is stage 5.
+import { planPaused, releasePause } from "../../store/plan-pauses";
+import { upcomingExpiry, applyRetention } from "../../store/retention";
+import { billing, reflect, type Snapshot } from "./billing";
 import { z } from "zod";
 import { systemClock } from "../../shared/clock";
 import { Plan, planLimits } from "../../shared/contract";
@@ -79,19 +80,29 @@ async function readSubscription(
     throw Error("Contract mismatch");
   const agents = listAgents(db)
     .filter((a) => a.status !== "revoked")
-    .map((a) => ({ id: a.id, label: a.name }));
+    .map((a) => ({ id: a.id, label: a.name, paused: planPaused(db, a.id) }));
   const addresses = listNonDeletedAddresses(db)
     .filter((a) => a.kind === "dedicated")
-    .map((a) => ({ id: a.id, label: a.address }));
+    .map((a) => ({ id: a.id, label: a.address, paused: planPaused(db, a.id) }));
   const connections = listMailConnections(db)
     .filter((a) => a.status !== "disconnected")
-    .map((a) => ({ id: a.id, label: a.address }));
+    .map((a) => ({
+      id: a.id,
+      label: a.address,
+      paused: planPaused(db, a.address_id),
+    }));
   const sends = dedicatedUsage(db, now);
+  const contract = kv.get<Snapshot>("billing");
   const renewal =
-    plan === "free"
+    contract?.renewal ??
+    (plan === "free"
       ? null
-      : nextCycle(current.limits.effective_at, plan === "year", now);
-  const test = env.HOSTED_TEST_PLANS === "enabled";
+      : nextCycle(current.limits.effective_at, plan === "year", now));
+  const test =
+    env.HOSTED_TEST_PLANS === "enabled" &&
+    !env.BILLING &&
+    !kv.get("billing-linked") &&
+    !contract;
   const contact = kv.get<Uint8Array>("contact");
   if (!contact) throw Error("Missing contact");
   const key = await importSecretKey(await personalKey(kv, env, owner));
@@ -102,11 +113,16 @@ async function readSubscription(
     renewal,
     pending,
     test,
+    billing: !!env.BILLING && !test,
+    paymentAction: contract?.paymentAction ?? false,
+    processing: contract?.processing ?? false,
     agents,
     addresses,
     connections,
     sends,
+    expiry: upcomingExpiry(db, now),
     email,
+    provider: kv.get<string>("provider"),
     passkey: !!device(kv),
     limits: current.limits,
   };
@@ -119,14 +135,64 @@ export async function subscription(
   change: unknown,
 ) {
   const state = await readSubscription(env, owner, store, session);
-  if (change === undefined) return state;
+  if (env.BILLING) store.kv.put("billing-linked", true);
+  if (change === undefined) {
+    if (!state.billing) return state;
+    try {
+      const { snapshot } = await billing(env, owner, "read");
+      if (!snapshot) throw Error("No contract");
+      await reflect(env, owner, store, snapshot);
+      return await readSubscription(env, owner, store, session);
+    } catch {
+      return { ...state, stale: true };
+    }
+  }
+  if (
+    state.billing &&
+    z.strictObject({ portal: z.literal(true) }).safeParse(change).success
+  )
+    return { ...state, url: (await billing(env, owner, "portal")).url };
   const { plan, test, renewal, agents, addresses, connections } = state;
   const { kv, db } = store,
     now = systemClock.now(),
     d1 = directory(env).db;
 
+  const resume = z.strictObject({ resume: z.string() }).safeParse(change);
+  if (resume.success) {
+    if (plan === "free") throw Error("Upgrade required");
+    const id = resume.data.resume;
+    const conn = listMailConnections(db).find(
+      (a) => a.id === id && a.status !== "disconnected",
+    );
+    if (!conn && ![...agents, ...addresses].some((a) => a.id === id))
+      throw Error("Unknown item");
+    releasePause(db, conn?.address_id ?? id);
+    return readSubscription(env, owner, store, session);
+  }
   const { from, to, keep } = Change.parse(change);
-  if (!test || from !== plan || to === plan) throw Error("Change unavailable");
+  if ((!test && !state.billing) || from !== plan || to === plan)
+    throw Error("Change unavailable");
+  if (state.billing) {
+    if (to === "free") {
+      if (!keep) throw Error("Selection required");
+      validateKeep(agents, keep.agents, 2);
+      validateKeep(addresses, keep.addresses, 5);
+      validateKeep(connections, keep.connections, 1);
+      kv.put("keep-plan", keep);
+    }
+    const result = await billing(
+      env,
+      owner,
+      plan === "free" ? "checkout" : "change",
+      from,
+      to,
+    );
+    if (result.snapshot) await reflect(env, owner, store, result.snapshot);
+    return {
+      ...(await readSubscription(env, owner, store, session)),
+      url: result.url,
+    };
+  }
   if (to === null) kv.delete("next-plan");
   else if (plan === "free") {
     await d1.batch([
@@ -137,6 +203,7 @@ export async function subscription(
         .prepare("UPDATE accounts SET limits_json=? WHERE user_id=?")
         .bind(JSON.stringify(planLimits(to, now)), owner),
     ]);
+    applyRetention(db, planLimits(to, now).retention_days, now, true);
     kv.delete("next-plan");
   } else {
     if (to === "free") {

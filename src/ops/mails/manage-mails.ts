@@ -83,7 +83,7 @@ import {
 import { getUser } from "../../store/users";
 import { findLoginLinks, findMailCode } from "../receive/extract-codes";
 import { Cursor, encodeCursor } from "../core/inputs";
-import { approvalItemOf } from "../approvals/list-approvals";
+import { screenApproval } from "../approvals/list-approvals";
 import { checkSessionInStore } from "../auth/login";
 import { parseMailContent } from "../receive/mail-content";
 import { screenAgentAvatarOf } from "../agents/manage-agents";
@@ -684,7 +684,7 @@ export const readAnyMail: OperationDefinition<
           is_read: true,
           hidden_from_agents: false,
           pending_approval:
-            pendingRow === null ? null : approvalItemOf(ctx.db, pendingRow),
+            pendingRow === null ? null : screenApproval(ctx, pendingRow),
         },
         message_id: "A23",
       };
@@ -781,7 +781,7 @@ export const readAnyMail: OperationDefinition<
         is_read: true,
         hidden_from_agents: mail.hidden_from_agents,
         pending_approval:
-          pendingRow === null ? null : approvalItemOf(ctx.db, pendingRow),
+          pendingRow === null ? null : screenApproval(ctx, pendingRow),
       },
       message_id: "A23",
     };

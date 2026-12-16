@@ -1,3 +1,4 @@
+import { SendWarning } from "../components/SendWarning";
 // S04 Responsive slide-in Approval drawer synced with /approvals/{id}.
 // Desktop shows a slim detail drawer for 1 item and a 2-pane mailbox drawer
 // when 2+ items are waiting; narrow screens switch cleanly between full-height
@@ -449,6 +450,7 @@ export function ApprovalPopup({
                     })}
                   />
                 )}
+                <SendWarning current={current} />
                 {current.sender_verified === false && (
                   <WarningBanner message={msg(locale, "W03")} />
                 )}
@@ -792,6 +794,7 @@ export function ApprovalPopup({
                     isLoading={busy}
                     disabled={
                       isExpired ||
+                      !!current.send_blocked ||
                       (agentChoices !== undefined && chosenAgentId === "")
                     }
                     onClick={() => void decide("approve")}

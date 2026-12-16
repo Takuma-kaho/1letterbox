@@ -1,3 +1,4 @@
+import { handleGoogle } from "./handle-google";
 import { accountInfo } from "../../ops/settings/subscription";
 import * as login from "../../ops/auth/hosted";
 import { sessionRoute } from "../../ops/auth/route";
@@ -101,6 +102,17 @@ export async function hostedEntry(
         ? Response.json(data, { headers: { "Cache-Control": "no-store" } })
         : new Response(null, { status: 401 });
     }
+    if (
+      get &&
+      (path === "/auth/google/start" || path === "/auth/google/callback")
+    ) {
+      const scoped = await sessionRoute(env, session);
+      if (!scoped) return new Response(null, { status: 401 });
+      return (
+        (await handleGoogle(request, scoped)) ??
+        new Response(null, { status: 404 })
+      );
+    }
     if (get && path.startsWith("/auth/start/")) {
       const value = safeReturnPath(q.get("return"));
       const back =
@@ -146,6 +158,25 @@ export async function hostedEntry(
       const raw = await request.text();
       if (raw.length > 65536) return new Response(null, { status: 413 });
       const body: unknown = JSON.parse(raw);
+      if (path === "/auth/withdraw/start") {
+        const verifier = randomPart(64);
+        return reply(
+          await login.startWithdrawal(
+            env,
+            session,
+            body,
+            verifier,
+            await pkceChallenge(verifier),
+          ),
+        );
+      }
+      if (path === "/auth/withdraw") {
+        await login.withdraw(env, session, step, body);
+        const response = reply({ url: "/login" });
+        for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
+          response.headers.append("Set-Cookie", clearCookie(name));
+        return response;
+      }
       if (path === "/auth/contact")
         return reply(await login.contact(env, step, body));
       if (path === "/auth/enroll")

@@ -1,3 +1,4 @@
+import { logEvent as logDispatch } from "../../shared/logger";
 import { atSendLimit, claimSend } from "../../store/send-budget";
 // send_mail: send a plain-text email from one of the agent's active dedicated
 // addresses (Email Service), or from a personal address it is allowed to send
@@ -39,7 +40,12 @@ import {
   type AddressRow,
 } from "../../store/addresses";
 import { findAgent } from "../../store/agents";
-import { insertApproval } from "../../store/approval-requests";
+import { endWaits } from "../approvals/approvals";
+import {
+  decideApproval,
+  findApproval,
+  insertApproval,
+} from "../../store/approval-requests";
 import type { Db } from "../../store/db";
 import { getFile, outgoingAttachmentKey, putFile } from "../../store/files";
 import {
@@ -163,6 +169,11 @@ type DecodedAttachment = {
 };
 
 type SendMailCarrier = {
+  privateMail?: {
+    id: OutgoingMailId;
+    files: OutgoingAttachmentId[];
+    save: (db: Db) => void;
+  };
   /**
    * The content of received files the call forwards, read before the
    * transaction. run checks that the agent may have each one.
@@ -174,6 +185,7 @@ type SendMailCarrier = {
    */
   overLimit?: Set<AttachmentId>;
   uploads?: DecodedAttachment[];
+  pending?: { approvalId: ApprovalId; outgoingId: OutgoingMailId };
   direct?: {
     outgoing_id: OutgoingMailId;
     agent_id: AgentId;
@@ -303,7 +315,10 @@ export function isSendingCut(db: Db, addressId: AddressId): boolean {
 
 /** How sending went. A personal address can also be cut off. */
 export type DeliveryOutcome =
-  { kind: "limited" } | SendMailOutcome | { kind: "disconnected" };
+  | { kind: "unknown" }
+  | { kind: "limited" }
+  | SendMailOutcome
+  | { kind: "disconnected" };
 
 /**
  * Decide whether an outgoing mail requires user approval (processing logic 7):
@@ -374,6 +389,18 @@ export async function deliverOutgoingMail(
   outgoingId: OutgoingMailId,
   inMemoryAttachments?: readonly DecodedAttachment[],
 ): Promise<DeliveryOutcome> {
+  try {
+    return await dispatch(env, outgoingId, inMemoryAttachments);
+  } catch {
+    // No provider call was made. Provider exceptions are handled at handoff.
+    return { kind: "failed" };
+  }
+}
+async function dispatch(
+  env: AfterCommitEnv,
+  outgoingId: OutgoingMailId,
+  inMemoryAttachments?: readonly DecodedAttachment[],
+): Promise<DeliveryOutcome> {
   const details = env.commit((ctx) => {
     const outgoing = findOutgoingMail(ctx.db, outgoingId);
     if (outgoing === null) return null;
@@ -434,9 +461,38 @@ export async function deliverOutgoingMail(
       payload,
     );
   if (env.config.emailSender === undefined) return { kind: "failed" };
-  if (!env.commit((ctx) => claimSend(ctx, outgoingId)))
-    return { kind: "limited" };
-  return env.config.emailSender.send(payload);
+  const hosted = env.config.limits?.edition === "hosted";
+  const blocked = env.commit((ctx) => {
+    if (hosted && !stillSendable(ctx.db, outgoingId)) return "failed";
+    if (!claimSend(ctx, outgoingId)) return "limited";
+    if (hosted) updateOutgoingMailStatus(ctx.db, outgoingId, "unknown");
+    return null;
+  });
+  if (blocked) return { kind: blocked };
+  if (!hosted) {
+    try {
+      return await env.config.emailSender.send(payload);
+    } catch {
+      return { kind: "unknown" };
+    }
+  }
+  try {
+    logDispatch("hosted_dispatch", { count: 1 });
+    const outcome = await env.config.emailSender.send(payload);
+    return outcome.kind === "sent" ? outcome : { kind: "unknown" };
+  } catch {
+    return { kind: "unknown" };
+  }
+}
+
+function stillSendable(db: Db, id: OutgoingMailId) {
+  const current = findOutgoingMail(db, id);
+  return (
+    !!current &&
+    current.status === "waiting" &&
+    findAgent(db, current.agent_id)?.status === "active" &&
+    canSendFromAddress(db, current.agent_id, current.from_address_id)
+  );
 }
 
 /**
@@ -464,20 +520,36 @@ async function deliverPersonal(
   const refreshToken = await decryptSecret(
     key,
     new Uint8Array(connection.send_secret),
-    SEND_SECRET_CONTEXT,
+    env.config.limits?.edition === "hosted"
+      ? SEND_SECRET_CONTEXT + ":" + addressId
+      : SEND_SECRET_CONTEXT,
   );
-  // The mail service takes the Message-ID given, on the user's domain.
   const messageId = `<${outgoingId}@${env.config.address_domain}>`;
-  const outcome = await sender.send({
-    refresh_token: refreshToken,
-    raw: buildMime({
-      ...payload,
-      message_id: messageId,
-      date: env.clock.now(),
-      boundary: randomPart(32),
-    }),
-    large: (payload.attachments ?? []).length > 0,
+  const raw = buildMime({
+    ...payload,
+    message_id: messageId,
+    date: env.clock.now(),
+    boundary: randomPart(32),
   });
+  if (env.config.limits?.edition === "hosted") {
+    const blocked = env.commit((ctx) => {
+      if (isSendingCut(ctx.db, addressId)) return "disconnected";
+      if (!stillSendable(ctx.db, outgoingId)) return "failed";
+      updateOutgoingMailStatus(ctx.db, outgoingId, "unknown");
+      return null;
+    });
+    if (blocked) return { kind: blocked };
+  }
+  let outcome;
+  try {
+    outcome = await sender.send({
+      refresh_token: refreshToken,
+      raw,
+      large: (payload.attachments ?? []).length > 0,
+    });
+  } catch {
+    return { kind: "unknown" };
+  }
   if (outcome.kind === "sent") return { kind: "sent", message_id: messageId };
   if (outcome.kind === "disconnected") {
     env.commit((ctx) => {
@@ -513,7 +585,30 @@ export const sendMail: OperationDefinition<
     }
     return true;
   },
-  async prepare(config, rawInput, db) {
+  async prepare(config, rawInput, db, actor, now = 0) {
+    const parsed = SendMailInput.safeParse(rawInput);
+    if (db?.mail) {
+      if (!parsed.success || actor?.type !== "agent") return {};
+      if (
+        findAddress(db, parsed.data.from_address_id)?.kind === "dedicated" &&
+        canSendFromAddress(db, actor.agent_id, parsed.data.from_address_id)
+      ) {
+        const { all } = dedupeRecipients(parsed.data.to, parsed.data.cc);
+        await db.mail.prepareReplies(db, all, (sender) =>
+          hasAnswerableMailFrom(db, actor.agent_id, sender, now),
+        );
+      }
+      if (parsed.data.reply_to_mail_id)
+        await db.mail.one(
+          db,
+          parsed.data.reply_to_mail_id,
+          true,
+          actor.agent_id,
+        );
+      for (const file of parsed.data.attachments)
+        if ("attachment_id" in file)
+          await db.mail.attachment(db, file.attachment_id, actor.agent_id);
+    }
     const ids = z
       .object({
         attachments: z.array(z.unknown()).optional(),
@@ -537,6 +632,38 @@ export const sendMail: OperationDefinition<
       const bytes = await getFile(config.files, file.content_key);
       if (bytes !== null) forwarded.set(file.id, bytes);
     }
+    if (db.mail && parsed.success && actor?.type === "agent") {
+      const input = parsed.data;
+      const id = newId(OutgoingMailId);
+      const files = [];
+      for (const item of input.attachments) {
+        const file =
+          "attachment_id" in item
+            ? findAttachment(db, item.attachment_id)
+            : item;
+        if (!file) return { forwarded, overLimit };
+        files.push({
+          id: newId(OutgoingAttachmentId),
+          name: file.name,
+          type: file.type,
+        });
+      }
+      const { to, cc } = dedupeRecipients(input.to, input.cc);
+      const save = await db.mail.outgoing.prepare(
+        {
+          id,
+          agent_id: actor.agent_id,
+          from_address_id: input.from_address_id,
+        },
+        { to, cc, subject: input.subject },
+        { body: input.body, files },
+      );
+      return {
+        forwarded,
+        overLimit,
+        privateMail: { id, files: files.map((f) => f.id), save },
+      };
+    }
     return { forwarded, overLimit };
   },
   run(ctx, input, carrier) {
@@ -548,6 +675,8 @@ export const sendMail: OperationDefinition<
     if (agent === null || sender === null) {
       return { status: "not_found", message_id: "A07" };
     }
+    if (ctx.sendingPaused)
+      return { status: "not_available", message_id: "A36" };
     if (sender.kind === "dedicated" && atSendLimit(ctx))
       return { status: "rate_limited", message_id: "A34" };
     if (isSendingCut(ctx.db, sender.id)) {
@@ -560,7 +689,12 @@ export const sendMail: OperationDefinition<
     if (user === null) throw new Error("No user.");
 
     // 2. Validate attachments (executable blocklist + total size cap).
-    const outgoingId = newId(OutgoingMailId);
+    if (
+      ctx.limits.edition === "hosted" &&
+      (!ctx.db.mail || !carrier.privateMail)
+    )
+      return { status: "not_found", message_id: "A07" };
+    const outgoingId = carrier.privateMail?.id ?? newId(OutgoingMailId);
     const decodedAttachments: DecodedAttachment[] = [];
     let totalBytes = 0;
     for (const item of input.attachments) {
@@ -572,7 +706,9 @@ export const sendMail: OperationDefinition<
       const { bytes } = file;
       totalBytes += bytes.length;
       if (totalBytes > OUTGOING_ATTACHMENTS_MAX_BYTES) return tooLarge;
-      const attId = newId(OutgoingAttachmentId);
+      const attId =
+        carrier.privateMail?.files[decodedAttachments.length] ??
+        newId(OutgoingAttachmentId);
       decodedAttachments.push({
         id: attId,
         name: file.name,
@@ -586,7 +722,13 @@ export const sendMail: OperationDefinition<
     const senderDomain = sender.address.slice(
       sender.address.lastIndexOf("@") + 1,
     );
-    const retentionDays = user.retention_days;
+    const retentionDays =
+      ctx.limits.edition === "hosted"
+        ? Math.min(
+            user.retention_days ?? Infinity,
+            ctx.limits.limits.retention_days,
+          )
+        : user.retention_days;
 
     // 3. Create outgoing_mails row in "waiting" status.
     insertOutgoingMail(ctx.db, {
@@ -616,6 +758,7 @@ export const sendMail: OperationDefinition<
         content_key: file.content_key,
       });
     }
+    carrier.privateMail?.save(ctx.db);
     if (decodedAttachments.length > 0) {
       carrier.uploads = decodedAttachments;
     }
@@ -630,7 +773,9 @@ export const sendMail: OperationDefinition<
         : [
             ...listSendRules(ctx.db, agent.id, "dedicated"),
             ...recipients.all
-              .filter((to) => hasAnswerableMailFrom(ctx.db, agent.id, to))
+              .filter((to) =>
+                hasAnswerableMailFrom(ctx.db, agent.id, to, ctx.now),
+              )
               .map((to) => ({ recipient: to })),
           ];
     const utcDayStart = ctx.now - (ctx.now % DAY_MS);
@@ -659,6 +804,7 @@ export const sendMail: OperationDefinition<
         expires_at: expiresAt,
         decided_at: null,
       });
+      carrier.pending = { approvalId, outgoingId };
       ctx.notify({ kind: "approval_request", approval_id: approvalId });
       const waitId = newId(WaitId);
       insertWait(ctx.db, {
@@ -689,6 +835,7 @@ export const sendMail: OperationDefinition<
       agent_id: agent.id,
       request_key: input.request_key,
     };
+    if (ctx.db.mail) return { status: "send_failed", message_id: "A35" };
     return {
       status: "ok",
       data: { outgoing_id: outgoingId },
@@ -696,23 +843,39 @@ export const sendMail: OperationDefinition<
     };
   },
   async afterCommit(env, step, carrier) {
-    if (carrier.uploads !== undefined && env.config.files !== undefined) {
-      for (const file of carrier.uploads) {
+    let uploaded = true;
+    try {
+      for (const file of carrier.uploads ?? []) {
+        if (!env.config.files) throw Error("Missing file store");
         await putFile(
           env.config.files,
           file.content_key,
           toArrayBuffer(file.bytes),
         );
       }
+    } catch {
+      uploaded = false;
+    }
+    if (!uploaded && carrier.pending) {
+      const { approvalId, outgoingId } = carrier.pending;
+      const failure = { status: "send_failed", message_id: "A15" } as const;
+      env.commit((ctx) => {
+        const approval = findApproval(ctx.db, approvalId);
+        if (
+          !approval ||
+          !decideApproval(ctx.db, approvalId, "cancelled", ctx.now)
+        )
+          return;
+        updateOutgoingMailStatus(ctx.db, outgoingId, "failed");
+        endWaits(ctx, approval, "done", failure);
+      });
+      return failure;
     }
     if (carrier.direct === undefined) return step;
-
     const { outgoing_id, agent_id, request_key } = carrier.direct;
-    const outcome = await deliverOutgoingMail(
-      env,
-      outgoing_id,
-      carrier.uploads,
-    );
+    const outcome: DeliveryOutcome = uploaded
+      ? await deliverOutgoingMail(env, outgoing_id, carrier.uploads)
+      : { kind: "failed" };
     const finalResult =
       outcome.kind === "sent"
         ? ({
@@ -720,17 +883,23 @@ export const sendMail: OperationDefinition<
             data: { outgoing_id },
             message_id: "A23",
           } as const)
-        : outcome.kind === "limited"
-          ? ({ status: "rate_limited", message_id: "A34" } as const)
-          : outcome.kind === "disconnected"
-            ? ({ status: "send_disconnected", message_id: "A19" } as const)
-            : ({ status: "send_failed", message_id: "A15" } as const);
+        : outcome.kind === "unknown"
+          ? ({ status: "send_failed", message_id: "A35" } as const)
+          : outcome.kind === "limited"
+            ? ({ status: "rate_limited", message_id: "A34" } as const)
+            : outcome.kind === "disconnected"
+              ? ({ status: "send_disconnected", message_id: "A19" } as const)
+              : ({ status: "send_failed", message_id: "A15" } as const);
 
     env.commit((ctx) => {
       if (outcome.kind === "sent") {
         markOutgoingMailSent(ctx.db, outgoing_id, outcome.message_id, ctx.now);
       } else {
-        updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
+        updateOutgoingMailStatus(
+          ctx.db,
+          outgoing_id,
+          outcome.kind === "unknown" ? "unknown" : "failed",
+        );
       }
       updateRequestKeyResult(ctx.db, agent_id, request_key, finalResult);
     });

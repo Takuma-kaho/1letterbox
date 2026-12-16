@@ -211,9 +211,16 @@ export async function executeOperation(
     const actor = auth.actor;
     const allowed =
       operation !== undefined && operation.actors.includes(actor.type);
-    if (allowed && deps.db.mail) await prepareHostedMail(deps, call.operation);
+    if (allowed && deps.db.mail)
+      await prepareHostedMail(deps, call.operation, actor);
     const prepared = allowed
-      ? await operation.prepare?.(deps.config, call.input, deps.db, actor)
+      ? await operation.prepare?.(
+          deps.config,
+          call.input,
+          deps.db,
+          actor,
+          deps.clock.now(),
+        )
       : undefined;
     if (deps.db.mail && allowed) {
       const current = authenticate(deps.db, call, secretHash, deps.clock.now());
@@ -357,6 +364,7 @@ function commitOnly<T>(
   const notices: Notice[] = [];
   const now = deps.clock.now();
   const ctx: OperationContext = {
+    sendingPaused: deps.config.sendingPaused === true,
     limits: deps.config.limits ?? { edition: "self-hosted" },
     db: deps.db,
     actor,

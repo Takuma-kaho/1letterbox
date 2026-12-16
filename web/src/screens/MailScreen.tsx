@@ -1,3 +1,4 @@
+import { SendWarning } from "../components/SendWarning";
 // S11 Mail screen: Inbox, Sent, Needs Action, All, and conditional Quarantine.
 // Renders sanitized graphical HTML inside a script-free sandboxed iframe with
 // clickable links, shows agent avatar pills, inline approval/quarantine bars,
@@ -952,6 +953,7 @@ export function MailScreen({
                               <StatusTag
                                 tone={
                                   item.outgoing_status === "waiting" ||
+                                  item.outgoing_status === "unknown" ||
                                   item.outgoing_status === "failed"
                                     ? "warning"
                                     : "neutral"
@@ -1160,11 +1162,15 @@ export function MailScreen({
                       ) : (
                         <span className={styles.agentsNone}>—</span>
                       )}
+                      {detail.outgoing_status === "unknown" && (
+                        <span role="alert">{msg(locale, "E11")}</span>
+                      )}
                       {detail.outgoing_status !== null &&
                         pendingApproval === null && (
                           <StatusTag
                             tone={
                               detail.outgoing_status === "waiting" ||
+                              detail.outgoing_status === "unknown" ||
                               detail.outgoing_status === "failed"
                                 ? "warning"
                                 : "neutral"
@@ -1252,21 +1258,23 @@ export function MailScreen({
                               agent: pendingApproval.agent_name,
                             })}
                       </div>
-                      {allowableRecipients.length > 0 && (
-                        <label className={styles.allowCheck}>
-                          <input
-                            type="checkbox"
-                            checked={allowRecipients}
-                            onChange={(e) =>
-                              setAllowRecipients(e.target.checked)
-                            }
-                          />
-                          <span>
-                            {t(locale, "approvals.send.allowNextTime")} (
-                            {allowableRecipients.join(", ")})
-                          </span>
-                        </label>
-                      )}
+                      <SendWarning current={pendingApproval} />
+                      {!pendingApproval.send_blocked &&
+                        allowableRecipients.length > 0 && (
+                          <label className={styles.allowCheck}>
+                            <input
+                              type="checkbox"
+                              checked={allowRecipients}
+                              onChange={(e) =>
+                                setAllowRecipients(e.target.checked)
+                              }
+                            />
+                            <span>
+                              {t(locale, "approvals.send.allowNextTime")} (
+                              {allowableRecipients.join(", ")})
+                            </span>
+                          </label>
+                        )}
                     </div>
                   </div>
                   <div className={styles.approvalActions}>
@@ -1282,6 +1290,7 @@ export function MailScreen({
                       variant="primary"
                       size="sm"
                       isLoading={resolvingApproval}
+                      disabled={!!pendingApproval.send_blocked}
                       onClick={() => void handleApprovalDecision("approve")}
                     >
                       {pendingApproval.kind === "send"

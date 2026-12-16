@@ -95,6 +95,13 @@
     "E05": {
       "body": "メールを送る権限が許されていません。もう一度つなぎ、送る権限にチェックを入れて許してください"
     },
+    "E12": {
+      "body": "現在のプランで連携できるメールアドレスの上限に達しました。"
+    },
+    "E13": { "body": "送信を一時停止しています。メールは送信されていません。" },
+    "E11": {
+      "body": "送信結果を確認できません。重複を防ぐため、再送前に相手に届いたか確認してください。"
+    },
     "E10": {
       "body": "専用アドレスの今月の送信上限に達しました。メールは送信されていません。"
     },
@@ -247,6 +254,7 @@
     "attachment_mode.withhold": "渡さない",
     "attachment_mode.ask": "毎回確認",
     "attachment_mode.provide": "渡す",
+    "outgoing_status.unknown": "送信結果不明",
     "outgoing_status.waiting": "承認待ち",
     "outgoing_status.sent": "送った",
     "outgoing_status.rejected": "拒否された",

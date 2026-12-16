@@ -1,6 +1,7 @@
 // Store selection is server-side and scoped to one invocation. A named
 // personal store must also contain a matching local owner.
 // See docs/04_design/02_internal/00_internal_design.md「2-2. ユーザーごとのデータの置き場」
+import { installPauses } from "./plan-pauses";
 import { DurableObject } from "cloudflare:workers";
 import { edition, type TenantContext } from "../shared/tenant";
 import { UserId } from "../shared/ids";
@@ -30,6 +31,7 @@ export class DataStore extends DurableObject<Env> {
       installForwardingVersions(this.db);
       installMailStorage(this.db);
       installSendBudget(this.db);
+      installPauses(this.db);
     }
   }
 

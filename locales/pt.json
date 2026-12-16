@@ -95,6 +95,15 @@
     "E05": {
       "body": "A permissão para enviar e-mails não foi concedida. Conecte novamente e marque a permissão para enviar."
     },
+    "E12": {
+      "body": "Você atingiu o limite de caixas de e-mail do seu plano."
+    },
+    "E13": {
+      "body": "Envio temporariamente pausado. A mensagem não foi enviada."
+    },
+    "E11": {
+      "body": "Envio incerto. Confirme com o destinatário antes de reenviar."
+    },
     "E10": {
       "body": "Limite mensal dos endereços dedicados atingido. O e-mail não foi enviado."
     },
@@ -247,6 +256,7 @@
     "attachment_mode.withhold": "Não entregar",
     "attachment_mode.ask": "Perguntar sempre",
     "attachment_mode.provide": "Entregar",
+    "outgoing_status.unknown": "Envio incerto",
     "outgoing_status.waiting": "Aguardando aprovação",
     "outgoing_status.sent": "Enviado",
     "outgoing_status.rejected": "Recusado",

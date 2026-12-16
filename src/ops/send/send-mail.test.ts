@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { FakeClock } from "../../../test/helpers/clock";
 import { installSendBudget as prepareBudget } from "../../store/send-budget";
@@ -28,6 +28,7 @@ import {
 import { sha256Hex } from "../../shared/crypto";
 import {
   AddressId,
+  AttachmentId,
   CredentialId,
   LedgerEntryId,
   OutgoingMailId,
@@ -46,7 +47,16 @@ import {
   suspendAgent,
 } from "../../store/agents";
 import { listPendingApprovals } from "../../store/approval-requests";
-import type { Db } from "../../store/db";
+import { Db, openDb } from "../../store/db";
+import { runInDurableObject } from "cloudflare:test";
+import {
+  installMailStorage,
+  MailView,
+  sealMail,
+} from "../../store/mail-content";
+import { installSendBudget } from "../../store/send-budget";
+import { planLimits } from "../../shared/contract";
+import { UserId } from "../../shared/ids";
 import { getFile } from "../../store/files";
 import { insertLedgerEntry } from "../../store/ledger-entries";
 import { insertMail, type MailRow } from "../../store/mails";
@@ -75,7 +85,10 @@ async function setupSendHarness(
   capped = false,
 ) {
   const clock = new FakeClock(1_796_400_000_000);
-  const user = userRow({ retention_days: retentionDays });
+  const user = userRow({
+    ...(db.mail ? { id: db.mail.keys.owner } : {}),
+    retention_days: retentionDays,
+  });
   insertUser(db, user);
   const waiter = new FakeWaiter(clock);
   const sent: OutgoingEmailPayload[] = [];
@@ -155,8 +168,17 @@ async function setupSendHarness(
     rateLimiter: new RateLimiter(clock),
     operations: OPERATIONS,
     config: {
+      ...(db.mail
+        ? {
+            limits: {
+              edition: "hosted" as const,
+              limits: { ...planLimits("free", 1), monthly_dedicated_sends: 1 },
+            },
+          }
+        : {}),
       address_domain: TEST_ADDRESS_DOMAIN,
       encryption_key: TEST_ENCRYPTION_KEY,
+      sendingPaused: false,
       files: env.FILES,
       emailSender,
       ...(capped
@@ -215,6 +237,9 @@ async function setupSendHarness(
     otherAddress,
     callAgent,
     callUser,
+    stopService: () => {
+      deps.config.sendingPaused = true;
+    },
   };
 }
 
@@ -932,6 +957,17 @@ describe("send_mail operation and send approvals", () => {
           rateLimiter: new RateLimiter(h.clock),
           operations: OPERATIONS,
           config: {
+            ...(db.mail
+              ? {
+                  limits: {
+                    edition: "hosted" as const,
+                    limits: {
+                      ...planLimits("free", 1),
+                      monthly_dedicated_sends: 1,
+                    },
+                  },
+                }
+              : {}),
             address_domain: TEST_ADDRESS_DOMAIN,
             encryption_key: TEST_ENCRYPTION_KEY,
           },
@@ -1106,5 +1142,208 @@ describe("send_mail operation and send approvals", () => {
       );
       expect(listData.approvals[0]?.allowable_recipients).toBeUndefined();
     });
+  });
+});
+
+it.each([
+  "sent",
+  "failed",
+  "timeout",
+  "reply",
+  "hidden-reply",
+  "upload-error",
+  "pending-upload-error",
+  "approve-timeout",
+  "limit-before",
+  "limit-after",
+])("guards direct hosted dispatch and replay (%s)", async (mode) => {
+  const owner = newId(UserId);
+  await runInDurableObject(
+    env.DATA_STORE.getByName(owner),
+    async (_, state) => {
+      const base = openDb(state.storage);
+      installMailStorage(base);
+      installSendBudget(base);
+      // Storage encryption is exercised with real account keys in the hosted suite.
+      const view = new MailView({
+        owner,
+        version: 1,
+        seal: (_kind, _id, value) =>
+          Promise.resolve(new TextEncoder().encode(value).buffer),
+        open: (_v, _kind, _id, box) =>
+          Promise.resolve(new TextDecoder().decode(box)),
+        senderTag: (_scope, text) => Promise.resolve(text),
+        file: () => Promise.reject(Error("Unexpected file")),
+      });
+      const db = new Db(state.storage, view);
+      const h = await setupSendHarness(db, async () => {
+        await Promise.resolve();
+        if (mode.endsWith("timeout")) throw Error("timeout");
+        return mode === "sent"
+          ? { kind: "sent", message_id: "message" }
+          : { kind: "failed" };
+      });
+      insertSendRule(db, {
+        id: newId(SendRuleId),
+        agent_id: h.agent.id,
+        scope: "dedicated",
+        address_id: null,
+        recipient: "@example.com",
+        created_at: h.clock.now(),
+      });
+      setAgentSendAttachment(db, h.agent.id, "within_range");
+      const input = {
+        from_address_id: h.address.id,
+        to: ["alice@example.com"],
+        subject: "A private message",
+        body: "secret",
+        request_key: "hosted-direct-001",
+        attachments: [
+          { name: "a.txt", type: "text/plain", content_base64: btoa("a") },
+        ],
+      };
+      if (mode.endsWith("upload-error")) {
+        if (mode === "pending-upload-error")
+          input.to = ["outside@elsewhere.org"];
+        const put = vi
+          .spyOn(env.FILES, "put")
+          .mockRejectedValueOnce(Error("offline"));
+        try {
+          for (let i = 0; i < 2; i++)
+            expect(await h.callAgent("send_mail", input)).toMatchObject({
+              result: { status: "send_failed", message_id: "A15" },
+            });
+          expect(put).toHaveBeenCalledTimes(1);
+          expect(h.sent).toHaveLength(0);
+          expect(listPendingApprovals(db, h.clock.now())).toHaveLength(0);
+          expect(
+            db.run(
+              "UPDATE outgoing_mails SET deleted_at=1 WHERE status='failed'",
+            ),
+          ).toBe(1);
+        } finally {
+          put.mockRestore();
+        }
+        return;
+      }
+      if (mode.endsWith("reply")) {
+        const original = mailRow({
+          address_id: h.address.id,
+          from_address: "",
+          subject: "",
+          agent_text: "",
+        });
+        const save = await sealMail(
+          view.keys,
+          original.id,
+          h.address.id,
+          { subject: "hi", from_address: "Contact@elsewhere.org" },
+          original,
+          [],
+        );
+        insertMail(db, original);
+        save(db);
+        if (mode === "hidden-reply")
+          db.run("UPDATE mails SET hidden_from_agents=1");
+        const result = await h.callAgent("send_mail", {
+          ...input,
+          to: ["contact@elsewhere.org"],
+        });
+        expect(h.sent).toHaveLength(mode === "reply" ? 1 : 0);
+        if (mode === "hidden-reply")
+          expect(result).toMatchObject({
+            result: { status: "waiting_approval" },
+          });
+        return;
+      }
+      if (mode.startsWith("limit") || mode === "approve-timeout") {
+        const pending = await h.callAgent("send_mail", {
+          ...input,
+          to: ["review@elsewhere.org"],
+        });
+        expect(pending).toMatchObject({
+          result: { status: "waiting_approval" },
+        });
+        const approval = listPendingApprovals(db, h.clock.now())[0]!;
+        const date = new Date(h.clock.now());
+        const start = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+        if (mode === "limit-before")
+          db.run("INSERT INTO send_budget VALUES('other',?)", start);
+        if (mode === "limit-after")
+          db.run(
+            `CREATE TRIGGER last_slot AFTER UPDATE OF status ON approval_requests BEGIN INSERT INTO send_budget VALUES('other',${start});END`,
+          );
+        if (mode === "limit-before") {
+          const detail = await h.callUser("read_any_mail", {
+            mail_id: approval.target_id,
+          });
+          expect(detail).toMatchObject({
+            result: {
+              data: {
+                pending_approval: {
+                  send_blocked: "E10",
+                  send_usage: { used: 1, limit: 1 },
+                },
+              },
+            },
+          });
+        }
+        const result = await h.callUser("approve", {
+          approval_id: approval.id,
+        });
+        expect(result).toMatchObject({
+          result:
+            mode === "approve-timeout"
+              ? { status: "send_failed", message_id: "E11" }
+              : { status: "rate_limited", message_id: "E10" },
+        });
+        expect(h.sent).toHaveLength(mode === "approve-timeout" ? 1 : 0);
+        return;
+      }
+      expect(
+        await h.callAgent("send_mail", {
+          ...input,
+          request_key: "invalid-file-0001",
+          attachments: [{ attachment_id: newId(AttachmentId) }],
+        }),
+      ).toMatchObject({ result: { status: "not_found" } });
+      const expected =
+        mode === "sent"
+          ? { status: "ok" }
+          : { status: "send_failed", message_id: "A35" };
+      expect(await h.callAgent("send_mail", input)).toMatchObject({
+        result: expected,
+      });
+      expect(await h.callAgent("send_mail", input)).toMatchObject({
+        result: expected,
+      });
+      expect(
+        await h.callAgent("send_mail", {
+          ...input,
+          request_key: "hosted-direct-002",
+        }),
+      ).toMatchObject({
+        result: { status: "rate_limited", message_id: "A34" },
+      });
+      expect(h.sent).toHaveLength(1);
+    },
+  );
+});
+
+it("honors the operator stop before queuing or dispatching", async () => {
+  await withDb(async (db) => {
+    const h = await setupSendHarness(db);
+    h.stopService();
+    expect(
+      await h.callAgent("send_mail", {
+        from_address_id: h.address.id,
+        to: ["to@example.org"],
+        subject: "Test",
+        body: "Paused",
+        request_key: "paused-service-0001",
+      }),
+    ).toMatchObject({ result: { status: "not_available", message_id: "A36" } });
+    expect(listPendingApprovals(db, h.clock.now())).toHaveLength(0);
+    expect(h.sent).toHaveLength(0);
   });
 });

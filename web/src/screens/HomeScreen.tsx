@@ -1,3 +1,4 @@
+import { PlanHold } from "../hosted/PlanHold";
 // S10 Home screen: waiting approvals + quarantine link above a responsive
 // agent card grid (suspended first, revoked collapsed below).
 // See docs/04_design/02_internal/04_screen_detail.md「3-2. S10 ホーム」
@@ -512,27 +513,31 @@ export function HomeScreen({
 
                   {isSuspended && (
                     <div className={styles.cardActions}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className={styles.resumeButton ?? ""}
-                        icon={
-                          <Play
-                            size={13}
-                            fill="currentColor"
-                            strokeWidth={1.75}
-                          />
-                        }
-                        onClick={() =>
-                          // A pause the user made is undone at once. Any
-                          // other stop shows its reason first.
-                          agent.suspended_reason === "user"
-                            ? void resumeNow(agent)
-                            : setResumeTarget(agent)
-                        }
-                      >
-                        {t(locale, "common.resume")}
-                      </Button>
+                      {agent.plan_hold ? (
+                        <PlanHold id={agent.agent_id} plan={agent.plan_hold} />
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className={styles.resumeButton ?? ""}
+                          icon={
+                            <Play
+                              size={13}
+                              fill="currentColor"
+                              strokeWidth={1.75}
+                            />
+                          }
+                          onClick={() =>
+                            // A pause the user made is undone at once. Any
+                            // other stop shows its reason first.
+                            agent.suspended_reason === "user"
+                              ? void resumeNow(agent)
+                              : setResumeTarget(agent)
+                          }
+                        >
+                          {t(locale, "common.resume")}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </article>

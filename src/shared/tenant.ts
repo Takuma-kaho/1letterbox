@@ -8,6 +8,8 @@ export type TenantContext =
   | { readonly edition: "hosted"; readonly user_id: UserId };
 
 export interface Deployment {
+  HOSTED_SEND_MODE?: string;
+  BILLING?: Pick<Fetcher, "fetch">;
   EDITION?: string;
   HOSTED_APP_ORIGIN?: string;
   HOSTED_SITE_ORIGIN?: string;
@@ -24,6 +26,8 @@ export function edition(env: Deployment): TenantContext["edition"] {
   if (env.EDITION === "hosted") return "hosted";
   if (
     (env.EDITION === undefined || env.EDITION === "self-hosted") &&
+    env.HOSTED_SEND_MODE === undefined &&
+    env.BILLING === undefined &&
     env.HOSTED_SITE_ORIGIN === undefined &&
     env.HOSTED_CONTACT_FROM === undefined &&
     env.HOSTED_APP_ORIGIN === undefined &&

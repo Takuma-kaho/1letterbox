@@ -298,3 +298,63 @@ it("keeps hosted entry on its configured origin and preserves MCP consent paths"
     ).status,
   ).toBe(403);
 });
+
+it("requires the original identity and one-use confirmation before withdrawal", async () => {
+  let subject = "withdrawal-01";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      Response.json(
+        url.includes("token")
+          ? { access_token: "example" }
+          : { sub: subject, email: "test@example.org", email_verified: true },
+      ),
+    ),
+  );
+  const signup = cookie(await oauth("signup"));
+  const session = cookie(
+    await call("/auth/enroll", signup, { plan: "free", accepted: true }),
+    "session",
+  );
+  const recheck = async () => {
+    const response = await call("/auth/withdraw/start", session, "google");
+    const body = await response.json<{ url: string }>();
+    const state = new URL(body.url).searchParams.get("state");
+    return call(
+      "/auth/return/google?code=test&state=" + state,
+      session + "; " + cookie(response),
+    );
+  };
+  subject = "another-user";
+  expect((await recheck()).headers.get("Location")).toContain("failed");
+  subject = "withdrawal-01";
+  const proof = await recheck();
+  expect(proof.headers.get("Location")).toBe(
+    "/settings?tab=account&withdraw=confirm",
+  );
+  const both = session + "; " + cookie(proof);
+  expect(
+    (await call("/auth/withdraw", session, { confirmed: true })).status,
+  ).toBe(400);
+  expect(
+    (await call("/auth/withdraw", both, { confirmed: false })).status,
+  ).toBe(400);
+  expect(
+    (
+      await call(
+        "/auth/withdraw",
+        both,
+        { confirmed: true },
+        "https://elsewhere.test",
+      )
+    ).status,
+  ).toBe(403);
+  expect((await call("/api/account", session)).status).toBe(200);
+  expect((await call("/auth/withdraw", both, { confirmed: true })).status).toBe(
+    200,
+  );
+  expect((await call("/auth/withdraw", both, { confirmed: true })).status).toBe(
+    400,
+  );
+  expect((await call("/api/account", session)).status).toBe(401);
+});

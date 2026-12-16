@@ -1,3 +1,4 @@
+import { planHold } from "../../store/plan-pauses";
 // get_home_summary: everything the Home screen (S10) shows at once: pending
 // approvals, quarantined mail count, warnings (W01 no notification target,
 // W02 forwarding not arriving, W05 suspended agents, W08 sending cut off,
@@ -39,7 +40,7 @@ import { countQuarantinedMails } from "../../store/mails";
 import { countNotificationTargets } from "../../store/notification-targets";
 import { getUser } from "../../store/users";
 import { screenProfileOf } from "./profile";
-import { approvalItemOf } from "../approvals/list-approvals";
+import { screenApproval } from "../approvals/list-approvals";
 import { screenAgentAvatarOf } from "../agents/manage-agents";
 import type { OperationDefinition } from "../core/operation";
 import { UPDATE_KEY_WARNING_MS } from "./update";
@@ -136,7 +137,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
           ...failedMailWarnings(ctx.db, ctx.now),
           ...updateKeyWarnings(ctx.db, ctx.now),
         ],
-        approvals: pending.map((row) => approvalItemOf(ctx.db, row)),
+        approvals: pending.map((row) => screenApproval(ctx, row)),
         // Revoked agents the user took off the list are left out.
         agents: agents
           .filter((a) => a.hidden_at === null)
@@ -152,6 +153,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
               avatar: screenAgentAvatarOf(a.id, a.avatar),
               status: a.status,
               suspended_reason: a.suspended_reason,
+              ...planHold(ctx, a.id),
               credential_method: credentialMethodOf(ctx.db, a.id),
               address_count: countOwnedAddresses(ctx.db, a.id),
               addresses: listAddressesForAgent(ctx.db, a.id).map(

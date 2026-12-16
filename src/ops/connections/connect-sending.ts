@@ -1,3 +1,4 @@
+import { edition } from "../../shared/tenant";
 // Connecting sending from a personal Gmail address, when the user comes back
 // from signing in with Google. The account that signed in must be the
 // personal address itself (E04), so one Google account cannot send as
@@ -199,6 +200,13 @@ export async function completeSending(
   }
   if (grant.kind === "refused") return { kind: "failed" };
   if (grant.kind === "no_send_scope") return grant;
+  if (edition(env) === "hosted")
+    return getDataStore(env).connectHostedSending({
+      session_token: input.session_token,
+      address_id: input.address_id,
+      account: grant.account,
+      token: grant.refresh_token,
+    });
   const key = await importSecretKey(env.ENCRYPTION_KEY);
   const sealed = await encryptSecret(
     key,

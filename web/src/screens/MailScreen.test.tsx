@@ -234,6 +234,46 @@ describe("MailScreen", () => {
     ).toContain("<img");
   });
 
+  it.each(["E10", "E13"] as const)(
+    "blocks inline send approval but allows rejection (%s)",
+    async (code) => {
+      const api = createMockScreenApiClient(FIXED_CLOCK);
+      const original = api.call.bind(api);
+      vi.spyOn(api, "call").mockImplementation(async (op, input) => {
+        const response = await original(op, input);
+        if (
+          op === "read_any_mail" &&
+          response.kind === "result" &&
+          response.result.data &&
+          "pending_approval" in response.result.data &&
+          response.result.data.pending_approval
+        ) {
+          const approval = response.result.data.pending_approval;
+          approval.send_blocked = code;
+          if (code === "E10") approval.send_usage = { used: 100, limit: 100 };
+        }
+        return response;
+      });
+      render(
+        <AppProvider api={api} navigate={vi.fn()} locale="en">
+          <MailScreen initialTab="action" />
+        </AppProvider>,
+      );
+      fireEvent.click(
+        await screen.findByText("Schedule confirmation for Friday"),
+      );
+      expect(
+        (
+          await screen.findByRole("button", { name: "Approve & send" })
+        ).hasAttribute("disabled"),
+      ).toBe(true);
+      expect(
+        screen.getByRole("button", { name: "Reject" }).hasAttribute("disabled"),
+      ).toBe(false);
+      if (code === "E10") expect(screen.getByText(/100 \/ 100/)).toBeDefined();
+    },
+  );
+
   it("supports inline send approval, undoable mail delete, and hide-from-agents toggle", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
 
