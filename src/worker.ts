@@ -1270,7 +1270,7 @@ export class DataStore extends StoreBase {
         fetch(
           input,
           edition(this.env) === "hosted"
-            ? { ...init, redirect: "error" }
+            ? { ...init, redirect: "manual" }
             : init,
         ),
     });

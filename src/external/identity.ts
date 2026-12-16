@@ -41,7 +41,7 @@ export function signInUrl(
 async function json(url: string, init: RequestInit) {
   const result = await fetch(url, {
     ...init,
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
   if (!result.ok) throw Error("Provider unavailable");
