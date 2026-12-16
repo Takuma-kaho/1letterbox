@@ -1,5 +1,6 @@
 <!-- Title: same form as the first line of a commit message, e.g. fix(ops): keep a code until its approval expires -->
-<!-- Aim for about 200 changed lines, 500 at most (tests and fixtures excluded). If larger, explain why. -->
+<!-- Open a separate PR for each small change. For larger features, group small commits into one PR per feature. -->
+<!-- Aim for about 200 changed lines (excluding tests and fixtures). Above 500, consider splitting out independently reviewable and mergeable features. -->
 
 ## What
 <!-- What changed -->
