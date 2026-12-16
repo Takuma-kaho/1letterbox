@@ -113,3 +113,15 @@ describe("POST /api/contact", () => {
     expect(await failed.json()).toEqual({ ok: false, error: "failed" });
   });
 });
+
+it("requires a dedicated hosted sender and never falls back to the public sender", async () => {
+  const { env, sent } = fakeEnv();
+  const hosted = { ...env, HOSTED_APP_ORIGIN: "https://app.example" };
+  expect((await handleContact(post(VALID), hosted)).status).toBe(503);
+  expect(sent).toHaveLength(0);
+  await handleContact(post(VALID), {
+    ...hosted,
+    CONTACT_FROM: "contact@test.example",
+  });
+  expect(sent[0]?.from).toMatchObject({ email: "contact@test.example" });
+});

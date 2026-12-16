@@ -358,3 +358,19 @@ it("requires the original identity and one-use confirmation before withdrawal", 
   );
   expect((await call("/api/account", session)).status).toBe(401);
 });
+
+it.each(["google", "github"])(
+  "rejects %s token redirects without forwarding credentials",
+  async (provider) => {
+    const send = vi.fn((url: string, init: RequestInit) => {
+      const request = new Request(url, init);
+      expect(request.redirect).toBe("manual");
+      return Response.redirect("https://different.example/", 307);
+    });
+    vi.stubGlobal("fetch", send);
+    const result = await oauth("signup", provider);
+    expect(result.headers.get("location")).toContain("failed");
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0]?.[1].redirect).toBe("manual");
+  },
+);

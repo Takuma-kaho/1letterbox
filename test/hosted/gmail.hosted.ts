@@ -9,7 +9,7 @@ import { findMailConnectionByAddress } from "../../src/store/mail-connections";
 import { personalKey } from "../../src/store/personal-key";
 import { decryptSecret, importSecretKey } from "../../src/shared/crypto";
 import { SEND_SECRET_CONTEXT } from "../../src/ops/connections/connect-sending";
-import { gmailSender } from "../../src/external/google";
+import { gmailSender, grantFromCode } from "../../src/external/google";
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -88,4 +88,31 @@ it("does not retry a hosted Gmail handoff after an ambiguous provider error", as
     await sender.send({ refresh_token: "test", raw: "test", large: false }),
   ).toEqual({ kind: "unknown" });
   expect(fetcher).toHaveBeenCalledTimes(2);
+  for (const [, init] of fetcher.mock.calls)
+    expect(init?.redirect).toBe("manual");
+});
+it("refuses a redirected Gmail profile lookup without following it", async () => {
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({
+        access_token: "test",
+        refresh_token: "test",
+        scope: "https://www.googleapis.com/auth/gmail.send",
+      }),
+    )
+    .mockResolvedValue(Response.redirect("https://other.example/", 307));
+  await expect(
+    grantFromCode(
+      { client_id: "test", client_secret: "test" },
+      {
+        code: "test",
+        code_verifier: "test",
+        redirect_uri: ORIGIN + "/auth/google/callback",
+      },
+    ),
+  ).rejects.toThrow("userinfo");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  for (const [, init] of fetcher.mock.calls)
+    expect(init?.redirect).toBe("manual");
 });

@@ -16,6 +16,8 @@ export type ContactEnv = {
   };
   /** The verified inbox the form goes to. A secret, kept out of the repository. */
   readonly CONTACT_TO: string;
+  readonly CONTACT_FROM?: string;
+  readonly HOSTED_APP_ORIGIN?: string;
   /** A few sends per minute per address, so the form cannot flood the inbox. */
   readonly CONTACT_LIMIT: RateLimit;
 };
@@ -68,6 +70,9 @@ export async function handleContact(
   if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
   }
+  const from = env.HOSTED_APP_ORIGIN ? env.CONTACT_FROM : FROM;
+  if (!from || !env.CONTACT_TO)
+    return json({ ok: false, error: "failed" }, 503);
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   const { success } = await env.CONTACT_LIMIT.limit({ key: ip });
   if (!success) return json({ ok: false, error: "limit" }, 429);
@@ -111,7 +116,7 @@ export async function handleContact(
   const kind = KIND_LABELS[fields.kind];
   try {
     await env.CONTACT_MAIL.send({
-      from: { email: FROM, name: "1LetterBox お問い合わせ" },
+      from: { email: from, name: "1LetterBox お問い合わせ" },
       to: env.CONTACT_TO,
       replyTo: fields.email,
       subject: `[お問い合わせ #${id}] ${kind}：${fields.name}`,

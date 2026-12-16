@@ -54,6 +54,7 @@ export async function grantFromCode(
       grant_type: "authorization_code",
       redirect_uri: input.redirect_uri,
     }),
+    redirect: "manual",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   // Google answers 400 for a code it does not accept.
@@ -67,6 +68,7 @@ export async function grantFromCode(
 
   const info = await fetch(USERINFO_URL, {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
+    redirect: "manual",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!info.ok) throw new Error("Google userinfo request failed.");
@@ -150,6 +152,7 @@ export function gmailSender(
         grant_type: "refresh_token",
         refresh_token: refreshToken,
       }),
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     // Google answers 400 invalid_grant for a refresh token that was taken back.
@@ -184,6 +187,7 @@ export function gmailSender(
               body: input.large
                 ? input.raw
                 : JSON.stringify({ raw: base64Url(input.raw) }),
+              redirect: "manual",
               signal: AbortSignal.timeout(TIMEOUT_MS),
             },
           );
