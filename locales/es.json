@@ -95,6 +95,9 @@
     "E05": {
       "body": "No se dio permiso para enviar correo. Vuelve a conectar y marca el permiso para enviar."
     },
+    "E10": {
+      "body": "Se alcanzó el límite mensual de las direcciones dedicadas. El correo no se envió."
+    },
     "E06": {
       "body": "Aprobado, pero no se pudo enviar el correo."
     },

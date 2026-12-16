@@ -95,6 +95,9 @@
     "E05": {
       "body": "Die Berechtigung zum Senden von Mails wurde nicht erteilt. Verbinde dich erneut und setze das Häkchen für das Senden."
     },
+    "E10": {
+      "body": "Monatliches Sendelimit für dedizierte Adressen erreicht. Die E-Mail wurde nicht gesendet."
+    },
     "E06": {
       "body": "Genehmigt, aber die Mail konnte nicht gesendet werden."
     },

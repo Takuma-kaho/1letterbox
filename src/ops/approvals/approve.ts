@@ -1,3 +1,4 @@
+import { atSendLimit } from "../../store/send-budget";
 // approve and reject: the user decides an agent's approval request. Only a
 // person can call them (tier 3); they are never listed as tools.
 // Before running an approved operation, what the agent asked for is checked
@@ -169,6 +170,14 @@ function approveOperation(
           return { status: "ok", message_id: "I16" };
         }
         updateOutgoingMailStatus(ctx.db, outgoing_id, "failed");
+        if (outcome.kind === "limited") {
+          endWaits(ctx, approval, "done", {
+            status: "rate_limited",
+            message_id: "A34",
+          });
+          logDecision(ctx, approval, "approved", "rate_limited");
+          return { status: "rate_limited", message_id: "E10" };
+        }
         if (outcome.kind === "disconnected") {
           endWaits(ctx, approval, "done", SEND_DISCONNECTED);
           logDecision(ctx, approval, "approved", "send_disconnected");
@@ -368,6 +377,8 @@ function approveSend(
   if (outgoing === null || sender === null) {
     return cancel(ctx, approval, "I14");
   }
+  if (sender.kind === "dedicated" && atSendLimit(ctx))
+    return { status: "rate_limited", message_id: "E10" };
   if (isSendingCut(ctx.db, outgoing.from_address_id))
     return cancel(ctx, approval, "I14", SEND_DISCONNECTED);
   decideApproval(ctx.db, approval.id, "approved", ctx.now);

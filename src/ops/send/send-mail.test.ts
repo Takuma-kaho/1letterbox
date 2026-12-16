@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { FakeClock } from "../../../test/helpers/clock";
+import { installSendBudget as prepareBudget } from "../../store/send-budget";
+import { planLimits as budgetLimits } from "../../shared/contract";
 import { withDb } from "../../../test/helpers/db";
 import {
   TEST_ADDRESS_DOMAIN,
@@ -70,6 +72,7 @@ async function setupSendHarness(
   db: Db,
   sendHandler?: (mail: OutgoingEmailPayload) => Promise<SendMailOutcome>,
   retentionDays: number | null = null,
+  capped = false,
 ) {
   const clock = new FakeClock(1_796_400_000_000);
   const user = userRow({ retention_days: retentionDays });
@@ -156,17 +159,40 @@ async function setupSendHarness(
       encryption_key: TEST_ENCRYPTION_KEY,
       files: env.FILES,
       emailSender,
+      ...(capped
+        ? {
+            limits: {
+              edition: "hosted" as const,
+              limits: {
+                ...budgetLimits("free", 1),
+                monthly_dedicated_sends: 1,
+              },
+            },
+          }
+        : {}),
     },
     waiter,
   };
 
   const callAgent = (operation: string, input: unknown) =>
-    executeOperation(deps, {
-      channel: "mcp",
-      credential: { method: "key", key: agentKey },
-      operation,
-      input,
-    });
+    // Exercise the approval quota independently of the encrypted send fixture.
+    executeOperation(
+      capped
+        ? {
+            ...deps,
+            config: {
+              ...deps.config,
+              limits: { edition: "self-hosted" as const },
+            },
+          }
+        : deps,
+      {
+        channel: "mcp",
+        credential: { method: "key", key: agentKey },
+        operation,
+        input,
+      },
+    );
 
   const callUser = (operation: string, input: unknown) =>
     executeOperation(deps, {
@@ -192,6 +218,39 @@ async function setupSendHarness(
   };
 }
 
+it.each([true, false])(
+  "checks the final monthly slot during approval (%s)",
+  async (before) => {
+    await withDb(async (db) => {
+      prepareBudget(db);
+      const h = await setupSendHarness(db, undefined, null, true);
+      expect(
+        await h.callAgent("send_mail", {
+          from_address_id: h.address.id,
+          to: ["review@elsewhere.org"],
+          subject: "Test",
+          body: "Approval",
+          request_key: "budget-test-00001",
+        }),
+      ).toMatchObject({ result: { status: "waiting_approval" } });
+      const date = new Date(h.clock.now());
+      const start = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+      if (before) db.run("INSERT INTO send_budget VALUES('other',?)", start);
+      else
+        db.run(
+          `CREATE TRIGGER final_slot AFTER UPDATE OF status ON approval_requests BEGIN INSERT INTO send_budget VALUES('other',${start});END`,
+        );
+      expect(
+        await h.callUser("approve", {
+          approval_id: listPendingApprovals(db, h.clock.now())[0]!.id,
+        }),
+      ).toMatchObject({
+        result: { status: "rate_limited", message_id: "E10" },
+      });
+      expect(h.sent).toHaveLength(0);
+    });
+  },
+);
 describe("send_mail helpers", () => {
   it("evaluates send approval rules, daily limits, attachment rules, and file checks", () => {
     const rules = [{ recipient: "@example.com" }];

@@ -95,6 +95,9 @@
     "E05": {
       "body": "Permission to send mail was not given. Connect again and tick the permission to send."
     },
+    "E10": {
+      "body": "Monthly dedicated address limit reached. The email was not sent."
+    },
     "E06": {
       "body": "Approved, but the mail could not be sent."
     },
