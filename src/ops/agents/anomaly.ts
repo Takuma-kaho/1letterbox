@@ -24,9 +24,8 @@ import {
  * new get_code calls (a call again with request_id or the same request_key
  * is not new), mails from dedicated addresses to recipients outside its
  * range, and requests the user rejected.
- * Mails from a personal address are not counted: each one needs approval
- * anyway, so an agent replying for the user would be stopped for using the
- * product as meant.
+ * The out-of-range count covers dedicated addresses only. Personal
+ * addresses have separate recipient rules and require approval by default.
  */
 export function isOverLimits(db: Db, agentId: AgentId, now: number): boolean {
   const codeCalls = countRequestKeysSince(

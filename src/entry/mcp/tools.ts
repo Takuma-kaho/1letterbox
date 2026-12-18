@@ -30,7 +30,7 @@ const DESCRIPTIONS: Readonly<Record<ToolName, string>> = {
   get_attachment:
     "Get a file attached to a mail you read. Pass its attachment_id from read_mail and a new request_key. If the user must approve, follow next_step and call again with request_id. The file comes in the result, or as a url that works for 10 minutes.",
   send_mail:
-    "Send a mail. If it is outside your send rules, the user must approve. Replying from a dedicated address to a sender whose mail you can read, verified and without suspicious signs, is within them. Always pass a new request_key, so a retry never sends the mail twice. To forward a file you received, put its attachment_id in attachments.",
+    "Send a mail. If it is outside your send rules, the user must approve. Replying from a dedicated address to a sender whose mail you can read, verified and without suspicious signs, is within them. Use a new request_key for each distinct send. If no response arrives, retry only with the same inputs and request_key within 24 hours of the first call. Resume a pending request with request_id alone. If the outcome is still unknown, stop and tell the user. To forward a file you received, put its attachment_id in attachments.",
   pause_address:
     "Stop receiving mail at one of your addresses. Mail that arrives is held for the user. To delete, transfer, or share an address, use delete_address, transfer_address, or share_address instead.",
   resume_address:

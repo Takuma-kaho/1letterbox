@@ -26,13 +26,18 @@ not mean the code has not come.
 
 ## Sending mail
 
-- Use \`send_mail\` from one of your active dedicated addresses (\`from_address_id\`).
-  Always pass a new \`request_key\` so a retry never sends the mail twice.
+- Use \`send_mail\` with an active dedicated address or a personal address
+  the user has allowed you to send from (\`from_address_id\`).
+  Use a new \`request_key\` for each distinct send. If no response arrives,
+  retry only with the same inputs and \`request_key\` within 24 hours of
+  the first call. Resume a pending request with \`request_id\` alone.
+  If the outcome is still unknown, stop and tell the user.
 - If any recipient is outside your send rules, your daily limit would be
   exceeded, or attachments require approval, the call waits for the user's
-  approval: ask the user once, then call again with \`request_id\`. From a
+  approval. Ask the user once, then call again with \`request_id\`. From a
   dedicated address, a sender whose mail you can read (verified, without
-  suspicious signs) is within your send rules, so replies go without asking.
+  suspicious signs) is within your send rules. Daily and attachment limits
+  still apply.
 - When replying to a mail you read, pass \`reply_to_mail_id\` so replies stay
   threaded and future replies to your message remain readable by you.
 
