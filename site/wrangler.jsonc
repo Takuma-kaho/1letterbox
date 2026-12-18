@@ -5,13 +5,13 @@
   "compatibility_date": "2026-11-27",
   // Where the login buttons go. Set at deploy with
   // `--var APP_ORIGIN:https://<the app's host>`, the same way as the app's vars.
-  // The Standard plan's Stripe prices (test mode). Not secret. The key is the
+  // Set both USD test price IDs before enabling standalone Checkout. The key is the
   // secret STRIPE_SECRET_KEY (`wrangler secret put STRIPE_SECRET_KEY -c
   // site/wrangler.jsonc`): a restricted key that can only write Checkout Sessions.
   "vars": {
     "APP_ORIGIN": "",
-    "STRIPE_PRICE_MONTH": "price_1UlpOcEPAn31aIS9DiA5djct",
-    "STRIPE_PRICE_YEAR": "price_1UlpPWEPAn31aIS9Pa2U1xlg",
+    "STRIPE_PRICE_MONTH": "",
+    "STRIPE_PRICE_YEAR": "",
   },
   // The pages are built into site/dist from the Japanese pages in site/public
   // and the translations in site/i18n (scripts/build-site.mjs). Every request

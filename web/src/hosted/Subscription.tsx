@@ -42,11 +42,11 @@ function label(plan: Plan, ja: boolean) {
   if (plan === "free") return "Free";
   return plan === "month"
     ? ja
-      ? "Standard · 月払い ¥980"
-      : "Standard · ¥980/month"
+      ? "Standard · 月払い US$7"
+      : "Standard · US$7/month"
     : ja
-      ? "Standard · 年払い ¥9,800"
-      : "Standard · ¥9,800/year";
+      ? "Standard · 年払い US$70"
+      : "Standard · US$70/year";
 }
 function date(stamp: number, ja: boolean) {
   return new Date(stamp).toLocaleDateString(ja ? "ja-JP" : "en-US", {

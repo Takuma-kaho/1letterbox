@@ -322,9 +322,9 @@ export function Join() {
                   <h2>
                     {paid
                       ? annual
-                        ? tr("¥9,800 / 年", "¥9,800 / year")
-                        : tr("¥980 / 月", "¥980 / month")
-                      : "¥0"}
+                        ? tr("US$70 / 年", "US$70 / year")
+                        : tr("US$7 / 月", "US$7 / month")
+                      : "US$0"}
                   </h2>
                   {(paid
                     ? [

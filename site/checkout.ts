@@ -32,6 +32,7 @@ const StripeSession = z.object({
   url: z.string().nullable().optional(),
   payment_status: z.string(),
   amount_total: z.number().nullable(),
+  currency: z.literal("usd"),
   customer_details: z
     .object({ email: z.string().nullable() })
     .nullable()
@@ -79,20 +80,22 @@ export async function handleCheckout(
   if (!fields.success)
     return reply<CheckoutResult>({ ok: false, error: "invalid" }, 400);
 
+  const yearly = fields.data.interval === "year";
+  const price = yearly ? env.STRIPE_PRICE_YEAR : env.STRIPE_PRICE_MONTH;
+  if (!price)
+    return reply<CheckoutResult>({ ok: false, error: "unavailable" }, 503);
   const origin = new URL(request.url).origin;
   const body = new URLSearchParams({
     mode: "subscription",
-    "line_items[0][price]":
-      fields.data.interval === "year"
-        ? env.STRIPE_PRICE_YEAR
-        : env.STRIPE_PRICE_MONTH,
+    "adaptive_pricing[enabled]": "false",
+    "line_items[0][price]": price,
     "line_items[0][quantity]": "1",
     locale: "auto",
     success_url: `${origin}/signup/done/?interval=${fields.data.interval}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/signup/plan/`,
   });
   const session = await stripe(env, "", { method: "POST", body });
-  if (!session?.url)
+  if (!session?.url || session.amount_total !== (yearly ? 7000 : 700))
     return reply<CheckoutResult>({ ok: false, error: "failed" }, 502);
   return reply<CheckoutResult>({ ok: true, url: session.url });
 }

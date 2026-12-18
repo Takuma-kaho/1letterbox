@@ -144,7 +144,7 @@ new ResizeObserver(upd).observe(tr);
 
 /* pricing */
 const psel = seg($("#psel"), (n) => {
-  $(".p1").textContent = n ? "¥9,800" : "¥980";
+  $(".p1").textContent = n ? "US$70" : "US$7";
   $$(".plan .pr small").forEach(
     (s) => (s.textContent = " / " + (n ? T("年") : T("月"))),
   );
