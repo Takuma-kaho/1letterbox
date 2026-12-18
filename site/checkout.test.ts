@@ -52,7 +52,8 @@ describe("POST /api/checkout", () => {
     const calls = fakeStripe(200, {
       url: "https://checkout.stripe.com/c/pay/cs_test_1",
       payment_status: "unpaid",
-      amount_total: 9800,
+      amount_total: 7000,
+      currency: "usd",
     });
     const response = await handleCheckout(post("year"), fakeEnv());
     expect(await response.json()).toEqual({
@@ -62,6 +63,7 @@ describe("POST /api/checkout", () => {
     expect(calls).toHaveLength(1);
     const sent = new URLSearchParams(calls[0]?.body);
     expect(sent.get("mode")).toBe("subscription");
+    expect(sent.get("adaptive_pricing[enabled]")).toBe("false");
     expect(sent.get("line_items[0][price]")).toBe("price_year");
     expect(sent.get("success_url")).toBe(
       "https://1letterbox.com/signup/done/?interval=year&session_id={CHECKOUT_SESSION_ID}",
@@ -72,6 +74,22 @@ describe("POST /api/checkout", () => {
     );
   });
 
+  it.each([
+    ["jpy", 700],
+    ["usd", 7000],
+  ])(
+    "rejects mismatched monthly checkout (%s, %i)",
+    async (currency, amount) => {
+      fakeStripe(200, {
+        url: "https://checkout.stripe.com/c/pay/cs_test_wrong",
+        payment_status: "unpaid",
+        amount_total: amount,
+        currency,
+      });
+      expect((await handleCheckout(post("month"), fakeEnv())).status).toBe(502);
+    },
+  );
+
   it("refuses a bad interval, too many tries, a missing key, and a Stripe error", async () => {
     fakeStripe(400, { error: { message: "No such price" } });
     expect((await handleCheckout(post("week"), fakeEnv())).status).toBe(400);
@@ -80,6 +98,14 @@ describe("POST /api/checkout", () => {
     ).toBe(429);
     expect(
       (await handleCheckout(post("month"), fakeEnv({ key: null }))).status,
+    ).toBe(503);
+    expect(
+      (
+        await handleCheckout(post("month"), {
+          ...fakeEnv(),
+          STRIPE_PRICE_MONTH: "",
+        })
+      ).status,
     ).toBe(503);
     const failed = await handleCheckout(post("month"), fakeEnv());
     expect(failed.status).toBe(502);
@@ -91,7 +117,8 @@ describe("GET /api/checkout/session", () => {
   it("answers whether it was paid, by whom, and how much", async () => {
     const calls = fakeStripe(200, {
       payment_status: "paid",
-      amount_total: 980,
+      amount_total: 700,
+      currency: "usd",
       customer_details: { email: "hanako@example.com" },
     });
     const response = await handleSession(
@@ -104,7 +131,7 @@ describe("GET /api/checkout/session", () => {
       ok: true,
       paid: true,
       email: "hanako@example.com",
-      amount: 980,
+      amount: 700,
     });
     expect(calls[0]?.url).toBe(
       "https://api.stripe.com/v1/checkout/sessions/cs_test_a1B2c3D4e5F6",

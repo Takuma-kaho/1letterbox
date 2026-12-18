@@ -41,7 +41,7 @@ $$(".pseg span").forEach((p, k, all) =>
   p.addEventListener("click", () => {
     all.forEach((x) => x.classList.toggle("on", x === p));
     const pr = $$(".pr");
-    pr[1].firstChild.textContent = k ? "¥9,800" : "¥980";
+    pr[1].firstChild.textContent = k ? "US$70" : "US$7";
     pr[1].lastChild.textContent = " / " + (k ? T("年") : T("月"));
   }),
 );
@@ -92,7 +92,7 @@ if (sessionId && document.getElementById("doneSum")) {
     .then((s) => {
       if (!s.ok) return;
       document.getElementById("doneSum").textContent =
-        `¥${s.amount.toLocaleString("ja-JP")} / ${yearly ? T("年") : T("月")}`;
+        `US$${(s.amount / 100).toFixed(2)} / ${yearly ? T("年") : T("月")}`;
       if (s.email) {
         document.getElementById("doneEmail").textContent = s.email;
         document.getElementById("doneFoot").textContent = s.email;
