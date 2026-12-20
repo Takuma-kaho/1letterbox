@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { request } from "./client";
+import { Download } from "lucide-react";
+import { Button } from "../components/Button";
+import { t as text } from "../lib/i18n";
+import general from "../screens/GeneralSection.module.css";
+import { GoogleIcon, GitHubIcon } from "./ProviderIcons";
 import styles from "./Subscription.module.css";
 
 export function Withdrawal({
@@ -59,21 +64,50 @@ export function Withdrawal({
   );
   return (
     <>
-      <h3>{t("退会", "Delete account")}</h3>
-      <p>
-        {t(
-          "退会するとメールと設定が削除され、アドレスは再利用できません。必要なデータを先に書き出してください。",
-          "Deletion removes your mail and settings permanently. Addresses cannot be reused. Export your data first.",
-        )}
-      </p>
-      <div className={styles.row}>
-        <button onClick={() => navigate("/settings?tab=data")}>
-          {t("データを書き出す", "Export data")}
-        </button>
-        <button disabled={busy} onClick={() => void submit(false)}>
-          {t(name + "で本人確認", "Verify with " + name)}
-        </button>
-      </div>
+      <section className={general.group}>
+        <h3 className={general.groupHeading}>{t("退会", "Delete account")}</h3>
+        <div className={general.card}>
+          <div className={general.settingRow}>
+            <div className={general.settingCopy}>
+              <h3 className={general.rowTitle}>
+                {t("データを書き出す", "Export data")}
+              </h3>
+              <p className={general.rowDesc}>
+                {text(ja ? "ja" : "en", "hostedPlan.exportHint")}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              icon={<Download size={14} />}
+              onClick={() => navigate("/settings?tab=data")}
+            >
+              {text(ja ? "ja" : "en", "hostedPlan.export")}
+            </Button>
+          </div>
+          <div className={styles.divided}>
+            <div className={general.settingCopy}>
+              <h3 className={general.rowTitle}>
+                {text(ja ? "ja" : "en", "hostedPlan.delete")}
+              </h3>
+              <p className={general.rowDesc}>
+                {t(
+                  "退会するとメールと設定が削除され、アドレスは再利用できません。",
+                  "Deletion removes your mail and settings permanently. Addresses cannot be reused.",
+                )}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              className={styles.verify ?? ""}
+              icon={provider === "google" ? <GoogleIcon /> : <GitHubIcon />}
+              disabled={busy}
+              onClick={() => void submit(false)}
+            >
+              {t(name + "で本人確認", "Verify with " + name)}
+            </Button>
+          </div>
+        </div>
+      </section>
       {problem}
       <dialog
         className={styles.dialog}

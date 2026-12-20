@@ -115,3 +115,51 @@ it("releases only the plan hold on an explicit reconnection within capacity", as
     kind: "accept",
   });
 });
+
+it("only lists the agent after explicit Gmail access, regardless of creation order", async () => {
+  const a = await account("First");
+  const { address_id } = parse.parse(
+    await (
+      await api(a.token, "connect_mail", { address: "user@example.org" })
+    ).json(),
+  ).data;
+  const list = async () => (await api(a.token, "list_mail_connections")).json();
+  expect(await list()).toMatchObject({
+    data: { connections: [{ agent_names: [] }] },
+  });
+  const refreshed = await (
+    await api(a.token, "register_agent", { name: "Second" })
+  ).json();
+  const { agent_id } = z
+    .object({ data: SCREEN_API.register_agent.output })
+    .parse(refreshed).data;
+  expect(await list()).toMatchObject({
+    data: { connections: [{ agent_names: [] }] },
+  });
+  expect(
+    await (
+      await api(a.token, "change_agent_permission", {
+        agent_id,
+        item: "view_rule",
+        action: "add",
+        value: { address_id },
+      })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(await list()).toMatchObject({
+    data: { connections: [{ agent_names: ["Second"] }] },
+  });
+  expect(
+    await (
+      await api(a.token, "change_agent_permission", {
+        agent_id,
+        item: "personal_access",
+        action: "remove",
+        value: { address_id },
+      })
+    ).json(),
+  ).toMatchObject({ status: "ok" });
+  expect(await list()).toMatchObject({
+    data: { connections: [{ address_id, agent_names: [] }] },
+  });
+});

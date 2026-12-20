@@ -1,7 +1,7 @@
 // Only a private service binding can deliver a verified contract snapshot.
 // Version ordering is assigned after live reconciliation, never by webhook time.
 import { z } from "zod";
-import { Plan, planLimits } from "../../shared/contract";
+import { Plan, planLimits, PaymentSummary } from "../../shared/contract";
 import { UserId } from "../../shared/ids";
 import { systemClock } from "../../shared/clock";
 import { directory } from "../../store/directory";
@@ -37,11 +37,16 @@ export async function billing(
   const result = z
     .object({
       snapshot: Snapshot.optional(),
+      hasCustomer: z.boolean().optional(),
+      details: PaymentSummary.extend({ owner: UserId }).optional(),
       url: z.string().optional(),
       closed: z.boolean().optional(),
     })
     .parse(await response.json());
-  if (result.snapshot && result.snapshot.owner !== owner)
+  if (
+    (result.details && result.details.owner !== owner) ||
+    (result.snapshot && result.snapshot.owner !== owner)
+  )
     throw Error("Wrong contract");
   if (result.url) {
     const host =

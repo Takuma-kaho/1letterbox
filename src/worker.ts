@@ -54,7 +54,7 @@ import {
 import { revokeAgent as revokeKeyAgent } from "./store/agents";
 import { registerAccessRoute, pruneAccessRoutes } from "./store/access-routes";
 import { accountStatus, directory, recipientOwner } from "./store/directory";
-import { encryptSecret, importSecretKey } from "./shared/crypto";
+import { decryptSecret, encryptSecret, importSecretKey } from "./shared/crypto";
 import { CONFIRM_CODE_CONTEXT } from "./ops/connections/mail-connections";
 import {
   hostedExpiry,
@@ -196,6 +196,7 @@ const hostedNames = new Set([
   "list_my_waits",
   "list_addresses",
   "create_address",
+  "create_agent_address",
   "pause_address",
   "resume_address",
   "delete_address",
@@ -494,6 +495,7 @@ export class DataStore extends StoreBase {
       if (!deps) return { kind: "failed" };
       const sync = [
         "create_address",
+        "create_agent_address",
         "delete_address",
         "approve",
         "connect_mail",
@@ -508,6 +510,7 @@ export class DataStore extends StoreBase {
         if (
           [
             "create_address",
+            "create_agent_address",
             "connect_mail",
             "regenerate_forward_address",
           ].includes(call.operation)
@@ -816,6 +819,60 @@ export class DataStore extends StoreBase {
     });
   }
 
+  // Inspecting a saved login must not extend its lifetime.
+  async browserIdentity(token: string) {
+    const owner = this.owner();
+    const kv = this.ctx.storage.kv;
+    const hash = await sessionHash(token);
+    const session = findSessionByTokenHash(this.db, hash);
+    if (!owner || !session || session.expires_at <= systemClock.now())
+      return null;
+    const contact = kv.get<Uint8Array>("contact");
+    const email = contact
+      ? await decryptSecret(
+          await importSecretKey(await personalKey(kv, this.env, owner)),
+          contact,
+          "contact:" + owner,
+        )
+      : "";
+    const current = findSessionByTokenHash(this.db, hash);
+    if (!current || current.expires_at <= systemClock.now()) return null;
+    const user = getUser(this.db);
+    return {
+      name:
+        user?.display_name ||
+        email.split("@")[0] ||
+        user?.github_login ||
+        "1LetterBox",
+      email,
+      provider: kv.get<string>("provider") ?? "",
+    };
+  }
+
+  async setBrowserDelivery(token: string, active: boolean) {
+    const hash = await sessionHash(token);
+    return this.db.transaction(() => {
+      const session = findSessionByTokenHash(this.db, hash);
+      if (!this.owner() || !session || session.expires_at <= systemClock.now())
+        return false;
+      if (active)
+        this.db.run(
+          "DELETE FROM paused_browsers WHERE session_id=?",
+          session.id,
+        );
+      else {
+        // Only one tab can leave this session at a time.
+        return (
+          this.db.run(
+            "INSERT OR IGNORE INTO paused_browsers(session_id) VALUES (?)",
+            session.id,
+          ) > 0
+        );
+      }
+      return true;
+    });
+  }
+
   checkSession(sessionToken: string): Promise<boolean> {
     return checkSessionInStore(
       { db: this.db, clock: systemClock },
@@ -869,7 +926,10 @@ export class DataStore extends StoreBase {
 
   async connectAgent(input: ConnectInput): Promise<ConnectOutcome> {
     if (edition(this.env) === "self-hosted")
-      return connectAgentInStore({ db: this.db, clock: systemClock }, input);
+      return connectAgentInStore(
+        { db: this.db, clock: systemClock, edition: "self-hosted" },
+        input,
+      );
     const owner = this.owner();
     if (!owner) return { kind: "unauthorized" };
     const limits = await accountLimits(
@@ -881,7 +941,12 @@ export class DataStore extends StoreBase {
     return this.ctx.blockConcurrencyWhile(async (): Promise<ConnectOutcome> => {
       const previous = findCredentialByConsentHash(this.db, input.consent_hash);
       const result = await connectAgentInStore(
-        { db: this.db, clock: systemClock, maximum: limits.limits.agents },
+        {
+          db: this.db,
+          clock: systemClock,
+          edition: "hosted",
+          maximum: limits.limits.agents,
+        },
         input,
       );
       if (result.kind === "ok") {

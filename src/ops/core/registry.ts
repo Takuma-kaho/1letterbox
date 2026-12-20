@@ -2,7 +2,7 @@
 // See docs/04_design/01_external/10_operation_list.md「4. 版ごとの範囲」
 import { decisionOperations } from "../approvals/approve";
 import { changePermission } from "../agents/change-permission";
-import { createAddress } from "../addresses/create-address";
+import { createAddress, createAgentAddress } from "../addresses/create-address";
 import { getAttachment } from "../mails/get-attachment";
 import {
   getUpdateStatus,
@@ -135,6 +135,7 @@ export const OPERATIONS: OperationRegistry = new Map(
     resumeAgentOp,
     changeAgentPermission,
     listAddresses,
+    createAgentAddress,
     addAddressService,
     updateAddressService,
     removeAddressService,

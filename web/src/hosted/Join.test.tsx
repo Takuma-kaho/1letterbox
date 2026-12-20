@@ -15,6 +15,34 @@ it("shows only social sign-in and keeps the OAuth return path", () => {
   expect(screen.getByText(/GitHub/)).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
+it("keeps site navigation separate from signup and its return path", () => {
+  history.replaceState({}, "", "/signup?return=%2Fmail");
+  render(<Join />);
+  expect(
+    screen
+      .getByRole("link", { name: /Back to 1LetterBox|トップに戻る/ })
+      .getAttribute("href"),
+  ).toBe("/");
+  expect(
+    screen.getByRole("link", { name: "1LetterBox" }).getAttribute("href"),
+  ).toBe("/");
+  expect(
+    Array.from(screen.getByRole("main").querySelectorAll("footer a"), (link) =>
+      link.getAttribute("href"),
+    ),
+  ).toEqual(["/terms/", "/privacy/"]);
+  for (const provider of ["Google", "GitHub"]) {
+    expect(
+      screen
+        .getByRole("link", { name: new RegExp(provider) })
+        .getAttribute("href"),
+    ).toBe(`/auth/start/${provider.toLowerCase()}?return=%2Fmail&mode=signup`);
+  }
+  expect(
+    screen.getByRole("link", { name: /Sign in|ログイン/ }).getAttribute("href"),
+  ).toBe("/login?return=%2Fmail");
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
 it("links missing accounts to signup with the original return path", () => {
   history.replaceState(
     {},
@@ -35,6 +63,8 @@ it("requires consent and disables unavailable paid enrollment", async () => {
   );
   render(<Join />);
   const check = await screen.findByRole("checkbox");
+  expect(screen.getByText("user@example.org")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
   const next = screen.getByText(/Choose a plan|プランを選択/);
   expect(next.hasAttribute("disabled")).toBe(true);
   fireEvent.click(check);
@@ -55,3 +85,34 @@ it("asks to save the new recovery code", () => {
   fireEvent.click(screen.getByText("完了"));
   expect(done).toHaveBeenCalledOnce();
 });
+
+it.each([true, false])(
+  "labels paid enrollment correctly when test mode is %s",
+  async (test) => {
+    history.replaceState({}, "", "/join");
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        Response.json({
+          email: "user@example.org",
+          verified: true,
+          paid: true,
+          test,
+        }),
+      ),
+    );
+    render(<Join />);
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(screen.getByText(/Choose a plan|プランを選択/));
+    fireEvent.click(screen.getByRole("radio", { name: /Yearly|年払い/ }));
+    expect(screen.getByText(/US\$70/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        test
+          ? /Start trial simulation|テストで開始/
+          : /Continue to Stripe|Stripeで支払いへ/,
+      ),
+    ).toBeTruthy();
+    if (!test)
+      expect(screen.queryByText(/Start trial simulation|請求なし/)).toBeNull();
+  },
+);

@@ -302,7 +302,12 @@ export function createNotifier(deps: NotifierDeps): Notifier {
   return {
     async send(notices) {
       const locale = localeOf();
-      const targets = listNotificationTargets(deps.db);
+      const targets = listNotificationTargets(deps.db).filter(
+        (row) =>
+          !deps.hosted ||
+          row.kind !== "web_push" ||
+          browserActive(deps.db, row.id, deps.clock.now()),
+      );
       if (targets.length === 0) return;
       const messages = notices
         .map((notice) => noticeMessage(deps.db, locale, notice))

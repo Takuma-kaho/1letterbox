@@ -1,11 +1,27 @@
+import { Button } from "../components/Button";
+import { t as text } from "../lib/i18n";
+import general from "../screens/GeneralSection.module.css";
+import { Payments } from "./Payments";
+import { PlanOffer } from "./PlanOffer";
 import { Withdrawal } from "./Withdrawal";
 import { useEffect, useState, useRef } from "react";
 import { z } from "zod";
-import { TriangleAlert, Fingerprint, ChevronRight } from "lucide-react";
-import { Plan } from "../../../src/shared/contract";
+import {
+  TriangleAlert,
+  Clock3,
+  CircleCheck,
+  LockKeyhole,
+  ArrowUpRight,
+  Fingerprint,
+  ChevronRight,
+  Sparkles,
+  ArrowRight,
+} from "lucide-react";
+import { Plan, nextCycle } from "../../../src/shared/contract";
+import { systemClock } from "../../../src/shared/clock";
 import { HostedLimits } from "../../../src/shared/limits";
 import { passkey, request } from "./client";
-import { Backup } from "./Join";
+import { AuthCard, Backup } from "./Join";
 import styles from "./Subscription.module.css";
 
 const Items = z.array(
@@ -13,6 +29,7 @@ const Items = z.array(
     id: z.string(),
     label: z.string(),
     paused: z.boolean().optional(),
+    ready: z.boolean().optional(),
   }),
 );
 const Account = z.object({
@@ -21,6 +38,7 @@ const Account = z.object({
   email: z.string(),
   test: z.boolean(),
   billing: z.boolean().optional(),
+  hasCustomer: z.boolean().optional(),
   processing: z.boolean().optional(),
   stale: z.boolean().optional(),
   paymentAction: z.boolean().optional(),
@@ -85,6 +103,13 @@ function Change({
     el?.showModal();
     return () => el?.close();
   }, []);
+  const checkout =
+    a.billing &&
+    !a.test &&
+    a.plan === "free" &&
+    (to === "year" || to === "month");
+  const [start] = useState(() => systemClock.now());
+  const price = to === "year" ? "US$70" : "US$7";
   const down = to === "free";
   const valid =
     !down ||
@@ -93,7 +118,7 @@ function Change({
   const names = {
     agents: t("エージェント", "Agents"),
     addresses: t("専用アドレス", "Dedicated addresses"),
-    connections: t("外部メール", "Mailboxes"),
+    connections: text(ja ? "ja" : "en", "hostedPlan.gmail"),
   };
   const heading = down
     ? t("フリーに変更しますか？", "Switch to Free?")
@@ -122,18 +147,55 @@ function Change({
       }}
     >
       <h2 id="confirm-plan">{heading}</h2>
-      <p>
-        {label(a.plan, ja)} {to && " → " + label(to, ja)}
-      </p>
-      <strong>
-        {to === null
-          ? t("現在の契約を継続します。", "Keep your current plan.")
-          : a.renewal
-            ? t("変更予定日　", "Scheduled for ") + date(a.renewal, ja)
-            : a.billing
-              ? t("Stripeでの支払い完了後に変更", "After payment on Stripe")
-              : t("今すぐ変更", "Effective now")}
-      </strong>
+      {checkout ? (
+        <>
+          <dl className={styles.review}>
+            <div>
+              <dt>{t("変更後のプラン", "New plan")}</dt>
+              <dd>Standard · {text(ja ? "ja" : "en", "hostedPlan." + to)}</dd>
+            </div>
+            <div>
+              <dt>{t("本日のお支払い", "Due today")}</dt>
+              <dd>
+                {price}
+                {t("（税込）", " incl. tax")}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("次回更新日（目安）", "Estimated renewal")}</dt>
+              <dd>{date(nextCycle(start, to === "year", start), ja)}</dd>
+            </div>
+          </dl>
+          <p>
+            {t(
+              "次の画面でカード情報を入力し、支払いが完了すると Standard に切り替わります。以後は解約するまで" +
+                (to === "year" ? "毎年" : "毎月") +
+                " " +
+                price +
+                " で自動更新されます。",
+              "Enter your card details on the next screen. Standard starts after payment and renews at " +
+                price +
+                (to === "year" ? " per year" : " per month") +
+                " until canceled.",
+            )}
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            {label(a.plan, ja)} {to && " → " + label(to, ja)}
+          </p>
+          <strong>
+            {to === null
+              ? t("現在の契約を継続します。", "Keep your current plan.")
+              : a.renewal
+                ? t("変更予定日　", "Scheduled for ") + date(a.renewal, ja)
+                : a.billing
+                  ? text(ja ? "ja" : "en", "hostedPlan.registration")
+                  : t("今すぐ変更", "Effective now")}
+          </strong>
+        </>
+      )}
       {down && (
         <>
           <div className={styles.warning}>
@@ -209,12 +271,14 @@ function Change({
           </label>
         </>
       )}
-      <p>
-        {t(
-          "テスト環境です。実際の請求・停止・削除は行いません。",
-          "Test only. No charge, suspension or deletion.",
-        )}
-      </p>
+      {a.test && (
+        <p>
+          {t(
+            "テスト環境です。実際の請求・停止・削除は行いません。",
+            "Test only. No charge, suspension or deletion.",
+          )}
+        </p>
+      )}
       {error && (
         <p role="alert">
           {t(
@@ -225,20 +289,35 @@ function Change({
       )}
       <footer>
         <button disabled={busy} onClick={close}>
-          {t("キャンセル", "Cancel")}
+          {checkout
+            ? t("プラン比較に戻る", "Back to plans")
+            : t("キャンセル", "Cancel")}
         </button>
         <button
-          className={styles.primary}
+          className={checkout ? styles.upgrade : styles.primary}
           disabled={busy || !valid}
           onClick={() => void save()}
         >
-          {to === null
-            ? t("予約を取り消す", "Undo change")
-            : down
-              ? t("フリーへの変更を予約", "Schedule downgrade")
-              : t("変更を確定", "Confirm")}
+          {to === null ? (
+            t("予約を取り消す", "Undo change")
+          ) : down ? (
+            t("フリーへの変更を予約", "Schedule downgrade")
+          ) : checkout ? (
+            <>
+              {t("Stripe で支払いに進む", "Continue to Stripe")}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </>
+          ) : (
+            t("変更を確定", "Confirm")
+          )}
         </button>
       </footer>
+      {checkout && (
+        <p className={styles.secure}>
+          <LockKeyhole size={13} aria-hidden="true" />
+          {t("Stripe アカウントは不要です。", "No Stripe account required.")}
+        </p>
+      )}
     </dialog>
   );
 }
@@ -246,10 +325,12 @@ function Change({
 export function Subscription({
   ja,
   security = false,
+  comparing = false,
   navigate,
 }: {
   ja: boolean;
   security?: boolean;
+  comparing?: boolean;
   navigate: (url: string) => void;
 }) {
   const t = (jp: string, en: string) => (ja ? jp : en);
@@ -276,8 +357,8 @@ export function Subscription({
       setBusy(false);
     }
   }
-  if (!a)
-    return (
+  if (!a) {
+    const message = (
       <p>
         {failure
           ? t(
@@ -287,180 +368,391 @@ export function Subscription({
           : t("読み込み中…", "Loading…")}
       </p>
     );
+    return comparing ? (
+      <AuthCard wide backToPlan locale={ja ? "ja" : "en"} site="">
+        {message}
+      </AuthCard>
+    ) : (
+      message
+    );
+  }
   const limit = a.limits;
+  const locale = ja ? "ja" : "en";
   if (security)
     return (
-      <section className={styles.box}>
-        <button
-          className={styles.row}
-          onClick={() => navigate("/settings?tab=plan")}
-        >
-          <strong>{label(a.plan, ja)}</strong>
-          <ChevronRight size={15} />
-        </button>
-        <div className={styles.row}>{a.email}</div>
-        {backup ? (
-          <Backup ja={ja} code={backup} done={() => save(undefined)} />
-        ) : (
-          <>
-            <h3>
-              <Fingerprint size={16} />
-              {t("パスキー", "Passkey")} ·{" "}
-              {a.passkey ? t("有効", "On") : t("任意", "Optional")}
-            </h3>
-            <p>
-              {t(
-                "登録すると、新しい端末でのログイン時に顔認証・指紋認証・PINで確認します。",
-                "Verify new devices with your face, fingerprint or PIN.",
-              )}
-            </p>
-            <button disabled={busy} onClick={() => void enroll(a)}>
-              {a.passkey
-                ? t("追加認証を解除", "Disable passkey")
-                : t("パスキーを登録", "Register a passkey")}
-            </button>
-            {failure && (
-              <p role="alert">
-                {t(
-                  "本人確認が完了しませんでした。",
-                  "Could not verify identity.",
+      <>
+        <section className={general.group}>
+          <h3 className={general.groupHeading}>
+            {text(locale, "hostedPlan.account")}
+          </h3>
+          <div className={general.card}>
+            <div className={general.settingRow}>
+              <span className={general.rowTitle}>
+                {text(locale, "hostedAuth.contact")}
+              </span>
+              <span className={styles.email}>{a.email}</span>
+            </div>
+            <div className={styles.divided}>
+              <span className={general.rowTitle}>
+                {t("現在のプラン", "Your plan")}
+              </span>
+              <div className={styles.actions}>
+                <strong className={styles.badge}>{label(a.plan, ja)}</strong>
+                <Button
+                  size="sm"
+                  onClick={() => navigate("/settings?tab=plan")}
+                >
+                  {text(locale, "hostedPlan.view")}{" "}
+                  <ChevronRight size={14} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className={general.group}>
+          <h3 className={general.groupHeading}>
+            {text(locale, "hostedPlan.security")}
+          </h3>
+          <div className={general.card}>
+            {backup ? (
+              <div className={styles.backup}>
+                <Backup ja={ja} code={backup} done={() => save(undefined)} />
+              </div>
+            ) : (
+              <div className={general.settingRow}>
+                <div className={general.settingCopy}>
+                  <h3 className={general.rowTitle}>
+                    {t("パスキー", "Passkey")} ·{" "}
+                    {a.passkey ? t("有効", "On") : t("任意", "Optional")}
+                  </h3>
+                  <p className={general.rowDesc}>
+                    {t(
+                      "登録すると、新しい端末でのログイン時に顔認証・指紋認証・PINで確認します。",
+                      "Verify new devices with your face, fingerprint or PIN.",
+                    )}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  icon={<Fingerprint size={15} />}
+                  disabled={busy}
+                  onClick={() => void enroll(a)}
+                >
+                  {a.passkey
+                    ? t("追加認証を解除", "Disable passkey")
+                    : t("パスキーを登録", "Register a passkey")}
+                </Button>
+                {failure && (
+                  <p role="alert">
+                    {t(
+                      "本人確認が完了しませんでした。",
+                      "Could not verify identity.",
+                    )}
+                  </p>
                 )}
-              </p>
+              </div>
             )}
-          </>
-        )}
+          </div>
+        </section>
         {a.provider && (
           <Withdrawal ja={ja} provider={a.provider} navigate={navigate} />
         )}
-      </section>
+      </>
     );
+  const copy = (key: string) => text(locale, "hostedPlan." + key);
+  const free = a.plan === "free";
+  const canChange =
+    a.test || (a.billing && !a.stale && !a.processing && !a.paymentAction);
+  const offer = free && canChange && !a.pending;
+  const customer =
+    !!a.billing && (!free || !!a.paymentAction || !!a.hasCustomer);
+  const change = target !== undefined && (
+    <Change
+      account={a}
+      to={target}
+      ja={ja}
+      close={() => select(undefined)}
+      exportData={() => navigate("/settings?tab=data")}
+      apply={async (keep) => {
+        const updated = await request(Account, "/api/account", {
+          from: a.plan,
+          to: target,
+          confirmed: true,
+          keep,
+        });
+        if (updated.url) window.location.assign(updated.url);
+        else if (comparing) navigate("/settings?tab=plan");
+        else set(updated);
+        select(undefined);
+      }}
+    />
+  );
+  if (comparing) {
+    const back = () => navigate("/settings?tab=plan");
+    return (
+      <>
+        <AuthCard wide backToPlan locale={locale} site="">
+          {offer ? (
+            <PlanOffer
+              ja={ja}
+              available
+              changing
+              busy={busy || target !== undefined}
+              back={back}
+              submit={(plan) => {
+                if (plan !== "free") select(plan);
+              }}
+            />
+          ) : (
+            <>
+              <p>
+                {t(
+                  "現在はプランを変更できません。",
+                  "Plan changes are currently unavailable.",
+                )}
+              </p>
+              <button onClick={back}>{text(locale, "guide.plan")}</button>
+            </>
+          )}
+        </AuthCard>
+        {change}
+      </>
+    );
+  }
+  const activeConnections = a.connections.filter((c) => !c.paused);
+  const pending = activeConnections.filter((c) => c.ready === false).length;
+  const available = activeConnections.some((c) => c.ready);
+  function portal() {
+    setBusy(true);
+    fail(false);
+    void request(z.object({ url: z.string() }), "/api/account", {
+      portal: true,
+    })
+      .then((r) => window.location.assign(r.url))
+      .catch(() => fail(true))
+      .finally(() => setBusy(false));
+  }
   return (
     <div className={styles.layout}>
-      <section className={styles.box}>
-        <h3>{t("現在のプラン", "Your plan")}</h3>
-        <h2>{label(a.plan, ja)}</h2>
-        {a.test && (
-          <p>{t("テスト契約 · 請求なし", "Test subscription · No charge")}</p>
-        )}
-        {failure && (
-          <p role="alert">
-            {t(
-              "操作できませんでした。再度お試しください。",
-              "Please try again.",
-            )}
-          </p>
-        )}
-        {a.stale && (
-          <p role="alert">
-            {t(
-              "契約情報を更新できませんでした。再読み込みしてください。",
-              "Could not refresh your plan. Reload to retry.",
-            )}
-          </p>
-        )}
-        {a.paymentAction && (
-          <p role="alert">
-            {t(
-              "お支払い方法を確認してください。",
-              "Check your payment method.",
-            )}
-          </p>
-        )}
-        {a.processing && (
-          <p>
-            {t("決済状況を確認中です。", "Waiting for payment confirmation.")}
-          </p>
-        )}
-        {a.billing && (a.plan !== "free" || a.paymentAction) && (
-          <button
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              fail(false);
-              void request(z.object({ url: z.string() }), "/api/account", {
-                portal: true,
-              })
-                .then((r) => window.location.assign(r.url))
-                .catch(() => fail(true))
-                .finally(() => setBusy(false));
-            }}
-          >
-            {t("Stripeでお支払いを管理", "Manage billing on Stripe")}
-          </button>
-        )}
-        {a.renewal && !a.pending && (
-          <p>
-            {t("次回更新日　", "Renews ")}
-            {date(a.renewal, ja)}
-          </p>
-        )}
-        {a.pending ? (
-          <>
-            <p>
-              {date(a.pending.at, ja)} → {label(a.pending.plan, ja)}
-            </p>
-            {(a.test || (a.billing && !a.stale)) && (
-              <button onClick={() => select(null)}>
-                {t("変更予約を取り消す", "Undo change")}
+      <section className={general.group}>
+        <h3 className={general.groupHeading}>
+          {t("現在のプラン", "Your plan")}
+        </h3>
+        <div className={styles.hero} data-free={free}>
+          <div className={styles.head}>
+            <div>
+              <div className={styles.planName}>
+                {!free && <Sparkles size={19} aria-hidden="true" />}
+                <h2>{free ? "Free" : "Standard"}</h2>
+                <span className={styles.period}>
+                  {copy(free ? "free" : a.plan)}
+                </span>
+              </div>
+              {free && !a.paymentAction && !a.processing && (
+                <p>{copy("cardOptional")}</p>
+              )}
+            </div>
+            {offer && (
+              <button
+                className={styles.upgrade}
+                onClick={() => navigate("/settings?tab=compare")}
+              >
+                {t("プランを比較する", "Compare plans")}
+                <ArrowRight size={14} aria-hidden="true" />
               </button>
             )}
-          </>
-        ) : a.test ||
-          (a.billing && !a.stale && !a.processing && !a.paymentAction) ? (
-          <div className={styles.actions}>
-            {Plan.options
-              .filter((p) => p !== a.plan)
-              .map((p) => (
-                <button key={p} onClick={() => select(p)}>
-                  {p === "free"
-                    ? t("フリーに変更", "Switch to Free")
-                    : label(p, ja)}
-                </button>
+            {!free &&
+              !a.stale &&
+              !a.processing &&
+              !a.paymentAction &&
+              (a.pending ? (
+                <span className={styles.status}>{copy("scheduled")}</span>
+              ) : (
+                <b>
+                  {a.plan === "month" ? "US$7" : "US$70"}{" "}
+                  {copy(a.plan === "month" ? "perMonth" : "perYear")}
+                </b>
               ))}
           </div>
-        ) : a.billing ? null : (
-          <p>
-            {t(
-              "プラン変更とお支払い管理は準備中です。",
-              "Billing and plan changes are not available yet.",
-            )}
-          </p>
-        )}
+          {!free && !a.stale && !a.processing && !a.paymentAction && (
+            <div className={styles.head}>
+              <div>
+                <p>{copy(a.pending ? "effective" : "renewal")}</p>
+                <b>
+                  {a.pending
+                    ? date(a.pending.at, ja)
+                    : a.renewal
+                      ? date(a.renewal, ja)
+                      : "—"}
+                </b>
+              </div>
+              <div className={styles.amount}>
+                <p>{copy(a.pending?.plan === "free" ? "after" : "amount")}</p>
+                <strong>
+                  {a.pending?.plan === "free"
+                    ? "Free"
+                    : (a.pending?.plan ?? a.plan) === "year"
+                      ? "US$70"
+                      : "US$7"}
+                </strong>
+              </div>
+            </div>
+          )}
+          {!free && canChange && !a.pending && (
+            <div className={styles.actions}>
+              <Button
+                size="sm"
+                onClick={() => select(a.plan === "month" ? "year" : "month")}
+              >
+                {copy(a.plan === "month" ? "toYear" : "toMonth")}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => select("free")}>
+                {t("フリーに変更", "Switch to Free")}
+              </Button>
+            </div>
+          )}
+        </div>
+        <div className={styles.current}>
+          {a.test && (
+            <p>{t("テスト契約 · 請求なし", "Test subscription · No charge")}</p>
+          )}
+          {failure && (
+            <p role="alert">
+              {t(
+                "操作できませんでした。再度お試しください。",
+                "Please try again.",
+              )}
+            </p>
+          )}
+          {a.stale && (
+            <p role="alert">
+              {t(
+                "契約情報を更新できませんでした。再読み込みしてください。",
+                "Could not refresh your plan. Reload to retry.",
+              )}
+            </p>
+          )}
+          {a.paymentAction && (
+            <p role="alert">
+              {t(
+                "お支払い方法を確認してください。",
+                "Check your payment method.",
+              )}
+            </p>
+          )}
+          {a.processing && (
+            <p>
+              {t("決済状況を確認中です。", "Waiting for payment confirmation.")}
+            </p>
+          )}
+          {a.pending ? (
+            <div className={styles.actions}>
+              <span>
+                {date(a.pending.at, ja)} → {label(a.pending.plan, ja)}
+              </span>
+              {(a.test || (a.billing && !a.stale)) && (
+                <Button size="sm" onClick={() => select(null)}>
+                  {t("変更予約を取り消す", "Undo change")}
+                </Button>
+              )}
+            </div>
+          ) : (
+            !canChange &&
+            !a.billing && (
+              <p>
+                {t(
+                  "プラン変更とお支払い管理は準備中です。",
+                  "Billing and plan changes are not available yet.",
+                )}
+              </p>
+            )
+          )}
+        </div>
       </section>
-      <section className={styles.box}>
-        <h3>{t("利用状況", "Usage")}</h3>
-        {[
-          [t("エージェント", "Agents"), a.agents.length, limit.agents],
-          [
-            t("専用アドレス", "Dedicated addresses"),
-            a.addresses.length,
-            limit.addresses,
-          ],
-          [
-            t("外部メール", "Mailboxes"),
-            a.connections.length,
-            limit.personal_connections,
-          ],
-          [
-            t("今月の送信", "Sends this month"),
-            a.sends,
-            limit.monthly_dedicated_sends,
-          ],
-        ].map(([name, n, max]) => (
-          <div className={styles.row} key={name}>
-            {name}
-            <strong>
-              {n} / {max ?? "∞"}
-            </strong>
-          </div>
-        ))}
-        <p>
-          {t("専用アドレスは1体あたり", "Addresses per agent · ")}
-          {limit.addresses_per_agent}
-          {t("件まで。メール保存は最長", " · Retention ")}
-          {limit.retention_days}
-          {t("日です。", " days.")}
-        </p>
+      {!a.test && customer && (
+        <Payments
+          ja={ja}
+          busy={busy}
+          free={free}
+          portal={portal}
+          recovery={!!a.paymentAction}
+        />
+      )}
+      <section className={general.group}>
+        <h3 className={general.groupHeading}>{t("利用状況", "Usage")}</h3>
+        <div className={general.card}>
+          {(
+            [
+              [t("エージェント", "Agents"), a.agents.length, limit.agents],
+              [
+                t("専用アドレス", "Dedicated addresses"),
+                a.addresses.length,
+                limit.addresses,
+              ],
+              [
+                text(ja ? "ja" : "en", "hostedPlan.gmail"),
+                a.connections.length,
+                limit.personal_connections,
+                true,
+              ],
+              [
+                t("今月の送信", "Sends this month"),
+                a.sends,
+                limit.monthly_dedicated_sends,
+              ],
+            ] as const
+          ).map(([name, n, max, gmail]) => (
+            <div className={styles.usage} key={name}>
+              {gmail ? (
+                <button
+                  className={styles.connection}
+                  onClick={() => navigate("/settings?tab=connections")}
+                >
+                  {name}
+                  {pending > 0 ? (
+                    <span className={styles.pending}>
+                      <Clock3 size={12} aria-hidden="true" />
+                      {a.connections.length > 1
+                        ? t(pending + "件が設定途中", pending + " pending")
+                        : t("設定途中", "Setup pending")}
+                    </span>
+                  ) : available ? (
+                    <span className={styles.status}>
+                      <CircleCheck size={12} aria-hidden="true" />
+                      {t("利用可能", "Ready")}
+                    </span>
+                  ) : null}
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              ) : (
+                <span>{name}</span>
+              )}
+              {max !== null && max > 0 && (
+                <progress
+                  aria-label={name}
+                  max={max}
+                  value={Math.min(n, max)}
+                />
+              )}
+              <span className={styles.count}>
+                <strong>{n}</strong> /{" "}
+                {max?.toLocaleString(locale) ?? copy("unlimited")}
+              </span>
+            </div>
+          ))}
+          <p className={styles.note}>
+            {text(locale, "hostedPlan.retention", {
+              days: limit.retention_days,
+            })}
+          </p>
+          {limit.addresses === null && (
+            <p className={styles.note}>
+              {t("専用アドレスは1体あたり", "Addresses per agent · ")}
+              {limit.addresses_per_agent}
+              {ja && "件まで。"}
+            </p>
+          )}
+        </div>
       </section>
       {groups.flatMap((group) =>
         a[group]
@@ -488,26 +780,7 @@ export function Subscription({
             </div>
           )),
       )}
-      {target !== undefined && (
-        <Change
-          account={a}
-          to={target}
-          ja={ja}
-          close={() => select(undefined)}
-          exportData={() => navigate("/settings?tab=data")}
-          apply={async (keep) => {
-            const updated = await request(Account, "/api/account", {
-              from: a.plan,
-              to: target,
-              confirmed: true,
-              keep,
-            });
-            if (updated.url) window.location.assign(updated.url);
-            else set(updated);
-            select(undefined);
-          }}
-        />
-      )}
+      {change}
     </div>
   );
 }

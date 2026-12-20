@@ -183,3 +183,42 @@ it("retries publication separately without releasing a locally issued address", 
     .parse(outcome).result.data;
   expect(await recipientOwner(env, address)).toBe(a.id);
 });
+
+it("issues from the dashboard only for an active agent of the current account and shares the plan limit", async () => {
+  const a = await account("dashboard-owner");
+  const other = await account("dashboard-other");
+  const issue = async (agent_id: string) =>
+    (
+      await api(a.token, "create_agent_address", {
+        agent_id,
+        service: "Notion",
+      })
+    ).json();
+  expect(await issue(other.agent.id)).toMatchObject({ status: "not_found" });
+  const { address, address_id } = z
+    .object({ data: SCREEN_API.create_agent_address.output })
+    .parse(await issue(a.agent.id)).data;
+  expect(await recipientOwner(env, address)).toBe(a.id);
+  expect(
+    await (
+      await api(a.token, "list_addresses", { agent_id: a.agent.id })
+    ).json(),
+  ).toMatchObject({
+    data: {
+      addresses: [
+        {
+          address_id,
+          owner_agent_id: a.agent.id,
+          services: [{ name: "Notion" }],
+        },
+      ],
+    },
+  });
+  await directory(env)
+    .db.prepare("UPDATE accounts SET limits_json=? WHERE user_id=?")
+    .bind(JSON.stringify({ ...exampleLimits, addresses: 1 }), a.id)
+    .run();
+  expect(await issue(a.agent.id)).toMatchObject({ status: "address_limit" });
+  await api(a.token, "pause_agent", { agent_id: a.agent.id });
+  expect(await issue(a.agent.id)).toMatchObject({ status: "not_found" });
+});

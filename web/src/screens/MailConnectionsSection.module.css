@@ -10,17 +10,6 @@
   gap: 8px;
 }
 
-.connectForm {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.connectForm > :first-child {
-  flex: 1 1 260px;
-}
-
 .card {
   display: flex;
   flex-direction: column;
@@ -46,28 +35,14 @@
   min-width: 0;
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 16px;
-  margin: 0;
-  font-size: 13px;
-}
-
-.facts dt {
-  color: var(--text-secondary);
-}
-
-.facts dd {
-  margin: 0;
-}
-
 .steps {
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin: 0;
-  padding: 12px 12px 12px 32px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.6;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
 }
@@ -81,13 +56,131 @@
 }
 
 .value {
+  user-select: all;
   font-family: var(--font-mono);
   font-size: 13px;
   word-break: break-all;
 }
 
-.actions {
+.cardIdentity {
+  flex: 1 1 195px;
+}
+.identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.identity span,
+.count {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.count {
+  margin-inline-start: 5px;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 26px 16px;
+  gap: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+}
+.card .disconnect {
+  color: var(--danger);
+  border-color: var(--border-default);
+  font-size: 12px;
+  min-height: 32px;
+}
+.card .disconnect:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+.rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+  isolation: isolate;
+}
+.rail::before {
+  content: "";
+  position: absolute;
+  left: 12.5%;
+  right: 12.5%;
+  top: 13px;
+  height: 1px;
+  background: var(--border-default);
+  z-index: -1;
+}
+.rail button {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-direction: column;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  padding: 0 2px;
+}
+.rail span {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  width: 26px;
+  height: 26px;
+}
+.rail button[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.rail [aria-current] span {
+  color: white;
+  background: var(--accent);
+}
+.rail button:hover span {
+  box-shadow: 0 0 0 3px var(--bg-hover);
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+.link svg {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .card {
+    padding: 12px;
+  }
+  .cardIdentity {
+    flex-basis: 160px;
+  }
+  .identity strong {
+    font-size: 12px;
+  }
+  .card .disconnect {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
 }

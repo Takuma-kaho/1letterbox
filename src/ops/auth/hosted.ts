@@ -64,12 +64,13 @@ export async function start(
   ip: string,
   verifier: string,
   challenge: string,
+  adding = false,
 ) {
   if (!(await rate(env, "start:" + ip, 10, 60))) throw Error("Throttled");
   const state = randomPart(43);
   const flow = Start.parse({ provider, mode, back, verifier, state });
   return {
-    url: signInUrl(env, flow.provider, state, challenge),
+    url: signInUrl(env, flow.provider, state, challenge, adding),
     step: await stage(env, flow),
   };
 }
@@ -128,6 +129,7 @@ export async function finish(
   state: string,
   code: string,
   browser: Browser,
+  existing?: (owner: UserId) => Promise<string | null>,
 ) {
   const flow = Start.parse(await readStep(env, token, true));
   if (!state || flow.state !== state || provider !== flow.provider || !code)
@@ -150,6 +152,8 @@ export async function finish(
   }
   if (record && (await store(env, record.user_id).belongsTo(record.user_id))) {
     const id = record.user_id;
+    const known = await existing?.(id);
+    if (known) return { url: back, token: known };
     const result = await store(env, id).onboard({
       ...browser,
       id,
@@ -173,6 +177,7 @@ export async function pending(env: Env, token: string) {
     email,
     verified: !!email && !code,
     provider,
+    test: !env.BILLING && env.HOSTED_TEST_PLANS === "enabled",
     paid: env.HOSTED_TEST_PLANS === "enabled" || !!env.BILLING,
     site: env.HOSTED_SITE_ORIGIN,
   };

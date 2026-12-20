@@ -37,6 +37,9 @@ box-shadow:0 24px 60px rgba(15,23,42,.2),0 4px 14px rgba(15,23,42,.08);overflow:
 border:1px solid #18181b;border-radius:11px;background:#18181b;color:#fff;font-family:inherit;font-size:13.5px;font-weight:600;letter-spacing:-0.01em;line-height:1.4;
 text-decoration:none;cursor:pointer;box-shadow:0 2px 6px rgba(24,24,27,.16);transition:background-color 140ms ease,border-color 140ms ease,transform 140ms ease}
 .button.full{width:100%}
+.owner-title{margin-top:7px;font-size:19px;letter-spacing:-.04em}
+.button.owner-login{min-height:46px;color:#131316;background:#fff;border-color:#dedee5}
+.button.owner-login:hover{background:#f7f8fb;border-color:#c8cbd3}
 .btn-icon{display:block;flex-shrink:0}
 .button:hover{background:#27272a;border-color:#27272a;transform:translateY(-1px)}
 .button.secondary{background:#fff;color:#18181b;border-color:#e4e4e7;box-shadow:none}
@@ -160,8 +163,8 @@ export function loginPage(
       : `<p class="note" role="alert">${escapeHtml(messageBody(locale, errorId))}</p>`;
   return authCardPage(
     locale,
-    `<p class="sub">${escapeHtml(screenText(locale, "login.subtitle"))}</p>${error}<a class="button full" href="${escapeHtml(loginHref)}">${GITHUB_MARK_SVG}<span>${escapeHtml(screenText(locale, "login.github"))}</span></a>`,
-    screenText(locale, "login.ownerOnly"),
+    `<h1 class="owner-title">${escapeHtml(screenText(locale, "login.title"))}</h1><p class="sub">${escapeHtml(screenText(locale, "login.subtitle"))}</p>${error}<a class="button full owner-login" href="${escapeHtml(loginHref)}">${GITHUB_MARK_SVG}<span>${escapeHtml(screenText(locale, "login.github"))}</span></a>`,
+    screenText(locale, "common.selfHosted"),
   );
 }
 

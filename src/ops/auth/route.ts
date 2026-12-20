@@ -1,3 +1,5 @@
+import { sha256Hex } from "../../shared/crypto";
+import { getDataStore, tenantOf } from "../../store/data-store";
 // Authenticated entry points for already provisioned hosted accounts.
 // See docs/04_design/02_internal/00_internal_design.md「5. リクエストの共通の流れ」
 import { systemClock } from "../../shared/clock";
@@ -33,4 +35,31 @@ export async function agentRoute(
     credential.credential_id,
     systemClock.now(),
   );
+}
+
+// Read a browser login without extending its expiry just to display the picker.
+export async function noticeKey(scoped: Env) {
+  const tenant = tenantOf(scoped);
+  if (tenant.edition !== "hosted") throw Error("Expected hosted account");
+  return sha256Hex("notice:" + tenant.user_id);
+}
+export async function sessionTag(token: string) {
+  return (await sha256Hex("browser-slot:" + token)).slice(0, 32);
+}
+
+export async function lookupBrowser(env: Env, token: string) {
+  const scoped = await resolveRoute(env, "session", token, systemClock.now());
+  if (!scoped) return null;
+  const store = getDataStore(scoped);
+  const owner = tenantOf(scoped);
+  if (owner.edition !== "hosted") return null;
+  const profile = await store.browserIdentity(token);
+  if (!profile) return null;
+  return {
+    token,
+    store,
+    owner: owner.user_id,
+    profile,
+    slot: await sessionTag(token),
+  };
 }

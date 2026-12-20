@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
-  Link2,
   Mail,
   Pencil,
   Play,
@@ -48,6 +47,9 @@ import {
   type ScreenMailConnection,
   type ScreenOutput,
 } from "../../../src/shared/screen-api";
+import { AddButton } from "../components/AddButton";
+import { Popup } from "../components/Popup";
+import { Input } from "../components/Input";
 import { AgentAvatar } from "../components/AgentAvatar";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
@@ -193,9 +195,12 @@ export function AgentDetailPopup({
   const [filterSender, setFilterSender] = useState("");
   const [filterKind, setFilterKind] = useState("");
 
-  const [advancedOpenFor, setAdvancedOpenFor] = useState<
-    Record<string, boolean>
-  >({});
+  const [addressDialog, setAddressDialog] = useState<
+    "issue" | "gmail" | "stop" | null
+  >(null);
+  const [issueService, setIssueService] = useState("");
+  const [issuing, setIssuing] = useState(false);
+  const [issueError, setIssueError] = useState("");
   const [shareTargetId, setShareTargetId] = useState("");
   const [transferTargetId, setTransferTargetId] = useState("");
 
@@ -277,7 +282,7 @@ export function AgentDetailPopup({
     setAddingConnRecipient(false);
     setAddingDedRecipient(false);
     setPendingFilterFor({});
-    setAdvancedOpenFor({});
+    setAddressDialog(null);
     if (validId === null) {
       setAgent(null);
       setAddresses([]);
@@ -285,7 +290,9 @@ export function AgentDetailPopup({
       return;
     }
     void load().then((loaded) => {
-      const list = loaded ?? [];
+      const list = (loaded ?? []).filter(
+        (a) => a.kind === "dedicated" || initialTab === "addr:" + a.address_id,
+      );
       setActiveNav(initialNavFor(initialTab, list));
       setNavInitialized(true);
     });
@@ -297,7 +304,7 @@ export function AgentDetailPopup({
     if (activeNav.startsWith("addr:")) {
       const id = activeNav.slice(5);
       if (!addresses.some((a) => a.address_id === id)) {
-        const first = addresses[0];
+        const first = addresses.find((a) => a.kind === "dedicated");
         setActiveNav(
           first !== undefined ? `addr:${first.address_id}` : "sending",
         );
@@ -310,7 +317,7 @@ export function AgentDetailPopup({
     if (agentId === undefined) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (confirm !== null) return;
+      if (confirm !== null || addressDialog !== null) return;
       if (pickerOpen) {
         setPickerOpen(false);
       } else if (editingName) {
@@ -322,7 +329,15 @@ export function AgentDetailPopup({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [agentId, confirm, pickerOpen, editingName, agent, onClose]);
+  }, [
+    agentId,
+    addressDialog,
+    confirm,
+    pickerOpen,
+    editingName,
+    agent,
+    onClose,
+  ]);
 
   const otherAgents = useMemo(
     () =>
@@ -364,6 +379,64 @@ export function AgentDetailPopup({
     if (agent !== null && !next.startsWith("addr:")) {
       navigate(`/agents/${agent.agent_id}?tab=${next}`);
     }
+  }
+
+  const dedicated = addresses.filter((a) => a.kind === "dedicated");
+  const gmail = addresses.filter(
+    (a) =>
+      a.kind === "personal" &&
+      connections.some(
+        (c) =>
+          c.address_id === a.address_id &&
+          !c.plan_hold &&
+          (c.status === "connected" || c.send_status === "connected"),
+      ),
+  );
+  function assigned(id: AddressId) {
+    return (
+      agent?.view_rules.some((r) => r.address_id === id) ||
+      agent?.personal_senders.some((r) => r.address_id === id)
+    );
+  }
+  const visibleGmail = addresses.filter(
+    (a) =>
+      a.kind === "personal" &&
+      (assigned(a.address_id) || activeNav === "addr:" + a.address_id) &&
+      connections.some((c) => !c.plan_hold && c.address_id === a.address_id),
+  );
+  function openConnections() {
+    setAddressDialog(null);
+    navigate("/settings?tab=connections");
+  }
+  async function issueAddress() {
+    if (issuing || !validId || issueService.trim().length > 100) return;
+    setIssuing(true);
+    setIssueError("");
+    const service = issueService.trim();
+    const outcome = await api.call("create_agent_address", {
+      agent_id: validId,
+      ...(service ? { service } : {}),
+    });
+    if (
+      outcome.kind === "result" &&
+      outcome.result.status === "ok" &&
+      outcome.result.data
+    ) {
+      const created = outcome.result.data;
+      const updated = await load();
+      setAddressDialog(null);
+      if (updated?.some((addr) => addr.address_id === created.address_id))
+        selectNav(`addr:${created.address_id}`);
+      else showToast({ message: created.address });
+      void refreshSummary();
+    } else {
+      setIssueError(
+        outcome.kind === "result" && outcome.result.status === "address_limit"
+          ? t(locale, "agent.address.limit")
+          : msg(locale, "E02"),
+      );
+    }
+    setIssuing(false);
   }
 
   async function saveName() {
@@ -872,6 +945,25 @@ export function AgentDetailPopup({
     }
   }
 
+  async function stopAccess() {
+    if (!validId || !selectedAddress || selectedAddress.kind !== "personal")
+      return;
+    setAddressDialog(null);
+    const result = await api.call("change_agent_permission", {
+      agent_id: validId,
+      item: "personal_access",
+      action: "remove",
+      value: { address_id: selectedAddress.address_id },
+    });
+    if (result.kind !== "result" || result.result.status !== "ok") {
+      showToast({ message: msg(locale, "E02"), tone: "danger" });
+      return;
+    }
+    selectNav(initialNavFor(undefined, dedicated));
+    await load();
+    showToast({ message: msg(locale, "I05") });
+  }
+
   async function stopPersonalSend(addressId: AddressId) {
     if (validId === null) return;
     const res = await api.call("change_agent_permission", {
@@ -1036,7 +1128,6 @@ export function AgentDetailPopup({
         ? "filtered"
         : "all";
 
-    const advOpen = advancedOpenFor[addr.address_id] === true;
     const personalSendAllowed = agent.personal_senders.some(
       (p) => p.address_id === addr.address_id,
     );
@@ -1525,208 +1616,163 @@ export function AgentDetailPopup({
                 </div>
               </div>
             </div>
-
-            {isOwned && !isRevoked && (
-              <div className={styles.rowDivider}>
-                <button
-                  type="button"
-                  aria-expanded={advOpen}
-                  className={styles.disclosureBtn}
-                  onClick={() =>
-                    setAdvancedOpenFor((prev) => ({
-                      ...prev,
-                      [addr.address_id]: !advOpen,
-                    }))
-                  }
-                >
-                  <span>{t(locale, "agent.address.advanced")}</span>
-                  <ChevronRight
-                    size={14}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                    className={cx(
-                      styles.disclosureChevron,
-                      advOpen && styles.disclosureChevronOpen,
-                    )}
-                  />
-                </button>
-
-                <div
-                  className={cx(
-                    styles.collapsible,
-                    advOpen && styles.collapsibleOpen,
-                  )}
-                >
-                  <div className={styles.collapsibleInner}>
-                    <div className={styles.advancedTray}>
-                      {/* Share */}
-                      <div className={styles.settingRow}>
-                        <div className={styles.settingCopy}>
-                          <div className={styles.settingTitleSm}>
-                            {t(locale, "agent.address.shareTitle")}
-                          </div>
-                          <div className={styles.chipWrapSm}>
-                            {addr.shared_with.length === 0 ? (
-                              <span className={styles.mutedCaption}>
-                                {t(locale, "agent.address.notShared")}
-                              </span>
-                            ) : (
-                              addr.shared_with.map((shared) => (
-                                <span
-                                  key={shared.agent_id}
-                                  className={styles.chip}
-                                >
-                                  <span>{shared.name}</span>
-                                  <button
-                                    type="button"
-                                    aria-label={t(
-                                      locale,
-                                      "agent.address.unshare",
-                                    )}
-                                    className={styles.chipRemove}
-                                    onClick={() =>
-                                      void unshareSingleAgent(
-                                        addr,
-                                        shared.agent_id,
-                                      )
-                                    }
-                                  >
-                                    ×
-                                  </button>
-                                </span>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                        {shareableAgents.length > 0 && (
-                          <div className={styles.inlineBtnGroup}>
-                            <div className={styles.compactSelect}>
-                              <Select
-                                ariaLabel={t(locale, "agent.address.share")}
-                                value={effectiveShareTarget}
-                                options={shareableAgents.map((other) => ({
-                                  value: other.agent_id,
-                                  label: other.name,
-                                }))}
-                                onChange={setShareTargetId}
-                              />
-                            </div>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => {
-                                const target = shareableAgents.find(
-                                  (a) => a.agent_id === effectiveShareTarget,
-                                );
-                                if (target !== undefined) {
-                                  setShareTargetId(target.agent_id);
-                                  void api
-                                    .call("share_agent_address", {
-                                      address_id: addr.address_id,
-                                      to_agent_id: target.agent_id,
-                                    })
-                                    .then(async (res) => {
-                                      if (
-                                        res.kind === "result" &&
-                                        res.result.status === "ok"
-                                      ) {
-                                        showToast({
-                                          message: msg(locale, "I05"),
-                                        });
-                                        await load();
-                                      }
-                                    });
-                                } else {
-                                  void shareWithSelectedAgent(addr);
-                                }
-                              }}
-                            >
-                              {t(locale, "agent.address.share")}
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Transfer */}
-                      {otherAgents.length > 0 && (
-                        <div
-                          className={cx(styles.settingRow, styles.rowDivider)}
-                        >
-                          <div className={styles.settingCopy}>
-                            <div className={styles.settingTitleSm}>
-                              {t(locale, "agent.address.transferTitle")}
-                            </div>
-                          </div>
-                          <div className={styles.inlineBtnGroup}>
-                            <div className={styles.compactSelect}>
-                              <Select
-                                ariaLabel={t(locale, "agent.address.transfer")}
-                                value={transferTargetId}
-                                options={otherAgents.map((other) => ({
-                                  value: other.agent_id,
-                                  label: other.name,
-                                }))}
-                                onChange={setTransferTargetId}
-                              />
-                            </div>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => {
-                                const target = otherAgents.find(
-                                  (a) => a.agent_id === transferTargetId,
-                                );
-                                if (target !== undefined) {
-                                  setConfirm({
-                                    kind: "transfer_address",
-                                    address: addr,
-                                    targetId: target.agent_id,
-                                    targetName: target.name,
-                                  });
-                                }
-                              }}
-                            >
-                              {t(locale, "agent.address.transfer")}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Delete */}
-                      <div className={cx(styles.settingRow, styles.rowDivider)}>
-                        <div className={styles.settingCopy}>
-                          <div
-                            className={cx(
-                              styles.settingTitleSm,
-                              styles.dangerText,
-                            )}
-                          >
-                            {t(locale, "agent.address.deleteTitle")}
-                          </div>
-                          <div className={styles.settingDesc}>
-                            {t(locale, "agent.address.deleteDesc")}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className={styles.dangerOutlineBtn}
-                          onClick={() =>
-                            setConfirm({
-                              kind: "delete_address",
-                              address: addr,
-                            })
-                          }
-                        >
-                          {t(locale, "agent.address.delete")}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </section>
+        {isOwned && !isRevoked && (
+          <section className={styles.section}>
+            <h3 className={styles.sectionHeading}>
+              {t(locale, "agent.address.advanced")}
+            </h3>
+            <div className={styles.card}>
+              {/* Share */}
+              <div className={styles.settingRow}>
+                <div className={styles.settingCopy}>
+                  <div className={styles.settingTitleSm}>
+                    {t(locale, "agent.address.shareTitle")}
+                  </div>
+                  <div className={styles.chipWrapSm}>
+                    {addr.shared_with.length === 0 ? (
+                      <span className={styles.mutedCaption}>
+                        {t(locale, "agent.address.notShared")}
+                      </span>
+                    ) : (
+                      addr.shared_with.map((shared) => (
+                        <span key={shared.agent_id} className={styles.chip}>
+                          <span>{shared.name}</span>
+                          <button
+                            type="button"
+                            aria-label={t(locale, "agent.address.unshare")}
+                            className={styles.chipRemove}
+                            onClick={() =>
+                              void unshareSingleAgent(addr, shared.agent_id)
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+                {shareableAgents.length > 0 && (
+                  <div className={styles.inlineBtnGroup}>
+                    <div className={styles.compactSelect}>
+                      <Select
+                        ariaLabel={t(locale, "agent.address.share")}
+                        value={effectiveShareTarget}
+                        options={shareableAgents.map((other) => ({
+                          value: other.agent_id,
+                          label: other.name,
+                        }))}
+                        onChange={setShareTargetId}
+                      />
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const target = shareableAgents.find(
+                          (a) => a.agent_id === effectiveShareTarget,
+                        );
+                        if (target !== undefined) {
+                          setShareTargetId(target.agent_id);
+                          void api
+                            .call("share_agent_address", {
+                              address_id: addr.address_id,
+                              to_agent_id: target.agent_id,
+                            })
+                            .then(async (res) => {
+                              if (
+                                res.kind === "result" &&
+                                res.result.status === "ok"
+                              ) {
+                                showToast({
+                                  message: msg(locale, "I05"),
+                                });
+                                await load();
+                              }
+                            });
+                        } else {
+                          void shareWithSelectedAgent(addr);
+                        }
+                      }}
+                    >
+                      {t(locale, "agent.address.share")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Transfer */}
+              {otherAgents.length > 0 && (
+                <div className={cx(styles.settingRow, styles.rowDivider)}>
+                  <div className={styles.settingCopy}>
+                    <div className={styles.settingTitleSm}>
+                      {t(locale, "agent.address.transferTitle")}
+                    </div>
+                  </div>
+                  <div className={styles.inlineBtnGroup}>
+                    <div className={styles.compactSelect}>
+                      <Select
+                        ariaLabel={t(locale, "agent.address.transfer")}
+                        value={transferTargetId}
+                        options={otherAgents.map((other) => ({
+                          value: other.agent_id,
+                          label: other.name,
+                        }))}
+                        onChange={setTransferTargetId}
+                      />
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const target = otherAgents.find(
+                          (a) => a.agent_id === transferTargetId,
+                        );
+                        if (target !== undefined) {
+                          setConfirm({
+                            kind: "transfer_address",
+                            address: addr,
+                            targetId: target.agent_id,
+                            targetName: target.name,
+                          });
+                        }
+                      }}
+                    >
+                      {t(locale, "agent.address.transfer")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Delete */}
+              <div className={cx(styles.settingRow, styles.rowDivider)}>
+                <div className={styles.settingCopy}>
+                  <div className={cx(styles.settingTitleSm, styles.dangerText)}>
+                    {t(locale, "agent.address.deleteTitle")}
+                  </div>
+                  <div className={styles.settingDesc}>
+                    {t(locale, "agent.address.deleteDesc")}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={styles.dangerOutlineBtn}
+                  onClick={() =>
+                    setConfirm({
+                      kind: "delete_address",
+                      address: addr,
+                    })
+                  }
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  {t(locale, "agent.address.delete")}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Section 3 (Connected Accounts Only): Sending from this Account */}
         {isConnected && (
@@ -1740,7 +1786,11 @@ export function AgentDetailPopup({
                   className={styles.fullSwitch}
                   label={t(locale, "agent.sending.allowConnected")}
                   checked={personalSendAllowed}
-                  disabled={isRevoked}
+                  disabled={
+                    isRevoked ||
+                    (!personalSendAllowed &&
+                      connection?.send_status !== "connected")
+                  }
                   onChange={(next) => {
                     if (next) {
                       setConfirm({
@@ -1755,6 +1805,13 @@ export function AgentDetailPopup({
                 />
               </div>
 
+              {connection?.send_status !== "connected" && (
+                <div className={cx(styles.settingRow, styles.rowDivider)}>
+                  <Button size="sm" onClick={openConnections}>
+                    {t(locale, "connections.open")}
+                  </Button>
+                </div>
+              )}
               <div
                 className={cx(
                   styles.collapsible,
@@ -1868,6 +1925,20 @@ export function AgentDetailPopup({
               </div>
             </div>
           </section>
+        )}
+        {isConnected && assigned(addr.address_id) && !isRevoked && (
+          <div className={styles.card}>
+            <div className={styles.settingRow}>
+              <div className={styles.settingCopy}>
+                <div className={styles.settingDesc}>
+                  {t(locale, "connections.stopHelp")}
+                </div>
+              </div>
+              <Button size="sm" onClick={() => setAddressDialog("stop")}>
+                {t(locale, "connections.stop")}
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     );
@@ -2623,32 +2694,33 @@ export function AgentDetailPopup({
           <div className={styles.split}>
             <nav aria-label={agent.name} className={styles.sidebar}>
               <div className={styles.navGroup}>
-                <div className={styles.navGroupLabel}>
-                  {t(locale, "agent.tab.addresses")}
+                <div className={styles.addressHeading}>
+                  <span>{t(locale, "agent.address.dedicated")}</span>
+                  {agent.status === "active" && !agent.plan_hold && (
+                    <AddButton
+                      label={t(locale, "agent.address.issue")}
+                      onClick={() => {
+                        setIssueService("");
+                        setIssueError("");
+                        setAddressDialog("issue");
+                      }}
+                    />
+                  )}
                 </div>
-                {addresses.length === 0 ? (
+                {dedicated.length === 0 ? (
                   <div className={styles.navEmpty}>
                     {t(locale, "agent.address.empty")}
                   </div>
                 ) : (
                   <div className={styles.navList}>
-                    {addresses.map((addr) => {
+                    {dedicated.map((addr) => {
                       const navKey: NavKey = `addr:${addr.address_id}`;
                       const active = activeNav === navKey;
-                      const isConn = addr.kind === "personal";
-                      const conn = isConn
-                        ? connections.find(
-                            (c) => c.address_id === addr.address_id,
-                          )
-                        : undefined;
                       const serviceNames = addr.services
                         .map((s) => s.name)
                         .filter((n): n is string => n !== null);
-                      const subtitle = isConn
-                        ? conn !== undefined
-                          ? codeLabel(locale, "mail_service", conn.mail_service)
-                          : t(locale, "approvals.connectedAccount")
-                        : serviceNames.length > 0
+                      const subtitle =
+                        serviceNames.length > 0
                           ? serviceNames.join(", ")
                           : t(locale, "agent.service.emptyShort");
 
@@ -2670,15 +2742,7 @@ export function AgentDetailPopup({
                             )}
                             aria-hidden="true"
                           >
-                            {isConn ? (
-                              conn?.mail_service === "gmail" ? (
-                                <ServiceIcon brand="gmail" bare size="sm" />
-                              ) : (
-                                <Link2 size={14} strokeWidth={1.75} />
-                              )
-                            ) : (
-                              <Mail size={14} strokeWidth={1.75} />
-                            )}
+                            <Mail size={14} strokeWidth={1.75} />
                           </span>
                           <span className={styles.navCopy}>
                             <span className={styles.navLabel}>
@@ -2686,7 +2750,7 @@ export function AgentDetailPopup({
                             </span>
                             <span className={styles.navSub}>{subtitle}</span>
                           </span>
-                          {!isConn && addr.status === "paused" && (
+                          {addr.status === "paused" && (
                             <span
                               className={cx(
                                 styles.pillPaused,
@@ -2703,6 +2767,51 @@ export function AgentDetailPopup({
                 )}
               </div>
 
+              <div className={styles.navGroup}>
+                <div className={styles.navGroupLabel}>Gmail</div>
+                <div className={styles.navList}>
+                  {visibleGmail.map((a) => (
+                    <button
+                      type="button"
+                      key={a.address_id}
+                      title={a.address}
+                      className={cx(
+                        styles.navItem,
+                        activeNav === "addr:" + a.address_id &&
+                          styles.navItemActive,
+                      )}
+                      aria-current={
+                        activeNav === "addr:" + a.address_id
+                          ? "page"
+                          : undefined
+                      }
+                      onClick={() => selectNav(`addr:${a.address_id}`)}
+                    >
+                      <ServiceIcon brand="gmail" bare size="sm" />
+                      <span className={styles.navLabel}>{a.address}</span>
+                    </button>
+                  ))}
+                  {!isRevoked && (
+                    <button
+                      type="button"
+                      className={cx(styles.navItem, styles.gmailAction)}
+                      onClick={() =>
+                        gmail.length
+                          ? setAddressDialog("gmail")
+                          : openConnections()
+                      }
+                    >
+                      {t(
+                        locale,
+                        gmail.length
+                          ? "connections.select"
+                          : "connections.open",
+                      )}
+                      <ChevronRight size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className={styles.navGroup}>
                 <div className={styles.navGroupLabel}>
                   {t(locale, "nav.settings")}
@@ -2780,7 +2889,7 @@ export function AgentDetailPopup({
               </div>
             </nav>
 
-            <main className={styles.content}>
+            <main key={activeNav} className={styles.content}>
               {selectedAddress !== null
                 ? renderAddressPane(selectedAddress)
                 : activeNav === "sending"
@@ -2791,6 +2900,99 @@ export function AgentDetailPopup({
             </main>
           </div>
 
+          <Popup
+            open={addressDialog === "issue"}
+            title={t(locale, "agent.address.issue")}
+            size="sm"
+            closeLabel={t(locale, "common.close")}
+            onClose={() => {
+              if (!issuing) setAddressDialog(null);
+            }}
+            footer={
+              <>
+                <Button
+                  disabled={issuing}
+                  onClick={() => setAddressDialog(null)}
+                >
+                  {t(locale, "common.cancel")}
+                </Button>
+                <Button
+                  variant="primary"
+                  form="issue-address"
+                  type="submit"
+                  isLoading={issuing}
+                  disabled={issueService.trim().length > 100}
+                >
+                  {t(locale, "agent.address.issue")}
+                </Button>
+              </>
+            }
+          >
+            <form
+              className={styles.paneStack}
+              id="issue-address"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void issueAddress();
+              }}
+            >
+              <span className={styles.settingDesc}>
+                {t(locale, "agent.address.issueHelp", { agent: agent.name })}
+              </span>
+              <Input
+                label={t(locale, "agent.address.optionalService")}
+                placeholder={t(locale, "agent.service.namePlaceholder")}
+                value={issueService}
+                disabled={issuing}
+                onChange={(e) => setIssueService(e.target.value)}
+              />
+              {issueError && <ErrorMessage message={issueError} />}
+            </form>
+          </Popup>
+          <Popup
+            open={addressDialog === "gmail"}
+            title={t(locale, "connections.select")}
+            size="sm"
+            closeLabel={t(locale, "common.close")}
+            onClose={() => setAddressDialog(null)}
+            footer={
+              <Button size="sm" onClick={openConnections}>
+                {t(locale, "connections.open")}
+              </Button>
+            }
+          >
+            <div className={styles.card}>
+              {gmail.map((a) => (
+                <button
+                  type="button"
+                  key={a.address_id}
+                  className={styles.navItem}
+                  onClick={() => {
+                    selectNav(`addr:${a.address_id}`);
+                    setAddressDialog(null);
+                  }}
+                >
+                  <ServiceIcon brand="gmail" size="md" />
+                  <span className={styles.gmailName}>{a.address}</span>
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </Popup>
+
+          <ConfirmPopup
+            open={addressDialog === "stop"}
+            title={t(locale, "connections.stop")}
+            message={
+              (selectedAddress?.address ?? "") +
+              " — " +
+              t(locale, "connections.stopHelp")
+            }
+            confirmLabel={t(locale, "connections.stop")}
+            cancelLabel={t(locale, "common.cancel")}
+            onConfirm={() => void stopAccess()}
+            onClose={() => setAddressDialog(null)}
+          />
           <AgentAvatarPicker
             open={pickerOpen}
             agentName={agent.name}
@@ -2840,7 +3042,7 @@ export function AgentDetailPopup({
                     : confirm.kind === "show_auth"
                       ? msg(locale, "C09", { agent: agent.name })
                       : confirm.kind === "delete_address"
-                        ? msg(locale, "C01")
+                        ? confirm.address.address + " — " + msg(locale, "C01")
                         : confirm.kind === "transfer_address"
                           ? t(locale, "agent.address.transferConfirm", {
                               address: confirm.address.address,

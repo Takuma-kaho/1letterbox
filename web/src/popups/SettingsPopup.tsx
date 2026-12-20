@@ -8,12 +8,12 @@ import {
   CreditCard,
   Database,
   History,
-  Mail,
+  Link2,
   SlidersHorizontal,
   UserRound,
   X,
 } from "lucide-react";
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { ModalShell } from "../components/ModalShell";
 import { cx } from "../components/cx";
 import { t } from "../lib/i18n";
@@ -52,7 +52,7 @@ function sectionIcon(section: SettingsSection) {
     case "general":
       return <SlidersHorizontal size={14} strokeWidth={1.75} />;
     case "connections":
-      return <Mail size={14} strokeWidth={1.75} />;
+      return <Link2 size={14} strokeWidth={1.75} />;
     case "notifications":
       return <Bell size={14} strokeWidth={1.75} />;
     case "activity":
@@ -60,6 +60,38 @@ function sectionIcon(section: SettingsSection) {
     case "data":
       return <Database size={14} strokeWidth={1.75} />;
   }
+}
+
+function ActiveMarker({ active }: { active: SettingsSection }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = marker.current;
+    const nav = node?.parentElement;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!node || !nav || !item) return;
+    function place() {
+      if (!node || !item) return;
+      node.style.transform =
+        "translate(" + item.offsetLeft + "px," + item.offsetTop + "px)";
+      node.style.width = item.offsetWidth + "px";
+      node.style.height = item.offsetHeight + "px";
+    }
+    // Start at the selected tab, including when opening a deep link.
+    const initial = !node.style.transform;
+    if (initial) node.style.transition = "none";
+    place();
+    if (initial) {
+      node.getBoundingClientRect();
+      node.style.transition = "";
+    }
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(nav);
+    for (const button of nav.querySelectorAll("button"))
+      observer.observe(button);
+    return () => observer.disconnect();
+  }, [active]);
+  return <span ref={marker} className={styles.marker} aria-hidden="true" />;
 }
 
 export type SettingsPopupProps = {
@@ -123,6 +155,7 @@ export function SettingsPopup({
           className={styles.sidebar}
           aria-label={t(locale, "settings.title")}
         >
+          <ActiveMarker active={active} />
           {items.map((item) => {
             const isCurrent = item.id === active;
             return (

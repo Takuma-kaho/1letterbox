@@ -4,6 +4,16 @@
 // anything are checked by origin as well.
 
 export const SESSION_COOKIE = "__Host-session";
+export const ACTIVE = "__Host-active";
+export const TRUST = "__Host-device";
+export function slotName(slot: string) {
+  return "__Host-box-" + slot;
+}
+export function activeName(request: Request, name = SESSION_COOKIE) {
+  const slot = cookieValue(request, ACTIVE);
+  if (!slot || !/^[a-f0-9]{32}$/.test(slot)) return name;
+  return name === TRUST ? TRUST + "-" + slot : slotName(slot);
+}
 export const LOGIN_STATE_COOKIE = "__Host-login";
 export const GOOGLE_STATE_COOKIE = "__Host-google";
 
@@ -21,6 +31,8 @@ export function clearCookie(name: string): string {
 
 /** The value of one cookie, or null. */
 export function cookieValue(request: Request, name: string): string | null {
+  if (name === SESSION_COOKIE || name === TRUST)
+    name = activeName(request, name);
   for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
     const [key, ...rest] = part.trim().split("=");
     if (key === name) return rest.join("=");

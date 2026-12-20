@@ -384,7 +384,7 @@ describe("Home popups", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("shows OAuth guidance without calling API and issues a key once on key tab", async () => {
+  it("shows provider-specific OAuth instructions and issues a key on demand", async () => {
     const api = createMockScreenApiClient(FIXED_CLOCK);
     const spy = vi.spyOn(api, "call");
 
@@ -394,8 +394,19 @@ describe("Home popups", () => {
       </AppProvider>,
     );
 
-    expect(screen.getByLabelText("MCP endpoint URL")).toBeDefined();
-    fireEvent.click(screen.getByRole("radio", { name: "API key" }));
+    for (const [provider, command] of [
+      ["Codex", "codex mcp add 1letterbox --url "],
+      ["Claude Code", "claude mcp add --transport http 1letterbox "],
+      ["Muse", ""],
+      ["Other", ""],
+    ] as const) {
+      fireEvent.click(screen.getByText(provider));
+      expect(screen.getByLabelText("MCP endpoint URL").textContent).toBe(
+        command + window.location.origin + "/mcp",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Prev" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "API key" }));
     fireEvent.change(screen.getByLabelText("Agent name"), {
       target: { value: "Key-Bot" },
     });
@@ -405,7 +416,7 @@ describe("Home popups", () => {
     expect(spy).toHaveBeenCalledWith("register_agent", { name: "Key-Bot" });
   });
 
-  it("filters command palette results in SearchPopup, supports bottom filter pills, and navigates", async () => {
+  it("filters command palette results in SearchPopup, supports bottom filter tabs, and navigates", async () => {
     const navigate = vi.fn();
     const onClose = vi.fn();
     const onOpenRegister = vi.fn();
@@ -419,7 +430,9 @@ describe("Home popups", () => {
 
     expect(await screen.findByText("Acme Shop")).toBeDefined();
     // Bottom sliding filter bar switches between Agents, Addresses, Mail, Actions.
-    fireEvent.click(screen.getByRole("radio", { name: "Actions" }));
+    const actions = screen.getByRole("radio", { name: "Actions" });
+    fireEvent.click(actions);
+    expect(actions.getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText("Acme Shop")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Register agent/ }));
     expect(onClose).toHaveBeenCalledTimes(1);

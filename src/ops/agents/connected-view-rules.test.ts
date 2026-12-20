@@ -75,7 +75,7 @@ describe("connected view rules", () => {
         expires_at: Number.MAX_SAFE_INTEGER,
       });
       const outcome = await connectAgentInStore(
-        { db, clock: t.clock },
+        { db, clock: t.clock, edition: "self-hosted" },
         {
           session_token: token,
           consent_hash: "page",
@@ -84,6 +84,17 @@ describe("connected view rules", () => {
         },
       );
       if (outcome.kind !== "ok") throw new Error("Expected a new agent.");
+      const hosted = await connectAgentInStore(
+        { db, clock: t.clock, edition: "hosted" },
+        {
+          session_token: token,
+          consent_hash: "hosted",
+          app: { app_name: "Example", app_key: "host:example.org" },
+          agent: { kind: "new", name: "Hosted" },
+        },
+      );
+      if (hosted.kind !== "ok") throw Error("Expected a hosted agent");
+      expect(connectedRules(db, hosted.agent_id)).toEqual([]);
       expect(connectedRules(db, outcome.agent_id)).toMatchObject([
         {
           address_id: connection.address_id,

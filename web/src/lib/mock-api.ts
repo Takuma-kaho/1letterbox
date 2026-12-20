@@ -920,7 +920,14 @@ export function createMockScreenApiClient(
               mode: input.value.mode,
             });
           }
-        } else if (input.item === "personal_sender") {
+        } else if (
+          input.item === "personal_sender" ||
+          input.item === "personal_access"
+        ) {
+          if (input.item === "personal_access")
+            agent.view_rules = agent.view_rules.filter(
+              (r) => r.address_id !== input.value.address_id,
+            );
           agent.personal_senders = agent.personal_senders.filter(
             (p) => p.address_id !== input.value.address_id,
           );
@@ -1036,6 +1043,50 @@ export function createMockScreenApiClient(
               shared_with: [...a.shared_with],
             })),
           },
+        };
+      }
+      case "create_agent_address": {
+        const input = SCREEN_API.create_agent_address.input.parse(rawInput);
+        const agent = agents.find(
+          (a) => a.agent_id === input.agent_id && a.status === "active",
+        );
+        if (!agent) return { status: "not_found", message_id: "A07" };
+        const address_id = newId(AddressId);
+        const address = address_id.slice(4) + "@agent.example.com";
+        addresses.unshift({
+          address_id,
+          address,
+          kind: "dedicated",
+          status: "active",
+          paused_by: null,
+          owner_agent_id: agent.agent_id,
+          owner_agent_name: agent.name,
+          services: [
+            {
+              entry_id: newId(LedgerEntryId),
+              service_id: input.service ? newId(ServiceId) : null,
+              name: input.service ?? null,
+              source: "issued",
+              domains: [],
+            },
+          ],
+          shared_with: [],
+          created_at: toIso(now),
+        });
+        agent.view_rules.push({
+          rule_id: newId(ViewRuleId),
+          address_id,
+          address,
+          sender: null,
+          service_id: null,
+          service: null,
+          mail_kind: null,
+          origin: "issued",
+        });
+        return {
+          status: "ok",
+          message_id: "A28",
+          data: { address_id, address },
         };
       }
       case "add_address_service": {

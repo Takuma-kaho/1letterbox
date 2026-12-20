@@ -80,6 +80,8 @@
 | `last_used_at` | INTEGER | |
 | `expires_at` | INTEGER | 最後に使ってから30日 |
 
+ホスティング版の `paused_browsers` は切り替えで配信を止めたセッションの `session_id` のみを保存する。`sessions` の削除時に連動して消す。
+
 ### 3-3. `notification_targets`
 
 | 項目 | 型 | 中身 |

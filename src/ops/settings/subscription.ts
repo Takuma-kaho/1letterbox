@@ -3,7 +3,7 @@ import { upcomingExpiry, applyRetention } from "../../store/retention";
 import { billing, reflect, type Snapshot } from "./billing";
 import { z } from "zod";
 import { systemClock } from "../../shared/clock";
-import { Plan, planLimits } from "../../shared/contract";
+import { Plan, planLimits, nextCycle } from "../../shared/contract";
 import { decryptSecret, importSecretKey, sha256Hex } from "../../shared/crypto";
 import { type UserId } from "../../shared/ids";
 import { directory } from "../../store/directory";
@@ -31,21 +31,7 @@ const Change = z.strictObject({
   keep: Keep.optional(),
 });
 const Pending = z.object({ plan: Plan, at: z.number(), keep: Keep.nullable() });
-export function nextCycle(start: number, annual: boolean, now: number) {
-  const anchor = new Date(start);
-  const day = anchor.getUTCDate();
-  const date = new Date(start);
-  date.setUTCDate(1);
-  do {
-    date.setUTCDate(1);
-    date.setUTCMonth(date.getUTCMonth() + (annual ? 12 : 1));
-    const last = new Date(
-      Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0),
-    );
-    date.setUTCDate(Math.min(day, last.getUTCDate()));
-  } while (date.getTime() <= now);
-  return date.getTime();
-}
+export { nextCycle };
 function validateKeep(rows: { id: string }[], keep: string[], max: number) {
   if (
     new Set(keep).size !== keep.length ||
@@ -90,6 +76,7 @@ async function readSubscription(
       id: a.id,
       label: a.address,
       paused: planPaused(db, a.address_id),
+      ready: a.status === "connected" || a.send_status === "connected",
     }));
   const sends = dedicatedUsage(db, now);
   const contract = kv.get<Snapshot>("billing");
@@ -136,13 +123,33 @@ export async function subscription(
 ) {
   const state = await readSubscription(env, owner, store, session);
   if (env.BILLING) store.kv.put("billing-linked", true);
+  const requested = z
+    .strictObject({
+      details: z.literal(true),
+      history: z.literal(true).optional(),
+    })
+    .safeParse(change);
+  if (state.billing && requested.success) {
+    const { details } = await billing(env, owner, "details");
+    if (!details) throw Error("Payment details unavailable");
+    // Older tabs only accept date and amount.
+    return {
+      card: details.card,
+      invoices: requested.data.history
+        ? details.invoices
+        : (details.invoices?.map(({ at, cents }) => ({ at, cents })) ?? null),
+    };
+  }
   if (change === undefined) {
     if (!state.billing) return state;
     try {
-      const { snapshot } = await billing(env, owner, "read");
+      const { snapshot, hasCustomer } = await billing(env, owner, "read");
       if (!snapshot) throw Error("No contract");
       await reflect(env, owner, store, snapshot);
-      return await readSubscription(env, owner, store, session);
+      return {
+        ...(await readSubscription(env, owner, store, session)),
+        hasCustomer,
+      };
     } catch {
       return { ...state, stale: true };
     }

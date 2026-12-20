@@ -1,3 +1,4 @@
+import { slotHeaders, checkSlot } from "../lib/browser-slot";
 import {
   startAuthentication,
   startRegistration,
@@ -16,14 +17,16 @@ export async function request<T>(
 ) {
   const result = await fetch(path, {
     cache: "no-store",
+    headers: slotHeaders(),
     ...(input === undefined
       ? {}
       : {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...slotHeaders(), "Content-Type": "application/json" },
           body: JSON.stringify(input),
         }),
   });
+  checkSlot(result);
   if (!result.ok) throw Error("Request refused");
   return schema.parse(await result.json());
 }

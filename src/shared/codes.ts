@@ -304,6 +304,7 @@ export const USER_OPERATION_NAMES = [
   "resume_agent",
   "change_agent_permission",
   "list_addresses",
+  "create_agent_address",
   "add_address_service",
   "update_address_service",
   "remove_address_service",

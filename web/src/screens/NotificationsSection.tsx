@@ -41,7 +41,14 @@ export function NotificationsSection({
   onSubscribe?: (publicKey: string) => Promise<BrowserSubscribeOutcome>;
   userAgent?: string;
 } = {}) {
-  const { locale, api, showToast } = useApp();
+  const {
+    locale,
+    api,
+    showToast,
+    noticeHidden,
+    setNoticeHidden,
+    refreshSummary,
+  } = useApp();
   const [targets, setTargets] = useState<ScreenNotificationTarget[] | null>(
     null,
   );
@@ -77,7 +84,7 @@ export function NotificationsSection({
     const { status, message_params: params } = outcome.result;
     if (status === "ok") {
       showToast({ message: msg(locale, "I05") });
-      await load();
+      await Promise.all([load(), refreshSummary()]);
       return null;
     }
     if (status === "not_available") return t(locale, "notifications.noKey");
@@ -141,7 +148,7 @@ export function NotificationsSection({
     });
     if (outcome.kind === "result" && outcome.result.status === "ok") {
       showToast({ message: msg(locale, outcome.result.message_id) });
-      await load();
+      await Promise.all([load(), refreshSummary()]);
     } else {
       showToast({ message: msg(locale, "E02"), tone: "danger" });
     }
@@ -282,6 +289,15 @@ export function NotificationsSection({
         </section>
       )}
 
+      {noticeHidden && targets?.length === 0 && (
+        <button
+          type="button"
+          className={styles.restore}
+          onClick={() => setNoticeHidden(false)}
+        >
+          {t(locale, "notifications.restore")}
+        </button>
+      )}
       <AddTargetPopup
         kind={form}
         onClose={() => setForm(null)}

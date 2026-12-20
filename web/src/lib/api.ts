@@ -1,3 +1,4 @@
+import { slotHeaders, checkSlot } from "./browser-slot";
 // Typed screen API client boundary validated against src/shared/screen-api.ts.
 // Both the real HTTP client (/api/ops/{operation}) and the in-memory stage 5
 // mock implement ScreenApiClient so screens never need to change when wiring
@@ -74,10 +75,11 @@ export function createHttpScreenApiClient(
       try {
         const response = await fetch(`/api/ops/${operation}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...slotHeaders(), "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify(checkedInput),
         });
+        checkSlot(response);
         if (response.status === 401) {
           onUnauthorized?.();
           return { kind: "unauthorized" };
@@ -96,10 +98,11 @@ export function createHttpScreenApiClient(
       try {
         const response = await fetch("/api/ops/export_data", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...slotHeaders(), "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify(checkedInput),
         });
+        checkSlot(response);
         if (response.status === 401) {
           onUnauthorized?.();
           return { kind: "unauthorized" };

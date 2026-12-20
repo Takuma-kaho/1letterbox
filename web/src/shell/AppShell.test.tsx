@@ -1,3 +1,4 @@
+import { NotificationsSection } from "../screens/NotificationsSection";
 import {
   act,
   cleanup,
@@ -217,4 +218,111 @@ describe("router and AppShell", () => {
     );
     expect(navigate).toHaveBeenCalledWith("/mail");
   });
+});
+
+it("keeps help in the menu and selects accounts without revoking a session", async () => {
+  const tag = document.createElement("meta");
+  tag.name = "edition";
+  tag.content = "hosted";
+  document.head.append(tag);
+  const api = createMockScreenApiClient(FIXED_CLOCK);
+  const calls = vi.spyOn(api, "call");
+  const fetcher = vi.fn(() =>
+    Promise.resolve(
+      Response.json({
+        accounts: [
+          {
+            name: "First",
+            email: "first@example.org",
+            slot: "one",
+            provider: "google",
+            current: true,
+          },
+          {
+            name: "Second",
+            email: "second@example.org",
+            slot: "two",
+            provider: "github",
+            current: false,
+          },
+        ],
+        canAdd: true,
+      }),
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  try {
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AppShell activeNav="home" onOpenSearch={vi.fn()} onGuide={vi.fn()}>
+          Home
+        </AppShell>
+      </AppProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Help center" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Account and settings" }),
+    );
+    expect(screen.getByRole("menuitem", { name: /help center/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Switch account" }));
+    const options = await screen.findAllByRole("menuitemradio");
+    expect(options[0]?.getAttribute("aria-checked")).toBe("true");
+    expect(options[1]?.textContent).toContain("second@example.org");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Add another account" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: /Google/ }).getAttribute("href"),
+    ).toContain("add=1");
+    expect(calls.mock.calls.some(([op]) => op === "revoke_session")).toBe(
+      false,
+    );
+  } finally {
+    tag.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("dismisses only W01, persists it per account and restores the reminder from notifications", async () => {
+  const api = createMockScreenApiClient(FIXED_CLOCK);
+  const listed = await api.call("list_notification_targets", {});
+  if (listed.kind !== "result" || !listed.result.data)
+    throw Error("No targets");
+  for (const { target_id } of [...listed.result.data.targets])
+    await api.call("remove_notification_target", { target_id });
+  const key = document.createElement("meta");
+  key.name = "notice-key";
+  document.head.append(key);
+  function show(value: string) {
+    key.content = value;
+    return render(
+      <AppProvider api={api} navigate={vi.fn()} locale="en">
+        <AppShell activeNav="home" onOpenSearch={vi.fn()}>
+          Home
+        </AppShell>
+        <NotificationsSection />
+      </AppProvider>,
+    );
+  }
+  try {
+    const first = show("first");
+    const hide = { name: "Dismiss notification reminder" };
+    fireEvent.click(await screen.findByRole("button", hide));
+    expect(screen.queryByRole("button", hide)).toBeNull();
+    expect(screen.getByText(/Muse-Dev/)).toBeTruthy();
+    first.unmount();
+    const other = show("other");
+    expect(await screen.findByRole("button", hide)).toBeTruthy();
+    other.unmount();
+    show("first");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Show the notification reminder on Home again",
+      }),
+    );
+    expect(await screen.findByRole("button", hide)).toBeTruthy();
+  } finally {
+    key.remove();
+    localStorage.removeItem("1lb:notice:W01:first");
+  }
 });

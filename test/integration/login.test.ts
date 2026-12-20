@@ -37,7 +37,10 @@ describe("GET /login", () => {
   it("shows one GitHub button in the browser's language, with strict page headers", async () => {
     const response = await get("/login", { "Accept-Language": "ja" });
     const body = await response.text();
+    expect(body).toContain(">ログイン</h1>");
+    expect(body).toContain("セルフホスト版");
     expect(body).toContain("GitHubでログイン");
+    expect(body).not.toContain("/auth/google/");
     expect(body).toContain('href="/auth/github/login?return=%2F"');
     expect(body).toContain('class="auth-bg" aria-hidden="true"');
     expect(body).toContain("linear-gradient(170deg");

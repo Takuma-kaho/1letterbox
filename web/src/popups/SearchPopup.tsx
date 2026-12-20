@@ -1,7 +1,7 @@
 // Command-palette style global search popup (Cmd/Ctrl+K or top bar search button).
 // Fixed height with borderless top search bar, grouped results (Quick Actions,
 // Agents, Addresses & Services, Mail), keyboard navigation, and a bottom
-// pinned sliding-pill filter bar.
+// pinned filter bar matching the inbox tabs.
 // See docs/04_design/01_external/11_ui_design.md「4. ポップアップ（モーダル）の共通規範」
 import { AlertTriangle, Mail, Plus, Search, Settings, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -609,8 +609,8 @@ export function SearchPopup({
         <div className={styles.filterScroll}>
           <SegmentedControl
             ariaLabel={t(locale, "search.title")}
-            variant="pill"
-            size="sm"
+            variant="rect"
+            size="lg"
             value={filter}
             onChange={setFilter}
             options={[

@@ -1,7 +1,13 @@
+import {
+  browserAccounts,
+  forgetCurrent,
+  savedLogin,
+  selectLogin,
+} from "./browser-accounts";
 import { handleGoogle } from "./handle-google";
 import { accountInfo } from "../../ops/settings/subscription";
 import * as login from "../../ops/auth/hosted";
-import { sessionRoute } from "../../ops/auth/route";
+import { sessionRoute, sessionTag, noticeKey } from "../../ops/auth/route";
 import { pickLocale } from "../../shared/i18n";
 import { randomPart } from "../../shared/ids";
 import { SESSION_TTL_MS } from "../../shared/config";
@@ -10,6 +16,9 @@ import { isSiteRoute, serveSite } from "../web/hosted-site";
 import { hostedWeb } from "../web/hosted";
 import { AUTHORIZE_PATH, handleConsent } from "./handle-consent";
 import {
+  ACTIVE,
+  TRUST,
+  activeName,
   SESSION_COOKIE,
   cookieValue,
   setCookie,
@@ -19,7 +28,6 @@ import {
 import { pkceChallenge } from "./pkce";
 
 const STEP = "__Host-onboard",
-  TRUST = "__Host-device",
   ATTEMPT = "__Host-challenge";
 const ttl = SESSION_TTL_MS / 1000;
 function reply(
@@ -58,12 +66,19 @@ function reply(
     { headers },
   );
 }
-async function shell(response: Response) {
+async function shell(response: Response, token?: string, notice?: string) {
   if (!response.ok) return response;
   return new Response(
     (await response.text()).replace(
       "<head>",
-      '<head><meta name="edition" content="hosted">',
+      '<head><meta name="edition" content="hosted">' +
+        (token
+          ? '<meta name="browser-slot" content="' +
+            (await sessionTag(token)) +
+            '"><meta name="notice-key" content="' +
+            notice +
+            '">'
+          : ""),
     ),
     { headers: SPA_HEADERS },
   );
@@ -80,6 +95,27 @@ export async function hostedEntry(
     search,
   } = new URL(request.url);
   const session = cookieValue(request, SESSION_COOKIE);
+  async function signedIn(
+    result: Parameters<typeof reply>[0],
+    redirect = false,
+  ) {
+    if (result.token && (session || cookieValue(request, ACTIVE))) {
+      const { token, trust, ...rest } = result;
+      const response = reply(rest, redirect);
+      await selectLogin(request, env, response.headers, token, trust);
+      response.headers.append("Set-Cookie", clearCookie(STEP));
+      return response;
+    }
+    const response = reply(result, redirect);
+    if (!result.token && result.trust && cookieValue(request, ACTIVE)) {
+      response.headers.append("Set-Cookie", clearCookie(TRUST));
+      response.headers.append(
+        "Set-Cookie",
+        setCookie(activeName(request, TRUST), result.trust, ttl),
+      );
+    }
+    return response;
+  }
   const step = cookieValue(request, STEP) ?? "";
   const get = request.method === "GET";
   const browser = {
@@ -90,6 +126,9 @@ export async function hostedEntry(
   try {
     if (env.HOSTED_SITE && isSiteRoute(request.method, path))
       return serveSite(request, env);
+    const expected = request.headers.get("X-1LB-Slot");
+    if (expected && (!session || expected !== (await sessionTag(session))))
+      return new Response(null, { status: 409 });
     if (path === "/api/account") {
       if (
         !get &&
@@ -123,7 +162,8 @@ export async function hostedEntry(
         isSpaRoute(value.split("?")[0] ?? "")
           ? value
           : "/";
-      if (session && (await sessionRoute(env, session)))
+      const adding = q.get("add") === "1";
+      if (!adding && session && (await sessionRoute(env, session)))
         return reply({ url: back }, true);
       const verifier = randomPart(64);
       return reply(
@@ -135,12 +175,13 @@ export async function hostedEntry(
           request.headers.get("CF-Connecting-IP") ?? "unknown",
           verifier,
           await pkceChallenge(verifier),
+          adding,
         ),
         true,
       );
     }
     if (get && path.startsWith("/auth/return/"))
-      return reply(
+      return await signedIn(
         await login.finish(
           env,
           step,
@@ -148,6 +189,7 @@ export async function hostedEntry(
           q.get("state") ?? "",
           q.get("code") ?? "",
           browser,
+          (owner) => savedLogin(request, env, owner),
         ),
         true,
       );
@@ -161,6 +203,8 @@ export async function hostedEntry(
       const raw = await request.text();
       if (raw.length > 65536) return new Response(null, { status: 413 });
       const body: unknown = JSON.parse(raw);
+      if (path === "/auth/accounts")
+        return await browserAccounts(request, env, body);
       if (path === "/auth/withdraw/start") {
         const verifier = randomPart(64);
         return reply(
@@ -178,12 +222,13 @@ export async function hostedEntry(
         const response = reply({ url: "/login" });
         for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
           response.headers.append("Set-Cookie", clearCookie(name));
+        await forgetCurrent(request, env, response.headers);
         return response;
       }
       if (path === "/auth/contact")
         return reply(await login.contact(env, step, body));
       if (path === "/auth/enroll")
-        return reply(await login.enroll(env, step, body, browser));
+        return await signedIn(await login.enroll(env, step, body, browser));
       if (path === "/auth/options")
         return reply(
           await login.options(env, step, session, body),
@@ -191,7 +236,7 @@ export async function hostedEntry(
           true,
         );
       if (path === "/auth/verify")
-        return reply(
+        return await signedIn(
           await login.verify(
             env,
             step,
@@ -209,6 +254,7 @@ export async function hostedEntry(
         return reply({ url: "/" }, true);
       for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
         response.headers.append("Set-Cookie", clearCookie(name));
+      await forgetCurrent(request, env, response.headers);
       return response;
     }
     if (get && ["/login", "/signup", "/join", "/verify"].includes(path))
@@ -236,10 +282,10 @@ export async function hostedEntry(
         );
       const page = await handleWeb(request, scoped);
       if (!page) return new Response(null, { status: 404 });
-      const response = await shell(page);
+      const response = await shell(page, session, await noticeKey(scoped));
       response.headers.append(
         "Set-Cookie",
-        setCookie(SESSION_COOKIE, session, ttl),
+        setCookie(activeName(request), session, ttl),
       );
       return response;
     }

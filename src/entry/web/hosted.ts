@@ -7,7 +7,12 @@ import { fileResponse } from "../files/handle-file-link";
 import { sessionRoute } from "../../ops/auth/route";
 import { handleApi } from "../api/handle-api";
 import { SESSION_TTL_MS } from "../../shared/config";
-import { cookieValue, SESSION_COOKIE, setCookie } from "../auth/cookies";
+import {
+  cookieValue,
+  SESSION_COOKIE,
+  activeName,
+  setCookie,
+} from "../auth/cookies";
 import { handleWeb } from "./handle-web";
 
 /** Keep login setup, update controls and unscoped downloads off this path. */
@@ -43,7 +48,7 @@ export async function hostedWeb(request: Request, env: Env): Promise<Response> {
     ) {
       response.headers.append(
         "Set-Cookie",
-        setCookie(SESSION_COOKIE, token, SESSION_TTL_MS / 1000),
+        setCookie(activeName(request), token, SESSION_TTL_MS / 1000),
       );
     }
     return response;

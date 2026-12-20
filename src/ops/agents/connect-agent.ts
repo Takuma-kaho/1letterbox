@@ -13,8 +13,7 @@
 // One consent page makes one connection, even when its decision is sent
 // twice (a double press): the second gets the first's connection, and goes
 // back to the app the same way.
-// New agents start with the narrowest settings, except that they may read
-// personal mail.
+// Only self-hosted agents automatically receive personal mailbox rules.
 // See docs/04_design/01_external/07_security.md「4-2. エージェント」 and
 // docs/04_design/02_internal/02_external_interface.md「3-1. つなぎ方」
 import type { Clock } from "../../shared/clock";
@@ -153,7 +152,12 @@ export function connectOAuthAgent(
 
 /** connectOAuthAgent, inside the data store. */
 export async function connectAgentInStore(
-  deps: { db: Db; clock: Clock; maximum?: number | null },
+  deps: {
+    db: Db;
+    clock: Clock;
+    maximum?: number | null;
+    edition?: "hosted" | "self-hosted";
+  },
   input: ConnectInput,
 ): Promise<ConnectOutcome> {
   const tokenHash = await sha256Hex(input.session_token);
@@ -196,7 +200,8 @@ export async function connectAgentInStore(
       revoked_at: null,
     });
     const credentialId = insertOauthCredential(deps.db, now, agentId, input);
-    grantPersonalAddressesToNewAgent(deps.db, agentId, now);
+    if (deps.edition === "self-hosted")
+      grantPersonalAddressesToNewAgent(deps.db, agentId, now);
     insertAuditLog(deps.db, {
       id: newId(AuditLogId),
       at: now,

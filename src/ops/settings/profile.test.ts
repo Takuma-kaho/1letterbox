@@ -36,6 +36,23 @@ async function setup(db: Db) {
   return approvalHarness(db, OPS, undefined, undefined, { files: env.FILES });
 }
 
+it("only includes onboarding metadata for clients requesting it", async () => {
+  const { current, legacy } = await withDb(async (db) => {
+    const t = await setup(db);
+    return {
+      current: await t.userCall("get_home_summary", { include_setup: true }),
+      legacy: await t.userCall("get_home_summary", {}),
+    };
+  });
+  expect(current).toMatchObject({
+    result: {
+      data: {
+        setup: { firstAgent: false, accountCreatedAt: userRow().created_at },
+      },
+    },
+  });
+  expect(legacy).not.toHaveProperty("result.data.setup");
+});
 describe("rename_profile", () => {
   it("shows the GitHub login until a name is set, and goes back to it when the name is emptied", async () => {
     const outcome = await withDb(async (db) => {

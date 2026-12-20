@@ -27,7 +27,7 @@ afterEach(() => {
 const FORWARD = "abcdefghijklmnopqrstuvwx@agent.example.com";
 
 /** A screen API that keeps connections in memory, so tests can change them. */
-function fakeApi() {
+function fakeApi(limit: number | null = null) {
   const state: { connections: ScreenMailConnection[] } = { connections: [] };
   const calls: { operation: string; input: unknown }[] = [];
   const api: ScreenApiClient = {
@@ -38,7 +38,10 @@ function fakeApi() {
         raw = {
           status: "ok",
           message_id: "I05",
-          data: { connections: state.connections.map((c) => ({ ...c })) },
+          data: {
+            limit,
+            connections: state.connections.map((c) => ({ ...c })),
+          },
         };
       } else if (operation === "connect_mail") {
         const c: ScreenMailConnection = {
@@ -119,7 +122,10 @@ function renderSection(api: ScreenApiClient) {
 }
 
 async function connectAddress() {
-  fireEvent.change(screen.getByLabelText("Personal address"), {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Gmail account" }),
+  );
+  fireEvent.change(screen.getByLabelText("Gmail address"), {
     target: { value: "someone@personal.example" },
   });
   await act(async () => {
@@ -245,6 +251,9 @@ describe("MailConnectionsSection", () => {
     state.connections.push(c);
     const onStartSending = renderSection(api);
     fireEvent.click(
+      await screen.findByRole("radio", { name: "Gmail Sending" }),
+    );
+    fireEvent.click(
       await screen.findByRole("button", { name: "Connect sending" }),
     );
     expect(onStartSending).toHaveBeenCalledWith(c.address_id);
@@ -258,9 +267,10 @@ describe("MailConnectionsSection", () => {
     });
     state.connections.push(c);
     renderSection(api);
-    expect(
-      await screen.findByText(/Connected · someone@personal\.example/),
-    ).toBeDefined();
+    fireEvent.click(
+      await screen.findByRole("radio", { name: "Gmail Sending" }),
+    );
+    expect(await screen.findByText("someone@personal.example")).toBeDefined();
     await act(async () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Disconnect sending" }),
@@ -318,5 +328,42 @@ describe("MailConnectionsSection", () => {
         "Permission to send mail was not given. Connect again and tick the permission to send.",
       ),
     ).toBeDefined();
+  });
+});
+
+it("keeps the Gmail add button at the Free limit without starting another connection", async () => {
+  const { state, api, calls } = fakeApi(1);
+  state.connections.push(
+    connected({ send_status: "not_connected", send_account: null }),
+  );
+  renderConnections(api);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Gmail account" }),
+  );
+  expect(screen.getByRole("button", { name: "View plan" })).toBeDefined();
+  expect(screen.queryByLabelText("Gmail address")).toBeNull();
+  expect(calls.some((c) => c.operation === "connect_mail")).toBe(false);
+});
+it("opens the Gmail form alongside a connected account and rejects duplicates", async () => {
+  const { state, api, calls } = fakeApi();
+  state.connections.push(
+    connected({ send_status: "not_connected", send_account: null }),
+  );
+  renderConnections(api);
+  await connectAddress();
+  expect(
+    screen.getByText("This Gmail account is already listed."),
+  ).toBeDefined();
+  expect(calls.some((c) => c.operation === "connect_mail")).toBe(false);
+  fireEvent.change(screen.getByLabelText("Gmail address"), {
+    target: { value: "another@example.org" },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await Promise.resolve();
+  });
+  expect(calls).toContainEqual({
+    operation: "connect_mail",
+    input: { address: "another@example.org" },
   });
 });

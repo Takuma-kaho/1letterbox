@@ -1,3 +1,12 @@
+import { systemClock } from "../../src/shared/clock";
+import { tenantOf } from "../../src/store/data-store";
+import { attachBrowser, browserActive } from "../../src/store/browser-notices";
+import { listSessions } from "../../src/store/sessions";
+import {
+  insertNotificationTarget,
+  listNotificationTargets,
+} from "../../src/store/notification-targets";
+import { newId, NotificationTargetId } from "../../src/shared/ids";
 import { it, expect, beforeAll, vi, afterEach } from "vitest";
 import { env, exports } from "cloudflare:workers";
 import { setup, personal, api } from "./fixtures";
@@ -374,3 +383,142 @@ it.each(["google", "github"])(
     expect(send.mock.calls[0]?.[1].redirect).toBe("manual");
   },
 );
+
+it("SEC15 switches only between valid browser logins and restores just their own push targets", async () => {
+  const jar = new Map<string, string>();
+  const cookies = () => Array.from(jar, ([k, v]) => k + "=" + v).join("; ");
+  function apply(res: Response) {
+    for (const header of res.headers.getSetCookie()) {
+      expect(header).toContain("Secure; HttpOnly; SameSite=Lax");
+      const [k, v] = header.split(";")[0]!.split("=");
+      if (v) jar.set(k!, v);
+      else jar.delete(k!);
+    }
+  }
+  async function add(name: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Response.json(
+          url.includes("token")
+            ? { access_token: "provider" }
+            : { sub: name, email: name + "@example.org", email_verified: true },
+        ),
+      ),
+    );
+    const start = await hostedEntry(
+      new Request(ORIGIN + "/auth/start/google?mode=signup&add=1", {
+        headers: { Cookie: cookies(), "CF-Connecting-IP": "192.0.2.77" },
+      }),
+      app,
+      () => {},
+    );
+    const state = new URL(start.headers.get("location")!).searchParams.get(
+      "state",
+    );
+    apply(start);
+    const auth = await call(
+      "/auth/return/google?code=c&state=" + state,
+      cookies(),
+    );
+    apply(auth);
+    if (auth.headers.get("location") === "/join") {
+      const joined = await call("/auth/enroll", cookies(), {
+        plan: "free",
+        accepted: true,
+      });
+      expect(joined.status).toBe(200);
+      apply(joined);
+    } else expect(auth.headers.get("location")).toBe("/");
+  }
+  const path = "/auth/accounts";
+  await add("firstbox");
+  const first = jar.get("__Host-session")!;
+  const scoped = await sessionRoute(env, first);
+  if (!scoped) throw Error("Missing initial session");
+  const tenant = tenantOf(scoped);
+  if (tenant.edition !== "hosted") throw Error("Missing owner");
+  const target = newId(NotificationTargetId);
+  const id = await personal(tenant.user_id, (db) => {
+    const session = listSessions(db)[0]!;
+    insertNotificationTarget(db, {
+      id: target,
+      kind: "web_push",
+      label: "Safari",
+      secret: new ArrayBuffer(32),
+      created_at: 1,
+    });
+    attachBrowser(db, session.id, target, 1);
+    return session.id;
+  });
+  const delivery = () =>
+    personal(tenant.user_id, (db) =>
+      browserActive(db, target, systemClock.now()),
+    );
+  expect(await delivery()).toBe(true);
+  await add("secondbox");
+  expect(await delivery()).toBe(false);
+  expect(
+    (await call(path, cookies(), "list", "https://other.example")).status,
+  ).toBe(403);
+  const list = async () =>
+    (await call(path, cookies(), "list")).json<{
+      accounts: { email: string; current: boolean; slot: string }[];
+    }>();
+  const data = await list();
+  expect(data.accounts.map((a) => [a.email, a.current])).toEqual([
+    ["secondbox@example.org", true],
+    ["firstbox@example.org", false],
+  ]);
+  expect(JSON.stringify(data)).not.toContain(first);
+  expect((await call(path, cookies(), tenant.user_id)).status).toBe(404);
+  const [secondSlot, firstSlot] = data.accounts.map((a) => a.slot);
+  const change = await call(path, cookies(), firstSlot);
+  expect(change.status).toBe(200);
+  apply(change);
+  expect(await delivery()).toBe(true);
+  expect((await list()).accounts[0]?.email).toBe("firstbox@example.org");
+  const stale = await hostedEntry(
+    new Request(ORIGIN + "/api/ops/list_sessions", {
+      method: "POST",
+      headers: { Cookie: cookies(), Origin: ORIGIN, "X-1LB-Slot": secondSlot! },
+      body: "{}",
+    }),
+    app,
+    () => {},
+  );
+  expect(stale.status).toBe(409);
+  await add("firstbox");
+  expect((await list()).accounts).toHaveLength(2);
+  expect(await delivery()).toBe(true);
+  apply(await call(path, cookies(), secondSlot));
+  expect(await delivery()).toBe(false);
+  expect((await api(first, "revoke_session", { session_id: id })).status).toBe(
+    200,
+  );
+  expect((await list()).accounts).toHaveLength(1);
+  expect((await call(path, cookies(), firstSlot)).status).toBe(404);
+  expect(
+    await personal(tenant.user_id, (db) => listNotificationTargets(db)),
+  ).toEqual([]);
+  const last = await call("/api/ops/list_sessions", cookies(), {});
+  const {
+    data: { sessions },
+  } = await last.json<{
+    data: { sessions: { session_id: string; current: boolean }[] };
+  }>();
+  const active = sessions.find((row) => row.current)!;
+  expect(
+    (
+      await call("/api/ops/revoke_session", cookies(), {
+        session_id: active.session_id,
+      })
+    ).status,
+  ).toBe(200);
+  const out = await call("/logged-out", cookies());
+  expect(out.headers.get("location")).toBe("/login");
+  apply(out);
+  expect(jar.has("__Host-active")).toBe(false);
+  expect(jar.has("__Host-box-" + secondSlot)).toBe(false);
+  expect((await call(path, cookies(), "list")).status).toBe(401);
+});

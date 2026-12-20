@@ -295,7 +295,26 @@
 }
 
 @media (max-width: 520px) {
+  .filterScroll {
+    width: 100%;
+  }
+  .filterScroll [role="radiogroup"] {
+    min-width: 100%;
+  }
+  .filterScroll button {
+    flex: 1 0 auto;
+    padding: 0 5px;
+    font-size: 12px;
+    height: 35px;
+  }
   .kbdHints {
     display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .filterScroll button {
+    font-size: 11px;
+    padding: 0 3px;
   }
 }

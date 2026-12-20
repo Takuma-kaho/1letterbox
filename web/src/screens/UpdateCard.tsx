@@ -9,8 +9,11 @@ import {
   Check,
   CheckCircle2,
   ExternalLink,
+  ChevronDown,
+  Server,
+  SlidersHorizontal,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { UPDATE_STEPS, type UpdateStep } from "../../../src/shared/codes";
 import { REPO_PATTERN } from "../../../src/shared/inputs";
 import type { ScreenOutput } from "../../../src/shared/screen-api";
@@ -75,9 +78,10 @@ export function deleteLegacySyncUrl(repo: string): string {
   return `https://github.com/${repo.trim()}/delete/main/.github/workflows/sync-upstream.yml`;
 }
 
-export function UpdateCard() {
+export function UpdateCard({ children }: { children: ReactNode }) {
   const { locale, api, showToast } = useApp();
   const [status, setStatus] = useState<Status | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingKey, setEditingKey] = useState(false);
   const [repo, setRepo] = useState("");
@@ -89,8 +93,12 @@ export function UpdateCard() {
 
   const load = useCallback(async () => {
     const outcome = await api.call("get_update_status", {});
-    if (outcome.kind === "result" && outcome.result.status === "ok")
-      setStatus(outcome.result.data ?? null);
+    const data =
+      outcome.kind === "result" && outcome.result.status === "ok"
+        ? outcome.result.data
+        : null;
+    setLoadFailed(!data);
+    if (data) setStatus(data);
   }, [api]);
 
   useEffect(() => {
@@ -152,7 +160,24 @@ export function UpdateCard() {
     }
   }
 
-  if (status === null) return null;
+  if (status === null)
+    return (
+      <>
+        <div className={general.settingRow}>
+          {loadFailed ? (
+            <>
+              <ErrorMessage message={msg(locale, "E02")} />
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                {t(locale, "common.retry")}
+              </Button>
+            </>
+          ) : (
+            <MatrixLoader label={t(locale, "common.loading")} />
+          )}
+        </div>
+        {children}
+      </>
+    );
   const { run, latest, key } = status;
   const target = run?.state === "running" ? run.target_version : null;
   const showSteps = run !== null && run.state !== "done";
@@ -162,81 +187,100 @@ export function UpdateCard() {
 
   return (
     <>
-      <div className={general.settingRow}>
-        <div className={general.settingCopy}>
-          <div className={general.versionLine}>
-            <span className={general.versionValue}>
-              v{status.current_version}
-            </span>
-            {target !== null ? (
-              <>
-                <span className={styles.arrow} aria-hidden="true">
-                  →
-                </span>
-                <span className={general.versionValue}>v{target}</span>
-              </>
-            ) : latest !== null ? (
-              <StatusTag
-                pill
-                tone="accent"
-                icon={<ArrowUpCircle size={12} strokeWidth={1.75} />}
-                label={`v${latest.version}`}
-              />
-            ) : (
+      <div className={styles.instance}>
+        <span className={styles.server}>
+          <Server size={19} strokeWidth={1.7} aria-hidden="true" />
+        </span>
+        <div className={styles.identity}>
+          <strong>1LetterBox</strong>
+          <span>{t(locale, "common.selfHosted")}</span>
+        </div>
+        <div className={general.versionLine}>
+          <span className={general.versionValue}>
+            v{status.current_version}
+          </span>
+          {target !== null ? (
+            <>
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
+              <span className={general.versionValue}>v{target}</span>
+            </>
+          ) : latest !== null ? (
+            <StatusTag
+              pill
+              tone="accent"
+              icon={<ArrowUpCircle size={12} strokeWidth={1.75} />}
+              label={`v${latest.version}`}
+            />
+          ) : (
+            !loadFailed &&
+            run?.state !== "failed" && (
               <span className={general.upToDate}>
                 {t(locale, "general.upToDate")}
               </span>
+            )
+          )}
+        </div>
+      </div>
+      {loadFailed && (
+        <div className={styles.notice}>
+          <ErrorMessage message={msg(locale, "E02")} />
+        </div>
+      )}
+      {(running || done || latest !== null) && (
+        <div className={general.settingRow}>
+          <div className={general.settingCopy}>
+            {running ? (
+              <p className={general.rowDesc}>
+                {t(locale, "general.updateRunning")}
+              </p>
+            ) : done ? (
+              <p className={cx(general.rowDesc, styles.done)}>
+                <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {msg(locale, "I17", { version: status.current_version })}
+                </span>
+              </p>
+            ) : (
+              latest !== null && (
+                <p className={general.rowDesc}>{msg(locale, "I07")}</p>
+              )
+            )}
+            {latest !== null && !running && (
+              <a
+                href={latest.release_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={general.releaseLink}
+              >
+                <span>{t(locale, "general.viewRelease")}</span>
+                <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
+              </a>
             )}
           </div>
           {running ? (
-            <p className={general.rowDesc}>
-              {t(locale, "general.updateRunning")}
-            </p>
-          ) : done ? (
-            <p className={cx(general.rowDesc, styles.done)}>
-              <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span>
-                {msg(locale, "I17", { version: status.current_version })}
+            <Button variant="secondary" size="sm" disabled>
+              <span className={styles.busyLabel}>
+                <MatrixLoader label={t(locale, "general.updating")} dot={2} />
+                <span>{t(locale, "general.updating")}</span>
               </span>
-            </p>
+            </Button>
           ) : (
-            latest !== null && (
-              <p className={general.rowDesc}>{msg(locale, "I07")}</p>
+            latest !== null &&
+            run?.state !== "failed" && (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={key === null || busy}
+                onClick={() => void startUpdate()}
+              >
+                {msg(locale, "I07", undefined, "action")}
+              </Button>
             )
           )}
-          {latest !== null && !running && (
-            <a
-              href={latest.release_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={general.releaseLink}
-            >
-              <span>{t(locale, "general.viewRelease")}</span>
-              <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-            </a>
-          )}
         </div>
-        {running ? (
-          <Button variant="secondary" size="sm" disabled>
-            <span className={styles.busyLabel}>
-              <MatrixLoader label={t(locale, "general.updating")} dot={2} />
-              <span>{t(locale, "general.updating")}</span>
-            </span>
-          </Button>
-        ) : (
-          latest !== null &&
-          run?.state !== "failed" && (
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={key === null || busy}
-              onClick={() => void startUpdate()}
-            >
-              {msg(locale, "I07", undefined, "action")}
-            </Button>
-          )
-        )}
-      </div>
+      )}
 
       {showSteps && (
         <ol className={cx(styles.steps, general.rowDivider)}>
@@ -294,131 +338,152 @@ export function UpdateCard() {
         </div>
       )}
 
-      <div className={cx(general.settingRow, general.rowDivider)}>
-        <div className={general.settingCopy}>
-          <h3 className={general.rowTitle}>{t(locale, "general.updateKey")}</h3>
-          {key !== null && !editingKey ? (
-            <p className={general.rowDesc}>
-              <span className={styles.mono}>{key.repo}</span>
-              {" · "}
-              {key.expires_at === null
-                ? t(locale, "general.updateKeyNoExpiry")
-                : t(locale, "general.updateKeyExpires", {
-                    date: formatDateTime(key.expires_at).slice(0, 10),
-                  })}
-            </p>
-          ) : (
-            <p className={general.rowDesc}>
-              {latest !== null && key === null
-                ? t(locale, "general.updateKeyNeeded")
-                : t(locale, "general.updateKeyDesc")}
-            </p>
-          )}
-        </div>
-        {key !== null && !editingKey && (
-          <div className={styles.keyActions}>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setRepo(key.repo);
-                setEditingKey(true);
-              }}
-            >
-              {t(locale, "general.updateKeyReplace")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmRemoveKey(true)}
-            >
-              {t(locale, "common.remove")}
-            </Button>
+      {children}
+      <details
+        className={styles.settings}
+        open={
+          (key === null && latest !== null) ||
+          key?.legacy_sync === true ||
+          run?.state === "failed"
+        }
+      >
+        <summary>
+          <SlidersHorizontal size={14} aria-hidden="true" />
+          {t(locale, "general.updateSettings")}
+          <ChevronDown size={14} aria-hidden="true" />
+        </summary>
+        <div className={cx(general.settingRow, general.rowDivider)}>
+          <div className={general.settingCopy}>
+            <h3 className={general.rowTitle}>
+              {t(locale, "general.updateKey")}
+            </h3>
+            {key !== null && !editingKey ? (
+              <p className={general.rowDesc}>
+                <span className={styles.mono}>{key.repo}</span>
+                {" · "}
+                {key.expires_at === null
+                  ? t(locale, "general.updateKeyNoExpiry")
+                  : t(locale, "general.updateKeyExpires", {
+                      date: formatDateTime(key.expires_at).slice(0, 10),
+                    })}
+              </p>
+            ) : (
+              <p className={general.rowDesc}>
+                {latest !== null && key === null
+                  ? t(locale, "general.updateKeyNeeded")
+                  : t(locale, "general.updateKeyDesc")}
+              </p>
+            )}
           </div>
-        )}
-      </div>
-
-      {key?.legacy_sync === true && !editingKey && (
-        <div className={styles.notice}>
-          <WarningBanner
-            message={t(locale, "general.legacySyncWarning")}
-            action={
-              <a
-                href={deleteLegacySyncUrl(key.repo)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={general.releaseLink}
+          {key !== null && !editingKey && (
+            <div className={styles.keyActions}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setRepo(key.repo);
+                  setEditingKey(true);
+                }}
               >
-                <span>{t(locale, "general.legacySyncDelete")}</span>
-                <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-              </a>
-            }
-          />
-        </div>
-      )}
-
-      {askKey && (
-        <div className={styles.keyForm}>
-          {key === null && (
-            <p className={general.rowDesc}>
-              {t(locale, "general.updateKeyDesc")}
-            </p>
-          )}
-          <a
-            href={updateKeyUrl(repo)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={general.releaseLink}
-          >
-            <span>{t(locale, "general.updateKeyCreate")}</span>
-            <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-          </a>
-          <p className={general.rowDesc}>
-            {t(locale, "general.updateKeyRepoNote")}
-          </p>
-          <Input
-            label={t(locale, "general.updateKeyRepo")}
-            value={repo}
-            mono
-            placeholder="owner/1letterbox"
-            onChange={(e) => setRepo(e.target.value)}
-          />
-          <Input
-            label={t(locale, "general.updateKeyToken")}
-            type="password"
-            value={token}
-            mono
-            placeholder="github_pat_…"
-            onChange={(e) => setToken(e.target.value)}
-          />
-          <div className={styles.keyActions}>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={
-                busy ||
-                !REPO_PATTERN.test(repo.trim()) ||
-                token.trim().length < 20
-              }
-              onClick={() => void saveKey()}
-            >
-              {t(locale, "common.save")}
-            </Button>
-            {editingKey && (
+                {t(locale, "general.updateKeyReplace")}
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setEditingKey(false);
-                  setError(null);
-                }}
+                onClick={() => setConfirmRemoveKey(true)}
               >
-                {t(locale, "common.cancel")}
+                {t(locale, "common.remove")}
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-      )}
+
+        {key?.legacy_sync === true && !editingKey && (
+          <div className={styles.notice}>
+            <WarningBanner
+              message={t(locale, "general.legacySyncWarning")}
+              action={
+                <a
+                  href={deleteLegacySyncUrl(key.repo)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={general.releaseLink}
+                >
+                  <span>{t(locale, "general.legacySyncDelete")}</span>
+                  <ExternalLink
+                    size={12}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </a>
+              }
+            />
+          </div>
+        )}
+
+        {askKey && (
+          <div className={styles.keyForm}>
+            {key === null && (
+              <p className={general.rowDesc}>
+                {t(locale, "general.updateKeyDesc")}
+              </p>
+            )}
+            <a
+              href={updateKeyUrl(repo)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={general.releaseLink}
+            >
+              <span>{t(locale, "general.updateKeyCreate")}</span>
+              <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
+            </a>
+            <p className={general.rowDesc}>
+              {t(locale, "general.updateKeyRepoNote")}
+            </p>
+            <Input
+              label={t(locale, "general.updateKeyRepo")}
+              value={repo}
+              mono
+              placeholder="owner/1letterbox"
+              onChange={(e) => setRepo(e.target.value)}
+            />
+            <Input
+              label={t(locale, "general.updateKeyToken")}
+              type="password"
+              value={token}
+              mono
+              placeholder="github_pat_…"
+              onChange={(e) => setToken(e.target.value)}
+            />
+            <div className={styles.keyActions}>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={
+                  busy ||
+                  !REPO_PATTERN.test(repo.trim()) ||
+                  token.trim().length < 20
+                }
+                onClick={() => void saveKey()}
+              >
+                {t(locale, "common.save")}
+              </Button>
+              {editingKey && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setEditingKey(false);
+                    setError(null);
+                  }}
+                >
+                  {t(locale, "common.cancel")}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </details>
       {error !== null && (
         <div className={styles.notice}>
           <ErrorMessage message={error} />
