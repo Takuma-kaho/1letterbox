@@ -1,3 +1,4 @@
+import { slotHeaders, checkSlot } from "../lib/browser-slot";
 import {
   startAuthentication,
   startRegistration,
@@ -16,14 +17,16 @@ export async function request<T>(
 ) {
   const result = await fetch(path, {
     cache: "no-store",
+    headers: slotHeaders(),
     ...(input === undefined
       ? {}
       : {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...slotHeaders(), "Content-Type": "application/json" },
           body: JSON.stringify(input),
         }),
   });
+  checkSlot(result);
   if (!result.ok) throw Error("Request refused");
   return schema.parse(await result.json());
 }
@@ -58,4 +61,23 @@ export async function passkey(
     ? await startRegistration({ optionsJSON: creation.parse(options) })
     : await startAuthentication({ optionsJSON: options });
   return request(Outcome, "/auth/verify", { response, recovery });
+}
+
+// Dispatch under the same lock so a second tab sends the updated cookies.
+// The server also checks the tab's slot and guards concurrent store writes.
+export function withBrowserSelection<T>(run: () => Promise<T>): Promise<T> {
+  return navigator.locks
+    ? navigator.locks.request("1letterbox-account", run)
+    : run();
+}
+
+export async function confirmBrowserSelection() {
+  if (!slotHeaders()["X-1LB-Slot"]) return;
+  try {
+    await withBrowserSelection(() =>
+      request(z.object({ ok: z.literal(true) }), "/auth/accounts", "confirm"),
+    );
+  } catch {
+    // A stale tab reloads via checkSlot. Recover offline sessions on reconnect.
+  }
 }

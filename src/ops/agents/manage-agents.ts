@@ -334,7 +334,8 @@ export const registerAgent: OperationDefinition<
       consent_hash: null,
       created_at: ctx.now,
     });
-    grantPersonalAddressesToNewAgent(ctx.db, agentId, ctx.now);
+    if (ctx.limits.edition === "self-hosted")
+      grantPersonalAddressesToNewAgent(ctx.db, agentId, ctx.now);
     recordUserSetting(ctx, agentId, "agent_registered");
     return {
       status: "ok",
@@ -728,6 +729,23 @@ export const changeAgentPermission: OperationDefinition<
         return { status: "not_found", message_id: "A07" };
       }
       recordUserSetting(ctx, input.agent_id, "send_rule_removed");
+      return { status: "ok", message_id: "I05" };
+    }
+    if (input.item === "personal_access") {
+      const address = findAddress(ctx.db, input.value.address_id);
+      if (
+        !address ||
+        address.kind !== "personal" ||
+        address.status === "deleted"
+      )
+        return { status: "not_found", message_id: "A07" };
+      for (const rule of listViewRulesByAgent(ctx.db, input.agent_id)) {
+        if (rule.address_id !== address.id) continue;
+        deleteViewRule(ctx.db, input.agent_id, rule.id);
+        recordUserSetting(ctx, input.agent_id, "view_rule_removed");
+      }
+      if (stopPersonalSender(ctx.db, input.agent_id, address.id))
+        recordUserSetting(ctx, input.agent_id, "personal_sender_removed");
       return { status: "ok", message_id: "I05" };
     }
     if (input.item === "personal_sender") {

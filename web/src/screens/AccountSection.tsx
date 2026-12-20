@@ -97,14 +97,7 @@ export function AccountSection({
   }
 
   async function revoke(session: Session) {
-    if (
-      hosted() &&
-      !window.confirm(
-        locale === "ja"
-          ? "この端末のログインと端末登録を解除しますか？"
-          : "Sign out and forget this device?",
-      )
-    )
+    if (hosted() && !window.confirm(t(locale, "hostedAccount.forgetDevice")))
       return;
     const outcome = await api.call("revoke_session", {
       session_id: session.session_id,
@@ -218,7 +211,7 @@ export function AccountSection({
       </section>
 
       {hosted() && (
-        <Subscription security ja={locale === "ja"} navigate={navigate} />
+        <Subscription security locale={locale} navigate={navigate} />
       )}
       <section className={general.group}>
         <h3 className={general.groupHeading}>
@@ -249,7 +242,12 @@ export function AccountSection({
                 </div>
                 <span className={general.lastUsed}>
                   {t(locale, "general.lastUsed", {
-                    at: formatDateTime(session.last_used_at),
+                    at: hosted()
+                      ? new Date(session.last_used_at).toLocaleString(locale, {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })
+                      : formatDateTime(session.last_used_at),
                   })}
                 </span>
               </div>

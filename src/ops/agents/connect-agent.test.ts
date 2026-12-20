@@ -75,7 +75,10 @@ async function connected(
   clock: FakeClock,
   input: ConnectInput,
 ): Promise<{ agent_id: AgentId; credential_id: CredentialId }> {
-  const outcome = await connectAgentInStore({ db, clock }, input);
+  const outcome = await connectAgentInStore(
+    { db, clock, edition: "self-hosted" },
+    input,
+  );
   if (outcome.kind !== "ok") throw new Error("Expected ok.");
   return outcome;
 }
@@ -85,7 +88,7 @@ describe("connectAgentInStore", () => {
     const clock = new FakeClock();
     await withDb(async (db) => {
       await seedSession(db, clock.now() + 1000);
-      const deps = { db, clock, maximum: 1 };
+      const deps = { db, clock, maximum: 1, edition: "hosted" } as const;
       const input = asNew();
       const first = await connectAgentInStore(deps, input);
       if (first.kind !== "ok") throw Error("Expected available slot");
@@ -106,7 +109,10 @@ describe("connectAgentInStore", () => {
     const clock = new FakeClock();
     const outcome = await withDb(async (db) => {
       await seedSession(db, clock.now());
-      return connectAgentInStore({ db, clock }, asNew());
+      return connectAgentInStore(
+        { db, clock, edition: "self-hosted" },
+        asNew(),
+      );
     });
     expect(outcome).toEqual({ kind: "unauthorized" });
   });
@@ -231,7 +237,10 @@ describe("connectAgentInStore", () => {
         suspended,
       );
       const reconnect = (agentId: AgentId) =>
-        connectAgentInStore({ db, clock }, asExisting(agentId));
+        connectAgentInStore(
+          { db, clock, edition: "self-hosted" },
+          asExisting(agentId),
+        );
       return {
         revoked: await reconnect(revoked),
         unknown: await reconnect(newId(AgentId)),

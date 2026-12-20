@@ -432,6 +432,7 @@ export type ScreenAddress = z.infer<typeof ScreenAddressSchema>;
 
 /** A personal mailbox connection on the Mail connections tab (S06). */
 export const ScreenMailConnectionSchema = z.strictObject({
+  agent_names: z.array(z.string()).optional(),
   plan_hold: z.enum(["free", "paid"]).optional(),
   connection_id: MailConnectionId,
   address_id: AddressId,
@@ -570,6 +571,12 @@ export const ChangeAgentPermissionInput = z.union([
   }),
   z.strictObject({
     agent_id: AgentId,
+    item: z.literal("personal_access"),
+    action: z.literal("remove"),
+    value: z.strictObject({ address_id: AddressId }),
+  }),
+  z.strictObject({
+    agent_id: AgentId,
     item: z.literal("daily_send_limit"),
     action: z.literal("set"),
     value: z.strictObject({
@@ -679,7 +686,7 @@ export const SCREEN_API = {
 
   // Home & approvals
   get_home_summary: {
-    input: z.strictObject({}),
+    input: z.strictObject({ include_setup: z.boolean().optional() }),
     output: z.strictObject({
       pending_approval_count: z.number().int().nonnegative(),
       quarantined_count: z.number().int().nonnegative(),
@@ -691,6 +698,13 @@ export const SCREEN_API = {
       /** Days mail is kept. Null keeps it forever. */
       retention_days: z.number().int().positive().nullable(),
       profile: ScreenProfileSchema,
+      setup: z
+        .strictObject({
+          accountCreatedAt: z.number().int(),
+          firstAgent: z.boolean(),
+          plan: z.enum(["free", "paid"]).optional(),
+        })
+        .optional(),
       /** Installed app version (e.g. "1.0.0"). */
       app_version: z.string().optional(),
       /** Present when the daily release check found a newer stable version (I07). */
@@ -814,6 +828,13 @@ export const SCREEN_API = {
       include_personal: z.boolean().optional(),
     }),
     output: z.strictObject({ addresses: z.array(ScreenAddressSchema) }),
+  },
+  create_agent_address: {
+    input: z.strictObject({
+      agent_id: AgentId,
+      service: ServiceNameInput.optional(),
+    }),
+    output: z.strictObject({ address_id: AddressId, address: z.string() }),
   },
   add_address_service: {
     input: z.strictObject({

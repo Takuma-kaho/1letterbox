@@ -1,4 +1,4 @@
-// The view rules that let agents read personal mail by default (F14), made
+// Self-hosted view rules that let agents read personal mail by default (F14), made
 // with origin `connected` and the mail connection as their origin. They are
 // made when a personal address is connected for the first time, for every
 // agent that is not revoked, and when an agent is registered, for every

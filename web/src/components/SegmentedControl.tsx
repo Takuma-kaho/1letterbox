@@ -6,6 +6,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -74,15 +75,14 @@ export function SegmentedControl<T extends string>({
     measure(hasMeasuredRef.current);
   }, [measure, options]);
 
+  const onResize = useEffectEvent(() => measure(false));
   useEffect(() => {
     const node = rootRef.current;
     if (node === null || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      measure(false);
-    });
+    const observer = new ResizeObserver(onResize);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [measure]);
+  }, []);
 
   return (
     <div

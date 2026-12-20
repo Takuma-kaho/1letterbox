@@ -31,6 +31,8 @@ export type AppContextValue = {
   navigate: (to: string) => void;
   summary: ScreenOutput<"get_home_summary"> | null;
   summaryError: boolean;
+  noticeHidden: boolean;
+  setNoticeHidden: (value: boolean) => void;
   refreshSummary: () => Promise<void>;
   showToast: (toast: ToastState) => void;
 };
@@ -59,6 +61,33 @@ export function AppProvider({
   // The language the user chose in settings, once the summary has it. Until
   // then, the browser's.
   const locale = initialLocale ?? summary?.locale ?? browserLocale;
+  const noticeKey =
+    "1lb:notice:W01:" +
+    (document.querySelector<HTMLMetaElement>('meta[name="notice-key"]')
+      ?.content ?? "local");
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(noticeKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setNoticeHidden = useCallback(
+    (value: boolean) => {
+      setDismissed(value);
+      try {
+        if (value) localStorage.setItem(noticeKey, "1");
+        else localStorage.removeItem(noticeKey);
+      } catch {
+        /* Private browsing may limit storage to this page. */
+      }
+    },
+    [noticeKey],
+  );
+  const noTarget = summary?.warnings.some((w) => w.id === "W01");
+  useEffect(() => {
+    if (noTarget === false && dismissed) setNoticeHidden(false);
+  }, [noTarget, dismissed, setNoticeHidden]);
   const [summaryError, setSummaryError] = useState(false);
   // The page's language, so the browser picks the right fonts (Chinese,
   // Japanese and Korean share characters drawn differently) and readers.
@@ -72,7 +101,7 @@ export function AppProvider({
 
   const refreshSummary = useCallback(async () => {
     setSummaryError(false);
-    const outcome = await api.call("get_home_summary", {});
+    const outcome = await api.call("get_home_summary", { include_setup: true });
     if (
       outcome.kind === "result" &&
       outcome.result.status === "ok" &&
@@ -118,6 +147,8 @@ export function AppProvider({
         navigate,
         summary,
         summaryError,
+        noticeHidden: dismissed && noTarget === true,
+        setNoticeHidden,
         refreshSummary,
         showToast,
       }}

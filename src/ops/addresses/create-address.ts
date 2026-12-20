@@ -6,6 +6,12 @@
 // the hashes of deleted addresses.
 // See docs/04_design/01_external/04_crud.md「2-1. アドレスと台帳」 and
 // docs/04_design/02_internal/00_internal_design.md「9. 設定値の一覧（案）」
+import { SCREEN_API, type ParsedScreenInput } from "../../shared/screen-api";
+import { findAgent } from "../../store/agents";
+import { planHold } from "../../store/plan-pauses";
+import { recordAddressChange } from "./manage-addresses";
+import type { AgentId } from "../../shared/ids";
+import type { OperationContext, Step } from "../core/operation";
 import { z } from "zod";
 import {
   ADDRESSES_PER_AGENT,
@@ -67,70 +73,7 @@ export const createAddress: OperationDefinition<
   run(ctx, input, candidates) {
     if (ctx.actor.type !== "agent")
       return { status: "not_available", message_id: "A18" };
-    const agentId = ctx.actor.agent_id;
-    const plan = ctx.limits.edition === "hosted" ? ctx.limits.limits : null;
-    if (
-      plan &&
-      plan.addresses !== null &&
-      listNonDeletedAddresses(ctx.db).filter((a) => a.kind === "dedicated")
-        .length >= plan.addresses
-    )
-      return { status: "address_limit", message_id: "A17" };
-    if (
-      countOwnedAddresses(ctx.db, agentId) >=
-      (plan?.addresses_per_agent ?? ADDRESSES_PER_AGENT)
-    )
-      return { status: "address_limit", message_id: "A17" };
-
-    const address = candidates.find(
-      (c) =>
-        !addressExists(ctx.db, c.address) && !isRetiredAddress(ctx.db, c.hash),
-    )?.address;
-    if (address === undefined)
-      throw new Error("Every address candidate was taken.");
-
-    const addressId = newId(AddressId);
-    insertAddress(ctx.db, {
-      id: addressId,
-      address,
-      kind: "dedicated",
-      status: "active",
-      paused_at: null,
-      paused_by: null,
-      deleted_at: null,
-      mail_connection_id: null,
-      created_at: ctx.now,
-    });
-    const entryId = newId(LedgerEntryId);
-    insertLedgerEntry(ctx.db, {
-      id: entryId,
-      agent_id: agentId,
-      address_id: addressId,
-      service_id:
-        input.service === undefined
-          ? null
-          : serviceIdFor(ctx.db, input.service, ctx.now),
-      source: "issued",
-      registered_at: ctx.now,
-    });
-    // The owner may read the mail that comes to the address.
-    insertViewRule(ctx.db, {
-      id: newId(ViewRuleId),
-      agent_id: agentId,
-      address_id: addressId,
-      sender: null,
-      service_id: null,
-      mail_kind: null,
-      origin: "issued",
-      origin_id: entryId,
-      created_at: ctx.now,
-    });
-    return {
-      status: "ok",
-      data: { address_id: addressId, address },
-      // The next steps of signing up: register the service, then get_code.
-      message_id: "A28",
-    };
+    return issue(ctx, ctx.actor.agent_id, input.service, candidates);
   },
   replay(ctx, _input, first) {
     const { data, ...result } = first;
@@ -150,11 +93,113 @@ export const createAddress: OperationDefinition<
   storedResult: (result) => result,
 };
 
+// The dashboard can only issue for an active agent in this user's store.
+// Keep the MCP caller's agent identity implicit and its schema unchanged.
+export const createAgentAddress: OperationDefinition<
+  ParsedScreenInput<"create_agent_address">,
+  Output,
+  Candidate[]
+> = {
+  name: "create_agent_address",
+  actors: ["user"],
+  input: SCREEN_API.create_agent_address.input,
+  writes: true,
+  tier: () => 3,
+  inScope: (ctx, input) =>
+    findAgent(ctx.db, input.agent_id)?.status === "active" &&
+    !planHold(ctx, input.agent_id).plan_hold,
+  prepare: (config, raw) =>
+    SCREEN_API.create_agent_address.input.safeParse(raw).success
+      ? generateCandidates(config)
+      : Promise.resolve([]),
+  run(ctx, input, candidates) {
+    return issue(ctx, input.agent_id, input.service, candidates);
+  },
+  storedResult: (result) => result,
+};
+
+function issue(
+  ctx: OperationContext,
+  agentId: AgentId,
+  service: string | undefined,
+  candidates: Candidate[],
+): Step<Output> {
+  const plan = ctx.limits.edition === "hosted" ? ctx.limits.limits : null;
+  if (
+    plan &&
+    plan.addresses !== null &&
+    listNonDeletedAddresses(ctx.db).filter((a) => a.kind === "dedicated")
+      .length >= plan.addresses
+  )
+    return { status: "address_limit", message_id: "A17" };
+  if (
+    countOwnedAddresses(ctx.db, agentId) >=
+    (plan?.addresses_per_agent ?? ADDRESSES_PER_AGENT)
+  )
+    return { status: "address_limit", message_id: "A17" };
+
+  const address = candidates.find(
+    (c) =>
+      !addressExists(ctx.db, c.address) && !isRetiredAddress(ctx.db, c.hash),
+  )?.address;
+  if (address === undefined)
+    throw new Error("Every address candidate was taken.");
+
+  const addressId = newId(AddressId);
+  insertAddress(ctx.db, {
+    id: addressId,
+    address,
+    kind: "dedicated",
+    status: "active",
+    paused_at: null,
+    paused_by: null,
+    deleted_at: null,
+    mail_connection_id: null,
+    created_at: ctx.now,
+  });
+  const entryId = newId(LedgerEntryId);
+  insertLedgerEntry(ctx.db, {
+    id: entryId,
+    agent_id: agentId,
+    address_id: addressId,
+    service_id:
+      service === undefined ? null : serviceIdFor(ctx.db, service, ctx.now),
+    source: "issued",
+    registered_at: ctx.now,
+  });
+  // The owner may read the mail that comes to the address.
+  insertViewRule(ctx.db, {
+    id: newId(ViewRuleId),
+    agent_id: agentId,
+    address_id: addressId,
+    sender: null,
+    service_id: null,
+    mail_kind: null,
+    origin: "issued",
+    origin_id: entryId,
+    created_at: ctx.now,
+  });
+  if (ctx.actor.type === "user")
+    recordAddressChange(ctx, addressId, agentId, "address_created");
+  return {
+    status: "ok",
+    data: { address_id: addressId, address },
+    // The next steps of signing up: register the service, then get_code.
+    message_id: "A28",
+  };
+}
+
 async function makeCandidates(
   config: OperationConfig,
   raw?: unknown,
 ): Promise<Candidate[]> {
   if (config.claim_address && !Input.safeParse(raw).success) return [];
+  return generateCandidates(config);
+}
+
+async function generateCandidates(
+  config: OperationConfig,
+): Promise<Candidate[]> {
   // Without the setting, there is no address to give. This is a setup mistake.
   if (config.address_domain === "")
     throw new Error("The address domain is not set.");

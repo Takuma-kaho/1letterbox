@@ -80,6 +80,8 @@
 | `last_used_at` | INTEGER | |
 | `expires_at` | INTEGER | 最後に使ってから30日 |
 
+ホスティング版の `paused_browsers` は切り替えで配信を止めたセッションの `session_id` のみを保存する。`browser_revisions` は `session_id` と配信状態の更新番号 `revision` を持つ。未作成は0とし、同じ状態への休止を含む更新ごとに同じトランザクションで1増やす。`sessions` の削除時に連動して消す。
+
 ### 3-3. `notification_targets`
 
 | 項目 | 型 | 中身 |

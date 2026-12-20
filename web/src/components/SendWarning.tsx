@@ -1,5 +1,5 @@
 import type { ApprovalItem } from "../../../src/shared/screen-api";
-import { msg } from "../lib/i18n";
+import { msg, t } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import { WarningBanner } from "./WarningBanner";
 
@@ -16,7 +16,7 @@ export function SendWarning({ current }: { current: ApprovalItem }) {
             </span>
           )}
           <button onClick={() => navigate("/settings?tab=plan")}>
-            {locale === "ja" ? "プランを確認" : "View plan"}
+            {t(locale, "hostedPlan.view")}
           </button>
         </div>
       )}

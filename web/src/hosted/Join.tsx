@@ -1,26 +1,68 @@
+import { WithdrawalNotice } from "./WithdrawalNotice";
 import { useState, useEffect, type ReactNode } from "react";
 import { z } from "zod";
-import { Check, Fingerprint, ArrowRight, ShieldCheck } from "lucide-react";
+import { Fingerprint, ShieldCheck } from "lucide-react";
 import type { Plan } from "../../../src/shared/contract";
+import { t, type Locale, detectLocale } from "../lib/i18n";
 import { request, Outcome, passkey } from "./client";
+import { GoogleIcon, GitHubIcon } from "./ProviderIcons";
+import { PlanOffer } from "./PlanOffer";
 import styles from "./Join.module.css";
 
 const Pending = z.object({
   email: z.string().nullable(),
   verified: z.boolean(),
   paid: z.boolean(),
+  test: z.boolean().optional(),
   site: z.string().optional(),
 });
 type Pending = z.infer<typeof Pending>;
-function Brand({ children }: { children: ReactNode }) {
+const PROVIDERS = [
+  { name: "Google", Icon: GoogleIcon },
+  { name: "GitHub", Icon: GitHubIcon },
+];
+
+export function AuthCard({
+  backToPlan = false,
+  children,
+  wide,
+  locale,
+  site,
+}: {
+  backToPlan?: boolean;
+  children: ReactNode;
+  wide: boolean;
+  locale: Locale;
+  site: string;
+}) {
   return (
-    <main className={styles.page}>
-      <div className={styles.wrap}>
-        <div className={styles.brand}>
-          <img src="/logo.png" width="34" height="34" alt="" />
-          1LetterBox
-        </div>
-        {children}
+    <main className={styles.page} lang={locale}>
+      <div className={styles.sky} aria-hidden="true" />
+      <a
+        className={styles.home}
+        href={backToPlan ? "/settings?tab=plan" : "/"}
+        aria-label={t(locale, backToPlan ? "guide.plan" : "hostedAuth.home")}
+      >
+        <img src="/logo.png" width="18" height="18" alt="" />←{" "}
+        {backToPlan ? t(locale, "guide.plan") : "1LetterBox"}
+      </a>
+      <div className={wide ? styles.wide : styles.card}>
+        <section className={styles.body}>
+          <a className={styles.brand} href="/">
+            <img src="/logo.png" width="26" height="26" alt="" />
+            1LetterBox
+          </a>
+          {children}
+        </section>
+        <footer className={styles.footer}>
+          <span>© 1LetterBox</span>
+          <a href={site + "/terms/"} target="_blank" rel="noreferrer">
+            {t(locale, "hostedAuth.terms")}
+          </a>
+          <a href={site + "/privacy/"} target="_blank" rel="noreferrer">
+            {t(locale, "hostedAuth.privacy")}
+          </a>
+        </footer>
       </div>
     </main>
   );
@@ -28,22 +70,18 @@ function Brand({ children }: { children: ReactNode }) {
 export function Backup({
   code,
   done,
-  ja,
+  locale,
 }: {
   code: string;
   done: () => void;
-  ja: boolean;
+  locale: Locale;
 }) {
   const [saved, setSaved] = useState(false);
   return (
     <div className={styles.backup}>
       <ShieldCheck size={24} />
-      <h2>{ja ? "復旧コードを保存" : "Save your recovery code"}</h2>
-      <p>
-        {ja
-          ? "パスキーが使えないときに必要です。以前のコードは使えません。端末を紛失しても確認できる場所に保管してください。"
-          : "Save this single-use code somewhere safe, away from your device. It replaces any previous code."}
-      </p>
+      <h2>{t(locale, "hostedAccount.saveCode")}</h2>
+      <p>{t(locale, "hostedAccount.codeHint")}</p>
       <code>{code}</code>
       <label>
         <input
@@ -51,10 +89,10 @@ export function Backup({
           checked={saved}
           onChange={(e) => setSaved(e.target.checked)}
         />
-        {ja ? "復旧コードを保存しました" : "I saved this code"}
+        {t(locale, "hostedAccount.savedCode")}
       </label>
       <button className={styles.primary} disabled={!saved} onClick={done}>
-        {ja ? "完了" : "Done"}
+        {t(locale, "general.update.done")}
       </button>
     </div>
   );
@@ -64,8 +102,7 @@ export function Join() {
   const signup = pathname === "/signup",
     join = pathname === "/join",
     verify = pathname === "/verify";
-  const ja = navigator.language.startsWith("ja");
-  const tr = (jp: string, en: string) => (ja ? jp : en);
+  const locale = detectLocale();
   const params = new URLSearchParams(search);
   const back = "?return=" + encodeURIComponent(params.get("return") ?? "/");
   const [data, setData] = useState<Pending>();
@@ -74,7 +111,6 @@ export function Join() {
   const [code, setCode] = useState("");
   const [terms, setTerms] = useState(false);
   const [plans, setPlans] = useState(false);
-  const [annual, setAnnual] = useState(false);
   const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [saved, setSaved] = useState<{ code: string; url: string }>();
@@ -121,280 +157,188 @@ export function Join() {
       setSaved({ code: result.backup, url: result.url ?? "/" });
     else window.location.assign(result.url ?? "/");
   }
-  const site = data?.site ?? "https://1letterbox.com";
-  const [withdrawn, setWithdrawn] = useState(false);
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem("withdrawn") === "1") {
-        setWithdrawn(true);
-        sessionStorage.removeItem("withdrawn");
-      }
-    } catch {
-      /* Storage is optional. */
-    }
-  }, []);
+  const site = data?.site ?? "";
   const title = signup
-    ? tr("アカウントを作成", "Create your account")
-    : tr("ログイン", "Sign in");
+    ? t(locale, "hostedAccount.signup")
+    : t(locale, "hostedAccount.login");
   return (
-    <Brand>
-      <section className={plans ? styles.wide : styles.card}>
-        {saved ? (
-          <Backup
-            ja={ja}
-            code={saved.code}
-            done={() => window.location.assign(saved.url)}
-          />
-        ) : verify ? (
-          <>
-            <Fingerprint size={32} />
-            <h1>
-              {recovery
-                ? tr("パスキーを再登録", "Replace passkey")
-                : tr("新しい端末でのログイン", "Sign in on a new device")}
-            </h1>
-            {recovery ? (
-              <label>
-                {tr("復旧コード", "Recovery code")}
-                <input
-                  type="text"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </label>
-            ) : (
-              <p>
-                {tr(
-                  "登録したパスキーで本人確認を行います。",
-                  "Verify your identity with your passkey.",
-                )}
-              </p>
+    <AuthCard wide={plans} locale={locale} site={site}>
+      {saved ? (
+        <Backup
+          locale={locale}
+          code={saved.code}
+          done={() => window.location.assign(saved.url)}
+        />
+      ) : verify ? (
+        <>
+          <h1>
+            {recovery
+              ? t(locale, "hostedAccount.replaceKey")
+              : t(locale, "hostedAccount.newDevice")}
+          </h1>
+          {recovery ? (
+            <label>
+              {t(locale, "hostedAccount.code")}
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+          ) : (
+            <p>{t(locale, "hostedAccount.verifyHint")}</p>
+          )}
+          <button
+            className={styles.primary}
+            disabled={busy || (recovery && !code)}
+            onClick={() => void run(() => submit("free"))}
+          >
+            {!recovery && <Fingerprint size={19} aria-hidden="true" />}
+            {recovery
+              ? t(locale, "hostedAccount.newKey")
+              : t(locale, "hostedAccount.verifyKey")}
+          </button>
+          <button disabled={busy} onClick={() => setRecovery(!recovery)}>
+            {recovery
+              ? t(locale, "account.back")
+              : t(locale, "hostedAccount.useCode")}
+          </button>
+        </>
+      ) : !join ? (
+        <>
+          <h1>{title}</h1>
+          <p className={styles.subtitle}>
+            {t(
+              locale,
+              signup ? "hostedAuth.signupSubtitle" : "hostedAuth.loginSubtitle",
             )}
-            <button
-              className={styles.primary}
-              disabled={busy || (recovery && !code)}
-              onClick={() => void run(() => submit("free"))}
-            >
-              {recovery
-                ? tr("新しいパスキーを登録", "Register new passkey")
-                : tr("パスキーで確認", "Verify with passkey")}
-            </button>
-            <button disabled={busy} onClick={() => setRecovery(!recovery)}>
-              {recovery
-                ? tr("戻る", "Back")
-                : tr("復旧コードを使う", "Use recovery code")}
-            </button>
-          </>
-        ) : !join ? (
-          <>
-            <h1>{title}</h1>
-            {withdrawn && (
-              <p role="status">
-                {tr(
-                  "退会を受け付けました。全端末からログアウトし、データの削除を開始しました。",
-                  "You’re signed out on all devices. Account deletion has started.",
-                )}
-              </p>
-            )}
-            {["Google", "GitHub"].map((provider) => (
+          </p>
+          <WithdrawalNotice locale={locale} />
+          <div className={styles.providers}>
+            {PROVIDERS.map(({ name: provider, Icon }) => (
               <a
                 className={styles.provider}
                 key={provider}
                 href={`/auth/start/${provider.toLowerCase()}${back}&mode=${signup ? "signup" : "login"}`}
               >
-                {ja ? provider + " で続ける" : "Continue with " + provider}
-                <ArrowRight size={16} />
+                <Icon />
+                {t(locale, "hostedAuth.continue", { provider })}
               </a>
             ))}
-            {error !== "missing" && (
-              <p>
+          </div>
+          {error !== "missing" && (
+            <p>
+              {signup
+                ? t(locale, "hostedAccount.registered")
+                : t(locale, "hostedAccount.newHere")}{" "}
+              <a href={(signup ? "/login" : "/signup") + back}>
                 {signup
-                  ? tr("すでに登録済みですか？", "Already registered?")
-                  : tr("初めてですか？", "New here?")}{" "}
-                <a href={(signup ? "/login" : "/signup") + back}>
-                  {signup
-                    ? tr("ログイン", "Sign in")
-                    : tr("新規作成", "Sign up")}
-                </a>
-              </p>
-            )}
-          </>
-        ) : !data ? (
-          <p>
-            {error
-              ? tr("登録をやり直してください。", "Restart registration.")
-              : tr("確認中…", "Loading…")}
-          </p>
-        ) : !plans ? (
-          <>
-            <h1>{tr("登録内容を確認", "Review your account")}</h1>
-            {editing ? (
-              <>
+                  ? t(locale, "hostedAccount.login")
+                  : t(locale, "hostedAccount.register")}
+              </a>
+            </p>
+          )}
+        </>
+      ) : !data ? (
+        <p>
+          {error
+            ? t(locale, "hostedAccount.restart")
+            : t(locale, "hostedAccount.checking")}
+        </p>
+      ) : !plans ? (
+        <>
+          <h1>{t(locale, "hostedAccount.review")}</h1>
+          {editing ? (
+            <>
+              <label>
+                {t(locale, "hostedAuth.contact")}
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <button disabled={busy || !email} onClick={() => void run(send)}>
+                {t(locale, "hostedAccount.sendCode")}
+              </button>
+            </>
+          ) : (
+            <>
+              <div className={styles.row}>
+                <div>
+                  <span className={styles.caption}>
+                    {t(locale, "hostedAuth.contact")}
+                  </span>
+                  <strong>{data.email}</strong>
+                </div>
+                <button onClick={() => setEditing(true)}>
+                  {t(locale, "hostedAccount.change")}
+                </button>
+              </div>
+              {!data.verified && (
                 <label>
-                  {tr("連絡先メールアドレス", "Contact email")}
+                  {t(locale, "hostedAccount.emailCode")}
                   <input
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    type="text"
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
                   />
                 </label>
-                <button
-                  disabled={busy || !email}
-                  onClick={() => void run(send)}
-                >
-                  {tr("確認コードを送る", "Send a code")}
-                </button>
-              </>
-            ) : (
-              <>
-                <div className={styles.row}>
-                  {data.email}
-                  <button onClick={() => setEditing(true)}>
-                    {tr("変更", "Change")}
-                  </button>
-                </div>
-                {!data.verified && (
-                  <label>
-                    {tr(
-                      "届いた確認コード（10分間有効）",
-                      "Email code (valid for 10 minutes)",
-                    )}
-                    <input
-                      type="text"
-                      autoComplete="one-time-code"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                  </label>
-                )}
-              </>
-            )}
-            <label>
-              <input
-                type="checkbox"
-                checked={terms}
-                onChange={(e) => setTerms(e.target.checked)}
-              />
-              <span>
-                <a href={site + "/terms/"} target="_blank" rel="noreferrer">
-                  {tr("利用規約", "Terms")}
-                </a>{" "}
-                ·{" "}
-                <a href={site + "/privacy/"} target="_blank" rel="noreferrer">
-                  {tr("プライバシーポリシー", "Privacy")}
-                </a>
-                <br />
-                {tr(
-                  "規約と、メールの保存・認証コードなどの自動抽出に同意します。",
-                  "I agree to the terms, mail storage and automated extraction of verification codes.",
-                )}
-              </span>
-            </label>
-            <button
-              className={styles.primary}
-              disabled={
-                editing || !terms || (!data.verified && !code.trim()) || busy
-              }
-              onClick={() => setPlans(true)}
-            >
-              {tr("プランを選択", "Choose a plan")}
-            </button>
-          </>
-        ) : (
-          <>
-            <h1>{tr("プランを選択", "Choose a plan")}</h1>
-            <div className={styles.toggle}>
-              {[false, true].map((y) => (
-                <button
-                  key={String(y)}
-                  aria-pressed={annual === y}
-                  onClick={() => setAnnual(y)}
-                >
-                  {y ? tr("年払い", "Yearly") : tr("月払い", "Monthly")}
-                </button>
-              ))}
-            </div>
-            <div className={styles.columns}>
-              {[false, true].map((paid) => (
-                <div key={String(paid)}>
-                  <strong>{paid ? "Standard" : "Free"}</strong>
-                  <h2>
-                    {paid
-                      ? annual
-                        ? tr("US$70 / 年", "US$70 / year")
-                        : tr("US$7 / 月", "US$7 / month")
-                      : "US$0"}
-                  </h2>
-                  {(paid
-                    ? [
-                        tr("エージェント数に上限なし", "Unlimited agents"),
-                        tr(
-                          "専用アドレスは1体50件まで",
-                          "50 addresses per agent",
-                        ),
-                        tr("月1,000通まで送信", "1,000 sends / month"),
-                        tr("メール保存は最長1年", "365 days of mail"),
-                        tr("外部メールを複数連携", "Multiple mailboxes"),
-                      ]
-                    : [
-                        tr("エージェント2体まで", "2 agents"),
-                        tr("専用アドレスは合計5件", "5 addresses total"),
-                        tr("月100通まで送信", "100 sends / month"),
-                        tr("メール保存は最長30日", "30 days of mail"),
-                        tr("外部メールは1件", "1 mailbox"),
-                      ]
-                  ).map((item) => (
-                    <div className={styles.feature} key={item}>
-                      <Check size={14} />
-                      {item}
-                    </div>
-                  ))}
-                  <button
-                    className={styles.primary}
-                    disabled={busy || (paid && !data.paid)}
-                    onClick={() =>
-                      void run(() =>
-                        submit(paid ? (annual ? "year" : "month") : "free"),
-                      )
-                    }
-                  >
-                    {paid
-                      ? data.paid
-                        ? tr(
-                            "テストで開始（請求なし）",
-                            "Start trial simulation",
-                          )
-                        : tr("準備中", "Coming soon")
-                      : tr("無料ではじめる", "Start free")}
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button disabled={busy} onClick={() => setPlans(false)}>
-              {tr("戻る", "Back")}
-            </button>
-          </>
-        )}
-        {error && (
-          <p role="alert">
-            {error === "missing"
-              ? tr(
-                  "未登録です。新規作成から始めてください。",
-                  "No account yet. Sign up first.",
-                )
-              : tr(
-                  "確認できませんでした。入力内容を確認するか、ログインからやり直してください。",
-                  "Verification failed. Check the details or sign in again.",
-                )}{" "}
-            {error === "missing" ? (
-              <a href={"/signup" + back}>{tr("新規作成", "Sign up")}</a>
-            ) : (
-              <a href={"/login" + back}>{tr("ログインへ", "Sign in")}</a>
-            )}
-          </p>
-        )}
-      </section>
-    </Brand>
+              )}
+            </>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={terms}
+              onChange={(e) => setTerms(e.target.checked)}
+            />
+            <span>
+              <a href={site + "/terms/"} target="_blank" rel="noreferrer">
+                {t(locale, "hostedAuth.terms")}
+              </a>{" "}
+              ·{" "}
+              <a href={site + "/privacy/"} target="_blank" rel="noreferrer">
+                {t(locale, "hostedAuth.privacy")}
+              </a>
+              <br />
+              {t(locale, "hostedAccount.agree")}
+            </span>
+          </label>
+          <button
+            className={styles.primary}
+            disabled={
+              editing || !terms || (!data.verified && !code.trim()) || busy
+            }
+            onClick={() => setPlans(true)}
+          >
+            {t(locale, "hostedAccount.choose")}
+          </button>
+        </>
+      ) : (
+        <PlanOffer
+          locale={locale}
+          busy={busy}
+          available={data.paid}
+          test={data.test}
+          submit={(plan) => void run(() => submit(plan))}
+          back={() => setPlans(false)}
+        />
+      )}
+      {error && (
+        <p role="alert">
+          {error === "missing"
+            ? t(locale, "hostedAccount.notRegistered")
+            : t(locale, "hostedAccount.verificationFailed")}{" "}
+          {error === "missing" ? (
+            <a href={"/signup" + back}>{t(locale, "hostedAccount.register")}</a>
+          ) : (
+            <a href={"/login" + back}>{t(locale, "hostedAccount.backLogin")}</a>
+          )}
+        </p>
+      )}
+    </AuthCard>
   );
 }

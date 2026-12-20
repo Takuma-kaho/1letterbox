@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useState } from "react";
 import { z } from "zod";
 import { useApp } from "../shell/AppContext";
@@ -12,8 +13,7 @@ export function PlanHold({
   plan: "free" | "paid";
   refresh?: () => Promise<unknown>;
 }) {
-  const { locale, navigate, refreshSummary } = useApp(),
-    ja = locale === "ja";
+  const { locale, navigate, refreshSummary } = useApp();
   const [busy, setBusy] = useState(false),
     [failed, fail] = useState(false);
   async function resume() {
@@ -34,7 +34,7 @@ export function PlanHold({
   }
   return (
     <span>
-      {ja ? "プラン上限で停止" : "Paused by plan"}{" "}
+      {t(locale, "hostedAccount.pausedPlan")}{" "}
       <Button
         variant="secondary"
         size="sm"
@@ -43,18 +43,10 @@ export function PlanHold({
           plan === "free" ? navigate("/settings?tab=plan") : void resume()
         }
       >
-        {plan === "free"
-          ? ja
-            ? "プランを確認"
-            : "View plan"
-          : ja
-            ? "再開する"
-            : "Resume"}
+        {t(locale, plan === "free" ? "hostedPlan.view" : "common.resume")}
       </Button>
       {failed && (
-        <span role="alert">
-          {ja ? "再開できませんでした" : "Could not resume"}
-        </span>
+        <span role="alert">{t(locale, "hostedAccount.resumeFailed")}</span>
       )}
     </span>
   );

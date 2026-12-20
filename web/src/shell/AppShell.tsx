@@ -1,7 +1,9 @@
+import { WithdrawalNotice } from "../hosted/WithdrawalNotice";
+import { hosted } from "../hosted/client";
 // Top-level application frame: PC slim top bar, mobile compact header + 2-tab
 // bottom bar, the user's icon with its menu (Settings, Sign out), global warning strip (W01, W02, W05, W08, W10), and Cmd/Ctrl+K search trigger.
 // See docs/04_design/01_external/11_ui_design.md「3. ナビゲーションと共通の枠」
-import { Home, Mail, Search } from "lucide-react";
+import { X, Home, Mail, Search } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "../components/Button";
 import { CountBadge } from "../components/CountBadge";
@@ -36,6 +38,7 @@ const MOBILE_THUMB_POSITION: Record<ActiveNav, string | undefined> = {
 
 export type AppShellProps = {
   activeNav: ActiveNav;
+  onGuide?: ((view: "start" | "help") => void) | undefined;
   onOpenSearch: () => void;
   children: ReactNode;
 };
@@ -89,11 +92,31 @@ function warningBanner(
   }
 }
 
-export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
-  const { locale, navigate, summary } = useApp();
+export function AppShell({
+  activeNav,
+  onOpenSearch,
+  children,
+  onGuide,
+}: AppShellProps) {
+  const {
+    locale,
+    navigate,
+    summary,
+    noticeHidden,
+    setNoticeHidden,
+    showToast,
+  } = useApp();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        document.querySelector("[data-setup-dialog]") &&
+        (event.metaKey || event.ctrlKey) &&
+        ["k", ","].includes(event.key.toLowerCase())
+      ) {
+        event.preventDefault();
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         onOpenSearch();
@@ -108,7 +131,9 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
 
   const pendingCount = summary?.pending_approval_count ?? 0;
   const quarantinedCount = summary?.quarantined_count ?? 0;
-  const warnings = summary?.warnings ?? [];
+  const warnings = (summary?.warnings ?? []).filter(
+    (w) => w.id !== "W01" || !noticeHidden,
+  );
 
   return (
     <div className={styles.shell}>
@@ -165,10 +190,16 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
           >
             <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <AccountMenu settingsOpen={activeNav === "settings"} />
+          <AccountMenu
+            onGuide={onGuide}
+            settingsOpen={activeNav === "settings"}
+          />
         </div>
       </header>
 
+      {hosted() && summary && (
+        <WithdrawalNotice locale={locale} notify={showToast} />
+      )}
       {warnings.length > 0 && (
         <div className={styles.warnings}>
           {warnings.map((w) => {
@@ -176,15 +207,28 @@ export function AppShell({ activeNav, onOpenSearch, children }: AppShellProps) {
             return (
               <WarningBanner
                 key={`${w.id}-${w.id === "W05" ? w.agent_id : w.id === "W02" || w.id === "W08" ? w.address_id : ""}`}
+                {...(w.id === "W01" ? { className: styles.noticeBanner! } : {})}
                 message={banner.message}
                 action={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => navigate(banner.to)}
-                  >
-                    {banner.action}
-                  </Button>
+                  <div className={styles.bannerActions}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => navigate(banner.to)}
+                    >
+                      {banner.action}
+                    </Button>
+                    {w.id === "W01" && (
+                      <button
+                        className={styles.dismiss}
+                        type="button"
+                        aria-label={t(locale, "notifications.hide")}
+                        onClick={() => setNoticeHidden(true)}
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
+                  </div>
                 }
               />
             );

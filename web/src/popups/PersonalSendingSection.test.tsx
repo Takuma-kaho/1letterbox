@@ -26,6 +26,21 @@ async function apiWithPersonal() {
   const api: ScreenApiClient = {
     call(operation, input) {
       calls.push(operation);
+      if (operation === "list_mail_connections") {
+        return mock.call(operation, input).then((outcome) => {
+          if (
+            outcome.kind === "result" &&
+            outcome.result.data &&
+            "connections" in outcome.result.data
+          ) {
+            for (const connection of outcome.result.data.connections) {
+              connection.status = "connected";
+              connection.send_status = "connected";
+            }
+          }
+          return outcome;
+        });
+      }
       return mock.call(operation, input);
     },
   };
@@ -54,6 +69,9 @@ describe("Connected account sending in AgentDetailPopup", () => {
       name: /Gmail/,
     });
     await click(connectedBtn);
+    await click(await screen.findByRole("button", { name: PERSONAL }));
+    expect(calls).not.toContain("allow_personal_sender");
+    expect(calls).not.toContain("change_agent_permission");
 
     // Turning on sending prompts C11 first.
     await click(await screen.findByRole("switch", { name: "Allow sending" }));
@@ -95,4 +113,31 @@ describe("Connected account sending in AgentDetailPopup", () => {
     );
     expect(screen.queryByText("@friend.example")).toBeNull();
   });
+});
+
+it("removes agent permissions without disconnecting Gmail", async () => {
+  const { api, calls } = await apiWithPersonal();
+  render(
+    <AppProvider api={api} navigate={vi.fn()} locale="en">
+      <AgentDetailPopup agentId={AGENT} onClose={vi.fn()} />
+    </AppProvider>,
+  );
+  await click(
+    await screen.findByRole("button", { name: "Choose Gmail account" }),
+  );
+  await click(await screen.findByRole("button", { name: PERSONAL }));
+  await click(await screen.findByRole("switch", { name: "Allow sending" }));
+  await click(screen.getByRole("button", { name: "Allow" }));
+  await click(await screen.findByRole("button", { name: "Stop using" }));
+  await click(
+    within(screen.getByRole("dialog", { name: "Stop using" })).getByRole(
+      "button",
+      { name: "Stop using" },
+    ),
+  );
+  expect(calls).toContain("change_agent_permission");
+  expect(calls).not.toContain("disconnect_mail");
+  expect(
+    within(screen.getByRole("navigation")).queryByText(PERSONAL),
+  ).toBeNull();
 });

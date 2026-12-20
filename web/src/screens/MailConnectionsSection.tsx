@@ -1,3 +1,4 @@
+import { hosted } from "../hosted/client";
 import { PlanHold } from "../hosted/PlanHold";
 // S06 Mail connections, the "Mail connections" section of Settings: connect a
 // personal mailbox by forwarding in four steps, and see, re-issue, or
@@ -13,7 +14,7 @@ import {
   Copy,
   ExternalLink,
   Link2Off,
-  RefreshCw,
+  ChevronRight,
 } from "lucide-react";
 import {
   useCallback,
@@ -25,9 +26,11 @@ import {
 import { systemClock } from "../../../src/shared/clock";
 import { FORWARD_SILENT_MS } from "../../../src/shared/config";
 import type { ScreenMailConnection } from "../../../src/shared/screen-api";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { Button } from "../components/Button";
 import { ConfirmPopup } from "../components/ConfirmPopup";
-import { EmptyState } from "../components/EmptyState";
+import { AddButton } from "../components/AddButton";
+import { Popup } from "../components/Popup";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
 import { ServiceIcon } from "../components/ServiceIcon";
@@ -54,7 +57,8 @@ function statusTag(locale: Locale, c: ScreenMailConnection) {
   if (c.status === "connected")
     return (
       <StatusTag
-        tone="accent"
+        tone="success"
+        pill
         icon={<CheckCircle2 size={12} strokeWidth={1.75} />}
         label={label}
       />
@@ -121,6 +125,7 @@ export function MailConnectionsSection({
     connections?.filter((c) => c.status !== "disconnected").length ?? 0;
   const full = limit !== null && used >= limit;
   const [loadError, setLoadError] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [address, setAddress] = useState("");
   const [addressError, setAddressError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -158,7 +163,13 @@ export function MailConnectionsSection({
     }
     previous.current = list;
     setLoadError(false);
-    setConnections(list);
+    setConnections(
+      [...list].sort(
+        (a, b) =>
+          Number(b.status === "waiting_confirm") -
+          Number(a.status === "waiting_confirm"),
+      ),
+    );
     setNow(systemClock.now());
     setWaitingSince((since) => {
       const next = { ...since };
@@ -200,9 +211,13 @@ export function MailConnectionsSection({
     }
     const data = outcome.result.data;
     if (outcome.result.status !== "ok" || data === undefined) {
-      setAddressError(t(locale, "connections.invalidAddress"));
+      if (outcome.result.status === "address_limit") {
+        await load();
+        setAdding(true);
+      } else setAddressError(t(locale, "connections.invalidAddress"));
       return;
     }
+    setAdding(false);
     setAddress("");
     setAddressError(null);
     if (data.status === "waiting_confirm") startWaiting(data.connection_id);
@@ -211,7 +226,17 @@ export function MailConnectionsSection({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (address.trim() === "") return;
+    if (busy || full || address.trim() === "") return;
+    if (
+      connections?.some(
+        (c) =>
+          c.status !== "disconnected" &&
+          c.address.toLowerCase() === address.trim().toLowerCase(),
+      )
+    ) {
+      setAddressError(t(locale, "connections.duplicate"));
+      return;
+    }
     void connect(address.trim());
   }
 
@@ -277,54 +302,111 @@ export function MailConnectionsSection({
           : msg(locale, "E02");
 
   async function copy(text: string) {
-    await navigator.clipboard?.writeText(text);
-    showToast({ message: t(locale, "common.copied") });
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast({ message: t(locale, "common.copied") });
+      return true;
+    } catch {
+      showToast({ message: t(locale, "guide.manual"), tone: "danger" });
+      return false;
+    }
   }
 
+  function startAdding() {
+    setAddress("");
+    setAddressError(null);
+    setAdding(true);
+  }
   return (
     <div className={styles.section}>
-      <section className={styles.block}>
-        <Text variant="sectionTitle">
-          {t(locale, "connections.connectTitle")}
-          {limit !== null && ` (${used} / ${limit})`}
-        </Text>
-        <Text variant="secondary" tone="secondary">
-          {t(locale, "connections.connectHelp")}
-        </Text>
-        {full && (
-          <>
-            <Text variant="secondary">{msg(locale, "E12")}</Text>
-            <button onClick={() => navigate("/settings?tab=plan")}>
-              {locale === "ja" ? "プランを確認" : "View plan"}
-            </button>
-          </>
+      <Popup
+        open={adding}
+        onClose={() => {
+          if (!busy) setAdding(false);
+        }}
+        title={t(
+          locale,
+          full ? "connections.limit" : "connections.connectTitle",
         )}
-        <form className={styles.connectForm} onSubmit={onSubmit}>
-          <Input
-            id="personal-address"
-            label={t(locale, "connections.addressLabel")}
-            type="email"
-            value={address}
-            placeholder="you@gmail.com"
-            onChange={(e) => {
-              setAddress(e.target.value);
-              setAddressError(null);
-            }}
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={full}
-            isLoading={busy}
-          >
-            {t(locale, "connections.connect")}
-          </Button>
-        </form>
-        {addressError !== null && <ErrorMessage message={addressError} />}
-      </section>
-
+        closeLabel={t(locale, "common.close")}
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setAdding(false)} disabled={busy}>
+              {t(locale, "common.cancel")}
+            </Button>
+            {full ? (
+              <Button
+                variant="primary"
+                onClick={() => navigate("/settings?tab=plan")}
+              >
+                {t(locale, "connections.viewPlan")}
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                form="add-gmail"
+                disabled={!address.trim()}
+                isLoading={busy}
+              >
+                {t(locale, "connections.connect")}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {full ? (
+          <div className={styles.block}>
+            <Text variant="body">
+              {msg(locale, "E12")} ({used} / {limit})
+            </Text>
+            <Text variant="secondary" tone="secondary">
+              {t(locale, "connections.upgrade")}
+              <br />
+              US$7 {t(locale, "hostedPlan.perMonth")} · US$70{" "}
+              {t(locale, "hostedPlan.perYear")}
+            </Text>
+          </div>
+        ) : (
+          <form id="add-gmail" className={styles.block} onSubmit={onSubmit}>
+            <Input
+              id="personal-address"
+              label={t(locale, "connections.addressLabel")}
+              type="email"
+              value={address}
+              placeholder="you@gmail.com"
+              disabled={busy}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                setAddressError(null);
+              }}
+            />
+            <Text variant="secondary" tone="secondary">
+              {t(locale, "connections.connectHelp")}
+            </Text>
+            {addressError && <ErrorMessage message={addressError} />}
+          </form>
+        )}
+      </Popup>
       <section className={styles.block}>
-        <Text variant="sectionTitle">{t(locale, "connections.listTitle")}</Text>
+        <div className={styles.cardTop}>
+          <Text variant="sectionTitle">
+            Gmail{" "}
+            {connections && (
+              <span className={styles.count}>
+                {used}
+                {limit !== null && " / " + limit}
+              </span>
+            )}
+          </Text>
+          {connections && used > 0 && (
+            <AddButton
+              label={t(locale, "connections.connectTitle")}
+              onClick={startAdding}
+            />
+          )}
+        </div>
         {sendError !== null && <ErrorMessage message={sendError} />}
         {connections === null ? (
           loadError ? (
@@ -345,43 +427,72 @@ export function MailConnectionsSection({
               {t(locale, "common.loading")}
             </Text>
           )
-        ) : connections.length === 0 ? (
-          <EmptyState title={t(locale, "connections.empty")} />
+        ) : used === 0 ? (
+          <div className={styles.empty}>
+            <ServiceIcon brand="gmail" size="lg" />
+            <Text variant="body">{t(locale, "connections.empty")}</Text>
+            <Text variant="secondary" tone="secondary">
+              {t(locale, "connections.connectHelp")}
+            </Text>
+            <Button variant="primary" onClick={startAdding}>
+              {t(locale, "connections.connectTitle")}
+            </Button>
+          </div>
         ) : (
-          connections.map((c) =>
-            c.plan_hold && c.status !== "disconnected" ? (
-              <div className={styles.card} key={c.connection_id}>
-                <strong>{c.address}</strong>
-                <PlanHold
-                  plan={c.plan_hold}
-                  id={c.connection_id}
-                  refresh={load}
+          connections
+            .filter((c) => c.status !== "disconnected")
+            .map((c) =>
+              c.plan_hold ? (
+                <div className={styles.card} key={c.connection_id}>
+                  <strong>{c.address}</strong>
+                  <PlanHold
+                    plan={c.plan_hold}
+                    id={c.connection_id}
+                    refresh={load}
+                  />
+                  <Button
+                    variant="secondary"
+                    className={styles.disconnect ?? ""}
+                    size="sm"
+                    onClick={() => setDisconnectTarget(c)}
+                  >
+                    {t(locale, "connections.disconnect")}
+                  </Button>
+                </div>
+              ) : (
+                <ConnectionCard
+                  key={c.forward_address}
+                  showSend={sendResult?.address_id === c.address_id}
+                  reload={load}
+                  connection={c}
+                  locale={locale}
+                  now={now}
+                  waitingSince={waitingSince[c.connection_id]}
+                  justConnected={justConnected.has(c.connection_id)}
+                  onCopy={copy}
+                  onRegenerate={() => void regenerate(c)}
+                  onDisconnect={() => setDisconnectTarget(c)}
+                  onConnectSending={() => onStartSending(c.address_id)}
+                  onDisconnectSending={() => void disconnectSending(c)}
                 />
-                <Button
-                  variant="danger-ghost"
-                  size="sm"
-                  onClick={() => setDisconnectTarget(c)}
-                >
-                  {t(locale, "connections.disconnect")}
-                </Button>
-              </div>
-            ) : (
-              <ConnectionCard
-                key={c.connection_id}
-                connection={c}
-                locale={locale}
-                now={now}
-                waitingSince={waitingSince[c.connection_id]}
-                justConnected={justConnected.has(c.connection_id)}
-                onCopy={(text) => void copy(text)}
-                onRegenerate={() => void regenerate(c)}
-                onDisconnect={() => setDisconnectTarget(c)}
-                onReconnect={() => void connect(c.address)}
-                onConnectSending={() => onStartSending(c.address_id)}
-                onDisconnectSending={() => void disconnectSending(c)}
-              />
-            ),
-          )
+              ),
+            )
+        )}
+        {hosted() &&
+          connections?.some(
+            (c) =>
+              c.status !== "disconnected" &&
+              c.status !== "connected" &&
+              c.send_status !== "connected",
+          ) && (
+            <Text variant="secondary" tone="secondary">
+              {t(locale, "connections.countHint")}
+            </Text>
+          )}
+        {used > 0 && (
+          <Text variant="secondary" tone="secondary">
+            {t(locale, "connections.hint")}
+          </Text>
         )}
       </section>
 
@@ -393,7 +504,9 @@ export function MailConnectionsSection({
         message={
           disconnectTarget === null
             ? ""
-            : msg(locale, "C04", {
+            : disconnectTarget.address +
+              " — " +
+              msg(locale, "C04", {
                 mail_service: serviceName(locale, disconnectTarget),
               })
         }
@@ -408,6 +521,8 @@ export function MailConnectionsSection({
 
 function ConnectionCard({
   connection: c,
+  showSend,
+  reload,
   locale,
   now,
   waitingSince,
@@ -415,22 +530,35 @@ function ConnectionCard({
   onCopy,
   onRegenerate,
   onDisconnect,
-  onReconnect,
+
   onConnectSending,
   onDisconnectSending,
 }: {
   connection: ScreenMailConnection;
+  showSend: boolean;
+  reload: () => Promise<void>;
   locale: Locale;
   now: number;
   waitingSince: number | undefined;
   justConnected: boolean;
-  onCopy: (text: string) => void;
+  onCopy: (text: string) => Promise<boolean>;
   onRegenerate: () => void;
   onDisconnect: () => void;
-  onReconnect: () => void;
+
   onConnectSending: () => void;
   onDisconnectSending: () => void;
 }) {
+  const [showForward, setShowForward] = useState(false);
+  const [tab, setTab] = useState<"receive" | "send">(
+    showSend ? "send" : "receive",
+  );
+  const [step, setStep] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const g = (key: string) => t(locale, "guide." + key);
+  const proof = c.confirm_link ?? c.confirm_code;
+  useEffect(() => {
+    if (proof) setStep(2);
+  }, [proof]);
   const service = serviceName(locale, c);
   const silent =
     c.status === "connected" &&
@@ -452,27 +580,139 @@ function ConnectionCard({
             name={service}
             size="lg"
           />
-          <Text variant="body" mono>
-            {c.address}
-          </Text>
+          <div className={styles.identity}>
+            <strong>{c.address}</strong>
+            <span>
+              {c.agent_names?.length
+                ? t(locale, "connections.inUse", {
+                    agents: c.agent_names.join(", "),
+                  })
+                : t(locale, "connections.unassigned")}
+            </span>
+          </div>
         </div>
-        {statusTag(locale, c)}
+        <Button
+          variant="secondary"
+          className={styles.disconnect ?? ""}
+          size="sm"
+          onClick={onDisconnect}
+        >
+          {t(locale, "connections.disconnect")}
+        </Button>
       </div>
-      <dl className={styles.facts}>
-        <dt>{t(locale, "connections.service")}</dt>
-        <dd>{service}</dd>
-        <dt>{t(locale, "connections.lastReceived")}</dt>
-        <dd>
-          {c.last_received_at === null
-            ? t(locale, "common.none")
-            : formatDateTime(c.last_received_at)}
-        </dd>
-        <dt>{t(locale, "connections.sending")}</dt>
-        <dd>
-          {codeLabel(locale, "send_status", c.send_status)}
-          {c.send_account !== null ? ` · ${c.send_account}` : ""}
-        </dd>
-      </dl>
+      <div className={styles.cardTop}>
+        <SegmentedControl
+          variant="rect"
+          ariaLabel={c.address}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "receive", label: t(locale, "connections.receiving") },
+            {
+              value: "send",
+              label: "Gmail " + t(locale, "connections.sending"),
+            },
+          ]}
+        />
+        {tab === "receive" ? (
+          statusTag(locale, c)
+        ) : (
+          <StatusTag
+            pill
+            tone={
+              c.send_status === "connected"
+                ? "success"
+                : c.send_status === "expired"
+                  ? "warning"
+                  : "neutral"
+            }
+            icon={
+              c.send_status === "connected" ? (
+                <CheckCircle2 size={12} />
+              ) : (
+                <Link2Off size={12} />
+              )
+            }
+            label={codeLabel(locale, "send_status", c.send_status)}
+          />
+        )}
+      </div>
+      {tab === "send" ? (
+        <div className={styles.block}>
+          <Text variant="secondary">{g("sendHelp")}</Text>
+          {c.send_account && c.send_account !== c.address && (
+            <strong>{c.send_account}</strong>
+          )}
+          {c.send_status !== "expired" && (
+            <div>
+              <Button
+                size="sm"
+                variant={
+                  c.send_status === "not_connected" ? "primary" : "secondary"
+                }
+                onClick={
+                  c.send_status === "not_connected"
+                    ? onConnectSending
+                    : onDisconnectSending
+                }
+              >
+                {t(
+                  locale,
+                  c.send_status === "not_connected"
+                    ? "connections.connectSending"
+                    : "connections.disconnectSending",
+                )}
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : c.status === "connected" ? (
+        <div className={styles.cardTop}>
+          <Text variant="secondary">
+            {t(locale, "connections.lastReceived")} ·{" "}
+            {c.last_received_at ? formatDateTime(c.last_received_at) : "—"}
+          </Text>
+          <button
+            type="button"
+            className={styles.link}
+            onClick={() => setShowForward(true)}
+          >
+            {t(locale, "connections.forward")} <ChevronRight size={13} />
+          </button>
+        </div>
+      ) : null}
+      <Popup
+        open={showForward}
+        onClose={() => setShowForward(false)}
+        title={t(locale, "connections.forward")}
+        closeLabel={t(locale, "common.close")}
+        size="sm"
+      >
+        <div className={styles.block}>
+          <strong>{c.address}</strong>
+          <Text variant="secondary">
+            {t(locale, "connections.lastReceived")} ·{" "}
+            {c.last_received_at === null
+              ? t(locale, "common.none")
+              : formatDateTime(c.last_received_at)}
+          </Text>
+          <div className={styles.copyRow}>
+            <code className={styles.value}>{c.forward_address}</code>
+            <Button size="sm" onClick={() => void onCopy(c.forward_address)}>
+              {t(locale, "common.copy")}
+            </Button>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => {
+              setShowForward(false);
+              onRegenerate();
+            }}
+          >
+            {t(locale, "connections.regenerate")}
+          </Button>
+        </div>
+      </Popup>
 
       {c.send_status === "expired" && (
         <WarningBanner
@@ -511,125 +751,201 @@ function ConnectionCard({
         />
       )}
 
-      {c.status === "waiting_confirm" && (
-        <ol className={styles.steps}>
-          <li>
-            <Text variant="secondary">
-              {msg(locale, "I10", { mail_service: service })}
-            </Text>
-            <div className={styles.copyRow}>
-              <code className={styles.value}>{c.forward_address}</code>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Copy size={14} strokeWidth={1.75} />}
-                onClick={() => onCopy(c.forward_address)}
+      {tab === "receive" && c.status === "waiting_confirm" && (
+        <>
+          <div className={styles.rail}>
+            {[
+              t(locale, "common.copy"),
+              t(locale, "connections.forward"),
+              g("approve"),
+              g("confirm"),
+            ].map((label, i) => (
+              <button
+                key={label}
+                type="button"
+                aria-current={i === step ? "step" : undefined}
+                onClick={() => setStep(i)}
               >
-                {t(locale, "common.copy")}
-              </Button>
-            </div>
-          </li>
-          <li>
-            {c.confirm_link !== null ? (
+                <span>{i + 1}</span>
+                {label}
+              </button>
+            ))}
+          </div>
+          <section className={styles.steps}>
+            <strong>
+              {[g("copyTitle"), g("addTitle"), g("approve"), g("enable")][step]}
+            </strong>
+            {step === 0 && (
               <>
                 <Text variant="secondary">
-                  {msg(locale, "I15", { mail_service: service })}
+                  {msg(locale, "I10", { mail_service: service })}
                 </Text>
                 <div className={styles.copyRow}>
+                  <code className={styles.value}>{c.forward_address}</code>
                   <Button
+                    size="sm"
                     variant="primary"
-                    size="sm"
-                    icon={<ExternalLink size={14} strokeWidth={1.75} />}
-                    onClick={() => openConfirmLink(c.confirm_link ?? "")}
+                    icon={<Copy size={14} />}
+                    onClick={() =>
+                      void onCopy(c.forward_address).then((ok) => {
+                        if (ok) setStep(1);
+                      })
+                    }
                   >
-                    {msg(locale, "I15", { mail_service: service }, "action")}
+                    {g("copyNext")}
                   </Button>
                 </div>
               </>
-            ) : c.confirm_code === null ? (
-              timedOut ? (
-                <ErrorMessage
-                  message={msg(locale, "E03", { mail_service: service })}
-                />
-              ) : (
-                <Text variant="secondary" tone="muted">
-                  {t(locale, "connections.waitingCode", {
-                    mail_service: service,
-                  })}
-                </Text>
-              )
-            ) : (
+            )}
+            {step === 1 && (
               <>
-                <Text variant="secondary">
-                  {msg(locale, "I11", {
-                    mail_service: service,
-                    code: c.confirm_code,
-                  })}
-                </Text>
-                <div className={styles.copyRow}>
-                  <code className={styles.value}>{c.confirm_code}</code>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={<Copy size={14} strokeWidth={1.75} />}
-                    onClick={() => onCopy(c.confirm_code ?? "")}
-                  >
-                    {t(locale, "common.copy")}
-                  </Button>
-                </div>
+                <Text variant="secondary">{g("addHelp")}</Text>
+                <code className={styles.value}>{c.forward_address}</code>
               </>
             )}
-          </li>
-          <li>
-            <Text variant="secondary" tone="muted">
-              {t(locale, "connections.waitingForward")}
-            </Text>
-          </li>
-        </ol>
-      )}
-
-      <div className={styles.actions}>
-        {c.status === "disconnected" ? (
-          <Button variant="secondary" size="sm" onClick={onReconnect}>
-            {t(locale, "connections.reconnect")}
-          </Button>
-        ) : (
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw size={14} strokeWidth={1.75} />}
-              onClick={onRegenerate}
-            >
-              {t(locale, "connections.regenerate")}
-            </Button>
-            {c.send_status === "not_connected" ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={
-                  <ServiceIcon
-                    {...(c.mail_service === "gmail" ? { brand: "gmail" } : {})}
-                    name={service}
-                    bare
-                    size="sm"
-                  />
-                }
-                onClick={onConnectSending}
-              >
-                {t(locale, "connections.connectSending")}
-              </Button>
-            ) : (
-              <Button variant="ghost" size="sm" onClick={onDisconnectSending}>
-                {t(locale, "connections.disconnectSending")}
-              </Button>
+            {step === 2 && (
+              <>
+                {" "}
+                {c.confirm_link !== null ? (
+                  <>
+                    <Text variant="secondary">
+                      {msg(locale, "I15", { mail_service: service })}
+                    </Text>
+                    <div className={styles.copyRow}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={<ExternalLink size={14} strokeWidth={1.75} />}
+                        onClick={() => {
+                          openConfirmLink(c.confirm_link ?? "");
+                          setStep(3);
+                        }}
+                      >
+                        {msg(
+                          locale,
+                          "I15",
+                          { mail_service: service },
+                          "action",
+                        )}
+                      </Button>
+                    </div>
+                  </>
+                ) : c.confirm_code === null ? (
+                  timedOut ? (
+                    <ErrorMessage
+                      message={msg(locale, "E03", { mail_service: service })}
+                    />
+                  ) : (
+                    <Text variant="secondary" tone="muted">
+                      {t(locale, "connections.waitingCode", {
+                        mail_service: service,
+                      })}
+                    </Text>
+                  )
+                ) : (
+                  <>
+                    <Text variant="secondary">
+                      {msg(locale, "I11", {
+                        mail_service: service,
+                        code: c.confirm_code,
+                      })}
+                    </Text>
+                    <div className={styles.copyRow}>
+                      <code className={styles.value}>{c.confirm_code}</code>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Copy size={14} strokeWidth={1.75} />}
+                        onClick={() =>
+                          void onCopy(c.confirm_code ?? "").then((ok) => {
+                            if (ok) setStep(3);
+                          })
+                        }
+                      >
+                        {t(locale, "common.copy")}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </>
             )}
-            <Button variant="danger-ghost" size="sm" onClick={onDisconnect}>
-              {t(locale, "connections.disconnect")}
-            </Button>
-          </>
-        )}
-      </div>
+            {step === 3 && (
+              <>
+                <Text variant="secondary">{g("gmailHelp")}</Text>
+                <Text variant="secondary">
+                  {t(locale, "connections.waitingForward")}
+                </Text>
+              </>
+            )}
+            {(step === 1 || step === 3) && (
+              <div className={styles.cardTop}>
+                <a
+                  className={styles.link}
+                  href="https://mail.google.com/mail/#settings/fwdandpop"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {g("openGmail")} <ExternalLink size={13} />
+                </a>
+                {step === 1 ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setStep(2)}
+                  >
+                    {g("added")}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    isLoading={checking}
+                    onClick={() => {
+                      setChecking(true);
+                      void reload().finally(() => setChecking(false));
+                    }}
+                  >
+                    {g("confirm")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {timedOut && step !== 2 && (
+              <ErrorMessage
+                message={msg(locale, "E03", { mail_service: service })}
+              />
+            )}
+            <div className={styles.cardTop}>
+              {step === 0 && (
+                <button
+                  type="button"
+                  className={styles.link}
+                  onClick={() => setShowForward(true)}
+                >
+                  {t(locale, "connections.regenerate")}{" "}
+                  <ChevronRight size={13} />
+                </button>
+              )}
+              {step > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setStep(step - 1)}
+                >
+                  {t(locale, "common.prev")}
+                </Button>
+              )}
+              <a
+                className={styles.link}
+                href="https://support.google.com/mail/answer/10957"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {g("gmail")} <ExternalLink size={13} />
+              </a>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

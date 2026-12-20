@@ -1,3 +1,9 @@
+import {
+  activeName,
+  cookieValue,
+  SESSION_COOKIE,
+  TRUST,
+} from "../../src/entry/auth/cookies";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ORIGIN, addSession } from "../helpers/app";
@@ -37,7 +43,10 @@ describe("GET /login", () => {
   it("shows one GitHub button in the browser's language, with strict page headers", async () => {
     const response = await get("/login", { "Accept-Language": "ja" });
     const body = await response.text();
+    expect(body).toContain(">ログイン</h1>");
+    expect(body).toContain("セルフホスト版");
     expect(body).toContain("GitHubでログイン");
+    expect(body).not.toContain("/auth/google/");
     expect(body).toContain('href="/auth/github/login?return=%2F"');
     expect(body).toContain('class="auth-bg" aria-hidden="true"');
     expect(body).toContain("linear-gradient(170deg");
@@ -186,4 +195,24 @@ describe("GET /", () => {
     const response = await get("/", { Cookie: `__Host-session=${token}` });
     expect(response.status).toBe(200);
   });
+});
+
+it("reads the active login and its matching device cookie only for a valid selector", () => {
+  const slot = "abc12345".repeat(4);
+  const req = (selector: string) =>
+    new Request(ORIGIN, {
+      headers: {
+        Cookie: [
+          "__Host-active=" + selector,
+          "__Host-session=legacy",
+          "__Host-box-" + slot + "=selected",
+          "__Host-device-" + slot + "=device",
+        ].join("; "),
+      },
+    });
+  expect(activeName(req(slot))).toBe("__Host-box-" + slot);
+  expect(cookieValue(req(slot), SESSION_COOKIE)).toBe("selected");
+  expect(cookieValue(req(slot), TRUST)).toBe("device");
+  expect(cookieValue(req("wrong"), SESSION_COOKIE)).toBe("legacy");
+  expect(cookieValue(req("0".repeat(32)), SESSION_COOKIE)).toBeNull();
 });

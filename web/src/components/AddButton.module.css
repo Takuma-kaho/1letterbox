@@ -1,0 +1,29 @@
+.add {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: background-color var(--motion-fast);
+}
+.add::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.add:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+@media (pointer: coarse) {
+  .add::after {
+    inset: -8px;
+  }
+}

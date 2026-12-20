@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { request } from "./client";
+import { Download } from "lucide-react";
+import { Button } from "../components/Button";
+import { t, type Locale } from "../lib/i18n";
+import general from "../screens/GeneralSection.module.css";
+import { GoogleIcon, GitHubIcon } from "./ProviderIcons";
 import styles from "./Subscription.module.css";
 
 export function Withdrawal({
-  ja,
+  locale,
   provider,
   navigate,
 }: {
-  ja: boolean;
+  locale: Locale;
   provider: "google" | "github";
   navigate: (path: string) => void;
 }) {
@@ -16,7 +21,6 @@ export function Withdrawal({
   const [confirmed, check] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState(false);
-  const t = (jp: string, en: string) => (ja ? jp : en);
   const name = provider === "google" ? "Google" : "GitHub";
   useEffect(() => {
     if (
@@ -50,30 +54,53 @@ export function Withdrawal({
     }
   }
   const problem = error && (
-    <p role="alert">
-      {t(
-        "退会が完了しませんでした。本人確認からやり直してください。",
-        "Account deletion failed. Verify your identity again.",
-      )}
-    </p>
+    <p role="alert">{t(locale, "hostedAccount.deleteError")}</p>
   );
   return (
     <>
-      <h3>{t("退会", "Delete account")}</h3>
-      <p>
-        {t(
-          "退会するとメールと設定が削除され、アドレスは再利用できません。必要なデータを先に書き出してください。",
-          "Deletion removes your mail and settings permanently. Addresses cannot be reused. Export your data first.",
-        )}
-      </p>
-      <div className={styles.row}>
-        <button onClick={() => navigate("/settings?tab=data")}>
-          {t("データを書き出す", "Export data")}
-        </button>
-        <button disabled={busy} onClick={() => void submit(false)}>
-          {t(name + "で本人確認", "Verify with " + name)}
-        </button>
-      </div>
+      <section className={general.group}>
+        <h3 className={general.groupHeading}>
+          {t(locale, "hostedAccount.delete")}
+        </h3>
+        <div className={general.card}>
+          <div className={general.settingRow}>
+            <div className={general.settingCopy}>
+              <h3 className={general.rowTitle}>
+                {t(locale, "hostedAccount.exportData")}
+              </h3>
+              <p className={general.rowDesc}>
+                {t(locale, "hostedPlan.exportHint")}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              icon={<Download size={14} />}
+              onClick={() => navigate("/settings?tab=data")}
+            >
+              {t(locale, "hostedPlan.export")}
+            </Button>
+          </div>
+          <div className={styles.divided}>
+            <div className={general.settingCopy}>
+              <h3 className={general.rowTitle}>
+                {t(locale, "hostedPlan.delete")}
+              </h3>
+              <p className={general.rowDesc}>
+                {t(locale, "hostedAccount.deleteHint")}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              className={styles.verify ?? ""}
+              icon={provider === "google" ? <GoogleIcon /> : <GitHubIcon />}
+              disabled={busy}
+              onClick={() => void submit(false)}
+            >
+              {t(locale, "hostedAccount.verifyProvider", { provider: name })}
+            </Button>
+          </div>
+        </div>
+      </section>
       {problem}
       <dialog
         className={styles.dialog}
@@ -83,35 +110,27 @@ export function Withdrawal({
           navigate("/settings?tab=account");
         }}
       >
-        <h2>{t("退会しますか？", "Delete your account?")}</h2>
-        <p>
-          {t(
-            "すべての端末とエージェントの接続を解除し、メール、添付ファイル、設定を削除します。",
-            "All devices and agents will be disconnected. Mail, attachments and settings will be deleted.",
-          )}
-        </p>
+        <h2>{t(locale, "hostedAccount.confirmDelete")}</h2>
+        <p>{t(locale, "hostedAccount.deleteWarning")}</p>
         <label>
           <input
             type="checkbox"
             checked={confirmed}
             onChange={(e) => check(e.target.checked)}
           />
-          {t(
-            "削除後は元に戻せないことを確認しました。",
-            "I understand this cannot be undone.",
-          )}
+          {t(locale, "hostedAccount.irreversible")}
         </label>
         {problem}
         <footer>
           <button disabled={busy} onClick={() => dialog.current?.close()}>
-            {t("キャンセル", "Cancel")}
+            {t(locale, "common.cancel")}
           </button>
           <button
             className={styles.danger}
             disabled={busy || !confirmed}
             onClick={() => void submit(true)}
           >
-            {t("退会して削除", "Delete account")}
+            {t(locale, "hostedAccount.erase")}
           </button>
         </footer>
       </dialog>

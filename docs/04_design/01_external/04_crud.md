@@ -26,7 +26,7 @@
 
 | 操作 | 段階 | C | R | U | D |
 |---|---|---|---|---|---|
-| アドレスを発行する | 1 | `addresses`、`address_routes`（ホスティング版）、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
+| 専用アドレスを発行する | 1（エージェント）／3（画面） | `addresses`、`address_routes`（ホスティング版）、`services`（サービスを伝えたとき。なければ）、`ledger_entries`（発行した行。サービスは伝えたときだけ）、`view_rules`（持ち主が読める決まり） | `addresses`（発行できる数の上限）、`retired_addresses`（消したアドレスと重ならないか） | | |
 | 台帳に登録する（自分の専用アドレス） | 1（すでに送信元のドメインがあるサービスか、ほかのエージェントが使っているサービスに、送信元のドメインを増やすときと、ほかのサービスのドメインと重なるドメインを足すときは2） | `services`（なければ）、`ledger_entries`（その組の行がなければ）、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`ledger_entries`（持ち主か、その組の行がもうあるか。ほかのエージェントが使っているか）、`services`、`service_domains`、`view_rules`・`confirm_settings`（ほかのエージェントが使っているか） |  | |
 | 台帳に登録する（普段使いのアドレス） | 2 | `services`（なければ）、`ledger_entries`、`service_domains`（送信元のドメインを増やすとき） | `addresses`、`services` |  | |
 | 届いたメールの送信元のドメインを、台帳のサービスに足す | 3 | `service_domains` | `mails`、`ledger_entries`（そのアドレスの台帳のサービス）、`services` | `codes`（そのドメインからそのアドレスに届いた、渡す前のコードを、そのサービスのものにする） | |
@@ -67,14 +67,14 @@
 | 言語を変える | 3 | | `users` | `users` | |
 | 自分の名前とアイコンを変える | 3 | | `users` | `users` | |
 | 普段使いのメールとの接続を外す | 2 | | `mail_connections` | `mail_connections`（外した。送るための鍵を消し、送信のつながりも外す） | `address_routes`（ホスティング版）、`personal_senders`、`send_rules`（そのアドレスの分） |
-| 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い）、`address_routes`（ホスティング版）、`view_rules`（初めてつなぐアドレスのとき。取り消していないすべてのエージェントが、そのアドレスのメールを読める決まり） | `mail_connections`（前に外したもの）、`agents` | `mail_connections`（つなぎ直すとき） | |
+| 普段使いのメールをつなぐ | 3 | `mail_connections`、`addresses`（普段使い）、`address_routes`（ホスティング版）、`view_rules`（セルフホスト版で初めてつなぐとき。取り消していないすべてのエージェントが、そのアドレスのメールを読める決まり） | `mail_connections`（前に外したもの）、`agents` | `mail_connections`（つなぎ直すとき） | |
 | 送信をつなぐ／つなぎ直す／外す（普段使いのアドレス） | 3 | | `mail_connections` | `mail_connections`（送り方、送るための鍵、つないだアカウントのアドレス、送信のつながりの状態。外すときは、鍵を消す） | `personal_senders`・`send_rules`（外すとき、そのアドレスの分） |
 | 転送用のアドレスを作り直す | 3 | `address_routes`（ホスティング版） | `mail_connections` | `mail_connections` | `address_routes`（ホスティング版。古いアドレス） |
 | 通知の設定 | 3 | `notification_targets` | `notification_targets` | `notification_targets` | `notification_targets` |
 | 通知先を試す | 3 | | `notification_targets` | | |
 | ホームのまとめを見る | 3 | | `approval_requests`、`mails`、`agents`、`notification_targets`、`mail_connections`（警告を出すか） | | |
 | 記録を見る（すべてのエージェントの分） | 3 | | `audit_logs`、`agents` | | |
-| エージェントを登録する（鍵） | 3 | `agents`、`agent_credentials`、`view_rules`（普段使いのアドレスごとに、そのアドレスのメールを読める決まり。つないでいるかに関わらない） | `addresses` | | |
+| エージェントを登録する（鍵） | 3 | `agents`、`agent_credentials`、`view_rules`（セルフホスト版のみ。普段使いのアドレスごとに、そのアドレスのメールを読める決まり。つないでいるかに関わらない） | `addresses` | | |
 | エージェントの接続を許す（ログイン連携。新しく登録する） | 3 | `agents`、`agent_credentials`（1回許すごとに1行。アプリの名前と見分ける値も入れる）、`view_rules`（鍵のときと同じ）、`audit_logs` | `sessions`、`agent_credentials`（同じアプリのエージェントを上に並べるため）、`agents` | `agent_credentials`（アプリが分からない前の接続に、アプリを埋める） | |
 | エージェントの接続を許す（ログイン連携。前のエージェントとしてつなぎ直す） | 3 | `agent_credentials`（この接続を、選んだエージェントに付ける）、`audit_logs` | `sessions`、`agents`（取り消していないか） | | `agent_credentials`（選んだエージェントの前のログイン連携の接続。新しい接続が初めて使われたときに消す。鍵と、ほかのエージェントの接続は残す） |
 | エージェントの1体ごとの設定を見る（`get_agent`） | 3 | | `agents`、`agent_credentials`、`view_rules`、`confirm_settings`、`addresses`、`services` | | |

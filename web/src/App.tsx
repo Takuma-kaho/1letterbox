@@ -8,12 +8,15 @@ import { createHttpScreenApiClient, type ScreenApiClient } from "./lib/api";
 import { useRouter, type AppRoute } from "./lib/router";
 import { AgentDetailPopup } from "./popups/AgentDetailPopup";
 import { ApprovalPopup } from "./popups/ApprovalPopup";
+import { GettingStarted, HelpCenter } from "./popups/Onboarding";
 import { RegisterAgentPopup } from "./popups/RegisterAgentPopup";
 import { SearchPopup } from "./popups/SearchPopup";
 import { SettingsPopup } from "./popups/SettingsPopup";
 import { HomeScreen } from "./screens/HomeScreen";
 import { MailScreen } from "./screens/MailScreen";
-import { AppProvider } from "./shell/AppContext";
+import { hosted } from "./hosted/client";
+import { Subscription } from "./hosted/Subscription";
+import { AppProvider, useApp } from "./shell/AppContext";
 import { AppShell } from "./shell/AppShell";
 
 const DevComponentCatalog = import.meta.env.DEV
@@ -59,6 +62,10 @@ function pathForBaseRoute(route: BaseRoute): string {
   return qs === "" ? path : `${path}?${qs}`;
 }
 
+function ComparePlans() {
+  const { locale, navigate } = useApp();
+  return <Subscription locale={locale} navigate={navigate} comparing />;
+}
 export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   const useDevMock =
     import.meta.env.DEV &&
@@ -73,6 +80,9 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   );
   const { route, navigate } = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [guide, setGuide] = useState<
+    "start" | "help" | "connect" | "closed" | null
+  >(null);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [overlayAgentId, setOverlayAgentId] = useState<string | undefined>(
     undefined,
@@ -116,10 +126,20 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   const agentId = route.screen === "home" ? route.agentId : undefined;
   const agentTab = route.screen === "home" ? route.agentTab : undefined;
   const settingsOpen = route.screen === "settings";
+  if (settingsOpen && route.tab === "compare" && hosted())
+    return (
+      <AppProvider api={defaultApi} navigate={navigate}>
+        <ComparePlans />
+      </AppProvider>
+    );
 
   return (
     <AppProvider api={defaultApi} navigate={navigate}>
-      <AppShell activeNav={activeNav} onOpenSearch={() => setSearchOpen(true)}>
+      <AppShell
+        onGuide={setGuide}
+        activeNav={activeNav}
+        onOpenSearch={() => setSearchOpen(true)}
+      >
         {baseRoute.screen === "home" ? (
           <HomeScreen onOpenRegister={() => setRegisterOpen(true)} />
         ) : (
@@ -158,7 +178,40 @@ export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
           : {})}
         onClose={() => navigate(pathForBaseRoute(lastBaseRouteRef.current))}
       />
+      <GettingStarted
+        visible={
+          !registerOpen &&
+          !searchOpen &&
+          (guide === "start" ||
+            (guide === null &&
+              route.screen === "home" &&
+              !agentId &&
+              !approvalId))
+        }
+        requested={guide === "start"}
+        onClose={() => setGuide("closed")}
+        onHelp={() => setGuide("help")}
+        onRegister={() => {
+          setGuide("start");
+          setRegisterOpen(true);
+        }}
+      />
+      {(guide === "help" || guide === "connect") && (
+        <HelpCenter
+          connection={guide === "connect"}
+          onClose={() => setGuide("closed")}
+          onStart={() => setGuide("start")}
+          onRegister={() => {
+            setGuide("closed");
+            setRegisterOpen(true);
+          }}
+        />
+      )}
       <RegisterAgentPopup
+        onHelp={() => {
+          setRegisterOpen(false);
+          setGuide("connect");
+        }}
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}
       />

@@ -45,6 +45,7 @@ export function Popup({
   // pane that fades in) cannot shrink the backdrop to its own box.
   return createPortal(
     <div
+      data-popup-layer=""
       className={styles.backdrop}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();

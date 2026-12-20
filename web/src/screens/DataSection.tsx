@@ -12,7 +12,7 @@ import { ConfirmPopup } from "../components/ConfirmPopup";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Input } from "../components/Input";
 import { saveFile } from "../lib/api";
-import { msg, t } from "../lib/i18n";
+import { msg, t, type Locale } from "../lib/i18n";
 import { useApp } from "../shell/AppContext";
 import styles from "./DataSection.module.css";
 
@@ -25,7 +25,7 @@ const Expiring = z.object({
   expiry: z.object({ count: z.number(), first: z.number().nullable() }),
   limits: z.object({ retention_days: z.number() }),
 });
-function ExpiryNotice({ ja }: { ja: boolean }) {
+function ExpiryNotice({ locale }: { locale: Locale }) {
   const [state, load] = useState<z.infer<typeof Expiring> | null>();
   useEffect(() => {
     void request(Expiring, "/api/account")
@@ -34,34 +34,21 @@ function ExpiryNotice({ ja }: { ja: boolean }) {
   }, []);
   if (state === undefined) return null;
   if (!state)
-    return (
-      <p role="alert">
-        {ja
-          ? "削除予定を取得できませんでした。"
-          : "Could not load deletion dates."}
-      </p>
-    );
+    return <p role="alert">{t(locale, "hostedAccount.expiryError")}</p>;
   const {
     expiry: { first, count },
     limits: { retention_days: days },
   } = state;
-  const date =
-    first === null
-      ? ""
-      : new Date(first).toLocaleString(ja ? "ja-JP" : "en-US");
+  const date = first === null ? "" : new Date(first).toLocaleString(locale);
   return (
     <section className={styles.group}>
       <h3 className={styles.groupHeading}>
-        {ja ? `メールの保存期間 ${days}日` : `Email retention · ${days} days`}
+        {t(locale, "hostedAccount.retention", { days })}
       </h3>
       <p className={styles.note}>
         {first === null
-          ? ja
-            ? "今後7日間に削除予定のメールはありません。"
-            : "No emails expire in the next 7 days."
-          : ja
-            ? `今後7日間に${count}通が削除されます。最初の削除予定は${date}です。必要なメールは事前に書き出してください。`
-            : `${count} emails expire in the next 7 days. The first expires on ${date}. Export any mail you need before then.`}
+          ? t(locale, "hostedAccount.noExpiry")
+          : t(locale, "hostedAccount.expiry", { count, date })}
       </p>
     </section>
   );
@@ -127,7 +114,7 @@ export function DataSection({
 
   return (
     <div className={styles.section}>
-      {hosted() && <ExpiryNotice ja={locale === "ja"} />}
+      {hosted() && <ExpiryNotice locale={locale} />}
       {error && <ErrorMessage message={msg(locale, "E02")} />}
       <section className={styles.group}>
         <h3 className={styles.groupHeading}>{t(locale, "data.export")}</h3>

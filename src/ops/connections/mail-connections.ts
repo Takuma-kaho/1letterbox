@@ -40,6 +40,7 @@ import {
   findMailConnectionByAddress,
   findMailConnectionByForwardAddress,
   insertMailConnection,
+  listConnectionAgents,
   listMailConnections as listConnectionRows,
   restartMailConnection,
   type MailConnectionRow,
@@ -165,9 +166,11 @@ export const listMailConnections: OperationDefinition<
   // The key is read before the transaction, so a broken key fails the call.
   prepare: (config) => importSecretKey(config.encryption_key),
   run(ctx) {
+    const agents = listConnectionAgents(ctx.db);
     const connections = listConnectionRows(ctx.db).map(
       (row): ListedConnection => {
         const listed: ListedConnection = {
+          agent_names: agents.get(row.address_id) ?? [],
           connection_id: row.id,
           ...planHold(ctx, row.address_id),
           address_id: row.address_id,
@@ -319,8 +322,9 @@ export const connectMail: OperationDefinition<
       connectionId,
       addressId,
     );
-    // Personal mail is shown to agents by default (F14).
-    grantNewPersonalAddress(ctx.db, addressId, connectionId, ctx.now);
+    // Hosted accounts grant access per agent, independently of forwarding.
+    if (ctx.limits.edition === "self-hosted")
+      grantNewPersonalAddress(ctx.db, addressId, connectionId, ctx.now);
     recordConnectionChange(ctx, connectionId, "mail_connected");
     return forwardResult(row);
   },

@@ -52,12 +52,6 @@
   color: var(--text-primary);
 }
 
-.tabWrap {
-  padding: 14px 20px 4px;
-  background: var(--bg-canvas);
-  flex-shrink: 0;
-}
-
 .viewport {
   flex: 1;
   min-height: 0;
@@ -65,24 +59,8 @@
   background: var(--bg-canvas);
 }
 
-.track {
-  display: flex;
-  width: 200%;
-  height: 100%;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.trackOauth {
-  transform: translateX(0%);
-}
-
-.trackKey {
-  transform: translateX(-50%);
-}
-
 .panel {
-  width: 50%;
+  width: 100%;
   height: 100%;
   flex-shrink: 0;
   padding: 14px 20px;
@@ -92,38 +70,10 @@
   gap: 14px;
 }
 
-.fieldBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .fieldLabel {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.copyBox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 6px 6px 12px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-}
-
-.copyCode {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  user-select: all;
 }
 
 .copyBtn {
@@ -155,57 +105,6 @@
   color: var(--success);
   border-color: var(--success-border);
   background: var(--success-bg);
-}
-
-.stepCard {
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-canvas);
-  overflow: hidden;
-}
-
-.stepRow {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-}
-
-.stepRow + .stepRow {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.stepNum {
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  border-radius: var(--radius-full);
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.stepCopy {
-  min-width: 0;
-  flex: 1;
-}
-
-.stepTitle {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.stepDesc {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--text-muted);
-  line-height: 1.45;
 }
 
 .keyGuide {
@@ -427,7 +326,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track,
   .collapsible,
   .snippetChevron {
     transition: none;

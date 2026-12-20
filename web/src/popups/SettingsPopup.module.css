@@ -69,6 +69,7 @@
 }
 
 .sidebar {
+  position: relative;
   width: 204px;
   flex-shrink: 0;
   padding: 12px;
@@ -111,6 +112,27 @@
   font-weight: 600;
 }
 
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-active);
+  pointer-events: none;
+}
+.marker ~ .navItem {
+  position: relative;
+}
+.marker ~ .navItemActive {
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marker {
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
 .navIcon {
   flex-shrink: 0;
   display: inline-flex;

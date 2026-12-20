@@ -24,6 +24,7 @@ function fakeApi(
   } | null = null,
 ) {
   const state: {
+    offlineUpdates: boolean;
     locale: "en" | "ja";
     retention_days: number | null;
     key: {
@@ -37,6 +38,7 @@ function fakeApi(
       step: "fetch" | "verify" | "deploy";
     } | null;
   } = {
+    offlineUpdates: false,
     locale: "en",
     retention_days: 90,
     key: null,
@@ -64,6 +66,8 @@ function fakeApi(
             update_available: updateAvailable,
           },
         };
+      if (operation === "get_update_status" && state.offlineUpdates)
+        return Promise.resolve({ kind: "network_error", message_id: "E02" });
       if (operation === "get_update_status")
         raw = {
           status: "ok",
@@ -132,6 +136,19 @@ function opsOf(calls: { operation: string }[]) {
 }
 
 describe("GeneralSection", () => {
+  it("keeps retention accessible when the version check fails, then retries", async () => {
+    const { api, state } = fakeApi();
+    state.offlineUpdates = true;
+    await renderGeneral(api);
+    expect(
+      screen.getByRole("combobox", { name: "Keep mail for" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Up to date")).toBeNull();
+    state.offlineUpdates = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Up to date")).toBeTruthy();
+  });
+
   it("offers the nine languages, each named in its own language", async () => {
     const { api } = fakeApi();
     await renderGeneral(api);
@@ -192,6 +209,11 @@ describe("GeneralSection", () => {
     await renderGeneral(upToDate.api);
     expect(screen.getByText("v1.0.0")).toBeTruthy();
     expect(screen.getByText("Up to date")).toBeTruthy();
+    expect(screen.getByText("Self-hosted")).toBeTruthy();
+    const settings = screen.getByText("Update settings");
+    expect(settings.closest("details")?.open).toBe(false);
+    fireEvent.click(settings);
+    expect(settings.closest("details")?.open).toBe(true);
     expect(screen.queryByText("A new version is available.")).toBeNull();
 
     cleanup();
@@ -203,6 +225,9 @@ describe("GeneralSection", () => {
     });
     await renderGeneral(outdated.api);
     expect(screen.getByText("v1.2.0")).toBeTruthy();
+    expect(screen.getByText("Update settings").closest("details")?.open).toBe(
+      true,
+    );
     expect(screen.getByText("A new version is available.")).toBeTruthy();
     expect(
       screen

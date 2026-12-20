@@ -19,6 +19,7 @@ export function signInUrl(
   provider: Provider,
   state: string,
   challenge: string,
+  adding = false,
 ) {
   const { google, id, redirect_uri } = client(env, provider);
   const url = new URL(
@@ -34,7 +35,7 @@ export function signInUrl(
     scope: google ? "openid email" : "read:user user:email",
     code_challenge: challenge,
     code_challenge_method: "S256",
-    ...(google ? { prompt: "select_account" } : {}),
+    ...(google || adding ? { prompt: "select_account" } : {}),
   }).toString();
   return url.href;
 }

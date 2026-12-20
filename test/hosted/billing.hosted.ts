@@ -94,3 +94,49 @@ it("orders snapshots, rejects mismatched accounts and never reopens closed accou
     await expect(sync({ ...paid, revision: 5 })).rejects.toThrow();
   });
 });
+
+it("rejects cross-account payment details and unexpected card fields", async () => {
+  const owner = newId(UserId);
+  const read = (details: unknown) =>
+    billing(
+      {
+        ...env,
+        BILLING: { fetch: () => Promise.resolve(Response.json({ details })) },
+      },
+      owner,
+      "details",
+    );
+  await expect(
+    read({ owner: newId(UserId), card: null, invoices: [] }),
+  ).rejects.toThrow();
+  await expect(
+    read({
+      owner,
+      card: {
+        brand: "visa",
+        last4: "1234",
+        year: 2029,
+        month: 9,
+        extra: "unexpected",
+      },
+      invoices: [],
+    }),
+  ).rejects.toThrow();
+  await expect(
+    read({
+      owner,
+      card: null,
+      invoices: [
+        {
+          at: 1234,
+          cents: 700,
+          period: "month",
+          card: { brand: "visa", last4: "4242", fingerprint: "private" },
+        },
+      ],
+    }),
+  ).rejects.toThrow();
+  await expect(
+    read({ owner, card: null, invoices: [{ at: 1234, cents: 700 }] }),
+  ).resolves.toMatchObject({ details: { invoices: [{ cents: 700 }] } });
+});

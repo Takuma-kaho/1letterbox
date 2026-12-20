@@ -91,6 +91,25 @@ export function findMailConnectionByForwardAddress(
   );
 }
 
+/** Agents with explicit read or send access to each connected mailbox. */
+export function listConnectionAgents(db: Db) {
+  const names = new Map<AddressId, string[]>();
+  const rows = db.all(
+    z.object({ address_id: AddressId, name: z.string() }),
+    `SELECT c.address_id, a.name FROM mail_connections c
+    JOIN (SELECT address_id, agent_id FROM view_rules WHERE address_id IS NOT NULL
+          UNION SELECT address_id, agent_id FROM personal_senders) p ON p.address_id=c.address_id
+    JOIN agents a ON a.id=p.agent_id
+    WHERE a.status!='revoked' AND c.status!='disconnected' ORDER BY a.name,a.id`,
+  );
+  for (const { address_id, name } of rows) {
+    const list = names.get(address_id) ?? [];
+    list.push(name);
+    names.set(address_id, list);
+  }
+  return names;
+}
+
 /** Every connection with its personal address, oldest first. */
 export function listMailConnections(db: Db): MailConnectionWithAddress[] {
   return db.all(

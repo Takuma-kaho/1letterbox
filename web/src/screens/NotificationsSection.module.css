@@ -66,3 +66,17 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.restore {
+  align-self: flex-start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+}
+.restore:hover {
+  text-decoration: underline;
+}

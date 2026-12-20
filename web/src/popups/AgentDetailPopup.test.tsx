@@ -220,9 +220,9 @@ describe("AgentDetailPopup", () => {
       </AppProvider>,
     );
 
-    await click(
-      await screen.findByRole("button", { name: "Share, transfer & delete" }),
-    );
+    expect(
+      await screen.findByRole("heading", { name: "Address management" }),
+    ).toBeDefined();
     await click(screen.getByRole("button", { name: "Unshare" }));
     expect(await screen.findByText("Stopped sharing")).toBeDefined();
     expect(await screen.findByText("Not shared")).toBeDefined();
@@ -292,4 +292,33 @@ describe("AgentDetailPopup", () => {
       ]),
     );
   });
+});
+
+it("issues a dedicated address with a service and selects it without a separate tab", async () => {
+  const api = createMockScreenApiClient(FIXED_CLOCK);
+  render(
+    <AppProvider api={api} navigate={vi.fn()} locale="en">
+      <AgentDetailPopup agentId="agt_0000000000000001" onClose={vi.fn()} />
+    </AppProvider>,
+  );
+  await click(
+    await screen.findByRole("button", { name: "Create dedicated address" }),
+  );
+  const dialog = screen.getByRole("dialog", {
+    name: "Create dedicated address",
+  });
+  fireEvent.change(within(dialog).getByLabelText("Service name (optional)"), {
+    target: { value: "Calendar" },
+  });
+  await click(
+    within(dialog).getByRole("button", { name: "Create dedicated address" }),
+  );
+  const selected = await within(screen.getByRole("navigation")).findByRole(
+    "button",
+    { name: /Calendar/ },
+  );
+  expect(selected.getAttribute("aria-current")).toBe("page");
+  expect(
+    screen.getByRole("heading", { name: "Address management" }),
+  ).toBeDefined();
 });

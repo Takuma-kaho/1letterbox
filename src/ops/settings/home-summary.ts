@@ -101,7 +101,7 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
   writes: false,
   tier: () => 3,
   inScope: () => true,
-  run(ctx) {
+  run(ctx, input) {
     const pending = listPendingApprovals(ctx.db, ctx.now);
     const agents = listAgents(ctx.db);
     const user = getUser(ctx.db);
@@ -182,6 +182,16 @@ export const getHomeSummary: OperationDefinition<Input, Output> = {
         retention_days:
           user === null ? DEFAULT_RETENTION_DAYS : user.retention_days,
         profile: screenProfileOf(user),
+        ...(input.include_setup &&
+          user && {
+            setup: {
+              accountCreatedAt: user.created_at,
+              firstAgent: agents.length === 0,
+              ...(ctx.limits.edition === "hosted" && {
+                plan: ctx.limits.limits.plan,
+              }),
+            },
+          }),
         app_version: APP_VERSION,
         update_available: updateAvailable,
       },
