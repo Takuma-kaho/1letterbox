@@ -1,3 +1,4 @@
+import { usd } from "./prices";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
@@ -8,23 +9,19 @@ import {
 } from "lucide-react";
 import { PaymentSummary } from "../../../src/shared/contract";
 import { Button } from "../components/Button";
-import { t } from "../lib/i18n";
+import { t, type Locale } from "../lib/i18n";
 import general from "../screens/GeneralSection.module.css";
 import { request } from "./client";
 import styles from "./Subscription.module.css";
 
-function usd(cents: number) {
-  return "US$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
-}
-
 export function Payments({
-  ja,
+  locale,
   free,
   busy,
   portal,
   recovery,
 }: {
-  ja: boolean;
+  locale: Locale;
   free: boolean;
   busy: boolean;
   portal: () => void;
@@ -32,7 +29,6 @@ export function Payments({
 }) {
   const [details, setDetails] = useState<PaymentSummary | null>();
   const [expanded, setExpanded] = useState(false);
-  const locale = ja ? "ja" : "en";
   const copy = (key: string) => t(locale, "hostedPlan." + key);
   useEffect(() => {
     let active = true;
@@ -56,9 +52,8 @@ export function Payments({
   const loading = details === undefined;
   const [all, showAll] = useState(false);
   if (free && !recovery && (loading || invoices?.length === 0)) return null;
-  const tr = (jp: string, en: string) => (ja ? jp : en);
   const day = (at: number) =>
-    new Date(at).toLocaleDateString(ja ? "ja-JP" : "en-US", {
+    new Date(at).toLocaleDateString(locale, {
       dateStyle: "long",
     });
   const brand =
@@ -102,16 +97,13 @@ export function Payments({
             <b>{copy("history")}</b>
             <p>
               {expanded && invoices
-                ? tr(
-                    "直近" + invoices.length + "件の支払い",
-                    "Recent payments (" + invoices.length + ")",
-                  )
+                ? t(locale, "hostedAccount.recent", { count: invoices.length })
                 : last
                   ? copy("previous") +
                     "　" +
                     day(last.at) +
                     "　" +
-                    usd(last.cents)
+                    usd(locale, last.cents)
                   : copy(
                       loading
                         ? "checking"
@@ -143,18 +135,19 @@ export function Payments({
         {expanded && last && invoices && (
           <div className={styles.history}>
             <div className={styles.labels}>
-              <span>{tr("支払日", "Paid on")}</span>
-              <span>{tr("プラン", "Plan")}</span>
+              <span>{t(locale, "hostedAccount.paidOn")}</span>
+              <span>{t(locale, "hostedAccount.plan")}</span>
               <span>{copy("method")}</span>
-              <span>{tr("支払額", "Amount")}</span>
+              <span>{t(locale, "hostedAccount.amount")}</span>
             </div>
             {invoices.slice(0, all ? 12 : 3).map((item, index) => (
               <div key={index} className={styles.invoice}>
                 <span className={styles.when}>
-                  {new Date(item.at).toLocaleDateString(
-                    ja ? "ja-JP" : "en-US",
-                    { year: "numeric", month: "2-digit", day: "2-digit" },
-                  )}
+                  {new Date(item.at).toLocaleDateString(locale, {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                  })}
                   <span className={styles.status}>{copy("paid")}</span>
                 </span>
                 <span className={styles.invoicePlan}>
@@ -181,26 +174,22 @@ export function Payments({
                     "—"
                   )}
                 </span>
-                <strong>{usd(item.cents)}</strong>
+                <strong>{usd(locale, item.cents)}</strong>
               </div>
             ))}
             <div className={styles.more}>
               {invoices.length > 3 && (
                 <button onClick={() => showAll(!all)} aria-expanded={all}>
                   {all
-                    ? tr("3件に戻す", "Show fewer")
-                    : tr(
-                        "残り" + (invoices.length - 3) + "件を表示",
-                        "Show " + (invoices.length - 3) + " more",
-                      )}
+                    ? t(locale, "hostedAccount.fewer")
+                    : t(locale, "hostedAccount.more", {
+                        count: invoices.length - 3,
+                      })}
                   {all ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
               )}
               <button disabled={busy} onClick={portal}>
-                {tr(
-                  "過去の請求書・領収書をStripeで見る",
-                  "View invoices and receipts on Stripe",
-                )}
+                {t(locale, "hostedAccount.invoices")}
                 <ArrowUpRight size={14} aria-hidden="true" />
               </button>
             </div>

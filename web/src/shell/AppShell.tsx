@@ -1,3 +1,5 @@
+import { WithdrawalNotice } from "../hosted/WithdrawalNotice";
+import { hosted } from "../hosted/client";
 // Top-level application frame: PC slim top bar, mobile compact header + 2-tab
 // bottom bar, the user's icon with its menu (Settings, Sign out), global warning strip (W01, W02, W05, W08, W10), and Cmd/Ctrl+K search trigger.
 // See docs/04_design/01_external/11_ui_design.md「3. ナビゲーションと共通の枠」
@@ -96,7 +98,14 @@ export function AppShell({
   children,
   onGuide,
 }: AppShellProps) {
-  const { locale, navigate, summary, noticeHidden, setNoticeHidden } = useApp();
+  const {
+    locale,
+    navigate,
+    summary,
+    noticeHidden,
+    setNoticeHidden,
+    showToast,
+  } = useApp();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -188,6 +197,9 @@ export function AppShell({
         </div>
       </header>
 
+      {hosted() && summary && (
+        <WithdrawalNotice locale={locale} notify={showToast} />
+      )}
       {warnings.length > 0 && (
         <div className={styles.warnings}>
           {warnings.map((w) => {

@@ -64,7 +64,7 @@ function pathForBaseRoute(route: BaseRoute): string {
 
 function ComparePlans() {
   const { locale, navigate } = useApp();
-  return <Subscription ja={locale === "ja"} navigate={navigate} comparing />;
+  return <Subscription locale={locale} navigate={navigate} comparing />;
 }
 export function App({ api: providedApi }: { api?: ScreenApiClient } = {}) {
   const useDevMock =

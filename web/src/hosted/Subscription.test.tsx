@@ -1,3 +1,6 @@
+import { LOCALES } from "../../../src/shared/i18n";
+import { t } from "../lib/i18n";
+import { planRate, usd } from "./prices";
 import {
   screen,
   render,
@@ -46,7 +49,7 @@ it("requires a selection within limits and explicit acceptance before downgrade"
       this.open = false;
     },
   });
-  render(<Subscription ja navigate={vi.fn()} />);
+  render(<Subscription locale="ja" navigate={vi.fn()} />);
   fireEvent.click(await screen.findByText("フリーに変更"));
   const submit = screen.getByText("フリーへの変更を予約");
   expect(submit.hasAttribute("disabled")).toBe(true);
@@ -89,7 +92,7 @@ it("keeps billing recovery available without a second checkout during payment is
       }),
     ),
   );
-  render(<Subscription ja navigate={vi.fn()} />);
+  render(<Subscription locale="ja" navigate={vi.fn()} />);
   expect(await screen.findByText("Stripeでお支払いを管理")).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toContain("お支払い方法");
   expect(screen.queryByText(/スタンダード/)).toBeNull();
@@ -120,7 +123,7 @@ it("previews the selected annual price without starting a charge", async () => {
     },
   });
   const navigate = vi.fn();
-  const { rerender } = render(<Subscription ja navigate={navigate} />);
+  const { rerender } = render(<Subscription locale="ja" navigate={navigate} />);
   fireEvent.click(
     await screen.findByRole("button", { name: "プランを比較する" }),
   );
@@ -133,7 +136,7 @@ it("previews the selected annual price without starting a charge", async () => {
       .getAttribute("value"),
   ).toBe("100");
   expect(screen.getByText("120")).toBeTruthy();
-  rerender(<Subscription ja comparing navigate={navigate} />);
+  rerender(<Subscription locale="ja" comparing navigate={navigate} />);
   expect(
     screen
       .getByRole("button", { name: "現在のプラン" })
@@ -162,7 +165,7 @@ it.each([
       Promise.resolve(Response.json({ ...freeAccount, provider })),
     );
     const navigate = vi.fn();
-    render(<Subscription ja security navigate={navigate} />);
+    render(<Subscription locale="ja" security navigate={navigate} />);
     const verify = await screen.findByRole("button", {
       name: name + "で本人確認",
     });
@@ -201,7 +204,7 @@ it.each([
       ),
     );
     vi.stubGlobal("fetch", fetcher);
-    render(<Subscription ja navigate={vi.fn()} />);
+    render(<Subscription locale="ja" navigate={vi.fn()} />);
     expect(await screen.findByText(/Visa.*1234/)).toBeTruthy();
     expect(screen.getByText(/有効期限.*09 \/ 31/)).toBeTruthy();
     expect(screen.getByText("2027年1月19日")).toBeTruthy();
@@ -238,7 +241,7 @@ it("shows Stripe fallback without inventing a payment, renewal, or card on downg
           }),
     ),
   );
-  render(<Subscription ja navigate={vi.fn()} />);
+  render(<Subscription locale="ja" navigate={vi.fn()} />);
   expect(
     (await screen.findAllByText("Stripeでご確認ください。")).length,
   ).toBeGreaterThan(0);
@@ -260,7 +263,7 @@ it.each([true, false])(
         }),
       ),
     );
-    render(<Subscription ja navigate={navigate} />);
+    render(<Subscription locale="ja" navigate={navigate} />);
     fireEvent.click(await screen.findByText(ready ? "利用可能" : "設定途中"));
     expect(navigate).toHaveBeenCalledWith("/settings?tab=connections");
     expect(
@@ -281,9 +284,43 @@ it("keeps prior payments visible after returning to Free", async () => {
       ),
     ),
   );
-  render(<Subscription ja navigate={vi.fn()} />);
+  render(<Subscription locale="ja" navigate={vi.fn()} />);
   fireEvent.click(await screen.findByText("履歴を見る"));
   expect(screen.getByText("US$7")).toBeTruthy();
   expect(screen.queryByText("カードを変更")).toBeNull();
   expect(screen.getByText(/過去の請求書/)).toBeTruthy();
+});
+
+it.each(LOCALES)(
+  "uses the account language for prices and terms in %s",
+  async (locale) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json(freeAccount))),
+    );
+    render(<Subscription locale={locale} navigate={vi.fn()} comparing />);
+    expect(
+      await screen.findByText(t(locale, "hostedAccount.choose")),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(planRate(locale, false), {
+        normalizer: (value) => value,
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("radio", { name: t(locale, "hostedPlan.year") }),
+    );
+    expect(
+      screen.getByText(planRate(locale, true), {
+        normalizer: (value) => value,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(t(locale, "hostedAuth.terms"))).toBeTruthy();
+  },
+);
+
+it("keeps cents and US currency when formatting past invoices", () => {
+  expect(usd("ja", 700)).toBe("US$7");
+  expect(usd("en", 725)).toBe("US$7.25");
+  expect(usd("de", 725)).toMatch(/^7,25\s+(?:US\$|USD)$/);
 });

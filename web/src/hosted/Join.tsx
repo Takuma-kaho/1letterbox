@@ -1,8 +1,9 @@
+import { WithdrawalNotice } from "./WithdrawalNotice";
 import { useState, useEffect, type ReactNode } from "react";
 import { z } from "zod";
 import { Fingerprint, ShieldCheck } from "lucide-react";
 import type { Plan } from "../../../src/shared/contract";
-import { t } from "../lib/i18n";
+import { t, type Locale, detectLocale } from "../lib/i18n";
 import { request, Outcome, passkey } from "./client";
 import { GoogleIcon, GitHubIcon } from "./ProviderIcons";
 import { PlanOffer } from "./PlanOffer";
@@ -31,7 +32,7 @@ export function AuthCard({
   backToPlan?: boolean;
   children: ReactNode;
   wide: boolean;
-  locale: "ja" | "en";
+  locale: Locale;
   site: string;
 }) {
   return (
@@ -69,22 +70,18 @@ export function AuthCard({
 export function Backup({
   code,
   done,
-  ja,
+  locale,
 }: {
   code: string;
   done: () => void;
-  ja: boolean;
+  locale: Locale;
 }) {
   const [saved, setSaved] = useState(false);
   return (
     <div className={styles.backup}>
       <ShieldCheck size={24} />
-      <h2>{ja ? "復旧コードを保存" : "Save your recovery code"}</h2>
-      <p>
-        {ja
-          ? "パスキーが使えないときに必要です。以前のコードは使えません。端末を紛失しても確認できる場所に保管してください。"
-          : "Save this single-use code somewhere safe, away from your device. It replaces any previous code."}
-      </p>
+      <h2>{t(locale, "hostedAccount.saveCode")}</h2>
+      <p>{t(locale, "hostedAccount.codeHint")}</p>
       <code>{code}</code>
       <label>
         <input
@@ -92,10 +89,10 @@ export function Backup({
           checked={saved}
           onChange={(e) => setSaved(e.target.checked)}
         />
-        {ja ? "復旧コードを保存しました" : "I saved this code"}
+        {t(locale, "hostedAccount.savedCode")}
       </label>
       <button className={styles.primary} disabled={!saved} onClick={done}>
-        {ja ? "完了" : "Done"}
+        {t(locale, "general.update.done")}
       </button>
     </div>
   );
@@ -105,9 +102,7 @@ export function Join() {
   const signup = pathname === "/signup",
     join = pathname === "/join",
     verify = pathname === "/verify";
-  const ja = navigator.language.startsWith("ja");
-  const locale = ja ? "ja" : "en";
-  const tr = (jp: string, en: string) => (ja ? jp : en);
+  const locale = detectLocale();
   const params = new URLSearchParams(search);
   const back = "?return=" + encodeURIComponent(params.get("return") ?? "/");
   const [data, setData] = useState<Pending>();
@@ -163,25 +158,14 @@ export function Join() {
     else window.location.assign(result.url ?? "/");
   }
   const site = data?.site ?? "";
-  const [withdrawn, setWithdrawn] = useState(false);
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem("withdrawn") === "1") {
-        setWithdrawn(true);
-        sessionStorage.removeItem("withdrawn");
-      }
-    } catch {
-      /* Storage is optional. */
-    }
-  }, []);
   const title = signup
-    ? tr("アカウントを作成", "Create your account")
-    : tr("ログイン", "Sign in");
+    ? t(locale, "hostedAccount.signup")
+    : t(locale, "hostedAccount.login");
   return (
     <AuthCard wide={plans} locale={locale} site={site}>
       {saved ? (
         <Backup
-          ja={ja}
+          locale={locale}
           code={saved.code}
           done={() => window.location.assign(saved.url)}
         />
@@ -189,12 +173,12 @@ export function Join() {
         <>
           <h1>
             {recovery
-              ? tr("パスキーを再登録", "Replace passkey")
-              : tr("新しい端末でのログイン", "Sign in on a new device")}
+              ? t(locale, "hostedAccount.replaceKey")
+              : t(locale, "hostedAccount.newDevice")}
           </h1>
           {recovery ? (
             <label>
-              {tr("復旧コード", "Recovery code")}
+              {t(locale, "hostedAccount.code")}
               <input
                 type="text"
                 value={code}
@@ -202,12 +186,7 @@ export function Join() {
               />
             </label>
           ) : (
-            <p>
-              {tr(
-                "登録したパスキーで本人確認を行います。",
-                "Verify your identity with your passkey.",
-              )}
-            </p>
+            <p>{t(locale, "hostedAccount.verifyHint")}</p>
           )}
           <button
             className={styles.primary}
@@ -216,13 +195,13 @@ export function Join() {
           >
             {!recovery && <Fingerprint size={19} aria-hidden="true" />}
             {recovery
-              ? tr("新しいパスキーを登録", "Register new passkey")
-              : tr("パスキーで確認", "Verify with passkey")}
+              ? t(locale, "hostedAccount.newKey")
+              : t(locale, "hostedAccount.verifyKey")}
           </button>
           <button disabled={busy} onClick={() => setRecovery(!recovery)}>
             {recovery
-              ? tr("戻る", "Back")
-              : tr("復旧コードを使う", "Use recovery code")}
+              ? t(locale, "account.back")
+              : t(locale, "hostedAccount.useCode")}
           </button>
         </>
       ) : !join ? (
@@ -234,14 +213,7 @@ export function Join() {
               signup ? "hostedAuth.signupSubtitle" : "hostedAuth.loginSubtitle",
             )}
           </p>
-          {withdrawn && (
-            <p role="status">
-              {tr(
-                "退会を受け付けました。全端末からログアウトし、データの削除を開始しました。",
-                "You’re signed out on all devices. Account deletion has started.",
-              )}
-            </p>
-          )}
+          <WithdrawalNotice locale={locale} />
           <div className={styles.providers}>
             {PROVIDERS.map(({ name: provider, Icon }) => (
               <a
@@ -257,10 +229,12 @@ export function Join() {
           {error !== "missing" && (
             <p>
               {signup
-                ? tr("すでに登録済みですか？", "Already registered?")
-                : tr("初めてですか？", "New here?")}{" "}
+                ? t(locale, "hostedAccount.registered")
+                : t(locale, "hostedAccount.newHere")}{" "}
               <a href={(signup ? "/login" : "/signup") + back}>
-                {signup ? tr("ログイン", "Sign in") : tr("新規作成", "Sign up")}
+                {signup
+                  ? t(locale, "hostedAccount.login")
+                  : t(locale, "hostedAccount.register")}
               </a>
             </p>
           )}
@@ -268,12 +242,12 @@ export function Join() {
       ) : !data ? (
         <p>
           {error
-            ? tr("登録をやり直してください。", "Restart registration.")
-            : tr("確認中…", "Loading…")}
+            ? t(locale, "hostedAccount.restart")
+            : t(locale, "hostedAccount.checking")}
         </p>
       ) : !plans ? (
         <>
-          <h1>{tr("登録内容を確認", "Review your account")}</h1>
+          <h1>{t(locale, "hostedAccount.review")}</h1>
           {editing ? (
             <>
               <label>
@@ -286,7 +260,7 @@ export function Join() {
                 />
               </label>
               <button disabled={busy || !email} onClick={() => void run(send)}>
-                {tr("確認コードを送る", "Send a code")}
+                {t(locale, "hostedAccount.sendCode")}
               </button>
             </>
           ) : (
@@ -299,15 +273,12 @@ export function Join() {
                   <strong>{data.email}</strong>
                 </div>
                 <button onClick={() => setEditing(true)}>
-                  {tr("変更", "Change")}
+                  {t(locale, "hostedAccount.change")}
                 </button>
               </div>
               {!data.verified && (
                 <label>
-                  {tr(
-                    "届いた確認コード（10分間有効）",
-                    "Email code (valid for 10 minutes)",
-                  )}
+                  {t(locale, "hostedAccount.emailCode")}
                   <input
                     type="text"
                     autoComplete="one-time-code"
@@ -326,17 +297,14 @@ export function Join() {
             />
             <span>
               <a href={site + "/terms/"} target="_blank" rel="noreferrer">
-                {tr("利用規約", "Terms")}
+                {t(locale, "hostedAuth.terms")}
               </a>{" "}
               ·{" "}
               <a href={site + "/privacy/"} target="_blank" rel="noreferrer">
-                {tr("プライバシーポリシー", "Privacy")}
+                {t(locale, "hostedAuth.privacy")}
               </a>
               <br />
-              {tr(
-                "規約と、メールの保存・認証コードなどの自動抽出に同意します。",
-                "I agree to the terms, mail storage and automated extraction of verification codes.",
-              )}
+              {t(locale, "hostedAccount.agree")}
             </span>
           </label>
           <button
@@ -346,12 +314,12 @@ export function Join() {
             }
             onClick={() => setPlans(true)}
           >
-            {tr("プランを選択", "Choose a plan")}
+            {t(locale, "hostedAccount.choose")}
           </button>
         </>
       ) : (
         <PlanOffer
-          ja={ja}
+          locale={locale}
           busy={busy}
           available={data.paid}
           test={data.test}
@@ -362,18 +330,12 @@ export function Join() {
       {error && (
         <p role="alert">
           {error === "missing"
-            ? tr(
-                "未登録です。新規作成から始めてください。",
-                "No account yet. Sign up first.",
-              )
-            : tr(
-                "確認できませんでした。入力内容を確認するか、ログインからやり直してください。",
-                "Verification failed. Check the details or sign in again.",
-              )}{" "}
+            ? t(locale, "hostedAccount.notRegistered")
+            : t(locale, "hostedAccount.verificationFailed")}{" "}
           {error === "missing" ? (
-            <a href={"/signup" + back}>{tr("新規作成", "Sign up")}</a>
+            <a href={"/signup" + back}>{t(locale, "hostedAccount.register")}</a>
           ) : (
-            <a href={"/login" + back}>{tr("ログインへ", "Sign in")}</a>
+            <a href={"/login" + back}>{t(locale, "hostedAccount.backLogin")}</a>
           )}
         </p>
       )}

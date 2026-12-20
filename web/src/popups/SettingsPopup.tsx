@@ -114,9 +114,7 @@ export function SettingsPopup({
     id,
     label:
       id === "plan"
-        ? locale === "ja"
-          ? "プラン・契約管理"
-          : "Plan & billing"
+        ? t(locale, "guide.plan")
         : t(locale, `settings.section.${id}`),
   }));
   const activeLabel =
@@ -187,7 +185,7 @@ export function SettingsPopup({
         <main className={styles.content}>
           <div key={active} className={styles.paneFade}>
             {active === "plan" ? (
-              <Subscription ja={locale === "ja"} navigate={navigate} />
+              <Subscription locale={locale} navigate={navigate} />
             ) : active === "account" ? (
               <AccountSection />
             ) : active === "general" ? (

@@ -1,16 +1,15 @@
 import { SegmentedControl } from "../components/SegmentedControl";
-import { t } from "../lib/i18n";
+import { t, type Locale } from "../lib/i18n";
 
 export function BillingCycle({
-  ja,
+  locale,
   annual,
   onChange,
 }: {
-  ja: boolean;
+  locale: Locale;
   annual: boolean;
   onChange: (annual: boolean) => void;
 }) {
-  const locale = ja ? "ja" : "en";
   return (
     <SegmentedControl
       ariaLabel={t(locale, "hostedPlan.interval")}

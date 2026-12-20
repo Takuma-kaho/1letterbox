@@ -326,3 +326,31 @@ it("dismisses only W01, persists it per account and restores the reminder from n
     localStorage.removeItem("1lb:notice:W01:first");
   }
 });
+
+it("shows the withdrawal receipt once on the remaining account's home", async () => {
+  const tag = document.createElement("meta");
+  tag.name = "edition";
+  tag.content = "hosted";
+  document.head.append(tag);
+  sessionStorage.setItem("withdrawn", "1");
+  const api = createMockScreenApiClient(FIXED_CLOCK);
+  const home = () =>
+    render(
+      <AppProvider api={api} navigate={vi.fn()} locale="ja">
+        <AppShell activeNav="home" onOpenSearch={vi.fn()}>
+          Home
+        </AppShell>
+      </AppProvider>,
+    );
+  try {
+    const first = home();
+    expect(await screen.findByText(/退会を受け付けました/)).toBeTruthy();
+    expect(sessionStorage.getItem("withdrawn")).toBeNull();
+    first.unmount();
+    home();
+    expect(screen.queryByText(/退会を受け付けました/)).toBeNull();
+  } finally {
+    tag.remove();
+    sessionStorage.removeItem("withdrawn");
+  }
+});

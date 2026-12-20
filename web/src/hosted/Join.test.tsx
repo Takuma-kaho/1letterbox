@@ -1,3 +1,5 @@
+import { LOCALES } from "../../../src/shared/i18n";
+import { t } from "../lib/i18n";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { it, expect, afterEach, vi } from "vitest";
 import { Join, Backup } from "./Join";
@@ -78,7 +80,7 @@ it("requires consent and disables unavailable paid enrollment", async () => {
 });
 it("asks to save the new recovery code", () => {
   const done = vi.fn();
-  render(<Backup code="one-time" ja done={done} />);
+  render(<Backup code="one-time" locale="ja" done={done} />);
   fireEvent.click(screen.getByText("完了"));
   expect(done).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("checkbox"));
@@ -116,3 +118,30 @@ it.each([true, false])(
       expect(screen.queryByText(/Start trial simulation|請求なし/)).toBeNull();
   },
 );
+
+it.each(LOCALES)(
+  "uses the browser language for login and recovery in %s",
+  (locale) => {
+    vi.stubGlobal("navigator", { language: locale });
+    history.replaceState({}, "", "/login");
+    const view = render(<Join />);
+    expect(screen.getByRole("main").lang).toBe(locale);
+    expect(screen.getByRole("heading").textContent).toBe(
+      t(locale, "hostedAccount.login"),
+    );
+    view.rerender(<Backup locale={locale} done={vi.fn()} code="sample" />);
+    expect(screen.getByRole("heading").textContent).toBe(
+      t(locale, "hostedAccount.saveCode"),
+    );
+  },
+);
+
+it("shows an accepted withdrawal once when no other login remains", () => {
+  history.replaceState({}, "", "/login");
+  sessionStorage.setItem("withdrawn", "1");
+  const view = render(<Join />);
+  expect(screen.getByRole("status").textContent).toContain("deletion request");
+  view.unmount();
+  render(<Join />);
+  expect(screen.queryByRole("status")).toBeNull();
+});
