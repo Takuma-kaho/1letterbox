@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import { Join } from "./hosted/Join";
-import { hosted } from "./hosted/client";
+import { hosted, confirmBrowserSelection } from "./hosted/client";
 import { App } from "./App";
 import { registerServiceWorker } from "./lib/push";
 
@@ -25,3 +25,11 @@ if (rootElement !== null) {
 }
 
 registerServiceWorker();
+
+if (hosted()) {
+  void confirmBrowserSelection();
+  window.addEventListener("online", () => void confirmBrowserSelection());
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) void confirmBrowserSelection();
+  });
+}

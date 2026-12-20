@@ -53,13 +53,15 @@ export async function lookupBrowser(env: Env, token: string) {
   const store = getDataStore(scoped);
   const owner = tenantOf(scoped);
   if (owner.edition !== "hosted") return null;
-  const profile = await store.browserIdentity(token);
-  if (!profile) return null;
+  const identity = await store.browserIdentity(token);
+  if (!identity) return null;
+  const { delivery, ...profile } = identity;
   return {
     token,
     store,
     owner: owner.user_id,
     profile,
+    delivery,
     slot: await sessionTag(token),
   };
 }

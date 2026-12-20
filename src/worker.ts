@@ -1,3 +1,7 @@
+import {
+  browserDelivery,
+  updateBrowserDelivery,
+} from "./store/browser-notices";
 import { notifyExpiry } from "./ops/settings/expiry-notice";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { confirmClosure, reflect, Snapshot } from "./ops/settings/billing";
@@ -839,6 +843,7 @@ export class DataStore extends StoreBase {
     if (!current || current.expires_at <= systemClock.now()) return null;
     const user = getUser(this.db);
     return {
+      delivery: browserDelivery(this.db, current.id),
       name:
         user?.display_name ||
         email.split("@")[0] ||
@@ -849,27 +854,13 @@ export class DataStore extends StoreBase {
     };
   }
 
-  async setBrowserDelivery(token: string, active: boolean) {
+  async setBrowserDelivery(token: string, active: boolean, revision: number) {
     const hash = await sessionHash(token);
     return this.db.transaction(() => {
       const session = findSessionByTokenHash(this.db, hash);
       if (!this.owner() || !session || session.expires_at <= systemClock.now())
         return false;
-      if (active)
-        this.db.run(
-          "DELETE FROM paused_browsers WHERE session_id=?",
-          session.id,
-        );
-      else {
-        // Only one tab can leave this session at a time.
-        return (
-          this.db.run(
-            "INSERT OR IGNORE INTO paused_browsers(session_id) VALUES (?)",
-            session.id,
-          ) > 0
-        );
-      }
-      return true;
+      return updateBrowserDelivery(this.db, session.id, active, revision);
     });
   }
 

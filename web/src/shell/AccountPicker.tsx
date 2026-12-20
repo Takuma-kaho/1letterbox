@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { AgentAvatar } from "../components/AgentAvatar";
 import { GoogleIcon, GitHubIcon } from "../hosted/ProviderIcons";
-import { request } from "../hosted/client";
+import {
+  request,
+  confirmBrowserSelection,
+  withBrowserSelection,
+} from "../hosted/client";
 import { msg, t } from "../lib/i18n";
 import { useApp } from "./AppContext";
 import s from "./AppShell.module.css";
@@ -45,9 +49,12 @@ export function AccountPicker({ back }: { back: () => void }) {
   async function select(slot: string) {
     setBusy(true);
     try {
-      await request(z.object({ url: z.literal("/") }), endpoint, slot);
+      await withBrowserSelection(() =>
+        request(z.object({ url: z.literal("/") }), endpoint, slot),
+      );
       window.location.replace("/");
     } catch {
+      void confirmBrowserSelection();
       setBusy(false);
       setFailed(true);
       setList(undefined);

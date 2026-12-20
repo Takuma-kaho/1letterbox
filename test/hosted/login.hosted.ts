@@ -1,6 +1,11 @@
 import { systemClock } from "../../src/shared/clock";
 import { tenantOf } from "../../src/store/data-store";
-import { attachBrowser, browserActive } from "../../src/store/browser-notices";
+import {
+  attachBrowser,
+  browserActive,
+  browserDelivery,
+  updateBrowserDelivery,
+} from "../../src/store/browser-notices";
 import { listSessions } from "../../src/store/sessions";
 import {
   insertNotificationTarget,
@@ -37,10 +42,20 @@ beforeAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-function call(path: string, cookie = "", body?: unknown, origin = ORIGIN) {
+function call(
+  path: string,
+  cookie = "",
+  body?: unknown,
+  origin = ORIGIN,
+  slot?: string,
+) {
   return hostedEntry(
     new Request(ORIGIN + path, {
-      headers: { Cookie: cookie, Origin: origin },
+      headers: {
+        Cookie: cookie,
+        Origin: origin,
+        ...(slot && { "X-1LB-Slot": slot }),
+      },
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
     }),
     app,
@@ -359,9 +374,9 @@ it("requires the original identity and one-use confirmation before withdrawal", 
     ).status,
   ).toBe(403);
   expect((await call("/api/account", session)).status).toBe(200);
-  expect((await call("/auth/withdraw", both, { confirmed: true })).status).toBe(
-    200,
-  );
+  const accepted = await call("/auth/withdraw", both, { confirmed: true });
+  expect(accepted.status).toBe(200);
+  expect(await accepted.json()).toEqual({ url: "/login" });
   expect((await call("/auth/withdraw", both, { confirmed: true })).status).toBe(
     400,
   );
@@ -384,7 +399,9 @@ it.each(["google", "github"])(
   },
 );
 
-it("SEC15 switches only between valid browser logins and restores just their own push targets", async () => {
+let testAddress = 77;
+async function twoLogins() {
+  const ip = "192.0.2." + testAddress++;
   const jar = new Map<string, string>();
   const cookies = () => Array.from(jar, ([k, v]) => k + "=" + v).join("; ");
   function apply(res: Response) {
@@ -408,7 +425,7 @@ it("SEC15 switches only between valid browser logins and restores just their own
     );
     const start = await hostedEntry(
       new Request(ORIGIN + "/auth/start/google?mode=signup&add=1", {
-        headers: { Cookie: cookies(), "CF-Connecting-IP": "192.0.2.77" },
+        headers: { Cookie: cookies(), "CF-Connecting-IP": ip },
       }),
       app,
       () => {},
@@ -473,9 +490,59 @@ it("SEC15 switches only between valid browser logins and restores just their own
   expect(JSON.stringify(data)).not.toContain(first);
   expect((await call(path, cookies(), tenant.user_id)).status).toBe(404);
   const [secondSlot, firstSlot] = data.accounts.map((a) => a.slot);
+  const confirm = (slot = jar.get("__Host-active")) =>
+    call(path, cookies(), "confirm", ORIGIN, slot);
+  expect((await confirm()).status).toBe(200);
+  const secondToken = jar.get("__Host-box-" + secondSlot)!;
+  const second = await sessionRoute(env, secondToken);
+  if (!second) throw Error("Missing second session");
+  const owner = tenantOf(second);
+  if (owner.edition !== "hosted") throw Error("Missing second owner");
+  const secondPaused = () =>
+    personal(
+      owner.user_id,
+      (db) => browserDelivery(db, listSessions(db)[0]!.id).paused,
+    );
+  return {
+    jar,
+    cookies,
+    apply,
+    add,
+    path,
+    first,
+    firstSlot,
+    secondSlot,
+    confirm,
+    list,
+    tenant,
+    id,
+    delivery,
+    secondPaused,
+  };
+}
+
+it("SEC15 switches only between valid browser logins and restores just their own push targets", async () => {
+  const {
+    jar,
+    cookies,
+    apply,
+    add,
+    path,
+    first,
+    firstSlot,
+    secondSlot,
+    confirm,
+    list,
+    tenant,
+    id,
+    delivery,
+  } = await twoLogins();
   const change = await call(path, cookies(), firstSlot);
   expect(change.status).toBe(200);
+  expect(await delivery()).toBe(false);
   apply(change);
+  expect((await confirm(secondSlot)).status).toBe(409);
+  expect((await confirm()).status).toBe(200);
   expect(await delivery()).toBe(true);
   expect((await list()).accounts[0]?.email).toBe("firstbox@example.org");
   const stale = await hostedEntry(
@@ -521,4 +588,114 @@ it("SEC15 switches only between valid browser logins and restores just their own
   expect(jar.has("__Host-active")).toBe(false);
   expect(jar.has("__Host-box-" + secondSlot)).toBe(false);
   expect((await call(path, cookies(), "list")).status).toBe(401);
+});
+
+it("SEC15 recovers a lost switch response without activating an unselected login", async () => {
+  const { cookies, apply, path, firstSlot, confirm, delivery, secondPaused } =
+    await twoLogins();
+  expect((await call(path, cookies(), "confirm")).status).toBe(403);
+  expect((await call(path, cookies(), firstSlot)).status).toBe(200);
+  expect(await delivery()).toBe(false);
+  expect(await secondPaused()).toBe(1);
+  expect((await confirm()).status).toBe(200);
+  expect(await delivery()).toBe(false);
+  expect(await secondPaused()).toBe(0);
+  expect((await call(path, cookies(), firstSlot)).status).toBe(200);
+  const retry = await call(path, cookies(), firstSlot);
+  expect(retry.status).toBe(200);
+  apply(retry);
+  expect((await confirm()).status).toBe(200);
+  expect(await delivery()).toBe(true);
+  expect(await secondPaused()).toBe(1);
+});
+
+it("SEC15 repairs old delivery state and fences delayed tabs", async () => {
+  const {
+    cookies,
+    apply,
+    path,
+    firstSlot,
+    secondSlot,
+    confirm,
+    delivery,
+    secondPaused,
+    tenant,
+    id,
+  } = await twoLogins();
+  const stale = await personal(tenant.user_id, (db) => {
+    const { revision } = browserDelivery(db, id);
+    updateBrowserDelivery(db, id, true, revision);
+    return revision + 1;
+  });
+  expect(await delivery()).toBe(true);
+  expect((await confirm()).status).toBe(200);
+  expect(await delivery()).toBe(false);
+  expect(
+    await personal(tenant.user_id, (db) =>
+      updateBrowserDelivery(db, id, true, stale),
+    ),
+  ).toBe(false);
+  const switches = await Promise.all(
+    [1, 2].map(() => call(path, cookies(), firstSlot, ORIGIN, secondSlot)),
+  );
+  const completed = switches.find((res) => res.ok);
+  expect(await delivery()).toBe(false);
+  if (completed) apply(completed);
+  else apply(await call(path, cookies(), firstSlot));
+  expect((await confirm(secondSlot)).status).toBe(409);
+  expect((await confirm()).status).toBe(200);
+  expect(await delivery()).toBe(true);
+  expect(await secondPaused()).toBe(1);
+});
+
+it.each(["valid", "expired", "unavailable"])(
+  "withdrawal returns to the correct destination with a %s saved login",
+  async (state) => {
+    const { apply, cookies, jar, tenant, firstSlot, id, confirm, delivery } =
+      await twoLogins();
+    const start = await call("/auth/withdraw/start", cookies(), "google");
+    apply(start);
+    const { url } = await start.json<{ url: string }>();
+    apply(
+      await call(
+        "/auth/return/google?code=c&state=" +
+          new URL(url).searchParams.get("state"),
+        cookies(),
+      ),
+    );
+    if (state === "expired")
+      await personal(tenant.user_id, (db) =>
+        db.run("UPDATE sessions SET expires_at=1 WHERE id=?", id),
+      );
+    if (state === "unavailable") {
+      for (let i = 0; i < 8; i++)
+        jar.set("__Host-box-" + String(i).padStart(32, "0"), "invalid");
+    }
+    const result = await call("/auth/withdraw", cookies(), { confirmed: true });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({
+      url: state === "valid" ? "/" : "/login",
+    });
+    apply(result);
+    if (state === "valid") {
+      expect(jar.get("__Host-active")).toBe(firstSlot);
+      expect((await confirm()).status).toBe(200);
+      expect(await delivery()).toBe(true);
+    } else expect(jar.has("__Host-active")).toBe(false);
+  },
+);
+
+it("logout returns to the other saved login", async () => {
+  const { apply, cookies, confirm, delivery } = await twoLogins();
+  const current = await (
+    await call("/api/ops/list_sessions", cookies(), {})
+  ).json<{ data: { sessions: { session_id: string }[] } }>();
+  await call("/api/ops/revoke_session", cookies(), {
+    session_id: current.data.sessions[0]!.session_id,
+  });
+  const out = await call("/logged-out", cookies());
+  expect(out.headers.get("Location")).toBe("/");
+  apply(out);
+  expect((await confirm()).status).toBe(200);
+  expect(await delivery()).toBe(true);
 });

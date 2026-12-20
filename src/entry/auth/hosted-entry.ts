@@ -41,11 +41,10 @@ function reply(
   },
   redirect = false,
   attempt = false,
+  headers = new Headers(),
 ) {
-  const headers = new Headers({
-    "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
-  });
+  headers.set("Cache-Control", "no-store");
+  headers.set("Referrer-Policy", "no-referrer");
   if (result.step)
     headers.append(
       "Set-Cookie",
@@ -95,6 +94,13 @@ export async function hostedEntry(
     search,
   } = new URL(request.url);
   const session = cookieValue(request, SESSION_COOKIE);
+  async function signedOut(redirect: boolean) {
+    const headers = new Headers();
+    for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
+      headers.append("Set-Cookie", clearCookie(name));
+    const url = await forgetCurrent(request, env, headers);
+    return reply({ url }, redirect, false, headers);
+  }
   async function signedIn(
     result: Parameters<typeof reply>[0],
     redirect = false,
@@ -219,11 +225,7 @@ export async function hostedEntry(
       }
       if (path === "/auth/withdraw") {
         await login.withdraw(env, session, step, body);
-        const response = reply({ url: "/login" });
-        for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
-          response.headers.append("Set-Cookie", clearCookie(name));
-        await forgetCurrent(request, env, response.headers);
-        return response;
+        return await signedOut(false);
       }
       if (path === "/auth/contact")
         return reply(await login.contact(env, step, body));
@@ -249,13 +251,9 @@ export async function hostedEntry(
       return new Response(null, { status: 404 });
     }
     if (get && path === "/logged-out") {
-      const response = reply({ url: "/login" }, true);
       if (session && (await sessionRoute(env, session)))
         return reply({ url: "/" }, true);
-      for (const name of [SESSION_COOKIE, STEP, TRUST, ATTEMPT])
-        response.headers.append("Set-Cookie", clearCookie(name));
-      await forgetCurrent(request, env, response.headers);
-      return response;
+      return await signedOut(true);
     }
     if (get && ["/login", "/signup", "/join", "/verify"].includes(path))
       return shell(await env.ASSETS.fetch(new URL("/index.html", origin)));

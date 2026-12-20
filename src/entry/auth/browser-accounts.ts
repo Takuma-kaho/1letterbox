@@ -72,24 +72,30 @@ function save(headers: Headers, account: Account, trust?: string | null) {
     );
 }
 
-// A late API response can renew its own slot, but cannot change the selector.
+async function setDelivery(account: Account, enabled: boolean) {
+  return account.store.setBrowserDelivery(
+    account.token,
+    enabled,
+    account.delivery.revision,
+  );
+}
+
+// Never enable a destination while its Set-Cookie response is still in flight.
+// A lost response leaves the browser quiet until its next authenticated check.
 async function activate(
   req: Request,
   headers: Headers,
+  accounts: Account[],
   previous: Account | undefined,
   next: Account,
   trust?: string | null,
 ) {
-  if (previous && previous.slot !== next.slot) {
-    if (!(await previous.store.setBrowserDelivery(previous.token, false)))
-      throw Error("Login expired");
-  }
-  try {
-    if (!(await next.store.setBrowserDelivery(next.token, true)))
-      throw Error("Login expired");
-  } catch (error) {
-    if (previous) await previous.store.setBrowserDelivery(previous.token, true);
-    throw error;
+  if (previous !== next) {
+    const saved = new Set([...accounts, next]);
+    const paused = await Promise.all(
+      Array.from(saved, (a) => setDelivery(a, false)),
+    );
+    if (!paused.every(Boolean)) throw Error("Login changed");
   }
   if (previous && !cookieValue(req, ACTIVE))
     save(headers, previous, cookieValue(req, TRUST));
@@ -105,6 +111,19 @@ export async function browserAccounts(req: Request, env: Env, body: unknown) {
   if (!active) return new Response(null, { status: 401 });
   const headers = new Headers({ "Cache-Control": "no-store" });
   clearSlots(headers, old);
+  if (body === "confirm") {
+    if (req.headers.get("X-1LB-Slot") !== active.slot)
+      return new Response(null, { status: 403 });
+    const others = accounts.filter((a) => a !== active);
+    if (active.delivery.paused || others.some((a) => !a.delivery.paused)) {
+      const paused = await Promise.all(
+        others.map((a) => setDelivery(a, false)),
+      );
+      if (!paused.every(Boolean) || !(await setDelivery(active, true)))
+        return new Response(null, { status: 409 });
+    }
+    return Response.json({ ok: true }, { headers });
+  }
   if (body === "list")
     return Response.json(
       {
@@ -119,7 +138,7 @@ export async function browserAccounts(req: Request, env: Env, body: unknown) {
     );
   const target = accounts.find((a) => a.slot === body);
   if (!target) return new Response(null, { status: 404 });
-  if (target !== active) await activate(req, headers, active, target);
+  if (target !== active) await activate(req, headers, accounts, active, target);
   return Response.json({ url: "/" }, { headers });
 }
 
@@ -146,17 +165,28 @@ export async function selectLogin(
   if (!next || (accounts.length >= maxAccounts && !accounts.includes(next)))
     throw Error("Login unavailable");
   clearSlots(headers, old);
-  await activate(req, headers, previous, next, trust);
+  await activate(req, headers, accounts, previous, next, trust);
 }
 
 export async function forgetCurrent(req: Request, env: Env, headers: Headers) {
   const slot = cookieValue(req, ACTIVE);
-  if (!slot || !/^[a-f0-9]{32}$/.test(slot)) return;
-  const { accounts, old } = await enumerate(req, env);
-  clearSlots(headers, [...new Set([...old, slot])]);
-  const next = accounts.find((a) => a.slot !== slot);
-  if (next) {
-    await activate(req, headers, undefined, next);
-    headers.set("Location", "/");
-  } else headers.append("Set-Cookie", clearCookie(ACTIVE));
+  if (slot && /^[a-f0-9]{32}$/.test(slot)) {
+    clearSlots(headers, [slot]);
+    try {
+      const { accounts, old } = await enumerate(req, env);
+      clearSlots(
+        headers,
+        old.filter((s) => s !== slot),
+      );
+      const next = accounts.find((a) => a.slot !== slot);
+      if (next) {
+        await activate(req, headers, accounts, undefined, next);
+        return "/";
+      }
+    } catch {
+      // Revocation has already succeeded. A saved login may no longer work.
+    }
+  }
+  headers.append("Set-Cookie", clearCookie(ACTIVE));
+  return "/login";
 }
