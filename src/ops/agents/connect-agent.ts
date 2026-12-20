@@ -156,7 +156,7 @@ export async function connectAgentInStore(
     db: Db;
     clock: Clock;
     maximum?: number | null;
-    edition?: "hosted" | "self-hosted";
+    edition: "hosted" | "self-hosted";
   },
   input: ConnectInput,
 ): Promise<ConnectOutcome> {
