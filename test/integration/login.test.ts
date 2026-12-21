@@ -92,14 +92,25 @@ describe("GET /privacy", () => {
     expect(ja.status).toBe(200);
     const body = await ja.text();
     expect(body).toContain("プライバシーポリシー");
-    expect(body).toContain("Gmailのメールを読むことはありません。");
+    expect(body).toContain("Gmail APIで受信トレイは読みません。");
+    expect(body).toContain("送信許可を解除");
+    expect(body).toContain("Limited Use");
+    expect(body).toContain("初期設定で90日");
+    expect(body).toContain("最長30日のCookie");
+    expect(ja.headers.has("Set-Cookie")).toBe(false);
     expect(ja.headers.get("Content-Security-Policy")).toContain(
       "frame-ancestors 'none'",
     );
     expect(ja.headers.get("Content-Security-Policy")).not.toContain("script");
-    expect(
-      await (await get("/privacy", { "Accept-Language": "en" })).text(),
-    ).toContain("Privacy policy");
+    const en = await (
+      await get("/privacy", { "Accept-Language": "en" })
+    ).text();
+    expect(en).toContain("Privacy policy");
+    expect(en).toContain("Settings → Integrations");
+    expect(en).toContain("advertising cookies");
+    expect(en).toContain(
+      "https://developers.google.com/terms/api-services-user-data-policy",
+    );
   });
 });
 
