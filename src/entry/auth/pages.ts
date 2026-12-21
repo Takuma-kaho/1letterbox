@@ -302,8 +302,11 @@ export function errorPage(locale: Locale): string {
 const PRIVACY_PARAGRAPHS = [
   "privacy.owner",
   "privacy.data",
+  "privacy.sharing",
   "privacy.google",
   "privacy.stop",
+  "privacy.retention",
+  "privacy.cookies",
 ] as const;
 
 /**
@@ -311,9 +314,13 @@ const PRIVACY_PARAGRAPHS = [
  * before the sign-in settings used for sending can be published.
  */
 export function privacyPage(locale: Locale): string {
-  const paragraphs = PRIVACY_PARAGRAPHS.map(
-    (key) => `<p>${escapeHtml(screenText(locale, key))}</p>`,
-  ).join("\n");
+  const paragraphs = PRIVACY_PARAGRAPHS.map((key) => {
+    const reference =
+      key === "privacy.google"
+        ? ' <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a>'
+        : "";
+    return `<p>${escapeHtml(screenText(locale, key))}${reference}</p>`;
+  }).join("\n");
   return page(
     locale,
     `${BRAND_DOC_HTML}

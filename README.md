@@ -179,9 +179,9 @@ Send a direct message to your bot and run the block below. When prompted, paste 
 
 > **Before enabling forwarding** — Connecting Gmail for the first time grants all connected agents read access to forwarded mail. Newly registered agents also receive this permission. After Step 1, review **Home → agent name → Read scope** and remove unwanted access before turning on forwarding. Repeat this check when you add an agent. Sending from Gmail needs separate permission.
 
-1. In 1LetterBox, open **Settings → Mail connections**, enter your Gmail address, and click **Connect** to generate a hard-to-guess forwarding address.
+1. In 1LetterBox, open **Settings → Integrations**, choose **Add Gmail account** or **+**, enter your Gmail address, and click **Connect** to generate a hard-to-guess forwarding address.
 2. In [Gmail](https://support.google.com/mail/answer/10957), open **Settings → Forwarding and POP/IMAP → Add a forwarding address** and enter that forwarding address.
-3. 1LetterBox intercepts Gmail's confirmation email (without exposing it to agents) and displays the confirmation link (or confirmation code) under **Mail connections**.
+3. 1LetterBox intercepts Gmail's confirmation email (without exposing it to agents) and displays the confirmation link (or confirmation code) under **Integrations**.
 4. Click the confirmation link (or enter the code in Gmail), then **select "Forward a copy of incoming mail to ..." in Gmail and click Save Changes** (confirming alone does not turn forwarding on).
 
 > Mail that Gmail classifies as spam is not forwarded. If your forwarding address ever leaks, use **Re-issue forwarding address** in 1LetterBox and update Gmail.
@@ -199,7 +199,7 @@ First connect Gmail as described above. Use the same Google account when authori
 3. Create an **OAuth client ID** (**Web application**) with Authorized redirect URI:
    - `https://<worker-host>/auth/google/callback`
 4. On GitHub, update `GOOGLE_CLIENT_ID` under `vars` in your copy’s `wrangler.jsonc` and commit to `main`. Set `GOOGLE_CLIENT_SECRET` as a Worker Secret in Cloudflare. Confirm that both changes are deployed.
-5. Open **Settings → Mail connections → Connect sending**. If Google shows an unverified app warning, continue only if you recognize the app you created and the requested permissions match the scopes above.
+5. Open **Settings → Integrations → Connect sending**. If Google shows an unverified app warning, continue only if you recognize the app you created and the requested permissions match the scopes above.
 6. Open each agent's **Sending** tab to allow sending from your personal address (every send still requires your approval unless you add auto-approved recipients).
 
 ### Send from Dedicated Agent Addresses
